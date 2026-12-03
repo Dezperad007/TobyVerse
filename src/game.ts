@@ -1,9 +1,9 @@
 import * as THREE from 'three';
-import { buildToby, TOBY_HEIGHT } from './toby';
+import { buildSensei, SENSEI_HEIGHT } from './sensei';
 import { input, initInput, pollAxes } from './input';
 
 const V = THREE.Vector3;
-const SCALE = 2.1 / TOBY_HEIGHT; // Toby ≈ 2.1 world units tall
+const SCALE = 2.1 / SENSEI_HEIGHT; // Sensei ≈ 2.1 world units tall
 const G = 26, RUN = 9, JUMP = 10.5, PAD = 21, SPIN_T = 0.5;
 
 interface Planet { c: THREE.Vector3; r: number; mesh: THREE.Object3D }
@@ -72,11 +72,11 @@ export function startGame(canvas: HTMLCanvasElement) {
   addPad(0, new V(1, 0, 0.18)); // shoots toward the small planet
   addPad(1, new V(-0.8, 0.1, -0.7)); // shoots back toward home (approx.)
 
-  // ---------- Toby ----------
-  const rig = buildToby(); const tobyRoot = new THREE.Group(); tobyRoot.add(rig.root); rig.root.scale.setScalar(SCALE);
-  rig.root.position.set(0, 0, 0); scene.add(tobyRoot);
+  // ---------- Sensei ----------
+  const rig = buildSensei(); const senseiRoot = new THREE.Group(); senseiRoot.add(rig.root); rig.root.scale.setScalar(SCALE);
+  rig.root.position.set(0, 0, 0); scene.add(senseiRoot);
   const ring = new THREE.Mesh(new THREE.TorusGeometry(1.2, 0.07, 6, 32), new THREE.MeshBasicMaterial({ color: 0xcfe, transparent: true, opacity: 0.8 }));
-  ring.rotation.x = Math.PI / 2; ring.position.y = 1.0; ring.visible = false; tobyRoot.add(ring);
+  ring.rotation.x = Math.PI / 2; ring.position.y = 1.0; ring.visible = false; senseiRoot.add(ring);
 
   const player = {
     p: new V(0, 12, 0), v: new V(), face: new V(0, 0, -1), grounded: false, planet: 0,
@@ -224,10 +224,10 @@ export function startGame(canvas: HTMLCanvasElement) {
     }
     if (player.p.length() > 90) respawn();
 
-    // Toby pose
+    // Sensei pose
     const z = player.face, y = up, x = new V().crossVectors(y, z).normalize();
     const m = new THREE.Matrix4().makeBasis(x, y, z.clone().crossVectors(x, y).normalize());
-    tobyRoot.position.copy(player.p); tobyRoot.quaternion.setFromRotationMatrix(m);
+    senseiRoot.position.copy(player.p); senseiRoot.quaternion.setFromRotationMatrix(m);
     rig.root.rotation.y = player.spinAngle;
     const speed = vt.length(); player.anim += dt * (4 + speed * 1.1);
     const swing = player.grounded ? Math.min(1, speed / RUN) : 0.0;
@@ -254,7 +254,7 @@ export function startGame(canvas: HTMLCanvasElement) {
   }
 
   // test/debug hook
-  (window as any).__game = { player, planets, orbs, glitches, step, get collected() { return collected; }, tobyRoot, camera };
+  (window as any).__game = { player, planets, orbs, glitches, step, get collected() { return collected; }, senseiRoot, camera };
 
   renderer.setAnimationLoop(() => { const dt = Math.min(clock.getDelta(), 1 / 30); step(dt); renderer.render(scene, camera); });
 }

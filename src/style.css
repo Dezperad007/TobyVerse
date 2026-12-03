@@ -10,3 +10,6 @@ body.touch #touch{display:block}
 #btns{position:absolute;right:24px;bottom:36px;display:flex;gap:16px;align-items:flex-end;pointer-events:auto}
 #btns button{width:84px;height:84px;border-radius:50%;border:2px solid rgba(255,255,255,.45);background:rgba(140,255,208,.22);color:#fff;font-weight:700;font-size:15px;touch-action:none}
 #btns #bSpin{background:rgba(200,140,255,.25);margin-bottom:44px}
+
+#heroName{font-size:22px;font-weight:700;letter-spacing:.6px;margin-bottom:6px}
+#viewerLabel{position:fixed;top:16px;left:18px;color:#fff;font:700 22px system-ui,sans-serif;letter-spacing:.6px;pointer-events:none}

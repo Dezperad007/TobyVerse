@@ -2,14 +2,14 @@ import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
 
 /**
- * Toby — built procedurally, flat/unlit materials, front-facing (+Z is forward).
- * Units: 1 = one eye width. Total height ≈ 7.3 units; scaled by TOBY_SCALE in game.
+ * Sensei — built procedurally, flat/unlit materials, front-facing (+Z is forward).
+ * Units: 1 = one eye width. Total height ≈ 7.3 units; scaled by SENSEI_HEIGHT in game.
  * Layout (y up): boots 0..0.7, legs .., torso 1.9..4.7, mouth 4.8..5.08,
  * GAP (~12.7% of mask height) , mask 5.22..6.32, eyes 6.32..7.32.
  */
-export const TOBY_HEIGHT = 7.32;
+export const SENSEI_HEIGHT = 7.32;
 export const LAYOUT = {
-  eyeW: 1, eyeH: 1, maskW: 2, maskH: 1.1, mouthH: 0.28, gap: 0.14, mouthBottom: 4.8,
+  eyeW: 1, eyeH: 1, maskW: 2, maskH: 1.1, mouthH: 0.33, gap: 0.14, mouthBottom: 4.8,
 };
 
 function tex(rows: string[][]): THREE.CanvasTexture {
@@ -70,17 +70,19 @@ function eyeShape(side: 'L' | 'R'): THREE.Shape {
 
 function mouthShape(): THREE.Shape {
   const s = new THREE.Shape();
-  s.moveTo(-1, 0.24); s.quadraticCurveTo(0, 0.32, 1, 0.24); // nearly flat top
-  s.quadraticCurveTo(0, -0.2, -1, 0.24);                    // curved bottom
+  // Quadratic midpoints, not control points, set the silhouette.
+  // Edge y=0.22; top mid=0.34 (cp 0.46); bottom mid=0.01 (cp -0.20) → center thickness 0.33 ≈ 0.3×maskH.
+  s.moveTo(-1, 0.22); s.quadraticCurveTo(0, 0.46, 1, 0.22);
+  s.quadraticCurveTo(0, -0.20, -1, 0.22);
   return s;
 }
 
-export interface TobyRig {
+export interface SenseiRig {
   root: THREE.Group; body: THREE.Group; head: THREE.Group;
   armL: THREE.Group; armR: THREE.Group; legL: THREE.Group; legR: THREE.Group;
 }
 
-export function buildToby(): TobyRig {
+export function buildSensei(): SenseiRig {
   const root = new THREE.Group(); const body = new THREE.Group(); root.add(body);
   const L = LAYOUT, D = 0.5;
 
@@ -88,7 +90,7 @@ export function buildToby(): TobyRig {
   const head = new THREE.Group(); head.position.z = -0.25; body.add(head);
   const mouthTop = L.mouthBottom + L.mouthH;
   const maskY = mouthTop - 0.0 + L.gap - 0.0; // placeholder, set below
-  const maskBottom = L.mouthBottom + 0.02 + 0.26 + L.gap; // mouth top at centre ≈ +0.28 above its y origin
+  const maskBottom = L.mouthBottom + 0.34 + L.gap; // mouth top at centre ≈ +0.34; gap ≈ 12.7% of maskH
   const eyeBottom = maskBottom + L.maskH;
   void maskY;
 
