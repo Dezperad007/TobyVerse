@@ -1,5 +1,8 @@
 export interface InputState { x: number; y: number; jump: boolean; spin: boolean; decode: boolean; camYaw: number; }
 export const input: InputState = { x: 0, y: 0, jump: false, spin: false, decode: false, camYaw: 0 };
+/** Player 2 (Keeper co-op): arrow keys + Enter / Numpad0 / '/', or a click / tap on the world. */
+export const p2 = { x: 0, y: 0, act: false, tap: null as null | { x: number; y: number }, toggle: false, cycle: false };
+const coop = () => document.body.classList.contains('coop');
 const blocked = () => document.body.classList.contains('dlg') || document.body.classList.contains('journal');
 
 const keys = new Set<string>();
@@ -13,6 +16,9 @@ export function initInput() {
     if (e.code === 'Space') input.jump = true;
     if (e.code === 'ShiftLeft' || e.code === 'ShiftRight' || e.code === 'KeyJ') input.spin = true;
     if (e.code === 'KeyF' || e.code === 'KeyK') input.decode = true;
+    if (e.code === 'KeyP') p2.toggle = true;
+    if (e.code === 'KeyC') p2.cycle = true;
+    if (coop() && (e.code === 'Enter' || e.code === 'NumpadEnter' || e.code === 'Numpad0' || e.code === 'Slash')) p2.act = true;
   });
   addEventListener('keyup', e => keys.delete(e.code));
   addEventListener('blur', () => keys.clear());
@@ -38,20 +44,26 @@ export function initInput() {
   press('bJump', 'jump'); press('bSpin', 'spin'); press('bDecode', 'decode');
 
   // camera drag (mouse or touch, anywhere not on controls)
-  let cid = -1, lx = 0;
-  addEventListener('pointerdown', e => { const t = e.target as HTMLElement; if (t.closest('#stick,#btns,#hudbtns,#dlg,#journal,#tx')) return; cid = e.pointerId; lx = e.clientX; });
-  addEventListener('pointermove', e => { if (e.pointerId === cid) { input.camYaw += (e.clientX - lx) * 0.006; lx = e.clientX; } });
-  addEventListener('pointerup', e => { if (e.pointerId === cid) cid = -1; });
+  // a quick click / tap that barely moves = Player 2 sends the Keeper there (co-op only)
+  let cid = -1, lx = 0, sx = 0, sy = 0, st = 0, moved = 0;
+  addEventListener('pointerdown', e => { const t = e.target as HTMLElement; if (t.closest('#stick,#btns,#hudbtns,#dlg,#journal,#tx,#credits,#boss')) return; cid = e.pointerId; lx = sx = e.clientX; sy = e.clientY; st = performance.now(); moved = 0; });
+  addEventListener('pointermove', e => { if (e.pointerId === cid) { const dx = e.clientX - lx; moved = Math.max(moved, Math.hypot(e.clientX - sx, e.clientY - sy)); if (!coop() || moved > 10) input.camYaw += dx * 0.006; lx = e.clientX; } });
+  addEventListener('pointerup', e => { if (e.pointerId !== cid) return; cid = -1; if (coop() && !blocked() && moved < 10 && performance.now() - st < 350) p2.tap = { x: e.clientX, y: e.clientY }; });
 }
 
 export function pollAxes() {
+  const c = coop(); // in co-op the arrow keys belong to Player 2
+  const f2 = (window as any).__p2axes as [number, number] | undefined; // test hook
+  if (f2) { p2.x = f2[0]; p2.y = f2[1]; }
+  else if (c && !blocked()) { p2.x = (keys.has('ArrowRight') ? 1 : 0) - (keys.has('ArrowLeft') ? 1 : 0); p2.y = (keys.has('ArrowUp') ? 1 : 0) - (keys.has('ArrowDown') ? 1 : 0); }
+  else { p2.x = 0; p2.y = 0; }
   const forced = (window as any).__axes as [number, number] | undefined; // test hook
   if (forced) { input.x = forced[0]; input.y = forced[1]; return; }
   let x = 0, y = 0;
-  if (keys.has('KeyA') || keys.has('ArrowLeft')) x -= 1;
-  if (keys.has('KeyD') || keys.has('ArrowRight')) x += 1;
-  if (keys.has('KeyW') || keys.has('ArrowUp')) y += 1;
-  if (keys.has('KeyS') || keys.has('ArrowDown')) y -= 1;
+  if (keys.has('KeyA') || (!c && keys.has('ArrowLeft'))) x -= 1;
+  if (keys.has('KeyD') || (!c && keys.has('ArrowRight'))) x += 1;
+  if (keys.has('KeyW') || (!c && keys.has('ArrowUp'))) y += 1;
+  if (keys.has('KeyS') || (!c && keys.has('ArrowDown'))) y -= 1;
   const [tx, ty] = blocked() ? [0, 0] : (input as any)._touch();
   if (blocked()) { input.x = 0; input.y = 0; return; }
   x += tx; y += ty;

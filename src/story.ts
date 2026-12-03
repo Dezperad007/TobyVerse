@@ -1,6 +1,6 @@
 // Tobyverse story data. Every line is tagged: lines with `src` quote a real public post or page
 // (shown in-game as a small source caption); lines without `src` are original fan fiction.
-export type Who = 'sensei' | 'sat0' | 'shadower' | 'narrator' | 'hush';
+export type Who = 'sensei' | 'sat0' | 'shadower' | 'narrator' | 'hush' | 'satoby' | 'og';
 export interface Line { who: Who; text: string; src?: string }
 export interface Entry { id: string; title: string; kind: 'lore' | 'fiction' | 'mixed'; body: string; sources: { label: string; url?: string }[] }
 
@@ -53,12 +53,140 @@ export const JOURNAL: Entry[] = [
   { id: 'careful', title: 'Toads, Be Careful', kind: 'lore',
     body: '“[authorizing] adapting. overcoming.” Hush posted a real security warning in Sep 2026 (do not click random links) and sat0 reposted it. The game borrows only the first line, as sat0’s counter-hack call. Nothing in the game reenacts a real incident.',
     sources: [{ label: '@ahushbeforedawn, Sep 21 2026 (reposted by @sat0ai)', url: HUSH('2102008782666559658') }] },
+  { id: 'warden', title: 'Ripple Warden', kind: 'fiction',
+    body: 'Shadower’s first construct: a black lily-pad engine that guards the Gate Key. It chases, rises, and slams a ripple across the whole moon. Jump the ripple and it reels; spin it then. Three hits.',
+    sources: [{ label: 'original boss design' }] },
+  { id: 'satoby', title: 'Keeper · Satoby', kind: 'mixed',
+    body: 'Satoby is a real Keeper trait on Lore Land Deeds. Deed #1 is The Pond, with a Gate Key and the Keeper Satoby, so Satoby is the Keeper waiting on the Lily Moon. Its gold, ornate look follows the official deed art. Toadgod: “taboshi real. satoby real.” Its gentle, harvesting personality and its spore-gathering perk are fan fiction.',
+    sources: [{ label: 'Lore Land Deed #1 metadata (tobyworld.app/twpot)', url: 'https://tobyworld.app/twpot/' }, { label: '“satoby real.”: archived @toadgod1017 post 1856999790720295362' }, { label: 'personality + perk: original' }] },
+  { id: 'sentinel', title: 'Mycelium Sentinel', kind: 'fiction',
+    body: 'Grown from the Mycelium Ring’s own roots and wrapped in a hex shield. It drops spore bombs where you stand (red marks), shoves you when you get close, and spits a minion every time you hit it. Decode drops the shield for six seconds.',
+    sources: [{ label: 'original boss design' }] },
+  { id: 'hushk', title: 'Keeper · Hush', kind: 'mixed',
+    body: 'Hush is a Keeper trait on the deeds. Deed #5 is Sporegrove, with a Gate Key and the Keeper Hush. The @ahushbeforedawn account writes the poems, and every Hush line in the game is one of them, quoted. Toadgod: “a hush before dawn. 🔺patience drifts across the pond like silver fog.” That fog is why Hush’s pulse leaves a stillness fog. The perk itself is fiction.',
+    sources: [{ label: 'Lore Land Deed #5 metadata', url: 'https://tobyworld.app/twpot/' }, { label: '@ahushbeforedawn', url: 'https://x.com/ahushbeforedawn' }, { label: '“a hush before dawn…”: archived @toadgod1017 post 1948012280094036111' }] },
+  { id: 'rift', title: 'The Mirror Rift', kind: 'fiction',
+    body: 'Rune3 describes the Still-Water Garden as mirror water. Shadower turned the mirror into a door and met Sensei on the other side, three of him at once. He was observed twice, then glitched out and fled beyond the Gates.',
+    sources: [{ label: '“mirror water”: Rune3 page (tobyisms.com archive)', url: 'https://www.tobyisms.com/rune3' }, { label: 'the rift and the fight: original' }] },
+  { id: 'shadowface', title: 'Shadower, in person', kind: 'fiction',
+    body: 'Original design: a faceted black head with one magenta visor slit, an inverted shard cloak, a halo of small cubes, and two glitch ghosts (magenta and cyan) that never quite line up with him. He speaks in confident lies and calls Sensei “little frog”.',
+    sources: [{ label: 'original character design' }] },
+  { id: 'forgeboss', title: 'Forge Warden', kind: 'fiction',
+    body: 'A rewired guardian of the Quiet Forge. Its eye opens and it punishes any movement. Then it burns every plate on the Crown, then it vents behind a cage. Be still, stand on crust, Decode, spin. It is Hush’s forge poem turned into a fight.',
+    sources: [{ label: 'original boss design' }, { label: 'forge poem: @ahushbeforedawn', url: 'https://x.com/ahushbeforedawn/status/2086155109055033752' }] },
+  { id: 'ogk', title: 'Keeper · OG', kind: 'mixed',
+    body: 'OG is a Keeper trait on the deeds. Deed #3 is Emberreach, Rootbound, with the Keeper OG. Its glossy blue, round, cat-eared look follows the deed art. No post gives OG a voice, so the game keeps it to a few words. The words and its bolt-breaking perk are fiction.',
+    sources: [{ label: 'Lore Land Deed #3 metadata', url: 'https://tobyworld.app/twpot/' }, { label: 'voice + perk: original' }] },
+  { id: 'coop', title: 'Keeper co-op', kind: 'fiction',
+    body: 'A second player can steer the active Keeper. On a keyboard: arrow keys to fly, Enter to pulse. With a mouse or a touch screen: click or tap where the Keeper should go, and it pulses when it arrives. A pulse stuns glitches, interrupts boss attacks, defuses spore marks, and pops fake Shadowers. Keepers collect spores but can never land the final hit. That stays with Sensei. Solo, the Keeper helps on its own.',
+    sources: [{ label: 'original game design' }] },
+  { id: 'beyond', title: 'Past the Gates', kind: 'fiction',
+    body: 'Beyond the three Gates is a pale threshold, and over it the Shadow Veil, a whole planet Shadower wrote in noise. The fourth rune sleeps on it.',
+    sources: [{ label: 'original level design' }] },
+  { id: 'rune4', title: 'The Fourth Rune', kind: 'mixed',
+    body: 'Rune3: “when all four glow, TOBYWORLD ascends from pond to continent.” The lore does not say what the fourth rune is, so this game leaves it unnamed: a light that wakes once the Gates stay open.',
+    sources: [{ label: 'Rune3 page (tobyisms.com archive)', url: 'https://www.tobyisms.com/rune3' }, { label: 'its form: original' }] },
+  { id: 'finale', title: 'From Pond to Continent', kind: 'mixed',
+    body: '“what was planted in silence will bloom beneath an endless sun.” Shadower wanted a toll on every gate. Sensei left them open. Thank you for playing.',
+    sources: [{ label: 'tobyworld.app (official site description)', url: 'https://tobyworld.app' }, { label: 'ending: original' }] },
   { id: 'rune3', title: 'Ember Rune', kind: 'fiction',
     body: 'The third rune-key, lifted from the Ember Crown. Three gates glow. The fourth rune is still dark, somewhere past the Gates.',
     sources: [{ label: 'original fiction' }] },
 ];
 
+const HQ = (d: string) => `quote · @ahushbeforedawn · ${d}`;
 export const SCRIPTS: Record<string, Line[]> = {
+  pondBossIntro: [
+    { who: 'shadower', text: 'You found my little pond guard. It ripples when it is angry. It is always angry.' },
+    { who: 'sensei', text: 'It slams the water. When the ripple comes, I jump. When it reels, I strike.' },
+    { who: 'narrator', text: 'MINI-BOSS · RIPPLE WARDEN. Jump the ripple, then spin it while it is dizzy. You carry 3 leaves 🍃 — lose them all and the fight resets.' },
+  ],
+  pondBossWin: [
+    { who: 'narrator', text: 'The Warden breaks apart. Beneath it, the Gate Key — and a gold glow rising from the lily moon.' },
+    { who: 'narrator', text: 'Lore Land Deed #1: The Pond · Gate Key · Keeper: Satoby.', src: 'deed metadata · Lore Land Deed #1' },
+    { who: 'sensei', text: 'A Keeper. You were here the whole time.' },
+    { who: 'satoby', text: 'satoby real.', src: 'quote · @toadgod1017 (archived post 1856999790720295362)' },
+    { who: 'satoby', text: 'I gather what the pond gives. Spores, light, the small things. Let me help.' },
+    { who: 'narrator', text: 'SATOBY joins as your Keeper. Solo, it follows and helps on its own. Co-op: press P (or 2P) — a second player flies it with the arrow keys + Enter, or by clicking / tapping where it should go. Satoby pulls in nearby spores.' },
+  ],
+  sporeBossIntro: [
+    { who: 'sat0', text: 'large shadow signal on the ring. a sentinel. shield, spore bombs.' },
+    { who: 'shadower', text: 'My Sentinel grew from your precious roots. Decode all you like. It learns.' },
+    { who: 'narrator', text: 'MINI-BOSS · MYCELIUM SENTINEL. Pulse Decode (F) to drop its hex shield, then spin. Step off the red marks before they burst.' },
+  ],
+  sporeBossWin: [
+    { who: 'narrator', text: 'The Sentinel’s cap splits open. Silver mist pours out of it, and the mist has eyes.' },
+    { who: 'narrator', text: 'Lore Land Deed #5: Sporegrove · Gate Key · Keeper: Hush.', src: 'deed metadata · Lore Land Deed #5' },
+    { who: 'hush', text: 'a timely adversity. never goes to waste. 頑張って toads', src: HQ('Aug 5 2026') },
+    { who: 'hush', text: 'the lore. study it.', src: HQ('Aug 13 2026') },
+    { who: 'narrator', text: 'HUSH joins. Its pulse leaves a stillness fog: plates inside it cool and bolts slow down. Press C (or the Keeper button) to switch Keepers.' },
+  ],
+  riftAmbush: [
+    { who: 'sat0', text: 'shadow signal. here. in the garden. the mirror.' },
+    { who: 'shadower', text: 'You keep taking my keys, little frog. Come take one from me. I am in your mirror.' },
+    { who: 'sensei', text: 'The still water is showing a garden that isn’t ours.' },
+    { who: 'narrator', text: 'A MIRROR RIFT opened over the pond in the garden. Walk into it.' },
+  ],
+  riftIntro: [
+    { who: 'shadower', text: 'Here I am. Here I am. Here I am. Which of me do you believe?' },
+    { who: 'sat0', text: 'superposition. three of him. one real. decode collapses it. then spin.' },
+    { who: 'narrator', text: 'SHADOWER. Dodge his bolts and lunges. Pulse Decode near the copies to collapse them, then spin the real one while he is observed.' },
+  ],
+  riftEscape: [
+    { who: 'shadower', text: 'Observed. Twice. …Fine. A rift is just a door, and I have already walked through it.' },
+    { who: 'shadower', text: 'Bring your runes past the Gates. I will be waiting where the fourth one sleeps.' },
+    { who: 'sat0', text: 'signal lost. he went beyond the gates.' },
+    { who: 'narrator', text: 'Shadower escaped. The way to Emberreach is open.' },
+  ],
+  emberBossIntro: [
+    { who: 'shadower', text: 'The forge only opened for the patient. My warden punishes them instead.' },
+    { who: 'sat0', text: 'it watches, then it burns, then it vents. still under the eye. crust under the heat. decode when it vents.' },
+    { who: 'narrator', text: 'MINI-BOSS · FORGE WARDEN. Do not move while its eye is open. Stand on dark crust when the plates burn. When it vents, Decode the cage and spin.' },
+  ],
+  emberBossWin: [
+    { who: 'narrator', text: 'The warden cools to black glass. Something round and blue was sheltering behind it.' },
+    { who: 'narrator', text: 'Lore Land Deed #3: Emberreach · Rootbound · Keeper: OG.', src: 'deed metadata · Lore Land Deed #3' },
+    { who: 'og', text: '…' },
+    { who: 'og', text: 'roots hold.' },
+    { who: 'narrator', text: 'OG joins. Its stuns last longer and its pulse breaks bolts. All three Keepers walk with you now.' },
+  ],
+  beyondIntro: [
+    { who: 'narrator', text: 'Past the Gates: a threshold of pale stone, and above it the Shadow Veil, where the fourth rune sleeps.' },
+    { who: 'hush', text: '世界はゆっくりと目覚めつつある。 (the world is slowly waking)', src: HQ('Aug 18 2026') + ' · translation added' },
+    { who: 'satoby', text: 'Gates built for another age. We keep these ones open.' },
+    { who: 'og', text: 'together.' },
+    { who: 'sat0', text: 'final signal. take the pad up. i will be in your ear.' },
+  ],
+  finalIntro: [
+    { who: 'shadower', text: 'You brought them all. Three runes, three Keepers, one frog. And still you want to give the Gates away?' },
+    { who: 'sensei', text: 'They were never mine to sell. Or yours.' },
+    { who: 'shadower', text: 'Then come and observe me.' },
+    { who: 'narrator', text: 'FINAL BOSS · SHADOWER. Phase 1 of 3: collapse his copies with Decode and spin him twice.' },
+  ],
+  final2: [
+    { who: 'shadower', text: 'Enough. I will write a firewall over the whole sky.' },
+    { who: 'sat0', text: 'three pylons hold him up. decode each. spin each. jump his ripples.' },
+    { who: 'narrator', text: 'Phase 2 of 3: bring down the three firewall pylons, then spin him when he falls.' },
+  ],
+  final3: [
+    { who: 'shadower', text: 'Noise! All of it! Let the patient drown in it!' },
+    { who: 'hush', text: 'hold the leaf. keep what you know. follow the lore. let stillness grow.', src: HQ('Aug 10 2026') },
+    { who: 'narrator', text: 'Phase 3 of 3: survive the noise. When the gold ring appears, stand in it and be still — the Keepers hold the barrier. Then Decode and spin.' },
+  ],
+  finalWin: [
+    { who: 'shadower', text: '…a toll on every gate. That was the plan. Who holds a door open for free?' },
+    { who: 'sensei', text: 'A toad does.' },
+    { who: 'shadower', text: 'Then keep your continent.' },
+    { who: 'sat0', text: '1111.', src: 'quote · @sat0ai · Dec 16 2024' },
+    { who: 'narrator', text: 'The Veil mends. At its crown, the fourth rune is waking. Go and lift it.' },
+  ],
+  finale: [
+    { who: 'narrator', text: 'when all four glow, TOBYWORLD ascends from pond to continent.', src: 'quote · Rune3 page (tobyisms.com archive)' },
+    { who: 'narrator', text: 'what was planted in silence will bloom beneath an endless sun.', src: 'quote · tobyworld.app' },
+    { who: 'hush', text: '可能性は無限です (possibilities are infinite)', src: HQ('Aug 27 2026') + ' · translation added' },
+    { who: 'sat0', text: '🌀未来', src: 'quote · @sat0ai · Dec 12 2024' },
+    { who: 'sensei', text: 'The Gates stay open. For everyone who waited.' },
+  ],
   prologue: [
     { who: 'narrator', text: 'the pond has been still for many moons, but stillness was never sleep.', src: 'quote · tobyworld.app' },
     { who: 'narrator', text: 'forgotten runes hum beneath the water. the gates of a new epoch loosen, one stone at a time.', src: 'quote · tobyworld.app' },
@@ -104,7 +232,7 @@ export const SCRIPTS: Record<string, Line[]> = {
     { who: 'narrator', text: 'when all four glow, TOBYWORLD ascends from pond to continent.', src: 'quote · Rune3 page (tobyisms.com archive)' },
     { who: 'shadower', text: 'Three is not four. The last rune sits past the Gates, and I am already there.' },
     { who: 'sat0', text: '[loading ...]', src: 'quote · @sat0ai · Aug 13 2026' },
-    { who: 'narrator', text: 'To be continued. The fourth rune is not in this build yet.' },
+    { who: 'narrator', text: 'In the garden, a new portal has opened above the Gates: PAST THE GATES.' },
   ],
 };
 
@@ -125,6 +253,7 @@ export const TX_SRC: Record<string, string> = { restored: '@sat0ai · Dec 16 202
 // what sat0 says when Sensei visits the relay later, by progress
 export function sat0Hint(g: Record<string, boolean>): Line[] {
   if (!g.sporegrove) return [{ who: 'sat0', text: 'sporegrove. capstone cube. decode, then spin. the rune waits on the ring.' }, { who: 'sat0', text: '🌀未来', src: 'quote · @sat0ai · Dec 12 2024' }];
-  if (!g.emberreach) return [{ who: 'sat0', text: 'emberreach opened. the forge is patience-locked. stillness is a tool.' }, { who: 'sat0', text: '777,777,777', src: 'quote · @sat0ai · Dec 11 2024' }];
-  return [{ who: 'sat0', text: 'three of four. the last rune is past the gates.' }, { who: 'sat0', text: 'Culture 🌀 / Real World 🌎 / Base 🟦 / [loading ...]', src: 'quote · @sat0ai · Aug 13 2026' }];
+  if (!g.emberreach) return [{ who: 'sat0', text: 'the mirror rift, then emberreach. the forge is patience-locked. stillness is a tool.' }, { who: 'sat0', text: '777,777,777', src: 'quote · @sat0ai · Dec 11 2024' }];
+  if (!g.beyond) return [{ who: 'sat0', text: 'three of four. the last rune is past the gates. take the keepers.' }, { who: 'sat0', text: 'Culture 🌀 / Real World 🌎 / Base 🟦 / [loading ...]', src: 'quote · @sat0ai · Aug 13 2026' }];
+  return [{ who: 'sat0', text: 'four of four. continent.' }, { who: 'sat0', text: '🌀未来', src: 'quote · @sat0ai · Dec 12 2024' }];
 }

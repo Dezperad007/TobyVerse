@@ -8,14 +8,25 @@ export interface Save {
   seen: number;                       // journal entries already viewed
   decode: boolean;                    // Spiral Decode learned from sat0
   muted: boolean;
+  keepers: string[];                  // Keepers unlocked (satoby, hush, og)
+  keeper: string;                     // active Keeper
+  coop: boolean;                      // Player 2 steers the Keeper
 }
 const KEY = 'tobyverse.save.v2';
-const blank = (): Save => ({ spores: {}, gates: {}, restored: {}, intro: {}, flags: {}, journal: [], seen: 0, decode: false, muted: false });
+const blank = (): Save => ({ spores: {}, gates: {}, restored: {}, intro: {}, flags: {}, journal: [], seen: 0, decode: false, muted: false, keepers: [], keeper: '', coop: false });
 function load(): Save {
   try { const s = JSON.parse(localStorage.getItem(KEY) || 'null'); if (s && typeof s === 'object') return { ...blank(), ...s }; } catch { /* ignore */ }
   return blank();
 }
 export const save: Save = load();
+// Phase-4 migration (least disruptive): a world whose rune was already taken counts its mini-boss as beaten
+// and its Keeper as met; the Mirror Rift still appears once, as new content.
+{
+  const K: [string, string][] = [['pond', 'satoby'], ['sporegrove', 'hush'], ['emberreach', 'og']];
+  for (const [w, k] of K) if (save.gates[w]) { save.flags['boss:' + w] = true; if (!save.keepers.includes(k)) save.keepers.push(k); }
+  if (save.keepers.length && !save.keeper) save.keeper = save.keepers[save.keepers.length - 1];
+  if (save.gates.emberreach) save.flags.riftDone = save.flags.riftDone || false;
+}
 // phase-2 saves that already cleared the Pond meet sat0 on next hub visit (decode stays false until then)
 export const persist = () => { try { localStorage.setItem(KEY, JSON.stringify(save)); } catch { /* private mode */ } };
 export const totalSpores = () => Object.values(save.spores).reduce((a, b) => a + b.length, 0);

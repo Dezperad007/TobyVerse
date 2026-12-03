@@ -4,6 +4,7 @@ import { save, persist } from './save';
 const SP: Record<Who, { name: string; cls: string }> = {
   sensei: { name: 'SENSEI', cls: 'w-sensei' }, sat0: { name: 'sat0 🌀', cls: 'w-sat0' }, shadower: { name: 'SHADOWER', cls: 'w-shadow' },
   narrator: { name: '', cls: 'w-narr' }, hush: { name: 'HUSH', cls: 'w-hush' },
+  satoby: { name: 'SATOBY', cls: 'w-satoby' }, og: { name: 'OG', cls: 'w-og' },
 };
 const $ = (id: string) => document.getElementById(id)!;
 let queue: Line[] = [], idx = 0, shown = 0, active = false, done: (() => void) | null = null, lastAdvance = 0;

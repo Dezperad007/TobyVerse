@@ -1,6 +1,8 @@
 import * as THREE from 'three';
 import { buildSensei, SENSEI_HEIGHT } from './sensei';
-import { input, initInput, pollAxes } from './input';
+import { input, initInput, pollAxes, p2 } from './input';
+import { makeBoss, type Boss, type Ctx } from './bosses';
+import { buildKeeper, KEEPER_INFO, type KeeperKind, type Rig } from './models';
 import { WORLDS, GATES, type WorldDef, type PortalDef } from './worlds';
 import { Planet, makeLabel, type Spot } from './planets';
 import { save, persist, totalSpores, unlock } from './save';
@@ -13,11 +15,11 @@ const Yv = new V(0, 1, 0);
 const SCALE = 2.1 / SENSEI_HEIGHT;
 const G = 26, RUN = 9, JUMP = 10.5, PAD = 21, SPIN_T = 0.5, DEC_R = 10, DEC_CD = 2.5;
 
-interface Orb { m: THREE.Object3D; p: THREE.Vector3; kind: 'spore' | 'key'; idx: number; planet: number; got: boolean; hidden: boolean; revealed: boolean; mats: THREE.Material[] }
+interface Orb { m: THREE.Object3D; p: THREE.Vector3; kind: 'spore' | 'key'; idx: number; planet: number; got: boolean; hidden: boolean; revealed: boolean; mats: THREE.Material[]; locked: boolean }
 interface Glitch { g: THREE.Group; planet: number; path: 'orbit' | 'ring'; a: THREE.Vector3; b: THREE.Vector3; th: number; sp: number; hp: number; alive: boolean; t: number; shards: THREE.Mesh[]; shadow: boolean; lastHit: number; flash: number; shield: boolean; shieldT: number; stun: number; shieldMesh: THREE.Mesh | null }
 interface Pad { m: THREE.Mesh; planet: number; p: THREE.Vector3; n: THREE.Vector3; power: number; kind: 'launch' | 'bounce'; needs?: string; mat: THREE.MeshBasicMaterial; target?: number; hidden: boolean; revealed: boolean }
 interface HackNode { g: THREE.Group; planet: number; p: THREE.Vector3; hits: number; need: number; lastHit: number; ring: THREE.Mesh; mat: THREE.MeshBasicMaterial; done: boolean; planetId: string; flash: number; firewall: boolean; fwT: number; mode: 'spin' | 'patience'; still: number; stillNeed: number; cage: THREE.Mesh | null }
-interface Hazard { m: THREE.Mesh; mat: THREE.MeshBasicMaterial; planet: number; p: THREE.Vector3; n: THREE.Vector3; r: number; period: number; phase: number; hot: boolean }
+interface Hazard { m: THREE.Mesh; mat: THREE.MeshBasicMaterial; planet: number; p: THREE.Vector3; n: THREE.Vector3; r: number; period: number; phase: number; hot: boolean; force: number /* 0 natural, 1 hot, 2 warning, -1 cool */; boss: boolean }
 interface Portal { def: PortalDef; group: THREE.Group; center: THREE.Vector3; locked: string | null; disc: THREE.Mesh }
 
 const HUB = {
@@ -60,22 +62,32 @@ export function startGame(canvas: HTMLCanvasElement) {
   const spinRing = new THREE.Mesh(new THREE.TorusGeometry(1.2, 0.07, 6, 32), new THREE.MeshBasicMaterial({ color: 0xccffee, transparent: true, opacity: 0.8 }));
   spinRing.rotation.x = Math.PI / 2; spinRing.position.y = 1.0; spinRing.visible = false; senseiRoot.add(spinRing);
 
-  const player = { p: new V(), v: new V(), face: new V(0, 0, -1), grounded: false, planet: 0, spin: 0, spinId: 0, spinCd: 0, stun: 0, padCd: 0, jumpBuf: 0, coyote: 0, anim: 0, spinAngle: 0, decodeCd: 0, decodes: 0, burns: 0, flyTo: -1, flyT: 0 };
+  const player = { p: new V(), v: new V(), face: new V(0, 0, -1), grounded: false, planet: 0, spin: 0, spinId: 0, spinCd: 0, stun: 0, padCd: 0, jumpBuf: 0, coyote: 0, anim: 0, spinAngle: 0, decodeCd: 0, decodes: 0, burns: 0, flyTo: -1, flyT: 0, upv: null as THREE.Vector3 | null, hurts: 0, resets: 0 };
 
   // ---------- world state ----------
   let world: WorldDef = WORLDS.hub; let wg = new THREE.Group(); scene.add(wg);
   let planets: Planet[] = []; let orbs: Orb[] = []; let glitches: Glitch[] = []; let pads: Pad[] = []; let nodes: HackNode[] = []; let portals: Portal[] = [];
   let hazards: Hazard[] = []; let labels: THREE.Sprite[] = []; const sess = new Set<string>();
   let sat0: { g: THREE.Group; core: THREE.Mesh; rings: THREE.Mesh[]; sats: THREE.Object3D; face: THREE.Sprite; base: THREE.Vector3; near: boolean } | null = null;
-  const waves: { m: THREE.Mesh; t: number }[] = [];
+  const waves: { m: THREE.Mesh; t: number; r?: number }[] = [];
   let time = 0, portalCd = 0, loading = false, camInit = false, hubTotalLabel: THREE.Sprite | null = null, faceTargetHub = new V();
-  const isPaused = () => dlgActive() || journalOpen();
+  const isPaused = () => dlgActive() || journalOpen() || creditsOn;
   const lbl = (text: string, color?: string, scale?: number, sub?: string) => { const s = makeLabel(text, color, scale, sub); labels.push(s); return s; };
   const flag = (k: string) => { if (save.flags[k]) return false; save.flags[k] = true; persist(); return true; };
   const learn = (...ids: string[]) => { let any = false; ids.forEach(i => { if (unlock(i)) any = true; }); if (any) { journalBadge(); say('Journal updated (L)', 2500); } };
   const runScript = (k: string, cb?: () => void) => { const lines = SCRIPTS[k]; if (lines) play(lines, cb); };
   const camFwd = new V(0, 0, -1), camUp = new V(0, 1, 0), camPos = new V(), up = new V();
   const t1 = new V(), t2 = new V(), t3 = new V(), t4 = new V(), nTmp = new V();
+  player.upv = up;
+  // ---------- bosses, leaves & Keepers (phase 4) ----------
+  const KEEPER_OF: Record<string, KeeperKind> = { pond: 'satoby', sporegrove: 'hush', emberreach: 'og' };
+  const KEEPER_J: Record<KeeperKind, string> = { satoby: 'satoby', hush: 'hushk', og: 'ogk' };
+  const BOSS_J: Record<string, string> = { warden: 'warden', sentinel: 'sentinel', forge: 'forgeboss', shadowMid: 'shadowface', shadowFinal: 'shadowface' };
+  let boss: Boss | null = null, leaves = 3, inv = 0, pendingReset = false, creditsOn = false;
+  const bossBeaten = (w: WorldDef) => w.id === 'rift' ? !!save.flags.riftDone : !!save.flags['boss:' + w.id];
+  const keeper = { kind: null as KeeperKind | null, rig: null as Rig | null, p: new V(), n: new V(0, 1, 0), target: null as THREE.Vector3 | null, pulseOnArrive: false, cd: 0, aiCd: 0, pulses: 0, collected: 0, lastMsg: '' };
+  const fogs: { p: THREE.Vector3; t: number; m: THREE.Mesh }[] = [];
+  let barrierG: THREE.Group | null = null;
   const elMsg = $('msg');
   const say = (s: string, ms = 3500) => { elMsg.textContent = s; setTimeout(() => { if (elMsg.textContent === s) elMsg.textContent = ''; }, ms); };
 
@@ -108,6 +120,7 @@ export function startGame(canvas: HTMLCanvasElement) {
     world = WORLDS[id]; elMsg.textContent = '';
     disposeGroup(wg); scene.remove(wg); wg = new THREE.Group(); scene.add(wg);
     planets = []; orbs = []; glitches = []; pads = []; nodes = []; portals = []; hazards = []; labels = []; sat0 = null; hubTotalLabel = null; waves.length = 0; sess.clear();
+    boss = null; barrierG = null; fogs.length = 0; keeper.rig = null; inv = 0; pendingReset = false; $('boss').classList.remove('show');
     (scene.background as THREE.Color).setHex(world.sky); (scene.fog as THREE.Fog).color.setHex(world.sky);
 
     planets = world.planets.map(pd => new Planet(pd, !!save.restored[`${world.id}:${pd.id}`]));
@@ -125,8 +138,9 @@ export function startGame(canvas: HTMLCanvasElement) {
       const gm = new THREE.SpriteMaterial({ map: glowTex, color: col, blending: THREE.AdditiveBlending, depthWrite: false, transparent: true });
       const sp = new THREE.Sprite(gm); sp.scale.setScalar(key ? 3.4 : 1.8); grp.add(sp);
       if (key) { const r = new THREE.Mesh(new THREE.TorusGeometry(0.95, 0.05, 6, 24), new THREE.MeshBasicMaterial({ color: col })); r.name = 'keyring'; grp.add(r); }
-      const pos = p.clone().addScaledVector(n, key ? 2.1 : 1.8); grp.position.copy(pos); grp.visible = !got; wg.add(grp);
-      orbs.push({ m: grp, p: pos, kind: od.kind, idx, planet: od.planet, got, hidden, revealed: !hidden, mats: [bm, gm] });
+      const locked = key && !!world.boss && !bossBeaten(world); // the boss guards the key
+      const pos = p.clone().addScaledVector(n, key ? 2.1 : 1.8); grp.position.copy(pos); grp.visible = !got && !locked; wg.add(grp);
+      orbs.push({ m: grp, p: pos, kind: od.kind, idx, planet: od.planet, got, hidden, revealed: !hidden, mats: [bm, gm], locked });
     });
 
     // launch / bounce pads
@@ -185,8 +199,11 @@ export function startGame(canvas: HTMLCanvasElement) {
       const m = new THREE.Mesh(new THREE.CircleGeometry(hd.r, 22), mat); const g = new THREE.Group(); g.add(m); m.rotation.x = -Math.PI / 2;
       g.position.copy(p).addScaledVector(n, 0.07); orient(g, n); wg.add(g);
       const rim = new THREE.Mesh(new THREE.RingGeometry(hd.r, hd.r + 0.18, 22), new THREE.MeshBasicMaterial({ color: 0x5a2a18, side: THREE.DoubleSide })); rim.rotation.x = -Math.PI / 2; rim.position.y = 0.01; g.add(rim);
-      hazards.push({ m, mat, planet: hd.planet, p: p.clone(), n: n.clone(), r: hd.r, period: hd.period, phase: hd.phase, hot: false });
+      hazards.push({ m, mat, planet: hd.planet, p: p.clone(), n: n.clone(), r: hd.r, period: hd.period, phase: hd.phase, hot: false, boss: !!hd.boss, force: hd.boss ? (bossBeaten(world) && world.id === 'emberreach' ? 0 : -1) : 0 });
     });
+
+    // boss (guards the key; Shadower in the rift / past the Gates)
+    if (world.boss && !bossBeaten(world)) boss = makeBoss(bossCtx, world.boss);
 
     // portals
     portalFace.copy(faceTarget); world.portals.forEach(buildPortal);
@@ -203,32 +220,39 @@ export function startGame(canvas: HTMLCanvasElement) {
     else { camFwd.crossVectors(sp.n, new V(1, 0, 0)); if (camFwd.lengthSq() < 0.01) camFwd.crossVectors(sp.n, new V(0, 0, 1)); }
     if (camFwd.lengthSq() < 1e-4) camFwd.set(0, 0, -1).addScaledVector(sp.n, sp.n.z); camFwd.normalize(); player.face.copy(camFwd);
     camInit = false; portalCd = 1.6;
-    updateHud();
+    spawnKeeper(); updateHud(); updateKeeperUi();
     (window as any).__world = world.id;
 
     $('tx').classList.remove('show');
     document.body.classList.toggle('decode', save.decode); journalBadge();
     if (world.id === 'hub') {
+      save.keepers.forEach(k => learn(KEEPER_J[k as KeeperKind]));
+      if (save.keepers.length) learn('coop');
       if (flag('prologue')) { learn('still', 'runes', 'sensei'); runScript('prologue'); }
+      else if (save.gates.sporegrove && save.decode && !save.flags.riftDone && flag('riftAmbush')) { learn('rift'); runScript('riftAmbush', () => say('The Mirror Rift is open over the garden pond.', 6000)); }
       else if (save.gates.pond && !save.decode) { transmit('[loading ...]', '@sat0ai · Aug 13 2026', 6); say('The relay beside the observatory is waking. Walk up to it.', 7000); }
       else say('Still-Water Garden. Portals travel · Gates open with each world\u2019s rune · L opens the Journal.', 6000);
     } else if (world.enterScript && flag('enter:' + world.id)) { if (world.enterJournal) learn(...world.enterJournal); runScript(world.enterScript); }
+    else if (world.boss && !bossBeaten(world) && world.keyHint) say(world.keyHint + ' Find it.', 6000);
     else say('Move: WASD/Arrows or stick • Jump: Space • Spin: Shift/J' + (save.decode ? ' • Decode: F' : '') + ' • Camera: drag or Q/E • Hub: H', 6000);
   }
 
   const portalFace = new V();
   function buildPortal(pd: PortalDef) {
     const target = WORLDS[pd.to]; let locked: string | null = null;
+    if (pd.showIf && !save.gates[pd.showIf]) return;
+    if (pd.hideIfFlag && save.flags[pd.hideIfFlag]) return;
     if (target.soon) locked = 'Coming soon';
     else if (target.requires && !save.gates[target.requires]) locked = `Sealed — unlock ${GATES.find(g => g.world === target.requires)!.name}`;
     else if (target.needsDecode && !save.decode) locked = 'Sealed — talk to sat0 at the relay';
+    else if (target.needsFlag && !save.flags[target.needsFlag.flag] && !(target.needsFlag.unlessGate && save.gates[target.needsFlag.unlessGate])) locked = target.needsFlag.msg;
     const { p, n } = planets[pd.planet].spot(pd.spot);
     const group = new THREE.Group(); group.position.copy(p).addScaledVector(n, 1.9); faceToward(group, n, portalFace);
     const col = locked ? 0x555a66 : pd.color;
     const ring = new THREE.Mesh(new THREE.TorusGeometry(1.5, 0.14, 10, 36), new THREE.MeshBasicMaterial({ color: col })); group.add(ring);
     const disc = new THREE.Mesh(new THREE.CircleGeometry(1.4, 28), new THREE.MeshBasicMaterial({ color: col, transparent: true, opacity: locked ? 0.12 : 0.4, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, depthWrite: false })); group.add(disc);
     for (const sx of [-1, 1]) { const pil = new THREE.Mesh(new THREE.BoxGeometry(0.3, 1.9, 0.3), new THREE.MeshLambertMaterial({ color: 0x8892a4, flatShading: true })); pil.position.set(sx * 1.5, -0.9, 0); group.add(pil); }
-    group.add(at(lbl(pd.label, locked ? "#9aa4b4" : "#ffffff", 4, locked ?? 'Walk in to travel'), 0, 2.9, 0));
+    group.add(at(lbl(pd.label, locked ? "#9aa4b4" : "#ffffff", 4, locked ?? pd.sub ?? 'Walk in to travel'), 0, 2.9, 0));
     wg.add(group); portals.push({ def: pd, group, center: group.position.clone(), locked, disc });
   }
 
@@ -244,7 +268,7 @@ export function startGame(canvas: HTMLCanvasElement) {
     // mirror pond
     const mirror = new THREE.Mesh(new THREE.CircleGeometry(3.2, 32), new THREE.MeshBasicMaterial({ color: 0x8fd8ff })); mirror.rotation.x = -Math.PI / 2; const mg = new THREE.Group(); mg.add(mirror); mirror.position.y = 0.06; place(mg, { dir: [-0.85, 0.3, -0.6] });
     // gate monuments (lit when the world's key is collected)
-    GATES.forEach((gt, i) => {
+    GATES.slice(0, 3).forEach((gt, i) => {
       const on = !!save.gates[gt.world]; const g = new THREE.Group();
       const stone = new THREE.MeshLambertMaterial({ color: 0x7c8598, flatShading: true });
       for (const sx of [-1, 1]) { const pil = new THREE.Mesh(new THREE.BoxGeometry(0.6, 3.2, 0.6), stone); pil.position.set(sx * 1.4, 1.6, 0); g.add(pil); }
@@ -279,7 +303,184 @@ export function startGame(canvas: HTMLCanvasElement) {
       const { p, n } = place(g, { dir: HUB.relay }); faceToward(g, n, faceTarget);
       sat0 = { g, core, rings, sats, face, base: p.clone(), near: false };
     }
+    if (save.gates.beyond) { // after the finale: the fourth glow over the gate row
+      const g = new THREE.Group(); const halo = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTex, color: 0xffd86b, blending: THREE.AdditiveBlending, depthWrite: false, transparent: true })); halo.scale.setScalar(7); halo.position.y = 7; g.add(halo);
+      const ring = new THREE.Mesh(new THREE.TorusGeometry(2.2, 0.12, 8, 40), new THREE.MeshBasicMaterial({ color: 0xffd86b })); ring.position.y = 7; g.add(ring); g.userData.spinRing = ring;
+      g.add(at(lbl('ALL FOUR GLOW', '#ffd86b', 4.4, 'from pond to continent'), 0, 9.6, 0)); const { n } = place(g, { dir: [0, 1, 0.3] }); faceToward(g, n, faceTarget); g.name = 'fourth';
+    }
     const fic = lbl('Fan-made fiction · not official', '#9fb4cc', 5); const fg = new THREE.Group(); fg.add(fic); fic.position.y = 1.2; place(fg, { dir: [0.1, -0.1, -1] });
+  }
+
+  // ---------- boss fights ----------
+  const bossCtx: Ctx = {
+    get wg() { return wg; }, get planets() { return planets; }, player, input,
+    say: (t, ms) => say(t, ms), transmit: (t, src, sec) => transmit(t, src, sec), sfx: n => sfx(n),
+    hurt: (from, msg) => hurt(from, msg),
+    hazards: () => hazards, fogAt: p => fogAt(p),
+    barrier: p => setBarrier(p),
+    onDefeat: () => bossDefeated(), onEscape: () => bossEscaped(),
+    onPhase: ph => { leaves = 3; sfx('learn'); runScript('final' + ph); },
+  } as Ctx;
+  function fogAt(p: THREE.Vector3) { return fogs.some(f => f.p.distanceTo(p) < 4.2); }
+  function startFight() {
+    if (!boss) return; boss.started = true; leaves = 3; inv = 1.0; learn(BOSS_J[boss.def.kind]);
+    say(`${boss.title.toUpperCase()} — fight!`, 2500); sfx('hack');
+  }
+  function hurt(from: THREE.Vector3, msg: string) {
+    if (inv > 0 || !boss || !boss.active || pendingReset) return;
+    inv = 1.3; leaves--; player.hurts++;
+    const away = player.p.clone().sub(from); away.addScaledVector(up, -away.dot(up)); if (away.lengthSq() < 1e-4) away.copy(player.face).negate(); away.normalize();
+    player.v.copy(away).multiplyScalar(9).addScaledVector(up, 7); player.stun = 0.45; player.grounded = false; sfx('hit');
+    say(leaves > 0 ? `${msg}  🍃×${leaves}` : msg, 2200);
+    const fx = $('hurtfx'); fx.classList.add('on'); setTimeout(() => fx.classList.remove('on'), 160);
+    if (leaves <= 0) pendingReset = true;
+  }
+  function fightReset() {
+    if (!boss) return; player.resets++;
+    for (const h of hazards) if (h.boss) h.force = -1;
+    boss.reset(); leaves = 3; inv = 2.0;
+    const s = planets[boss.def.planet].spot(boss.def.arena); player.p.copy(s.p); player.v.set(0, 0, 0); player.stun = 0; player.flyTo = -1; up.copy(s.n);
+    say(boss.def.kind === 'shadowFinal' && boss.phase > 1 ? `Out of leaves. Back to the start of phase ${boss.phase}.` : 'Out of leaves 🍃 — the fight resets. Breathe, then try again.', 4500);
+  }
+  function bossDefeated() {
+    if (!boss) return; const def = boss.def; const w = world.id; boss.started = false;
+    save.flags['boss:' + w] = true; persist(); $('boss').classList.remove('show');
+    for (const h of hazards) if (h.boss) h.force = w === 'emberreach' ? 0 : -1;
+    const pl = planets[def.planet]; if (pl.hackedActive) { pl.startRestore(boss.p.clone()); save.restored[`${w}:${pl.def.id}`] = true; persist(); }
+    const key = orbs.find(o => o.kind === 'key' && o.locked);
+    const reveal = () => { if (key) { key.locked = false; key.m.visible = !key.got; sfx('key'); say(`The ${world.keyName} is free — go and take it!`, 5000); } };
+    sfx('restore'); say(`${boss.title} defeated!`, 3000);
+    const k = KEEPER_OF[w];
+    if (def.win) runScript(def.win, () => { if (k) unlockKeeper(k); reveal(); }); else { if (k) unlockKeeper(k); reveal(); }
+    (window as any).__lastDefeat = { world: w, kind: def.kind, t: time };
+  }
+  function bossEscaped() {
+    save.flags.riftDone = true; persist(); learn('rift'); $('boss').classList.remove('show');
+    (window as any).__lastDefeat = { world: world.id, kind: 'shadowMid', escaped: true, t: time };
+    runScript('riftEscape', () => go('hub'));
+  }
+  function setBarrier(p: THREE.Vector3 | null) {
+    if (barrierG) { wg.remove(barrierG); disposeGroup(barrierG); barrierG = null; }
+    if (!p) return;
+    const n = new V(); nearest(p, n); const g = new THREE.Group(); g.position.copy(p); orient(g, n);
+    const dome = new THREE.Mesh(new THREE.SphereGeometry(3.0, 20, 10, 0, Math.PI * 2, 0, Math.PI / 2), new THREE.MeshBasicMaterial({ color: 0xffd86b, transparent: true, opacity: 0.16, side: THREE.DoubleSide, depthWrite: false })); g.add(dome);
+    (['satoby', 'hush', 'og'] as KeeperKind[]).forEach((k, i) => { const r = buildKeeper(k); const a = i / 3 * Math.PI * 2; r.g.position.set(Math.cos(a) * 3.1, 1.2, Math.sin(a) * 3.1); r.g.rotation.y = -a + Math.PI / 2 * 3; r.g.userData.k = k; g.add(r.g); });
+    wg.add(g); barrierG = g; sfx('learn');
+  }
+  function bossHud() {
+    const el = $('boss');
+    if (!boss || boss.done || !boss.started || !boss.active || boss.st === 'dead') { el.classList.remove('show'); document.body.classList.remove('bossui'); return; }
+    el.classList.add('show'); document.body.classList.add('bossui'); el.classList.toggle('vuln', boss.vuln);
+    const fin = boss.def.kind === 'shadowFinal';
+    const total = boss.def.kind === 'shadowMid' ? 2 : boss.max, left = boss.def.kind === 'shadowMid' ? Math.max(0, 2 - (boss as any).hitsP1) : boss.hp;
+    $('bossName').textContent = boss.title.toUpperCase() + (fin ? `  ·  PHASE ${boss.phase} / 3` : boss.def.kind === 'shadowMid' ? '  ·  MIRROR RIFT' : '  ·  MINI-BOSS');
+    $('bossHp').textContent = '◆'.repeat(Math.max(0, left)) + '◇'.repeat(Math.max(0, total - left));
+    $('bossTip').textContent = boss.tip;
+    $('bossLeaves').textContent = '🍃'.repeat(Math.max(0, leaves)) + '·'.repeat(Math.max(0, 3 - leaves));
+  }
+
+  // ---------- Keepers (AI helper or Player 2) ----------
+  function spawnKeeper() {
+    const k = save.keeper as KeeperKind;
+    if (!k || !save.keepers.includes(k) || !planets.length) { keeper.kind = null; keeper.rig = null; return; }
+    keeper.kind = k; keeper.rig = buildKeeper(k); keeper.rig.g.scale.setScalar(0.8); wg.add(keeper.rig.g);
+    keeper.p.copy(player.p).addScaledVector(up, 2.2).addScaledVector(player.face, -1.6); keeper.target = null; keeper.cd = 0; keeper.aiCd = 1.5;
+  }
+  function unlockKeeper(k: KeeperKind) {
+    const first = !save.keepers.length;
+    if (!save.keepers.includes(k)) save.keepers.push(k);
+    save.keeper = k; persist(); learn(KEEPER_J[k], 'coop');
+    if (keeper.rig) wg.remove(keeper.rig.g); spawnKeeper(); updateKeeperUi(); sfx('learn');
+    say(`${KEEPER_INFO[k].name} joined! ` + (first ? 'P = co-op for a 2nd player · C = switch Keeper' : 'C = switch Keeper'), 6000);
+  }
+  function toggleCoop() {
+    if (!save.keepers.length) { say('No Keeper yet. Beat the Pond’s mini-boss.', 2500); return; }
+    save.coop = !save.coop; persist(); updateKeeperUi();
+    say(save.coop ? 'CO-OP ON — Player 2: arrow keys + Enter, or click / tap where the Keeper should go (it pulses on arrival). Player 1 moves with WASD / stick.' : 'Co-op off — the Keeper helps on its own.', 6000);
+  }
+  function cycleKeeper() {
+    if (save.keepers.length < 2) { if (save.keepers.length) say('Only one Keeper so far.', 1800); return; }
+    const i = save.keepers.indexOf(save.keeper); save.keeper = save.keepers[(i + 1) % save.keepers.length]; persist();
+    const old = keeper.p.clone(); if (keeper.rig) wg.remove(keeper.rig.g); spawnKeeper(); keeper.p.copy(old); updateKeeperUi();
+    say(`${KEEPER_INFO[save.keeper as KeeperKind].name}: ${KEEPER_INFO[save.keeper as KeeperKind].perk}.`, 3000);
+  }
+  function updateKeeperUi() {
+    document.body.classList.toggle('coop', save.coop && save.keepers.length > 0);
+    const has = save.keepers.length > 0; ($('b2P') as HTMLButtonElement).hidden = !has; ($('bKeeper') as HTMLButtonElement).hidden = save.keepers.length < 2;
+    $('b2P').classList.toggle('on', save.coop); $('b2P').textContent = save.coop ? '2P ON' : '2P';
+    const k = keeper.kind ?? (save.keeper as KeeperKind);
+    $('keeperHud').innerHTML = has && k ? `Keeper: <b style="color:${KEEPER_INFO[k].css}">${KEEPER_INFO[k].name}</b> · ${save.coop ? 'Player 2' : 'AI helper'}` : '';
+  }
+  const kn = new V(), kv = new V(), ray = new THREE.Raycaster();
+  function keeperPulse() {
+    if (!keeper.rig || !keeper.kind || keeper.cd > 0) return false;
+    const k = keeper.kind, info = KEEPER_INFO[k]; keeper.cd = save.coop ? 1.6 : 3.2; keeper.pulses++; sfx('tx');
+    const r = 3.5;
+    const m = new THREE.Mesh(new THREE.TorusGeometry(1, 0.08, 6, 40), new THREE.MeshBasicMaterial({ color: info.color, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false }));
+    nearest(keeper.p, kn); m.position.copy(keeper.p); orient(m, kn); m.rotateX(Math.PI / 2); wg.add(m); waves.push({ m, t: 0, r: r - 1 });
+    let stunned = 0;
+    for (const e of glitches) if (e.alive && e.g.position.distanceTo(keeper.p) < r + 0.5) { e.stun = k === 'og' ? 3.5 : 2.5; stunned++; }
+    const bm = boss && boss.active ? boss.keeperPulse(keeper.p, r, k) : null;
+    if (k === 'hush') { const fp = keeper.p.clone().addScaledVector(kn, -1.6); const f = new THREE.Mesh(new THREE.SphereGeometry(4, 16, 10), new THREE.MeshBasicMaterial({ color: 0xdfe6f2, transparent: true, opacity: 0.22, depthWrite: false })); f.position.copy(fp); wg.add(f); fogs.push({ p: fp, t: 4, m: f }); }
+    const msg = bm ?? (stunned ? `${info.name} stunned ${stunned} glitch${stunned > 1 ? 'es' : ''}!` : k === 'hush' ? 'Hush leaves a stillness fog.' : '');
+    if (msg) say(msg, 1800);
+    (window as any).__lastPulse = { kind: k, stunned, boss: bm, t: time, at: keeper.p.toArray() };
+    return true;
+  }
+  function updateKeeper(dt: number, right: THREE.Vector3) {
+    if (!keeper.rig || !keeper.kind) { p2.act = false; p2.tap = null; return; }
+    keeper.cd = Math.max(0, keeper.cd - dt); keeper.aiCd = Math.max(0, keeper.aiCd - dt);
+    nearest(keeper.p, kn); const coop = save.coop;
+    if (coop && p2.tap) { // click / tap: raycast the planets, fly there, pulse on arrival
+      const tp = p2.tap; p2.tap = null;
+      ray.setFromCamera(new THREE.Vector2(tp.x / innerWidth * 2 - 1, -(tp.y / innerHeight) * 2 + 1), camera);
+      const hit = ray.intersectObjects(planets.map(pl => pl.group), true)[0];
+      if (hit) { const hp = hit.point.clone(); const hn = new V(); nearest(hp, hn); keeper.target = hp.addScaledVector(hn, 2.0); keeper.pulseOnArrive = true; (window as any).__lastTap = { at: keeper.target.toArray(), t: time }; }
+    }
+    if (coop && (p2.x || p2.y)) {
+      keeper.target = null; kv.set(0, 0, 0).addScaledVector(camFwd, p2.y).addScaledVector(right, p2.x); kv.addScaledVector(kn, -kv.dot(kn));
+      if (kv.lengthSq() > 1e-4) keeper.p.addScaledVector(kv.normalize(), 10 * dt);
+    } else if (keeper.target) {
+      kv.copy(keeper.target).sub(keeper.p); const l = kv.length();
+      if (l < 0.7) { keeper.target = null; if (keeper.pulseOnArrive) { keeper.pulseOnArrive = false; keeper.cd = 0; keeperPulse(); } }
+      else keeper.p.addScaledVector(kv, Math.min(l, 15 * dt) / l);
+    } else if (!coop) {
+      const home = kv.copy(player.p).addScaledVector(up, 2.6).addScaledVector(player.face, 0.4).addScaledVector(right, 2.4);
+      keeper.p.lerp(home, 1 - Math.exp(-3.5 * dt));
+    }
+    // hover ~2 m over the nearest surface
+    const d = nearest(keeper.p, kn).d; keeper.p.addScaledVector(kn, (2.0 - d) * Math.min(1, dt * 6));
+    // leash
+    const far = keeper.p.distanceTo(player.p);
+    if (far > 40) keeper.p.copy(player.p).addScaledVector(up, 2.4); else if (far > 16) keeper.p.lerp(t3.copy(player.p).addScaledVector(up, 2.4), 1 - Math.exp(-4 * dt));
+    // Player 2 pulse (Enter)
+    if (p2.act) { p2.act = false; if (coop) keeperPulse(); }
+    // AI helper: pulses on its own at nearby threats (slower than a human, so it assists rather than carries)
+    if (!coop && keeper.aiCd <= 0 && keeper.cd <= 0) {
+      const kp = keeper.p; let want = glitches.some(e => e.alive && e.stun <= 0 && e.g.position.distanceTo(kp) < 3.8);
+      if (!want && boss && boss.active) want = boss.bolts.some(b => b.p.distanceTo(kp) < 3.5) || boss.marks.some(m => m.p.distanceTo(kp) < 3.5) || (boss.p.distanceTo(kp) < 4.5 && ['chase', 'tele', 'eyeOpen', 'gaze', 'volley'].includes(boss.st));
+      if (want) { keeperPulse(); keeper.aiCd = 4.5; }
+    }
+    // Satoby: spore magnet
+    if (keeper.kind === 'satoby') for (const o of orbs) if (!o.got && o.kind === 'spore' && o.revealed && o.p.distanceTo(keeper.p) < 4.5) { o.p.lerp(keeper.p, Math.min(1, dt * 2.2)); o.m.position.copy(o.p); }
+    // pose
+    const g = keeper.rig.g; g.position.copy(keeper.p).addScaledVector(kn, Math.sin(time * 3) * 0.15); faceToward(g, kn, camera.position);
+    keeper.rig.parts.body.scale.y = 0.88 + Math.sin(time * 6) * 0.03; keeper.n.copy(kn);
+  }
+  function showCredits() {
+    creditsOn = true; document.body.classList.add('dlg');
+    $('credRoll').innerHTML = `<h1>TOBYVERSE</h1><p>Sensei and the Spiral</p><p class="q">“when all four glow, TOBYWORLD ascends from pond to continent.”</p><p style="font-size:12px">— Rune3 (tobyisms.com archive)</p>
+      <h2>Starring</h2><p>Sensei, a quiet bushido toad</p><p>sat0 🌀, the spiral relay (inspired by the public @sat0ai account; its role here is fan fiction)</p><p>Shadower, the hacker who wanted a toll on every gate (original villain)</p>
+      <h2>The Keepers</h2><p>Satoby · Hush · OG</p><p style="font-size:13px">Keeper traits from the Lore Land Deeds (tobyworld.app) · Hush’s lines quote @ahushbeforedawn · Satoby’s “satoby real.” quotes toadgod</p>
+      <h2>Bosses</h2><p>Ripple Warden · Mycelium Sentinel · Forge Warden · Shadower ×2</p>
+      <h2>Lore quoted</h2><p>toadgod (archived posts) · Rune3 · tobyworld.app · @sat0ai · @ahushbeforedawn</p>
+      <h2>Built with</h2><p>Three.js · Vite · TypeScript · WebAudio</p>
+      <h2>Thanks</h2><p>to everyone who waited by the pond.</p><p class="q">“what was planted in silence will bloom beneath an endless sun.”</p>
+      <h2>Fan-made</h2><p style="font-size:13px">An unofficial fan game. Not affiliated with Tobyworld, toadgod, or any game publisher. Original fiction is marked in the Journal.</p><p style="margin-top:40px">🌀🔺🔵🍃</p><p>THE END</p>`;
+    $('credits').classList.add('show'); (window as any).__credits = true;
+  }
+  function closeCredits() {
+    if (!creditsOn) return; creditsOn = false; document.body.classList.remove('dlg'); $('credits').classList.remove('show'); save.flags.finale = true; persist(); go('hub');
   }
 
   // ---------- transitions ----------
@@ -304,16 +505,17 @@ export function startGame(canvas: HTMLCanvasElement) {
     for (const e of glitches) if (e.alive && e.g.position.distanceTo(here) < r) { e.stun = 2.2; frozen++; if (e.shield) { e.shieldT = 7; shields++; } }
     for (const nd of nodes) if (!nd.done && nd.firewall && nd.p.distanceTo(here) < r) { nd.fwT = nd.mode === 'patience' ? 14 : 12; walls++; }
     const bits: string[] = [];
+    const bm = boss && boss.active ? boss.decode(here, r) : null; if (bm) { bits.push(bm); sfx('shield'); }
     if (found) bits.push(`${found} cipher ${found > 1 ? 'objects' : 'object'} decoded`);
     if (walls) bits.push('firewall down'); if (shields) bits.push(`${shields} shield${shields > 1 ? 's' : ''} dropped`); else if (frozen) bits.push('glitches frozen');
     say(bits.length ? '🌀 ' + bits.join(' · ') + '!' : '🌀 Decode pulse — no signal here.', 2600);
     if (walls) transmit(TX.firewallDown, undefined, 3);
-    (window as any).__lastDecode = { found, shields, frozen, walls, t: time };
+    (window as any).__lastDecode = { found, shields, frozen, walls, boss: bm, t: time };
   }
   function updateWaves(dt: number) {
     for (let i = waves.length - 1; i >= 0; i--) {
       const w = waves[i]; w.t += dt; const k = w.t / 0.7; const mat = w.m.material as THREE.MeshBasicMaterial;
-      w.m.scale.setScalar(1 + k * DEC_R); mat.opacity = Math.max(0, (w.m.geometry.type === 'TorusGeometry' ? 1 : 0.3) * (1 - k));
+      w.m.scale.setScalar(1 + k * (w.r ?? DEC_R)); mat.opacity = Math.max(0, (w.m.geometry.type === 'TorusGeometry' ? 1 : 0.3) * (1 - k));
       if (k >= 1) { wg.remove(w.m); w.m.geometry.dispose(); mat.dispose(); waves.splice(i, 1); }
     }
   }
@@ -356,8 +558,10 @@ export function startGame(canvas: HTMLCanvasElement) {
     updateWaves(dt); fadeLabels();
     const hackedHere = planets[player.planet]?.hackedActive;
     $('glitchfx').classList.toggle('on', !!hackedHere);
+    if (p2.toggle) { p2.toggle = false; if (!isPaused()) toggleCoop(); }
+    if (p2.cycle) { p2.cycle = false; if (!isPaused()) cycleKeeper(); }
     if (isPaused() || loading) {
-      input.jump = input.spin = input.decode = false;
+      input.jump = input.spin = input.decode = false; p2.act = false; p2.tap = null;
       { const z = player.face, x = new V().crossVectors(up, z).normalize(); senseiRoot.position.copy(player.p); senseiRoot.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(x, up, new V().crossVectors(x, up).normalize())); }
       cameraUpdate(dt); return;
     }
@@ -429,15 +633,17 @@ export function startGame(canvas: HTMLCanvasElement) {
 
     // collect
     for (const o of orbs) if (!o.got && o.hidden && !o.revealed) { const f = Math.sin(time * 7 + o.idx) > 0.7 ? 0.22 : 0.05; o.mats.forEach(m => (m as THREE.MeshBasicMaterial).opacity = f); }
-    for (const o of orbs) if (!o.got && o.revealed && o.p.distanceTo(player.p) < 2.0) {
-      o.got = true; o.m.visible = false;
+    for (const o of orbs) if (!o.got && o.revealed && !o.locked && (o.p.distanceTo(player.p) < 2.0 || (o.kind === 'spore' && keeper.rig && o.p.distanceTo(keeper.p) < 1.9))) {
+      o.got = true; o.m.visible = false; if (o.p.distanceTo(player.p) >= 2.0) { keeper.collected++; say(`${KEEPER_INFO[keeper.kind!].name} grabbed a Lotus Spore!`, 1500); }
       if (o.kind === 'spore') { (save.spores[world.id] ||= []).push(o.idx); sfx('collect'); persist(); updateHud(); const left = orbs.filter(x => x.kind === 'spore' && !x.got).length; if (!left) say('All Lotus Spores gathered here!', 4000); }
       else {
-        save.gates[world.id] = true; persist(); updateHud(); sfx('key'); say(`${world.keyName} found! ${GATES.find(g => g.world === world.id)?.name} is open. Return to the Still-Water Garden.`, 8000);
+        save.gates[world.id] = true; persist(); updateHud(); sfx('key');
+        say(world.id === 'beyond' ? 'The Fourth Rune wakes. All four glow.' : `${world.keyName} found! ${GATES.find(g => g.world === world.id)?.name} is open. Return to the Still-Water Garden.`, 8000);
+        if (world.id === 'beyond') { learn('rune4', 'finale'); if (flag('key:beyond')) runScript('finale', showCredits); else showCredits(); }
         if (world.keyJournal) learn(world.keyJournal);
         if (world.id === 'pond') learn('keepers');
         if (world.id === 'sporegrove') transmit(TX.sporeRune, TX_SRC.sporeRune, 7);
-        if (world.keyScript && flag('key:' + world.id)) runScript(world.keyScript);
+        if (world.id !== 'beyond' && world.keyScript && flag('key:' + world.id)) runScript(world.keyScript);
       }
     }
 
@@ -496,13 +702,30 @@ export function startGame(canvas: HTMLCanvasElement) {
     // cooling plates
     for (const hz of hazards) {
       const ph = (((time + hz.phase) % hz.period) + hz.period) % hz.period / hz.period;
-      const warn = ph > 0.5 && ph < 0.66, hot = ph >= 0.66; hz.hot = hot;
+      let warn = ph > 0.5 && ph < 0.66, hot = ph >= 0.66;
+      if (hz.force === 1) { hot = true; warn = false; } else if (hz.force === 2) { hot = false; warn = true; } else if (hz.force === -1) { hot = warn = false; }
+      if ((hot || warn) && fogAt(hz.p)) { hot = warn = false; } // Hush's stillness fog
+      hz.hot = hot;
       hz.mat.color.setHex(hot ? (Math.sin(time * 20) > 0 ? 0xffd23a : 0xff9a2a) : warn ? (Math.sin(time * 14) > 0 ? 0xff6a1a : 0x2b1d1a) : 0x2b1d1a);
       if (hot && player.planet === hz.planet && player.stun <= 0 && player.p.distanceTo(hz.p) < hz.r + 0.25 && nearest(player.p, nTmp).d < 0.4) {
         player.v.copy(hz.n).multiplyScalar(11); player.stun = 0.5; player.grounded = false; player.burns++; sfx('burn');
         say('Too hot! Wait for the dark crust — patience.', 2200); if (!sess.has('tx:burn')) { sess.add('tx:burn'); transmit(TX.burned); }
       }
     }
+    // ---- boss fight ----
+    inv = Math.max(0, inv - dt); senseiRoot.visible = inv <= 0 || Math.sin(time * 40) > 0;
+    if (boss && !boss.done) {
+      if (!boss.started && boss.st !== 'dead' && player.planet === boss.def.planet && player.grounded && player.flyTo < 0) {
+        const def = boss.def; const start = () => startFight();
+        if (def.intro && flag('bossIntro:' + world.id)) runScript(def.intro, start); else start();
+      }
+      boss.update(dt);
+      if (pendingReset) { pendingReset = false; fightReset(); }
+    }
+    updateKeeper(dt, new V().copy(camFwd).cross(up).normalize()); // (t1/right is reused above, recompute)
+    for (let i = fogs.length - 1; i >= 0; i--) { const f = fogs[i]; f.t -= dt; (f.m.material as THREE.MeshBasicMaterial).opacity = 0.22 * Math.min(1, f.t); if (f.t <= 0) { wg.remove(f.m); fogs.splice(i, 1); } }
+    if (barrierG) { barrierG.rotation.y += dt * 0.8; barrierG.children.forEach((c, i) => { if (c.userData.k) c.position.y = 1.2 + Math.sin(time * 3 + i) * 0.15; }); }
+    bossHud();
     // sat0 transmissions on landing / near cipher objects
     if (player.grounded && world.landTx && world.landTx[player.planet] && !planets[player.planet].restored && flag(`tx:${world.id}:${player.planet}`)) transmit((TX as any)[world.landTx[player.planet]], undefined, 7);
     if (save.decode && !sess.has('tx:cipher') && [...orbs.filter(o => o.hidden && !o.revealed && !o.got).map(o => o.p), ...pads.filter(p => p.hidden && !p.revealed).map(p => p.p)].some(q => q.distanceTo(player.p) < 10)) { sess.add('tx:cipher'); transmit(TX.cipherNear, undefined, 4); }
@@ -559,6 +782,7 @@ export function startGame(canvas: HTMLCanvasElement) {
   const onAny = () => unlockAudio();
   addEventListener('pointerdown', onAny); addEventListener('keydown', onAny);
   addEventListener('keydown', e => {
+    if (creditsOn) { if (e.code === 'Escape' || e.code === 'Enter') closeCredits(); return; }
     if (dlgActive()) { if (e.code === 'Enter' || e.code === 'Space' || e.code === 'KeyZ') advance(); if (e.code === 'Escape') skipAll(); return; }
     if (journalOpen()) { if (e.code === 'Escape' || e.code === 'KeyL') closeJournal(); return; }
     if (e.code === 'KeyL') { openJournal(); return; }
@@ -566,6 +790,10 @@ export function startGame(canvas: HTMLCanvasElement) {
     if (e.code === 'KeyH' && world.id !== 'hub') go('hub');
   });
   $('bMute').addEventListener('click', () => { toggleMute(); updateHud(); });
+  $('b2P').addEventListener('click', () => { if (!isPaused()) toggleCoop(); });
+  $('bKeeper').addEventListener('click', () => { if (!isPaused()) cycleKeeper(); });
+  $('credClose').addEventListener('click', () => closeCredits());
+  $('credRoll').addEventListener('animationend', () => closeCredits());
   $('bHub').addEventListener('click', () => { if (world.id !== 'hub') go('hub'); });
 
   loadWorld(new URLSearchParams(location.search).get('world') && WORLDS[new URLSearchParams(location.search).get('world')!] && !WORLDS[new URLSearchParams(location.search).get('world')!].soon ? new URLSearchParams(location.search).get('world')! : 'hub');
@@ -574,6 +802,9 @@ export function startGame(canvas: HTMLCanvasElement) {
     player, step, loadWorld, go, closeCard, save, persist, input,
     get world() { return world.id; }, get planets() { return planets; }, get orbs() { return orbs; }, get glitches() { return glitches; }, get nodes() { return nodes; }, get pads() { return pads; }, get portals() { return portals; },
     get paused() { return isPaused(); }, get hazards() { return hazards; }, get sat0() { return sat0; }, dlg: dlgState, advance, skipAll, doDecode, openJournal, closeJournal, labels: () => labels, get loading() { return loading; }, get collected() { return orbs.filter(o => o.got && o.kind === 'spore').length; }, totalSpores, senseiRoot, camera, nearest, up,
+    get boss() { return boss; }, bossState: () => boss ? boss.state() : null, get leaves() { return leaves; }, set leaves(v: number) { leaves = v; }, get inv() { return inv; },
+    keeper, p2, fogs, keeperPulse: () => keeperPulse(), toggleCoop, cycleKeeper, unlockKeeper, get credits() { return creditsOn; }, closeCredits, startFight: () => startFight(),
+    lookAt: (x: number, y: number, z: number) => { camFwd.set(x, y, z).sub(player.p); camFwd.addScaledVector(up, -camFwd.dot(up)).normalize(); player.face.copy(camFwd); camInit = false; },
   };
   const clock = new THREE.Clock();
   renderer.setAnimationLoop(() => { const dt = Math.min(clock.getDelta(), 1 / 30); step(dt); renderer.render(scene, camera); });
