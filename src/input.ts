@@ -1,5 +1,6 @@
-export interface InputState { x: number; y: number; jump: boolean; spin: boolean; camYaw: number; }
-export const input: InputState = { x: 0, y: 0, jump: false, spin: false, camYaw: 0 };
+export interface InputState { x: number; y: number; jump: boolean; spin: boolean; decode: boolean; camYaw: number; }
+export const input: InputState = { x: 0, y: 0, jump: false, spin: false, decode: false, camYaw: 0 };
+const blocked = () => document.body.classList.contains('dlg') || document.body.classList.contains('journal');
 
 const keys = new Set<string>();
 export function initInput() {
@@ -8,8 +9,10 @@ export function initInput() {
   addEventListener('keydown', e => {
     if (['Space', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(e.code)) e.preventDefault();
     if (e.repeat) return; keys.add(e.code);
-    if (e.code === 'Space' && !document.getElementById('card')!.classList.contains('show')) input.jump = true;
+    if (blocked()) return;
+    if (e.code === 'Space') input.jump = true;
     if (e.code === 'ShiftLeft' || e.code === 'ShiftRight' || e.code === 'KeyJ') input.spin = true;
+    if (e.code === 'KeyF' || e.code === 'KeyK') input.decode = true;
   });
   addEventListener('keyup', e => keys.delete(e.code));
   addEventListener('blur', () => keys.clear());
@@ -31,23 +34,26 @@ export function initInput() {
   stick.addEventListener('pointerup', end); stick.addEventListener('pointercancel', end);
   (input as any)._touch = () => [tx, ty];
 
-  const press = (id: string, k: 'jump' | 'spin') => document.getElementById(id)!.addEventListener('pointerdown', e => { e.preventDefault(); input[k] = true; });
-  press('bJump', 'jump'); press('bSpin', 'spin');
+  const press = (id: string, k: 'jump' | 'spin' | 'decode') => document.getElementById(id)!.addEventListener('pointerdown', e => { e.preventDefault(); input[k] = true; });
+  press('bJump', 'jump'); press('bSpin', 'spin'); press('bDecode', 'decode');
 
   // camera drag (mouse or touch, anywhere not on controls)
   let cid = -1, lx = 0;
-  addEventListener('pointerdown', e => { const t = e.target as HTMLElement; if (t.closest('#stick,#btns,#hudbtns,#card')) return; cid = e.pointerId; lx = e.clientX; });
+  addEventListener('pointerdown', e => { const t = e.target as HTMLElement; if (t.closest('#stick,#btns,#hudbtns,#dlg,#journal,#tx')) return; cid = e.pointerId; lx = e.clientX; });
   addEventListener('pointermove', e => { if (e.pointerId === cid) { input.camYaw += (e.clientX - lx) * 0.006; lx = e.clientX; } });
   addEventListener('pointerup', e => { if (e.pointerId === cid) cid = -1; });
 }
 
 export function pollAxes() {
+  const forced = (window as any).__axes as [number, number] | undefined; // test hook
+  if (forced) { input.x = forced[0]; input.y = forced[1]; return; }
   let x = 0, y = 0;
   if (keys.has('KeyA') || keys.has('ArrowLeft')) x -= 1;
   if (keys.has('KeyD') || keys.has('ArrowRight')) x += 1;
   if (keys.has('KeyW') || keys.has('ArrowUp')) y += 1;
   if (keys.has('KeyS') || keys.has('ArrowDown')) y -= 1;
-  const [tx, ty] = (input as any)._touch();
+  const [tx, ty] = blocked() ? [0, 0] : (input as any)._touch();
+  if (blocked()) { input.x = 0; input.y = 0; return; }
   x += tx; y += ty;
   const m = Math.hypot(x, y); if (m > 1) { x /= m; y /= m; }
   if (keys.has('KeyQ')) input.camYaw -= 0.04;

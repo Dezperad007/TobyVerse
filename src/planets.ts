@@ -2,14 +2,15 @@ import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
 
 const V = THREE.Vector3;
-export type Shape = 'sphere' | 'cube' | 'torus';
+export type Shape = 'sphere' | 'cube' | 'torus' | 'cylinder';
 export interface PlanetDef {
   id: string; name: string; shape: Shape; pos: [number, number, number];
   size: number;            // sphere radius | cube half-edge | torus major radius
   tube?: number;           // torus tube radius
-  round?: number;          // cube edge rounding
-  theme: 'hub' | 'pond' | 'spore'; color: number; hacked?: boolean;
-  decor?: { pads?: number; flowers?: number; mushrooms?: number };
+  round?: number;          // cube / cylinder edge rounding
+  height?: number;         // cylinder half-height (axis = world Y)
+  theme: 'hub' | 'pond' | 'spore' | 'ember'; color: number; hacked?: boolean;
+  decor?: { pads?: number; flowers?: number; mushrooms?: number; rocks?: number };
 }
 /** A place on a planet: `dir` = ray from planet centre (sphere/cube), or `a`/`b` = ring angle / tube angle (torus). */
 export interface Spot { dir?: [number, number, number]; a?: number; b?: number }
@@ -42,6 +43,14 @@ export class Planet {
       else if (qx >= qy && qx >= qz) n.set(Math.sign(dx) || 1, 0, 0); else if (qy >= qz) n.set(0, Math.sign(dy) || 1, 0); else n.set(0, 0, Math.sign(dz) || 1);
       return len + Math.min(Math.max(qx, qy, qz), 0) - r;
     }
+    if (shape === 'cylinder') {
+      const r = this.def.round ?? 1.5, L = Math.hypot(dx, dz) || 1e-6, ux = dx / L, uz = dz / L;
+      const qx = L - (size - r), qy = Math.abs(dy) - ((this.def.height ?? size) - r);
+      const mx = Math.max(qx, 0), my = Math.max(qy, 0), len = Math.hypot(mx, my), sy = Math.sign(dy) || 1;
+      if (len > 1e-6) n.set(ux * mx / len, sy * my / len, uz * mx / len);
+      else if (qx >= qy) n.set(ux, 0, uz); else n.set(0, sy, 0);
+      return len + Math.min(Math.max(qx, qy), 0) - r;
+    }
     const L = Math.hypot(dx, dz) || 1e-6, rx = dx / L * size, rz = dz / L * size;
     const vx = dx - rx, vy = dy, vz = dz - rz, l = Math.hypot(vx, vy, vz) || 1e-6;
     n.set(vx / l, vy / l, vz / l); return l - (this.def.tube ?? 3);
@@ -68,6 +77,13 @@ export class Planet {
     const { def } = this; let geo: THREE.BufferGeometry;
     if (def.shape === 'sphere') geo = new THREE.IcosahedronGeometry(def.size, 4);
     else if (def.shape === 'cube') geo = new RoundedBoxGeometry(def.size * 2, def.size * 2, def.size * 2, 5, def.round ?? 2);
+    else if (def.shape === 'cylinder') {
+      const R = def.size, H = def.height ?? def.size, r = def.round ?? 1.5, pts: THREE.Vector2[] = [new THREE.Vector2(0, -H)];
+      for (let i = 0; i <= 5; i++) { const a = -Math.PI / 2 + (i / 5) * Math.PI / 2; pts.push(new THREE.Vector2(R - r + Math.cos(a) * r, -H + r + Math.sin(a) * r)); }
+      for (let i = 1; i <= 4; i++) pts.push(new THREE.Vector2(R, -H + r + (i / 5) * (2 * H - 2 * r)));
+      for (let i = 0; i <= 5; i++) { const a = (i / 5) * Math.PI / 2; pts.push(new THREE.Vector2(R - r + Math.cos(a) * r, H - r + Math.sin(a) * r)); }
+      pts.push(new THREE.Vector2(0, H)); geo = new THREE.LatheGeometry(pts, 28);
+    }
     else { geo = new THREE.TorusGeometry(def.size, def.tube ?? 3, 14, 40); geo.rotateX(Math.PI / 2); }
     if (geo.index) geo = geo.toNonIndexed();
     const pos = geo.attributes.position, col = new Float32Array(pos.count * 3), rnd = hashRnd(def.id), cc = new THREE.Color();
@@ -114,6 +130,13 @@ export class Planet {
       const cap = new THREE.Mesh(capGeo, this.lambert(caps[Math.floor(rnd() * caps.length)])); cap.position.y = 0.95; g.add(cap);
       g.scale.setScalar(sc); const wp = this.place(g, this.randomSpot(rnd), -0.05);
       this.track(st, wp); this.track(cap, wp);
+    }
+    const rockGeo = new THREE.ConeGeometry(0.55, 1.5, 5), tipGeo = new THREE.OctahedronGeometry(0.22);
+    for (let i = 0; i < (decor.rocks ?? 0); i++) {
+      const g = new THREE.Group(); const sc = 0.6 + rnd() * 1.0;
+      const rk = new THREE.Mesh(rockGeo, this.lambert(0x2a1d1a)); rk.position.y = 0.6; rk.rotation.z = (rnd() - 0.5) * 0.4; g.add(rk);
+      const tip = new THREE.Mesh(tipGeo, new THREE.MeshBasicMaterial({ color: rnd() > 0.5 ? 0xff7a1a : 0xffc23a })); tip.position.y = 1.45; g.add(tip);
+      g.scale.setScalar(sc); const wp = this.place(g, this.randomSpot(rnd), -0.1); this.track(rk, wp);
     }
     void theme;
   }

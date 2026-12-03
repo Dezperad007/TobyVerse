@@ -26,7 +26,7 @@ function noise(dur: number, vol: number, f0: number, f1: number) {
   const g = ctx.createGain(); g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
   s.connect(bp); bp.connect(g); g.connect(master); s.start(t);
 }
-export type Sfx = 'jump' | 'spin' | 'collect' | 'launch' | 'hit' | 'purge' | 'hack' | 'restore' | 'key' | 'portal';
+export type Sfx = 'jump' | 'spin' | 'collect' | 'launch' | 'hit' | 'purge' | 'hack' | 'restore' | 'key' | 'portal' | 'decode' | 'burn' | 'tx' | 'learn' | 'blip' | 'shield';
 export function sfx(n: Sfx) {
   if (save.muted || !ctx) return;
   switch (n) {
@@ -39,6 +39,12 @@ export function sfx(n: Sfx) {
     case 'hack': tone('square', 500, 500, 0.06, 0.15); tone('square', 750, 750, 0.06, 0.15, 0.07); break;
     case 'restore': [523, 659, 784, 1047].forEach((f, i) => tone('triangle', f, f, 0.3, 0.2, i * 0.12)); break;
     case 'key': [659, 784, 988, 1319].forEach((f, i) => tone('triangle', f, f, 0.35, 0.22, i * 0.1)); break;
+    case 'decode': tone('sine', 1400, 180, 0.6, 0.18); tone('triangle', 330, 1320, 0.4, 0.12, 0.05); noise(0.4, 0.15, 5000, 800); break;
+    case 'burn': noise(0.35, 0.5, 900, 200); tone('sawtooth', 220, 70, 0.3, 0.15); break;
+    case 'tx': [1200, 900, 1500].forEach((f, i) => tone('square', f, f, 0.04, 0.06, i * 0.06)); break;
+    case 'learn': [392, 523, 659, 784, 1047, 1319].forEach((f, i) => tone('triangle', f, f, 0.4, 0.18, i * 0.09)); break;
+    case 'blip': tone('square', 700, 700, 0.025, 0.04); break;
+    case 'shield': tone('square', 160, 120, 0.18, 0.15); break;
     case 'portal': tone('sine', 220, 1100, 0.5, 0.2); break;
   }
 }

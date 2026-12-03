@@ -30,3 +30,46 @@ body.touch #touch{display:block}
 #cardNote{font-size:11px;color:#a89cc0;margin-bottom:10px;font-style:italic}
 #cardText{font-size:16px;line-height:1.45}#cardHint{font-size:13px;color:#8cffd0}
 #cardGo{margin-top:6px;background:#b04bff;color:#fff;border:0;border-radius:10px;padding:10px 16px;font-weight:700;font-size:15px}
+#abil{margin-top:6px;font-size:13px;color:#7fe3ff;opacity:.9}
+#bLog.fresh{background:rgba(127,227,255,.3);border-color:#7fe3ff}
+#btns #bDecode{display:none;width:64px;height:64px;font-size:28px;background:rgba(79,180,254,.28);margin-bottom:96px;padding:0}
+body.decode #btns #bDecode{display:block}
+#btns #bDecode.cd{opacity:.4}
+/* dialogue */
+#dlg{display:none;position:fixed;left:0;right:0;bottom:0;z-index:9;padding:0 12px calc(14px + env(safe-area-inset-bottom));justify-content:center;background:linear-gradient(transparent,rgba(0,0,0,.55) 40%)}
+#dlg.show{display:flex}
+#dlgBox{width:min(680px,100%);background:rgba(10,12,24,.94);border:2px solid #9fb4cc;border-radius:14px;padding:12px 16px 10px;box-shadow:0 0 24px rgba(0,0,0,.6);cursor:pointer}
+#dlgTop{display:flex;align-items:center;gap:10px;min-height:26px}
+#dlgWho{font-weight:800;letter-spacing:2px;font-size:16px}
+#dlgPage{font-size:11px;opacity:.55;margin-left:auto}
+#dlgSkip{background:transparent;border:1px solid rgba(255,255,255,.35);color:#cfd8e6;border-radius:8px;padding:5px 9px;font-size:12px;font-weight:700}
+#dlgText{font-size:17px;line-height:1.45;margin:6px 0 8px;min-height:50px;white-space:pre-line}
+#dlgBot{display:flex;font-size:11px;align-items:center}
+#dlgSrc{color:#8a93a6;font-style:italic}#dlgSrc.quote{color:#ffd86b;font-style:normal}
+#dlgMore{margin-left:auto;color:#8cffd0;font-weight:700;font-size:13px}
+.w-sat0{border-color:#4fb4fe!important;box-shadow:0 0 26px #4fb4fe55!important}.w-sat0 #dlgWho{color:#7fe3ff}.w-sat0 #dlgText{font-family:ui-monospace,Menlo,Consolas,monospace;color:#dff6ff}
+.w-shadow{border-color:#b04bff!important;box-shadow:0 0 26px #b04bff66!important}.w-shadow #dlgWho{color:#ff5be0}
+.w-sensei #dlgWho{color:#fff}.w-hush{border-color:#c7cdd6!important}.w-hush #dlgWho{color:#c7cdd6}.w-hush #dlgText{font-style:italic}
+.w-narr #dlgText{color:#cfd8e6;font-style:italic}
+/* transmission */
+#tx{position:fixed;top:12px;left:50%;transform:translate(-50%,-140%);transition:transform .3s;z-index:6;max-width:min(420px,60vw);background:rgba(6,16,32,.9);border:1px solid #4fb4fe;border-radius:10px;padding:7px 12px;pointer-events:none;font-family:ui-monospace,Menlo,Consolas,monospace}
+#tx.show{transform:translate(-50%,0)}
+#txHead{font-size:10px;letter-spacing:1.5px;color:#4fb4fe}#txText{font-size:14px;color:#dff6ff;white-space:pre-line;min-height:18px}#txSrc{font-size:10px;color:#ffd86b}
+@media (max-width:700px){#tx{top:auto;bottom:190px;max-width:80vw}#tx{transform:translate(-50%,300%)}#tx.show{transform:translate(-50%,0)}}
+/* journal */
+#journal{display:none;position:fixed;inset:0;z-index:10;background:rgba(0,0,0,.75);align-items:center;justify-content:center;padding:12px}
+#journal.show{display:flex}
+#jBox{width:min(720px,100%);max-height:88vh;overflow:auto;background:#0b1020;border:2px solid #4fb4fe;border-radius:14px;padding:14px 18px;touch-action:pan-y}
+#jTop{display:flex;align-items:center;gap:10px;font-size:18px;position:sticky;top:-14px;background:#0b1020;padding:6px 0}
+#jCount{font-size:12px;opacity:.7}#jClose{margin-left:auto;background:#4fb4fe;color:#04121f;border:0;border-radius:8px;padding:7px 12px;font-weight:800}
+#jNote{font-size:11px;color:#8a93a6;margin:4px 0 10px}
+#jList article{border-top:1px solid rgba(255,255,255,.1);padding:8px 0}
+#jList article.new h3::after{content:' NEW';color:#8cffd0;font-size:11px}
+#jList article.locked{color:#555d70;font-size:13px}
+#jList h3{margin:2px 0 4px;font-size:16px}#jList p{margin:0 0 4px;font-size:14px;line-height:1.45;color:#cfd8e6}
+#jList ul{margin:0;padding-left:18px;font-size:11px;color:#8a93a6}#jList a{color:#7fd0ff}
+.tag{font-size:10px;font-weight:700;padding:2px 6px;border-radius:6px;vertical-align:middle;letter-spacing:.5px}
+.tag.lore{background:#3a3010;color:#ffd86b}.tag.fiction{background:#2a1438;color:#e0a0ff}.tag.mixed{background:#10283a;color:#7fd0ff}
+@media (max-width:700px){#hud{font-size:12px}#heroName{font-size:17px;margin-bottom:2px}#spores{font-size:15px}#msg{font-size:13px;max-width:56vw}#hudbtns button{padding:6px 8px;font-size:11px}}
+body.dlg #touch,body.journal #touch{display:none!important}
+@media (max-height:500px){#hud{font-size:12px;top:8px}#heroName{font-size:16px;margin-bottom:1px}#worldName{font-size:12px}#spores{font-size:14px}#allSpores,#gates{font-size:11px}#msg{font-size:12px;max-width:50vw;margin-top:4px}#abil{font-size:11px}#hudbtns button{padding:6px 9px;font-size:11px}#dlgText{font-size:15px;min-height:40px;margin:4px 0}#dlgBox{padding:8px 12px}#tx{max-width:40vw}#txText{font-size:12px}}

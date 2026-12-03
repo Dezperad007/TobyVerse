@@ -3,18 +3,20 @@
 <meta charset="utf-8"/>
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover"/>
 <meta name="theme-color" content="#000000"/>
-<title>Tobyverse — Sensei on Pond Planet</title>
+<title>Tobyverse — Sensei and the Spiral</title>
 <link rel="icon" href="data:,"/>
 <link rel="stylesheet" href="/src/style.css"/>
 </head><body>
 <canvas id="c"></canvas>
-<div id="hud"><div id="heroName">Sensei</div><div id="worldName"></div><div id="spores">Lotus Spores <b id="count">0</b> / <span id="total">0</span></div><div id="allSpores">Total collected: <b id="grand">0</b></div><div id="gates"></div><div id="msg"></div></div>
-<div id="hudbtns"><button id="bHub" title="Return to hub (H)">HUB</button><button id="bMute" title="Mute (M)">SFX ON</button></div>
+<div id="hud"><div id="heroName">Sensei</div><div id="worldName"></div><div id="spores">Lotus Spores <b id="count">0</b> / <span id="total">0</span></div><div id="allSpores">Total collected: <b id="grand">0</b></div><div id="gates"></div><div id="msg"></div><div id="abil"></div></div>
+<div id="hudbtns"><button id="bLog" title="Journal (L)">LOG 0</button><button id="bHub" title="Return to hub (H)">HUB</button><button id="bMute" title="Mute (M)">SFX ON</button></div>
 <div id="glitchfx"></div><div id="fade"></div>
-<div id="card"><div id="cardBox"><div id="cardWho"></div><div id="cardNote"></div><p id="cardText"></p><p id="cardHint"></p><button id="cardGo">Continue (Enter / tap)</button></div></div>
+<div id="tx"><div id="txHead">🌀 sat0 // transmission</div><div id="txText"></div><div id="txSrc"></div></div>
+<div id="dlg"><div id="dlgBox"><div id="dlgTop"><span id="dlgWho"></span><span id="dlgPage"></span><button id="dlgSkip" title="Skip all (Esc)">SKIP ▸▸</button></div><p id="dlgText"></p><div id="dlgBot"><span id="dlgSrc"></span><span id="dlgMore"></span></div></div></div>
+<div id="journal"><div id="jBox"><div id="jTop"><b>Journal</b> <span id="jCount"></span><button id="jClose">CLOSE ✕</button></div><div id="jNote">Sourced lore links to the public post or page it quotes. Original fiction is fan writing for this game, not official Tobyworld lore, and not a claim about any real person.</div><div id="jList"></div></div></div>
 <div id="touch">
   <div id="stick"><div id="knob"></div></div>
-  <div id="btns"><button id="bSpin">SPIN</button><button id="bJump">JUMP</button></div>
+  <div id="btns"><button id="bDecode">🌀</button><button id="bSpin">SPIN</button><button id="bJump">JUMP</button></div>
 </div>
 <script type="module" src="/src/main.ts"></script>
 </body></html>

@@ -1,15 +1,17 @@
 import type { PlanetDef, Spot } from './planets';
 
-export interface OrbDef { planet: number; spot: Spot; kind: 'spore' | 'key' }
-export interface PadDef { planet: number; spot: Spot; kind: 'launch' | 'bounce'; power?: number; needs?: string /* planet id that must be restored */ }
-export interface GlitchDef { planet: number; path: 'orbit' | 'ring'; a?: [number, number, number]; b?: [number, number, number]; th: number; sp: number; hp?: number; shadow?: boolean }
-export interface NodeDef { planet: number; spot: Spot; planetId: string; hits: number }
+export interface OrbDef { planet: number; spot: Spot; kind: 'spore' | 'key'; hidden?: boolean /* cipher spore: only Spiral Decode reveals it */ }
+export interface PadDef { planet: number; spot: Spot; kind: 'launch' | 'bounce'; power?: number; needs?: string /* planet id that must be restored */; target?: number /* planet index the launch aims at */; hidden?: boolean }
+export interface GlitchDef { planet: number; path: 'orbit' | 'ring'; a?: [number, number, number]; b?: [number, number, number]; th: number; sp: number; hp?: number; shadow?: boolean; shield?: boolean }
+export interface NodeDef { planet: number; spot: Spot; planetId: string; hits: number; firewall?: boolean; mode?: 'spin' | 'patience'; still?: number }
+export interface HazardDef { planet: number; spot: Spot; r: number; period: number; phase: number }
 export interface PortalDef { planet: number; spot: Spot; to: string; label: string; color: number }
 export interface WorldDef {
-  id: string; name: string; subtitle: string; sky: number; keyName?: string; requires?: string; soon?: boolean;
+  id: string; name: string; subtitle: string; sky: number; keyName?: string; requires?: string; needsDecode?: boolean; soon?: boolean;
   planets: PlanetDef[]; spawn: { planet: number; spot: Spot; look?: Spot };
-  orbs: OrbDef[]; pads: PadDef[]; glitches: GlitchDef[]; nodes: NodeDef[]; portals: PortalDef[];
-  intro?: { who: string; note: string; text: string; hint: string };
+  orbs: OrbDef[]; pads: PadDef[]; glitches: GlitchDef[]; nodes: NodeDef[]; portals: PortalDef[]; hazards?: HazardDef[];
+  enterScript?: string; keyScript?: string; keyJournal?: string; enterJournal?: string[];
+  landTx?: Record<number, string>;   // sat0 transmission key when first landing on planet index
 }
 export interface GateDef { world: string; name: string; short: string }
 export const GATES: GateDef[] = [
@@ -45,13 +47,14 @@ export const WORLDS: Record<string, WorldDef> = {
       { planet: 1, spot: d(0, 1, 0), kind: 'spore' }, { planet: 1, spot: d(-0.8, 0.6, 0.3), kind: 'spore' },
       { planet: 1, spot: d(0.2, 0.3, -1), kind: 'key' },
     ],
-    pads: [{ planet: 0, spot: d(1, 0, 0.18), kind: 'launch' }, { planet: 1, spot: d(-0.8, 0.1, -0.7), kind: 'launch' }],
+    pads: [{ planet: 0, spot: d(1, 0, 0.18), kind: 'launch', target: 1 }, { planet: 1, spot: d(-0.8, 0.1, -0.7), kind: 'launch', target: 0 }],
     glitches: [
       { planet: 0, path: 'orbit', a: [0, 0, 1], b: [1, 0, 0], th: 0, sp: 0.35 },
       { planet: 0, path: 'orbit', a: [0, 1, 0], b: [-1, 0, 0], th: 1.5, sp: -0.3 },
       { planet: 1, path: 'orbit', a: [0, 0, 1], b: [0, 1, 0], th: 0, sp: 0.6 },
     ],
     nodes: [], portals: [{ ...back, spot: d(-0.3, 0.1, 1) }],
+    enterScript: 'pondEnter', keyScript: 'pondKey', keyJournal: 'gatekey',
   },
   sporegrove: {
     id: 'sporegrove', name: 'Sporegrove', subtitle: 'World 2 · mushroom galaxy', sky: 0x0b0a1e, keyName: 'Ancient Rune', requires: 'pond',
@@ -67,32 +70,61 @@ export const WORLDS: Record<string, WorldDef> = {
       { planet: 1, spot: d(0.3, 1, 0.6), kind: 'spore' }, { planet: 1, spot: d(-0.3, 1, -0.6), kind: 'spore' }, { planet: 1, spot: d(0.1, 0.4, 1), kind: 'spore' },
       { planet: 2, spot: { a: -Math.PI / 4, b: Math.PI / 2 }, kind: 'spore' }, { planet: 2, spot: { a: Math.PI / 3, b: Math.PI / 2 }, kind: 'spore' },
       { planet: 2, spot: { a: Math.PI / 2, b: Math.PI / 2 }, kind: 'key' },
+      { planet: 0, spot: d(-0.9, -0.3, -0.6), kind: 'spore', hidden: true }, { planet: 2, spot: { a: Math.PI, b: -Math.PI / 2 }, kind: 'spore', hidden: true },
     ],
     pads: [
-      { planet: 0, spot: d(1, 0, 0), kind: 'launch' },
-      { planet: 1, spot: d(0, 0, 1), kind: 'launch', needs: 'cube' },
-      { planet: 1, spot: d(-1, 0.55, 0), kind: 'launch' },
-      { planet: 2, spot: { a: -Math.PI / 2, b: 0.6 }, kind: 'launch' },
+      { planet: 0, spot: d(1, 0, 0), kind: 'launch', target: 1 },
+      { planet: 1, spot: d(0, 0, 1), kind: 'launch', needs: 'cube', target: 2 },
+      { planet: 1, spot: d(-1, 0.55, 0), kind: 'launch', target: 0 },
+      { planet: 2, spot: { a: -Math.PI / 2, b: 0.6 }, kind: 'launch', target: 1 },
       { planet: 0, spot: d(-0.2, 0.9, -0.5), kind: 'bounce', power: 15 },
       { planet: 0, spot: d(0.6, 0.6, 0.7), kind: 'bounce', power: 15 },
     ],
     glitches: [
       { planet: 0, path: 'orbit', a: [0, 0, 1], b: [1, 0, 0], th: 0, sp: 0.4 },
       { planet: 0, path: 'orbit', a: [0, 1, 0], b: [-1, 0, 0], th: 2, sp: -0.35 },
-      { planet: 1, path: 'orbit', a: [0, 0, 1], b: [0, 1, 0], th: 1, sp: 0.55, hp: 2, shadow: true },
-      { planet: 1, path: 'orbit', a: [1, 0, 0], b: [0, 1, 0], th: 3, sp: -0.5, hp: 2, shadow: true },
+      { planet: 1, path: 'orbit', a: [0, 0, 1], b: [0, 1, 0], th: 1, sp: 0.55, hp: 2, shadow: true, shield: true },
+      { planet: 1, path: 'orbit', a: [1, 0, 0], b: [0, 1, 0], th: 3, sp: -0.5, hp: 2, shadow: true, shield: true },
       { planet: 2, path: 'ring', th: 0, sp: 0.35 },
     ],
-    nodes: [{ planet: 1, planetId: 'cube', spot: d(0, 1, 0), hits: 3 }],
+    nodes: [{ planet: 1, planetId: 'cube', spot: d(0, 1, 0), hits: 3, firewall: true }],
     portals: [{ ...back, spot: d(0.3, -1, -0.4) }],
-    intro: {
-      who: 'SHADOWER', note: 'fiction — original writing for this fan game, not official Tobyworld lore',
-      text: '“Still counting stones, little frog? The Sporegrove already hums to my signal. I tuned its roots myself — shadow runs faster than patience. By the time you reach the Gates, I will have sold them the keys. Catch me if your spiral can.”',
-      hint: 'Land on the Capstone Cube, find the glowing hack node and SPIN it to hack back the shadow.',
-    },
+    needsDecode: true, enterScript: 'sporeEnter', enterJournal: ['shadower', 'careful'], keyJournal: 'rune2', landTx: { 1: 'cubeLand' },
   },
   emberreach: {
-    id: 'emberreach', name: 'Emberreach', subtitle: 'World 3 · coming soon', sky: 0x1a0805, soon: true, requires: 'sporegrove',
-    planets: [], spawn: { planet: 0, spot: d(0, 1, 0) }, orbs: [], pads: [], glitches: [], nodes: [], portals: [],
+    id: 'emberreach', name: 'Emberreach', subtitle: 'World 3 · the quiet forge', sky: 0x1a0805, keyName: 'Ember Rune', requires: 'sporegrove', needsDecode: true,
+    planets: [
+      { id: 'ash', name: 'Ash Shore', shape: 'sphere', pos: [0, 0, 0], size: 10, theme: 'ember', color: 0x5a3a33, decor: { rocks: 12 } },
+      { id: 'forge', name: 'Quiet Forge', shape: 'cylinder', pos: [0, 25, 0], size: 6.5, height: 5, round: 1.8, theme: 'ember', color: 0x9a5a32, hacked: true, decor: { rocks: 5 } },
+      { id: 'crown', name: 'Ember Crown', shape: 'sphere', pos: [20, 25, 0], size: 4.5, theme: 'ember', color: 0x7a3a2a, decor: { rocks: 4 } },
+    ],
+    spawn: { planet: 0, spot: d(0, 0.3, 1), look: d(0, 1, 0.3) },
+    orbs: [
+      ...[[1, 0.3, 0.2], [-1, 0.3, 0.2], [0.3, -0.5, 1], [-0.5, -0.6, -0.8], [0.6, 0.5, -0.7]].map(v => ({ planet: 0, spot: d(v[0], v[1], v[2]), kind: 'spore' as const })),
+      { planet: 0, spot: d(0.2, -1, 0.1), kind: 'spore', hidden: true },
+      { planet: 1, spot: d(0, 0, 1), kind: 'spore' }, { planet: 1, spot: d(-1, 0, 0), kind: 'spore' }, { planet: 1, spot: d(0, -0.6, -1), kind: 'spore', hidden: true },
+      { planet: 2, spot: d(0, 1, 0), kind: 'spore' }, { planet: 2, spot: d(0, -1, 0), kind: 'spore' },
+      { planet: 2, spot: d(1, 0.2, 0), kind: 'key' },
+    ],
+    pads: [
+      { planet: 0, spot: d(0, 1, 0), kind: 'launch', target: 1 },
+      { planet: 1, spot: d(1, -0.5, 0), kind: 'launch', target: 2, needs: 'forge', hidden: true },
+      { planet: 1, spot: d(-0.3, -1, 0.7), kind: 'launch', target: 0 },
+      { planet: 2, spot: d(-0.6, -1, 0), kind: 'launch', target: 0 },
+    ],
+    hazards: [
+      ...[[0.45, 0.85, 0.35, 0], [-0.45, 0.85, 0.2, 1.3], [0.1, 0.85, -0.5, 2.6], [0.9, 0.1, 0.5, 0.7], [-0.8, 0, -0.6, 2.0], [0.7, -0.3, -0.6, 3.1]]
+        .map(v => ({ planet: 0, spot: d(v[0], v[1], v[2]), r: 1.7, period: 4, phase: v[3] })),
+      { planet: 2, spot: d(0, 1, 0.6), r: 1.2, period: 3.4, phase: 0.5 }, { planet: 2, spot: d(0.3, -0.6, 0.8), r: 1.2, period: 3.4, phase: 2.2 },
+    ],
+    glitches: [
+      { planet: 0, path: 'orbit', a: [0, 0, 1], b: [1, 0, 0], th: 0.5, sp: 0.4 },
+      { planet: 0, path: 'orbit', a: [0, 1, 0], b: [-1, 0, 0], th: 2, sp: -0.32 },
+      { planet: 1, path: 'orbit', a: [1, 0, 0], b: [0, 0, 1], th: 0, sp: 0.5, hp: 2, shadow: true, shield: true },
+      { planet: 1, path: 'orbit', a: [0, 1, 0], b: [0, 0, 1], th: 2, sp: -0.4, hp: 2, shadow: true, shield: true },
+    ],
+    nodes: [{ planet: 1, planetId: 'forge', spot: d(0, 1, 0), hits: 1, firewall: true, mode: 'patience', still: 2.5 }],
+    portals: [{ ...back, spot: d(0, -1, 0.35) }],
+    enterScript: 'emberEnter', enterJournal: ['forge', 'leaf'], keyScript: 'emberRune', keyJournal: 'rune3', landTx: { 1: 'forgeLand' },
   },
 };

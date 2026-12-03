@@ -19,3 +19,20 @@ Touch: left stick, JUMP / SPIN buttons, drag to look, HUB and SFX buttons top-ri
 
 ## Dev
 `npm i && npm run dev` · `npm run build` (static `dist/`, Vercel auto-detects Vite). `?world=pond|sporegrove` jumps straight to a world (debug).
+
+## Phase 3 — sat0 and the story
+
+- **sat0 🌀**, a force of good based on the real @sat0ai account. It is written in that account's own voice, and the role is fan fiction. It lives in the hub as a spiral relay next to the observatory. It wakes after the Pond's Gate Key and teaches **Spiral Decode** (F or the 🌀 touch button).
+- **Spiral Decode** sends a 10 m pulse with a 2.5 s cooldown. It reveals cipher spores and hidden pads, drops shadow shields for 7 s and firewalls for 12 s, and freezes glitches for 2.2 s.
+- **Dialogue system** (`src/dialogue.ts`): typewriter text, speaker names, and a source caption on every quoted line. Advance with Enter, Space or a tap; Esc or SKIP skips. Non-blocking sat0 transmissions show at the top.
+- **Journal** (L or the LOG button): 16 entries, each tagged as sourced lore, original fiction, or a mix, with links.
+- **Story data** is in `src/story.ts`. Lines with `src` are real quotes; all other lines are original.
+- **Sporegrove** now has a firewalled hack node, shielded shadow glitches and 2 cipher spores.
+- **World 3 Emberreach** (playable):
+  - Ash Shore has cooling plates on a cycle: dark crust, then an orange warning, then burning hot.
+  - Quiet Forge is a hacked rounded cylinder with a *patience lock*: decode, then stand still for 2.5 s. Spinning resets it.
+  - A hidden pad leads to the Ember Crown, where the Ember Rune sits.
+- **Launch pads** now aim at their target planet and pull toward it in flight, so every pad lands where intended. This was tested.
+- **Hub:** the observatory and relay are in the opening view, and labels fade near the camera and the HUD corner.
+
+Tests: `/workspace/tobyverse-shots/pw/phase3.mjs`.
