@@ -13,3 +13,20 @@ body.touch #touch{display:block}
 
 #heroName{font-size:22px;font-weight:700;letter-spacing:.6px;margin-bottom:6px}
 #viewerLabel{position:fixed;top:16px;left:18px;color:#fff;font:700 22px system-ui,sans-serif;letter-spacing:.6px;pointer-events:none}
+
+#worldName{font-size:15px;opacity:.9;margin-bottom:4px;color:#9fd8ff}
+#allSpores{font-size:14px;opacity:.9}#allSpores b{color:#ffd86b}
+#gates{font-size:14px;margin-top:2px;letter-spacing:1px}
+#hudbtns{position:fixed;top:10px;right:12px;display:flex;gap:8px;z-index:5}
+#hudbtns button{background:rgba(255,255,255,.12);border:1px solid rgba(255,255,255,.35);color:#fff;border-radius:10px;padding:8px 12px;font-weight:700;font-size:13px;touch-action:manipulation}
+#fade{position:fixed;inset:0;background:#000;opacity:0;pointer-events:none;transition:opacity .3s;z-index:8}#fade.on{opacity:1}
+#glitchfx{position:fixed;inset:0;pointer-events:none;opacity:0;z-index:2;background:repeating-linear-gradient(0deg,rgba(255,40,220,.10) 0 2px,transparent 2px 5px);mix-blend-mode:screen;transition:opacity .4s}
+#glitchfx.on{opacity:1;animation:gl 0.9s steps(2) infinite}
+@keyframes gl{0%{transform:translateX(0)}25%{transform:translateX(3px);filter:hue-rotate(40deg)}50%{transform:translateX(-4px)}75%{transform:translateX(2px);filter:hue-rotate(-30deg)}100%{transform:translateX(0)}}
+#card{display:none;position:fixed;inset:0;background:rgba(0,0,0,.72);z-index:9;align-items:center;justify-content:center;padding:16px}
+#card.show{display:flex}
+#cardBox{max-width:520px;background:#0d0a1a;border:2px solid #b04bff;border-radius:14px;padding:20px 22px;box-shadow:0 0 30px #b04bff66}
+#cardWho{font-size:22px;font-weight:800;color:#ff5be0;letter-spacing:2px}
+#cardNote{font-size:11px;color:#a89cc0;margin-bottom:10px;font-style:italic}
+#cardText{font-size:16px;line-height:1.45}#cardHint{font-size:13px;color:#8cffd0}
+#cardGo{margin-top:6px;background:#b04bff;color:#fff;border:0;border-radius:10px;padding:10px 16px;font-weight:700;font-size:15px}

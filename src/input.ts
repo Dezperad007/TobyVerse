@@ -8,7 +8,7 @@ export function initInput() {
   addEventListener('keydown', e => {
     if (['Space', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(e.code)) e.preventDefault();
     if (e.repeat) return; keys.add(e.code);
-    if (e.code === 'Space') input.jump = true;
+    if (e.code === 'Space' && !document.getElementById('card')!.classList.contains('show')) input.jump = true;
     if (e.code === 'ShiftLeft' || e.code === 'ShiftRight' || e.code === 'KeyJ') input.spin = true;
   });
   addEventListener('keyup', e => keys.delete(e.code));
@@ -36,7 +36,7 @@ export function initInput() {
 
   // camera drag (mouse or touch, anywhere not on controls)
   let cid = -1, lx = 0;
-  addEventListener('pointerdown', e => { const t = e.target as HTMLElement; if (t.closest('#stick,#btns')) return; cid = e.pointerId; lx = e.clientX; });
+  addEventListener('pointerdown', e => { const t = e.target as HTMLElement; if (t.closest('#stick,#btns,#hudbtns,#card')) return; cid = e.pointerId; lx = e.clientX; });
   addEventListener('pointermove', e => { if (e.pointerId === cid) { input.camYaw += (e.clientX - lx) * 0.006; lx = e.clientX; } });
   addEventListener('pointerup', e => { if (e.pointerId === cid) cid = -1; });
 }
