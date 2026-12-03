@@ -36,3 +36,10 @@ Touch: left stick, JUMP / SPIN buttons, drag to look, HUB and SFX buttons top-ri
 - **Hub:** the observatory and relay are in the opening view, and labels fade near the camera and the HUD corner.
 
 Tests: `/workspace/tobyverse-shots/pw/phase3.mjs`.
+
+## Phase 4 — bosses, Shadower, Past the Gates, Keeper co-op
+- Mini-bosses guard each world's key: **Ripple Warden** (Pond · jump the ripple, spin while dizzy), **Mycelium Sentinel** (Sporegrove ring · Decode its shield, spin, dodge spore marks), **Forge Warden** (Ember Crown · be still under the eye, stand on crust, Decode the vent cage, spin).
+- **Mirror Rift** (after Sporegrove): Shadower in person, superposition copies — Decode collapses, spin the real one; he escapes after 2 hits.
+- **Past the Gates** (after Emberreach): final 3-phase Shadower on the Shadow Veil → fourth rune → finale + credits.
+- Boss fights use 3 leaves 🍃; losing them resets the fight (the final fight keeps the phase).
+- **Keepers** (Satoby, Hush, OG; from Lore Land Deed traits) join after each mini-boss. Solo = AI helper. **P** = co-op: Player 2 flies the Keeper with arrow keys + Enter (or Numpad0 / "/"), or clicks / taps where it should go (pulses on arrival). **C** = switch Keeper.
