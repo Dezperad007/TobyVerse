@@ -1,0 +1,12 @@
+html,body{margin:0;height:100%;background:#000;overflow:hidden;touch-action:none;user-select:none;-webkit-user-select:none;font-family:system-ui,sans-serif;color:#dff}
+canvas{position:fixed;inset:0;width:100%;height:100%;display:block}
+#hud{position:fixed;top:12px;left:14px;pointer-events:none;text-shadow:0 1px 4px #000}
+#spores{font-size:20px;letter-spacing:.5px}#spores b{color:#8cffd0}
+#msg{margin-top:8px;font-size:15px;opacity:.85;max-width:60vw}
+#touch{display:none;position:fixed;inset:0;pointer-events:none}
+body.touch #touch{display:block}
+#stick{position:absolute;left:28px;bottom:36px;width:130px;height:130px;border-radius:50%;background:rgba(255,255,255,.08);border:2px solid rgba(255,255,255,.3);pointer-events:auto;touch-action:none}
+#knob{position:absolute;left:35px;top:35px;width:60px;height:60px;border-radius:50%;background:rgba(140,255,208,.45)}
+#btns{position:absolute;right:24px;bottom:36px;display:flex;gap:16px;align-items:flex-end;pointer-events:auto}
+#btns button{width:84px;height:84px;border-radius:50%;border:2px solid rgba(255,255,255,.45);background:rgba(140,255,208,.22);color:#fff;font-weight:700;font-size:15px;touch-action:none}
+#btns #bSpin{background:rgba(200,140,255,.25);margin-bottom:44px}
