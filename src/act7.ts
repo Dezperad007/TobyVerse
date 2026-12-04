@@ -45,6 +45,13 @@ export function claimDaily(t = new Date()): { streak: number; fresh: boolean } {
 }
 export const dailyClaimed = (t = new Date()) => { try { return JSON.parse(localStorage.getItem(DAILY_KEY) || '{}').day === dayKey(t); } catch { return false; } };
 
+// ---------- 7. the Continent: keeper camps, region micro-events and the Ascend mission ----------
+export const CAMPS = [{ k: 1, who: 'satoby', name: 'Satoby’s Camp' }, { k: 4, who: 'hush', name: 'Hush’s Camp' }, { k: 7, who: 'og', name: 'OG’s Camp' }].map(c => ({ ...c, spot: T(CA(c.k) + 0.22) }));
+export const REGION_EVENTS = [
+  'a spore drift rolls over the {r} region', 'lily lanterns float up from the {r} region', 'the {r} region hums, the way the Gates used to',
+  'a warm wind crosses the {r} region', 'frogs sing all at once in the {r} region', 'starlight pools on the {r} region',
+];
+
 // ---------- 4. memory plates: stand still on one and it remembers an Act for you ----------
 export const PLATES: { world: string; planet: number; spot: Spot; name: string }[] = [
   { world: 'hub', planet: 0, spot: d(-0.5, 0.85, 0.3), name: 'Memory Plate · the Pond' },
@@ -58,11 +65,17 @@ export const ACT7_MISSIONS: MissionDef[] = [
   S('continent:cup', { world: 'continent', side: true, title: 'Hasu Gallop Cup', blurb: 'Nine rings once round the Continent, every region in turn. Hasu has to carry you the whole way.', objectives: [
     { kind: 'race', planet: 0, spots: CUP_RINGS, alt: 1.8, time: 75, ride: true, label: 'Gallop through the nine rings on Hasu' },
     { kind: 'collect', orbs: [14], label: 'Take the Gallop Cup spore' }], reward: { flag: 'gallopCup' } }),
+  S('continent:ascend', { world: 'continent', side: true, after: 'continent:veil', title: 'Ascend', blurb: 'The three Keepers made camp on the Continent. Sit a while at each fire, then climb to the Still Sky and look down at the whole ring.', objectives: [
+    ...CAMPS.map(c => ({ kind: 'still' as const, planet: 0, spot: c.spot, r: 3.2, secs: 3, label: `Sit by the fire at ${c.name}` })),
+    { kind: 'reach', planet: 2, spot: d(0, 1, 0), r: 3.5, label: 'Climb to the top of the Still Sky' },
+    { kind: 'collect', orbs: [15], label: 'Take the Ascend spore' }], reward: { flag: 'ascended' } }),
 ];
 
 export function applyAct7(W: Record<string, WorldDef>) {
   SIGNS.forEach((s, k) => { const w = W[s.world]; (w.props ??= []).push({ planet: s.planet, spot: s.spot, kind: 'sign', decodeFlag: SIGN_FLAG(k), decodeMsg: s.read, name: s.name, sub: 'Decode here' } as PropDef); });
   W.continent.orbs.push(spore(0, T(CA(0) + 0.3), { needs: 'm:continent:cup:0' }));   // continent 14: Gallop Cup prize
+  CAMPS.forEach(c => W.continent.props!.push({ planet: 0, spot: c.spot, kind: 'camp', name: c.name, sub: 'sit by the fire', lit: 'camp:' + c.who }));
+  W.continent.orbs.push(spore(2, d(0.3, 0.9, -0.3), { needs: 'm:continent:ascend:3' }));    // continent 15: the Ascend prize, on the Still Sky
   W.hub.orbs.push(spore(0, d(0.28, 1, 0.5), { needs: 'signsAll' }));   // hub 0: the Six Signs prize, in the Still-Water Garden
   { const w = W.deeds; GH.forEach((g, j) => { const pi = w.planets.length; /* deeds 17, 18 */
       w.planets.push({ id: 'ghost' + j, name: 'Ghost Isle', shape: 'sphere', pos: GHOST_POS[j], size: 3.8, theme: 'hub', color: 0xc8d8f0 });

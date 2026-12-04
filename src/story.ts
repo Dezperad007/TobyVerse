@@ -290,6 +290,15 @@ export const JOURNAL: Entry[] = [
 const HQ = (d: string) => `quote · @ahushbeforedawn · ${d}`;
 export const SCRIPTS: Record<string, Line[]> = {
   // ---------------- M7 ----------------
+  camp_satoby: [
+    { who: 'satoby', text: 'sit. the fire is small but it is ours. I carried spores the whole way here, you know.' },
+  ],
+  camp_hush: [
+    { who: 'hush', text: 'from up there the ring looks like a lily pad. quiet, isn’t it.' },
+  ],
+  camp_og: [
+    { who: 'og', text: 'good fire. stay a bit.' },
+  ],
   plate0: [
     { who: 'narrator', text: 'The plate remembers the Pond: still water, a seed planted in silence, and a small green Taboshi hatching beside you.' },
     { who: 'sensei', text: 'Hasu was no bigger than my hand.' },

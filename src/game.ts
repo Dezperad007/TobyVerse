@@ -5,7 +5,7 @@ import { input, initInput, pollAxes, p2, jumpHeld } from './input';
 import { ACT2_IDS, ACT2_STD } from './act2';
 import { ACT3_IDS, ACT3_STD } from './act3';
 import { ACT4_ALL, LANDS, TENTH_SPORES, CHEST_SPORES, SILHOUETTE, AD_FAKES } from './act6';
-import { SIGNS, signCount, CROWN_SPORES, PLATES, PLATE_FLAG, dailyIsle, claimDaily, dailyClaimed } from './act7';
+import { SIGNS, signCount, CROWN_SPORES, PLATES, PLATE_FLAG, dailyIsle, claimDaily, dailyClaimed, CAMPS, REGION_EVENTS } from './act7';
 import { ACT4_IDS, FE_ANVILS, FE_ALTARS, FE_ECHO_T, FE_BEAT, ERA_NAMES, RN_STRING_T, GRAIN_WORLDS } from './act4';
 import { makeBoss, type Boss, type Ctx } from './bosses';
 import { buildKeeper, animateKeeper, KEEPER_INFO, buildCompanion, buildSilhouette, buildSeedStage, type KeeperKind, type Rig } from './models';
@@ -1255,6 +1255,10 @@ export function startGame(canvas: HTMLCanvasElement) {
       const body = new THREE.Mesh(new THREE.BoxGeometry(1.0, 0.85, 0.5), lamp); body.position.y = 0.9; g.add(body); lamp.color.setHex(0xff2bd6);
       const sh = new THREE.Mesh(new THREE.TorusGeometry(0.34, 0.09, 6, 16, Math.PI), toon(0x3a2a44)); sh.position.y = 1.32; g.add(sh);
       g.add(at(lbl('Relocker', '#ff9ae8', 2.2, 'spin it off'), 0, 2.4, 0));
+    } else if (pd.kind === 'camp') { /* M7: a Keeper camp, crossed logs and a small fire */
+      { const parts: THREE.BufferGeometry[] = []; for (let k = 0; k < 3; k++) parts.push(new THREE.CylinderGeometry(0.13, 0.13, 1.5, 6).rotateZ(Math.PI / 2).rotateY(k * Math.PI / 3).translate(0, 0.15, 0)); g.add(new THREE.Mesh(mergeGeometries(parts), toon(0x6a4a2e, true))); }
+      const fire = new THREE.Mesh(new THREE.ConeGeometry(0.38, 0.9, 7), lamp); fire.position.y = 0.6; g.add(fire);
+      const tent = new THREE.Mesh(new THREE.ConeGeometry(1.1, 1.6, 4), toon(0x8a9a6a)); tent.position.set(1.8, 0.8, -0.6); g.add(tent);
     } else if (pd.kind === 'plate') { /* M7: a memory plate, a round bronze disc set flush in the ground */
       g.add(new THREE.Mesh(new THREE.CylinderGeometry(1.25, 1.35, 0.14, 20).translate(0, 0.07, 0), toon(0x8a6a3e, true)));
       const ring = new THREE.Mesh(new THREE.TorusGeometry(0.9, 0.06, 6, 24), lamp); ring.rotation.x = Math.PI / 2; ring.position.y = 0.16; g.add(ring);
@@ -1374,6 +1378,7 @@ export function startGame(canvas: HTMLCanvasElement) {
   /** M6 per-frame mechanics: prop visibility (relockers), spin-to-set props (counterfeit seams), flickering fakes, the Tenth Gate */
   /** M7 per-frame extras */
   let crown: THREE.Group | null = null, crownSeen = -1;
+  let evT = 20, evN = 0;
   let dailyG: THREE.Group | null = null, dailyInfo: { isle: number; streak: number } | null = null;
   /** M7 daily isle: a bloom on today's Landmark Isle in the Archipelago */
   function buildDaily() {
@@ -1396,6 +1401,12 @@ export function startGame(canvas: HTMLCanvasElement) {
     if (crown) { crown.rotation.y += dt * 0.6; crown.position.y = SENSEI_TOTAL + 1.1 + Math.sin(time * 2) * 0.08; }
     if (tot >= CROWN_SPORES && tot > crownSeen && !save.journal.includes('crown')) { learn('crown'); sfx('restore'); say(`${CROWN_SPORES} Lotus Spores · the Lotus Crown settles over Sensei`, 4000); }
     crownSeen = tot;
+    if (world.id === 'continent') {
+      if (stillT > 3 && !dlgActive()) for (const c of CAMPS) { const pr = props.find(x => x.kind === 'camp' && x.lit === 'camp:' + c.who); if (pr && pr.g.position.distanceTo(player.p) < 3.2 && flag('camp:' + c.who)) { lightProp(pr, true); sfx('learn'); runScript('camp_' + c.who); } }
+      evT -= dt; if (evT <= 0 && !dlgActive()) { evT = 38 + (evN * 7) % 17; const k = (evN * 4 + 1) % 9; const r = LANDS[k]; evN++; /* region micro-event: flavour only, nothing saved */
+        say('🌀 ' + REGION_EVENTS[evN % REGION_EVENTS.length].replace('{r}', r), 3400); const py = props.filter(x => x.kind === 'pylon')[k];
+        if (py) G$.fx.emit({ p: py.g.position, n: up, count: 60, color: [0xfff0c8, 0xffb8e0, 0x7fe3ff][evN % 3], speed: 5, life: 1.6, size: 0.35, drag: 1 }); (window as any).__regionEvent = { k, n: evN, t: time }; }
+    }
     if (world.id === 'deeds') { if (!dailyG || !dailyG.parent) buildDaily();
       if (dailyG && dailyG.position.distanceTo(player.p) < 2.4) { const r = claimDaily(); if (r.fresh) { dailyInfo = { isle: dailyG.userData.isle, streak: r.streak }; sfx('restore'); G$.fx.emit({ p: dailyG.position, n: up, count: 50, color: 0xffb8e0, speed: 6, life: 0.9, size: 0.3, drag: 2 }); say(`The daily isle blooms for you · ${r.streak}-day streak`, 4000); } }
       if (dailyG) dailyG.rotation.y += dt * 0.4; } else if (dailyG) dailyG = null;
