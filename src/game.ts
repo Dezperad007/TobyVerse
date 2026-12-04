@@ -164,6 +164,7 @@ export function startGame(canvas: HTMLCanvasElement) {
   let relockTold = false;
   /* M6 per-session state (never saved) */
   let relockAt = -1;
+  let boostT = 0, boostSpin = -1, boostTold = false; /* M7 current boost (session only) */
   let m6Spin = -1, tenthT = 0, chestSpin = -1, chestBusy = false, epi = false;
   let arriveAt: { world: string; planet: number; spot: Spot } | null = null;
   let sil: THREE.Group | null = null, silYaw = 0, silWalk = -1;
@@ -905,7 +906,9 @@ export function startGame(canvas: HTMLCanvasElement) {
     vn -= G * (world.grav ?? 1) * (comp.flutT > 0 ? FLUT_G : 1) * (cu ? 1 - cu.lift * cu.k : 1) * dt; comp.flutT = Math.max(0, comp.flutT - dt);
     if (fledge() && comp.mounted && !player.grounded && player.flyTo < 0 && comp.fluttered && vn < -GLIDE_V && jumpHeld()) { vn = -GLIDE_V; comp.glides += dt; } /* M3 Fledgling: hold Jump to glide */
     player.v.copy(vt).addScaledVector(up, vn);
-    if (cu) { player.v.addScaledVector(cDir, (cu.speed - player.v.dot(cDir)) * Math.min(1, 3 * dt) * cu.k); player.v.addScaledVector(t4.copy(cCen).sub(player.p), 4 * cu.k * dt);
+    boostT = Math.max(0, boostT - dt);
+    if (cu && player.spin > 0 && boostSpin !== player.spinId) { boostSpin = player.spinId; boostT = 1.6; sfx('launch'); G$.fx.emit({ p: player.p, n: cDir, count: 22, color: 0xfff0c8, speed: 8, spread: 0.3, life: 0.5, size: 0.28, drag: 2 }); if (!boostTold) { boostTold = true; say('Current boost! Spin inside a ribbon to surge ahead.', 2600); } } /* M7 */
+    if (cu) { player.v.addScaledVector(cDir, (cu.speed * (boostT > 0 ? 1.7 : 1) - player.v.dot(cDir)) * Math.min(1, 3 * dt) * cu.k); player.v.addScaledVector(t4.copy(cCen).sub(player.p), 4 * cu.k * dt);
       /* damp sideways drift so a current rides like a rail (no swinging into the rim of a hollow's mouth) */
       const vpar = player.v.dot(cDir); t4.copy(player.v).addScaledVector(cDir, -vpar); player.v.addScaledVector(t4, -Math.min(1, 3 * dt) * cu.k); }
     player.p.addScaledVector(player.v, dt);
@@ -1584,7 +1587,7 @@ export function startGame(canvas: HTMLCanvasElement) {
     comp, toggleRide: () => toggleRide(), seedStage: () => seedStage(), previewPlot: (n?: number) => refreshPlot(n), overview: (on: boolean, dist?: number) => { overviewOn = on; ovDist = dist ?? null; camInit = false; }, shotCam: (from: number[] | null, to?: number[], upv?: number[]) => { shotCam = from ? { from: new V(...from), to: new V(...to!), up: new V(...(upv ?? [0, 1, 0])) } : null; camInit = false; },
     get m4() { return { anchors, cams, sunPhase, slowF, alarmT, camBlind, motionT, bubble: !!bubble?.visible }; }, /* M4 test hook */
     get m5() { return { era, echoes: echoes.length, strings: strings.length, grains: grainCount(), rhythmN, segs: fields.segs.length }; }, setEra: (k: number) => setEra(k, false), /* M5 test hook */
-    get missions() { return missions; }, get props() { return props; }, get m6() { return { tenthOpen: tenthOpen(), placed: placed(), act4All: act4All(), elder: elder(), rune4: rune4(), epi, chestBusy, sil: sil ? { yaw: silYaw, walk: silWalk, visible: sil.visible, pos: sil.position.toArray() } : null }; }, musicState, playTitle, get titleOn() { return titleOn; }, say, transmit, layoutHud, clearMessages, play, gfx: G$, rig, renderer, audioState, audioError, setQuality: (q: Quality) => setQuality(q), ride,
+    get missions() { return missions; }, get props() { return props; }, get m7() { return { crown: !!crown, crownParent: crown?.parent === rig.root, signs: signCount(save.flags), plates: PLATES.filter((_, j) => save.flags[PLATE_FLAG(j)]).length, spores: totalSpores() }; }, get m6() { return { tenthOpen: tenthOpen(), placed: placed(), act4All: act4All(), elder: elder(), rune4: rune4(), epi, chestBusy, sil: sil ? { yaw: silYaw, walk: silWalk, visible: sil.visible, pos: sil.position.toArray() } : null }; }, musicState, playTitle, get titleOn() { return titleOn; }, say, transmit, layoutHud, clearMessages, play, gfx: G$, rig, renderer, audioState, audioError, setQuality: (q: Quality) => setQuality(q), ride,
     lookAt: (x: number, y: number, z: number) => { camFwd.set(x, y, z).sub(player.p); camFwd.addScaledVector(up, -camFwd.dot(up)).normalize(); player.face.copy(camFwd); camInit = false; },
   };
   const clock = new THREE.Clock();

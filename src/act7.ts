@@ -26,6 +26,12 @@ export const signCount = (f: Record<string, unknown>) => SIGNS.filter((_, k) => 
 const CA = (k: number) => k * 2 * Math.PI / 9;
 export const CUP_RINGS = [0, 1, 2, 3, 4, 5, 6, 7, 8].map(k => T(CA(k) + 0.17));
 
+// ---------- 5. ghost isles in the Archipelago (after the seams are shut) ----------
+const GH = [{ a: 3 * 2 * Math.PI / 9, y: 9, from: 4 }, { a: 7 * 2 * Math.PI / 9, y: -7, from: 8 }];
+export const GHOST_POS = GH.map(g => [Math.cos(g.a) * 60, g.y, Math.sin(g.a) * 60] as [number, number, number]);
+const landP = (pl: number): [number, number, number] => { const k = pl - 1; return [Math.cos(k * 2 * Math.PI / 9) * 40, Math.sin(k * 1.3) * 4, Math.sin(k * 2 * Math.PI / 9) * 40]; };
+const dirTo = (f: number[], t: number[], y: number): Spot => { const x = t[0] - f[0], z = t[2] - f[2], l = Math.hypot(x, z) || 1; return d(x / l, y, z / l); };
+
 // ---------- 4. memory plates: stand still on one and it remembers an Act for you ----------
 export const PLATES: { world: string; planet: number; spot: Spot; name: string }[] = [
   { world: 'hub', planet: 0, spot: d(-0.5, 0.85, 0.3), name: 'Memory Plate · the Pond' },
@@ -45,6 +51,12 @@ export function applyAct7(W: Record<string, WorldDef>) {
   SIGNS.forEach((s, k) => { const w = W[s.world]; (w.props ??= []).push({ planet: s.planet, spot: s.spot, kind: 'sign', decodeFlag: SIGN_FLAG(k), decodeMsg: s.read, name: s.name, sub: 'Decode here' } as PropDef); });
   W.continent.orbs.push(spore(0, T(CA(0) + 0.3), { needs: 'm:continent:cup:0' }));   // continent 14: Gallop Cup prize
   W.hub.orbs.push(spore(0, d(0.28, 1, 0.5), { needs: 'signsAll' }));   // hub 0: the Six Signs prize, in the Still-Water Garden
+  { const w = W.deeds; GH.forEach((g, j) => { const pi = w.planets.length; /* deeds 17, 18 */
+      w.planets.push({ id: 'ghost' + j, name: 'Ghost Isle', shape: 'sphere', pos: GHOST_POS[j], size: 3.8, theme: 'hub', color: 0xc8d8f0 });
+      w.pads.push({ planet: g.from, spot: dirTo(landP(g.from), GHOST_POS[j], 0.5), kind: 'launch', target: pi, flag: 'm:deeds:seal:8', flagMsg: 'Something pale waits past the ring. Shut the five seams first.', label: 'Ghost Isle', labelSub: 'after the seams' });
+      w.pads.push({ planet: pi, spot: dirTo(GHOST_POS[j], landP(g.from), 0.4), kind: 'launch', target: g.from });
+      w.orbs.push(spore(pi, d(0.2, 1, 0.1)));                                      // deeds 12, 13: one spore on each ghost isle
+    }); }
   PLATES.forEach((pl, k) => (W[pl.world].props ??= []).push({ planet: pl.planet, spot: pl.spot, kind: 'plate', lit: PLATE_FLAG(k), name: pl.name, sub: 'stand still on it' }));
   W.hub.orbs.push(spore(0, d(-0.3, 0.9, 0.55), { needs: 'platesAll' }));  // hub 1: all four memories
 }
