@@ -126,7 +126,9 @@ export function startGame(canvas: HTMLCanvasElement) {
   const rune3 = () => doorOpen(3) && act3Stones() >= ACT3_IDS.length; /* M4: derived, never stored */
   /* M4: device/session state, not the synced save: the Dawnwalk sundial's time of day (0 dawn, 1 noon, 2 dusk) */
   let sunPhase = 0;
-  const flagOn = (f: string) => f.startsWith('door:') ? doorOpen(+f.slice(5)) : f === 'sun:noon' ? sunPhase === 1 : !!save.flags[f];
+  /* 'over:N' (M4): a moving body N is overhead (within ~30 degrees of straight up from the world centre) */
+  const overhead = (i: number) => { const pl = planets[i]; return !!pl && pl.c.y / Math.max(1e-3, pl.c.length()) > 0.86; };
+  const flagOn = (f: string) => f.startsWith('door:') ? doorOpen(+f.slice(5)) : f === 'sun:noon' ? sunPhase === 1 : f.startsWith('over:') ? overhead(+f.slice(5)) : !!save.flags[f];
   const doorMsg = (n: number) => n === 2 ? 'Door II is sealed — open the first three Gates and gather 20 Lotus Spores'
     : n === 3 ? 'Door III is sealed — open all five Act II Gates and gather 60 Lotus Spores' : 'Door IV is sealed — open all five Act III Gates and gather 110 Lotus Spores';
   /** M4: the Bushido katas (Dash) unlock with the Seven Reeds; Parry works for anyone (a well-timed spin) and is learned on first use */
@@ -814,8 +816,8 @@ export function startGame(canvas: HTMLCanvasElement) {
     let vn = player.v.dot(up);
     const vt = t3.copy(player.v).addScaledVector(up, -vn);
     const target = want.multiplyScalar(RUN * (comp.mounted ? RIDE_RUN : 1));
-    const ice = !!world.ice && player.grounded && !comp.mounted; /* M4 Silverfog: momentum steering; a spin brakes hard */
-    const acc = (player.dashT > 0 ? 2 : ice ? (player.spin > 0 ? 30 : mag > 0 ? 7 : 0.8) : (mag > 0 ? (player.grounded ? 60 : 22) : (player.grounded ? 50 : 3))) * dt;
+    const ice = !!world.ice && player.grounded; /* M4 Silverfog: momentum steering; a spin brakes hard */
+    const acc = (player.dashT > 0 ? 2 : ice ? (player.spin > 0 ? 30 : mag > 0 ? 10 : 0.8) : (mag > 0 ? (player.grounded ? 60 : 22) : (player.grounded ? 50 : 3))) * dt;
     if (ice && mag > 0) target.multiplyScalar(1.2);
     const dv = target.sub(vt); const dl = dv.length(); if (dl > acc) dv.multiplyScalar(acc / dl);
     vt.add(dv);
@@ -865,7 +867,8 @@ export function startGame(canvas: HTMLCanvasElement) {
     // pads (launch / bounce)
     for (const pd of pads) {
       const asleep = !!pd.wake && pd.wake.some(i => !orbs.find(o => o.idx === i)?.got);
-      const flagged = !!pd.flag && !flagOn(pd.flag);
+      /* 'face' (M4): a pad on a turning / orbiting body only fires while it faces its target */
+      const flagged = !!pd.flag && !(pd.flag === 'face' ? pd.target !== undefined && t4.copy(planets[pd.target].c).sub(pd.p).normalize().dot(pd.n) > 0.25 : flagOn(pd.flag));
       const locked = (!!pd.needs && !mushNeeds(pd.needs)) || asleep || flagged;
       pd.mat.color.setHex(locked ? 0x3a3344 : pd.kind === 'dive' ? 0xb8a0ff : pd.kind === 'flip' ? 0x7fe3ff : pd.kind === 'bounce' ? 0xffa23a : pd.hidden ? 0x7fe3ff : 0xff7bd0);
       const ghost = pd.hidden && !pd.revealed; pd.m.visible = !ghost || Math.sin(time * 9) > 0.6;
@@ -1347,6 +1350,7 @@ export function startGame(canvas: HTMLCanvasElement) {
     keeper, p2, fogs, keeperPulse: () => keeperPulse(), toggleCoop, cycleKeeper, unlockKeeper, get credits() { return creditsOn; }, closeCredits, startFight: () => startFight(),
     noTitle: () => { titleWant = false; titleSub = null; endTitle(false); }, /* test hook: suppress the title card */
     comp, toggleRide: () => toggleRide(), seedStage: () => seedStage(), previewPlot: (n?: number) => refreshPlot(n), overview: (on: boolean, dist?: number) => { overviewOn = on; ovDist = dist ?? null; camInit = false; }, shotCam: (from: number[] | null, to?: number[], upv?: number[]) => { shotCam = from ? { from: new V(...from), to: new V(...to!), up: new V(...(upv ?? [0, 1, 0])) } : null; camInit = false; },
+    get m4() { return { anchors, cams, sunPhase, slowF, alarmT, camBlind, motionT, bubble: !!bubble?.visible }; }, /* M4 test hook */
     get missions() { return missions; }, get props() { return props; }, musicState, playTitle, get titleOn() { return titleOn; }, say, transmit, layoutHud, clearMessages, play, gfx: G$, rig, renderer, audioState, audioError, setQuality: (q: Quality) => setQuality(q), ride,
     lookAt: (x: number, y: number, z: number) => { camFwd.set(x, y, z).sub(player.p); camFwd.addScaledVector(up, -camFwd.dot(up)).normalize(); player.face.copy(camFwd); camInit = false; },
   };

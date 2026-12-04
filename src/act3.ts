@@ -49,7 +49,7 @@ export const ACT3_WORLDS: Record<string, WorldDef> = {
       { id: 'droplet', name: 'Silver Droplet', shape: 'sphere', pos: [0, 0, 0], size: FV_R, theme: 'hub', color: 0xb8cce0, decor: { pads: 14, flowers: 3, rocks: 4 } },
       { id: 'glassring', name: 'Glass Ring', shape: 'torus', pos: [0, 0, 0], size: FV_RING, tube: 3, theme: 'hub', color: 0xcfe8ff, decor: { pads: 6 } },
       { id: 'icecube', name: 'Ice Cube', shape: 'cube', pos: [0, 31, 0], size: 6, round: 1.2, theme: 'hub', color: 0xa8d8f0, decor: { rocks: 2 } },
-      { id: 'eclipse', name: 'Eclipse Disc', shape: 'cylinder', pos: [0, 52, 0], size: 8, height: 0.7, round: 0.5, theme: 'hub', color: 0x2a2a3a, motion: { orbit: { c: [0, 0, 0], axis: [0, 0, 1], r: 52, rate: 2 * PI / 180, phase: PI / 2 } } },
+      { id: 'eclipse', name: 'Eclipse Disc', shape: 'cylinder', pos: [0, 52, 0], size: 8, height: 0.7, round: 0.5, theme: 'hub', color: 0x2a2a3a, motion: { orbit: { c: [0, 0, 0], axis: [0, 0, 1], r: 52, rate: 6 * PI / 180, phase: PI / 2 } } },
     ],
     spawn: { planet: 0, spot: d(0.25, 0.5, 0.85), look: d(1, 0.3, 0) },
     orbs: [
@@ -67,7 +67,7 @@ export const ACT3_WORLDS: Record<string, WorldDef> = {
     pads: [
       { planet: 0, spot: d(1, 0.06, 0), kind: 'launch', target: 1, aim: T(0) }, { planet: 1, spot: T(0.35), kind: 'launch', target: 0 },
       { planet: 0, spot: d(0.15, 1, 0.15), kind: 'launch', target: 2 }, { planet: 2, spot: d(0.4, -1, 0.4), kind: 'launch', target: 0 },
-      { planet: 2, spot: d(-0.6, 1, 0.6), kind: 'launch', target: 3, label: 'Eclipse launch', labelSub: 'jump when the disc is overhead' }, { planet: 3, spot: d(0, 1, -0.5), kind: 'launch', target: 0 },
+      { planet: 2, spot: d(-0.6, 1, 0.6), kind: 'launch', target: 3, flag: 'over:3', flagMsg: 'The Eclipse Disc is too far round. Wait until it passes overhead.', label: 'Eclipse launch', labelSub: 'wakes when the disc is overhead' }, { planet: 3, spot: d(0, -1, -0.5), kind: 'launch', target: 0, flag: 'face', flagMsg: 'The disc is too far round. Ride it back over the Droplet.' }, /* underside: faces the Droplet while overhead */
     ],
     glitches: [{ planet: 0, path: 'orbit', a: [0, 1, 0], b: [1, 0, 0], th: 0.8, sp: 0.35 }, { planet: 0, path: 'orbit', a: [1, 0, 0], b: [0, 0, 1], th: 2.2, sp: -0.3 }],
     nodes: [], portals: [home(0, d(-0.3, 0.25, 1))],
@@ -118,13 +118,13 @@ export const ACT3_WORLDS: Record<string, WorldDef> = {
       { id: 'tick2', name: 'Lock Cube', shape: 'cube', pos: [-24, 0, 0], size: 3, round: 0.8, theme: 'pond', color: 0x3a8a6a, motion: { spin: { axis: [0, 1, 0], rate: 0.5 } } },
       { id: 'tick3', name: 'Lock Cube', shape: 'cube', pos: [0, 0, -24], size: 3, round: 0.8, theme: 'pond', color: 0x3a8a6a, motion: { spin: { axis: [0, 0, 1], rate: -0.45 } } },
       { id: 'room', name: 'Vault Room', shape: 'shell', pos: [0, -32, 0], size: 8, thick: 1.5, theme: 'pond', color: 0x2f7a5a },
-      { id: 'hall', name: 'Antechamber', shape: 'cylinder', pos: [0, 22, 0], size: 6, height: 1, round: 0.8, theme: 'pond', color: 0x5ab88a, decor: { flowers: 2 } },
+      { id: 'hall', name: 'Antechamber', shape: 'cylinder', pos: [12, 22, -12], size: 6, height: 1, round: 0.8, theme: 'pond', color: 0x5ab88a, decor: { flowers: 2 } },
     ],
     spawn: { planet: 6, spot: d(Math.cos(0.4) * 3.5, 1, Math.sin(0.4) * 3.5), look: d(0, 1, -3) },
     orbs: [
       spore(0, d(1, 0.5, -0.5)), spore(0, d(-1, -0.5, 0.5)),                                                         // 0-1 on the vault's side faces
       spore(2, d(0, 1, 0)), spore(4, d(0, 1, 0)),                                                                    // 2-3 lock cubes
-      spore(6, d(Math.cos(2.2) * 4, 1, Math.sin(2.2) * 4)),                                                          // 4 antechamber
+      spore(6, d(Math.cos(3.6) * 4, 1, Math.sin(3.6) * 4)),                                                          // 4 antechamber
       { planet: 5, spot: d(0.35, -1, 0.3), kind: 'key', needs: 'm:vault:turn:3' },                                   // 5 Gate Stone (inside the room)
       spore(1, d(0, 1, 0), { needs: 'm:vault:still:0' }),                                                            // 6 Stillness prize (on the quick cube)
       spore(5, d(-0.4, -1, -0.3), { needs: 'm:vault:chest:0' }),                                                     // 7 Jade Chest prize
@@ -132,7 +132,7 @@ export const ACT3_WORLDS: Record<string, WorldDef> = {
       spore(5, out(0, -1, 0.2)),                                                                                     // 9 under the vault room
     ],
     pads: [
-      { planet: 6, spot: d(Math.cos(4.2) * 3.5, 1, Math.sin(4.2) * 3.5), kind: 'launch', target: 0 }, { planet: 0, spot: d(0.6, 0.6, 1), kind: 'launch', target: 6 },
+      { planet: 6, spot: d(Math.cos(3 * PI / 4) * 4.6, 1, Math.sin(3 * PI / 4) * 4.6), kind: 'launch', target: 0, power: 12 } /* off the edge, down onto whichever face is up */, { planet: 0, spot: d(0.6, 0.6, 1), kind: 'launch', target: 6, flag: 'face', flagMsg: 'This pad faces away from the Antechamber. Wait for the vault to turn it round.' },
       { planet: 0, spot: d(1, -0.2, 0.55), kind: 'launch', target: 1 }, { planet: 1, spot: d(-1, 0.3, 0.3), kind: 'launch', target: 0 },
       { planet: 0, spot: d(-0.5, 0.3, -1), kind: 'launch', target: 5, aim: out(0, 1, 0) }, { planet: 5, spot: out(-0.45, 1, 0.3), kind: 'launch', target: 0 },
       { planet: 5, spot: out(0.3, 1, 0), kind: 'dive' }, { planet: 5, spot: d(0.3, -1, -0.45), kind: 'dive' },
@@ -163,7 +163,7 @@ export const ACT3_WORLDS: Record<string, WorldDef> = {
     ],
     pads: [
       ...TR_FLIP.flatMap((a): PadDef[] => [{ planet: 0, spot: T(a), kind: 'flip' }, { planet: 0, spot: T(a + 0.06, -PI / 2), kind: 'flip' }]),
-      { planet: 3, spot: d(-0.5, 1, 0.5), kind: 'launch', target: 7, flag: 'm:toll:run:2', flagMsg: 'The spire lift is locked. Open all three toll booths first.' },
+      { planet: 3, spot: d(-0.5, 1, 0.5), kind: 'launch', target: 7, aim: d(0, 1, 0), power: 11, flag: 'm:toll:run:2', flagMsg: 'The spire lift is locked. Open all three toll booths first.' },
       { planet: 7, spot: d(0.45, 1, -0.3), kind: 'launch', target: 0, aim: T(plazaA(2) + 0.25) },
     ],
     glitches: [{ planet: 2, path: 'orbit', a: [0, 1, 0], b: [1, 0, 0], th: 0, sp: 0.6 }, { planet: 5, path: 'orbit', a: [0, 1, 0], b: [0, 0, 1], th: 1, sp: -0.5 }],
