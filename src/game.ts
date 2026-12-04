@@ -22,7 +22,7 @@ import { Fields } from './fields';
 import { Missions, DEV_MISSIONS } from './missions';
 import { Observatory, OBS_ID, obsWakeSeen, markObsWake, orreryWorlds } from './observatory';
 import { musicWorld, musicIntensity, musicState } from './music';
-import { Gfx, GQ, dressRig, counterfeitShimmer, rememberedShader, toon, glow, glowBright, atmosphere, fadeAtmosphere, blobShadow, placeBlob, outline, rimLight, glitchSkin, fireflies, lookOf, TABOSHI_L, type Quality } from './gfx';
+import { Gfx, GQ, dressRig, counterfeitShimmer, rememberedShader, shared, toon, glow, glowBright, atmosphere, fadeAtmosphere, blobShadow, placeBlob, outline, rimLight, glitchSkin, fireflies, lookOf, TABOSHI_L, type Quality } from './gfx';
 
 const V = THREE.Vector3;
 const Yv = new V(0, 1, 0);
@@ -243,7 +243,10 @@ export function startGame(canvas: HTMLCanvasElement) {
     planets = world.planets.map(pd => new Planet(pd, !!save.restored[`${world.id}:${pd.id}`]));
     fields = new Fields(world.zones, world.currents, wg, GQ.level !== 'high'); motionT = 0;
     for (const pl of planets) if (pl.def.era !== undefined) { /* M5: a faint ghost shows where an era body sits in the other eras */
-      const gm = new THREE.Mesh(new THREE.TorusGeometry(pl.def.size, pl.def.tube ?? 1.5, 6, 64), new THREE.MeshBasicMaterial({ color: ERA_COLS[pl.def.era] ?? 0xffffff, transparent: true, opacity: 0.16, wireframe: GQ.level !== 'high', depthWrite: false }));
+      const gm = new THREE.Mesh(new THREE.TorusGeometry(pl.def.size, pl.def.tube ?? 1.5, 6, 64), new THREE.ShaderMaterial({ /* M8c: "out of time" shimmer: a rim-lit veil with bands sliding along the ring and a dissolving speckle, on every quality */
+        uniforms: { uC: { value: new THREE.Color(ERA_COLS[pl.def.era] ?? 0xffffff) }, uTime: shared.uTime }, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide,
+        vertexShader: 'varying vec3 vN; varying vec3 vV; varying vec2 vU; void main(){ vU = uv; vec4 mv = modelViewMatrix * vec4(position, 1.0); vN = normalize(normalMatrix * normal); vV = normalize(-mv.xyz); gl_Position = projectionMatrix * mv; }',
+        fragmentShader: 'uniform vec3 uC; uniform float uTime; varying vec3 vN; varying vec3 vV; varying vec2 vU; float h(vec2 p){ return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); } void main(){ float f = pow(1.0 - abs(dot(normalize(vN), normalize(vV))), 2.0); float band = smoothstep(0.7, 1.0, sin(vU.x * 60.0 - uTime * 1.6)); float sp = step(0.82, h(floor(vU * vec2(220.0, 14.0)) + floor(uTime * 6.0))); float a = 0.05 + 0.22 * f + 0.12 * band + 0.10 * sp; gl_FragColor = vec4(uC * a, 1.0); }' }));
       gm.position.copy(pl.c); gm.quaternion.copy(pl.q).multiply(new THREE.Quaternion().setFromAxisAngle(new V(1, 0, 0), Math.PI / 2)); wg.add(gm); eraGhosts.push({ pl, m: gm }); }
     planets.forEach(pl => { wg.add(pl.group); if (pl.def.shape === 'sphere') { const a = atmosphere(pl.def.size * 1.06 + 0.5, pl.hackedActive ? 0xff2bd6 : look.atm, pl.def.size < 5 ? 0.7 : 0.95); a.position.copy(pl.c); wg.add(a); pl.group.userData.atm = a; } });
     buildAmbience();
@@ -370,7 +373,10 @@ export function startGame(canvas: HTMLCanvasElement) {
     spawnKeeper(); spawnComp(); updateHud(); updateKeeperUi();
     buildLod();
     (window as any).__world = world.id;
-    if (world.stillField) { bubble = new THREE.Mesh(new THREE.SphereGeometry(1, 20, 14), new THREE.MeshBasicMaterial({ color: 0x9affd8, transparent: true, opacity: 0, side: THREE.BackSide, depthWrite: false, blending: THREE.AdditiveBlending })); bubble.visible = false; wg.add(bubble); }
+    if (world.stillField) { bubble = new THREE.Mesh(new THREE.SphereGeometry(1, 24, 16), new THREE.ShaderMaterial({ /* M8c: the Stillness Field is a rippling lens (fresnel rim + rings that run outward), not a flat additive sphere */
+      uniforms: { uO: { value: 0 }, uTime: { value: 0 } }, transparent: true, side: THREE.DoubleSide, depthWrite: false, blending: THREE.AdditiveBlending,
+      vertexShader: 'varying vec3 vN; varying vec3 vV; varying vec3 vP; void main(){ vP = position; vec4 mv = modelViewMatrix * vec4(position, 1.0); vN = normalize(normalMatrix * normal); vV = normalize(-mv.xyz); gl_Position = projectionMatrix * mv; }',
+      fragmentShader: 'uniform float uO; uniform float uTime; varying vec3 vN; varying vec3 vV; varying vec3 vP; void main(){ float f = pow(1.0 - abs(dot(normalize(vN), normalize(vV))), 2.5); float h = acos(clamp(vP.y, -1.0, 1.0)); float ring = smoothstep(0.75, 1.0, sin(h * 9.0 - uTime * 2.4)) * 0.6; float a = uO * (0.25 + 1.3 * f + ring * (0.4 + f)); gl_FragColor = vec4(mix(vec3(0.55, 1.0, 0.85), vec3(0.85, 0.95, 1.0), f) * a, 1.0); }' })); bubble.visible = false; wg.add(bubble); }
     if (world.sundial) G$.dayPhase(sunPhase);
     if (world.eras) setEra(0, false);
 
@@ -1345,7 +1351,7 @@ export function startGame(canvas: HTMLCanvasElement) {
     if (world.stillField) {
       const want = stillT > 1 ? 0.3 : 1; slowF += (want - slowF) * Math.min(1, dt * (want < slowF ? 4 : 6));
       if (want < 1 && !sess.has('stillfield')) { sess.add('stillfield'); learn('stillfield'); say('Stillness Field: the world slows while you stand still.', 3500); }
-      if (bubble) { bubble.visible = slowF < 0.97; bubble.position.copy(player.p).addScaledVector(up, MID); bubble.scale.setScalar(3.4 + Math.sin(time * 2) * 0.1); (bubble.material as THREE.MeshBasicMaterial).opacity = (1 - slowF) * 0.4; }
+      if (bubble) { bubble.visible = slowF < 0.97; bubble.position.copy(player.p).addScaledVector(up, MID); bubble.scale.setScalar(3.4 + Math.sin(time * 2) * 0.1); const bu = (bubble.material as THREE.ShaderMaterial).uniforms; bu.uO.value = (1 - slowF) * 0.4; bu.uTime.value = time; }
     } else slowF = 1;
     if (world.sundial && player.spin > 0 && sunSpin !== player.spinId) {
       const pr = props.find(x => x.kind === 'sundial' && player.p.distanceTo(x.g.position) < 3.6); /* M5: the Scarab Pit has its own small sundial */
@@ -1417,7 +1423,7 @@ export function startGame(canvas: HTMLCanvasElement) {
       if (spun && eraSpin !== player.spinId) for (const pr of props) if (pr.kind === 'erastone' && pr.g.position.distanceTo(player.p) < 3) { eraSpin = player.spinId; setEra((era + 1) % 3, true); lightProp(pr, false); (pr.lamp as THREE.MeshBasicMaterial).color.setHex(ERA_COLS[era]); break; }
       if (stillT > 3) for (const pr of props) if (pr.kind === 'glyph' && pr.era === era && pr.g.position.distanceTo(player.p) < 2.8 && flag(`ishi${era}`)) { sfx('key'); say(`The ${ERA_NAMES[era]} glyph wakes. Three years on a stone.`, 3200); }
     }
-    for (let k = strings.length - 1; k >= 0; k--) { const s = strings[k]; s.t -= dt; (s.m.material as THREE.MeshBasicMaterial).opacity = Math.min(0.8, s.t * 0.5);
+    for (let k = strings.length - 1; k >= 0; k--) { const s = strings[k]; s.t -= dt; ((s.m.material as THREE.ShaderMaterial).uniforms.uO.value = Math.min(0.8, s.t * 0.5));
       if (s.t <= 0) { wg.remove(s.m); fields.segs.splice(fields.segs.indexOf(s.seg as any), 1); strings.splice(k, 1); } }
     if (world.id === 'vault' && player.planet === 5) { const pr = props.find(x => x.kind === 'chest'); const n = grainCount();
       if (pr && n >= GRAIN_WORLDS.length && pr.g.position.distanceTo(player.p) < 3.2 && flag('jadeFull')) { learn('jadechest'); sfx('restore'); say('Nine Jade Grains rest in the Jade Chest. Its lid is warm. It is waiting for something beyond the Tenth Gate.', 7000); }
@@ -1555,7 +1561,10 @@ export function startGame(canvas: HTMLCanvasElement) {
       const to = planets[pr.to]; if (!to) continue; const a = here.clone().addScaledVector(up, 1.1); const dir = to.c.clone().sub(a); const b = to.c.clone().addScaledVector(dir.normalize(), -(to.def.size + 1.4));
       const t = b.clone().sub(a); const len = t.length(); t.divideScalar(len);
       const seg = { a, b, t, len, cur: { pts: [], r: 2.6, speed: 15, lift: 1, color: 0xfff0c8 } };
-      const m = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.12, len, 6, 1, true), new THREE.MeshBasicMaterial({ color: 0xfff0c8, transparent: true, opacity: 0.8, blending: THREE.AdditiveBlending, depthWrite: false }));
+      const m = new THREE.Mesh(new THREE.CylinderGeometry(0.2, 0.2, len, 8, 1, true), new THREE.ShaderMaterial({ /* M8c: Starstring is a flowing ribbon: soft core, pulses running toward the next isle */
+        uniforms: { uO: { value: 0.8 }, uTime: shared.uTime, uL: { value: len } }, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide,
+        vertexShader: 'varying vec2 vU; varying vec3 vN; varying vec3 vV; void main(){ vU = uv; vec4 mv = modelViewMatrix * vec4(position, 1.0); vN = normalize(normalMatrix * normal); vV = normalize(-mv.xyz); gl_Position = projectionMatrix * mv; }',
+        fragmentShader: 'uniform float uO; uniform float uTime; uniform float uL; varying vec2 vU; varying vec3 vN; varying vec3 vV; void main(){ float core = pow(abs(dot(normalize(vN), normalize(vV))), 1.5); float pulse = smoothstep(0.6, 1.0, sin(vU.y * uL * 0.5 - uTime * 9.0)); float a = uO * (0.25 + 0.75 * core) * (0.55 + 0.9 * pulse); gl_FragColor = vec4(mix(vec3(1.0, 0.94, 0.78), vec3(1.0, 1.0, 1.0), pulse) * a, 1.0); }' }));
       m.position.copy(a).add(b).multiplyScalar(0.5); m.quaternion.setFromUnitVectors(Yv, t); wg.add(glow(m, false));
       (fields.segs as any[]).push(seg); strings.push({ seg, m, t: RN_STRING_T }); lightProp(pr, true);
       if (flag('starstring')) learn('starstring'); (window as any).__lastString = { to: pr.to, t: time }; return 'Starstring: jump into the string of light';
