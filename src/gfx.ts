@@ -581,11 +581,11 @@ export class Gfx {
     const hi = GQ.level === 'high';
     this.skyMat.uniforms.uHi.value = hi ? 1 : 0; this.skyMat.uniforms.uRich.value = hi && !PHONE ? 1 : 0; this.rays.visible = hi; this.gMul.uniforms.uGrain.value = hi ? 0.07 : 0; this.resize(); this.onLevel?.(GQ.level);
   }
-  /** pixel ratio: capped per quality (phones 1.5 on high, iPhone DPR 3 never renders at 3) and by a pixel budget,
+  /** pixel ratio: capped per quality (phones 1.35 on high, iPhone DPR 3 never renders at 3) and by a pixel budget,
    *  so big / high-DPR screens don't shade more than ~2.4 MP (high) or ~1.2 MP (low) */
   static dpr(hi: boolean) {
     const mobile = matchMedia?.('(pointer: coarse)').matches, d = window.devicePixelRatio || 1;
-    const base = hi ? Math.min(d, mobile ? 1.5 : 2) : Math.min(d, 1);
+    const base = hi ? Math.min(d, mobile ? 1.35 : 2) : Math.min(d, 1); // phones 1.35 on high (M1b trim: ~19% fewer pixels than 1.5, edges still crisp)
     const css = Math.max(1, innerWidth * innerHeight), cap = Math.sqrt((hi ? 2.4e6 : 1.2e6) / css);
     return Math.max(Math.min(1, d), Math.min(base, cap));
   }
