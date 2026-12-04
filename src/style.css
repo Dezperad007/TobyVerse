@@ -216,3 +216,10 @@ body.touch #bHub::after,body.touch #b2P::after,body.compact #bHub::after,body.co
   #topCenter{grid-column:1;grid-row:3}
 }
 @media (max-width:520px){#allSpores,#gates{display:none}#heroName{font-size:17px;margin-bottom:2px}#worldName{font-size:12px}#abil,#keeperHud,#compHud{font-size:11px;margin-top:2px}}
+
+/* title card art: the Taboshi spiral turning slowly behind the wordmark */
+#titleCard .spiral{position:absolute;left:50%;top:50%;width:clamp(220px,46vw,520px);height:auto;transform:translate(-50%,-56%);z-index:-1;opacity:.55;filter:drop-shadow(0 0 14px rgba(54,214,84,.55));animation:tvSpin 24s linear infinite}
+#titleCard .tv{background:linear-gradient(180deg,#ffffff 0%,#e8fff4 45%,#9ff0b4 75%,#36d654 100%);-webkit-background-clip:text;background-clip:text;-webkit-text-fill-color:transparent;text-shadow:none;filter:drop-shadow(0 0 16px rgba(79,180,254,.55)) drop-shadow(0 3px 0 #0b0d18)}
+#titleCard .sub{text-shadow:0 0 12px rgba(79,180,254,.6)}
+@keyframes tvSpin{from{transform:translate(-50%,-56%) rotate(0deg)}to{transform:translate(-50%,-56%) rotate(360deg)}}
+@media (prefers-reduced-motion:reduce){#titleCard .spiral{animation:none}}

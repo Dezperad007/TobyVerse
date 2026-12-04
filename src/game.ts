@@ -11,7 +11,7 @@ import { say, transmit, tickHud, layoutHud, clearMessages, initHud } from './hud
 import { SCRIPTS, TX, TX_SRC, sat0Hint, COMPANION, JOURNAL } from './story';
 import { sfx, toggleMute, isMuted, initAudioLifecycle, audioState, audioError } from './audio';
 import { IS_IOS, IS_STANDALONE, guardContextLoss, onViewportChange } from './platform';
-import { Gfx, GQ, glow, glowBright, atmosphere, fadeAtmosphere, blobShadow, placeBlob, outline, fireflies, lookOf, TABOSHI_L, type Quality } from './gfx';
+import { Gfx, GQ, glow, glowBright, atmosphere, fadeAtmosphere, blobShadow, placeBlob, outline, rimLight, glitchSkin, fireflies, lookOf, TABOSHI_L, type Quality } from './gfx';
 
 const V = THREE.Vector3;
 const Yv = new V(0, 1, 0);
@@ -22,7 +22,7 @@ const FLUT_V = 8.5, FLUT_T = 0.65, FLUT_G = 0.25, RIDE_RUN = 1.15, RIDE_H = 1.05
 const G = 26, RUN = 10, JUMP = 11.5, PAD = 21, SPIN_T = 0.5, DEC_R = 10, DEC_CD = 2.5;
 
 interface Orb { m: THREE.Object3D; p: THREE.Vector3; kind: 'spore' | 'key' | 'seed' | 'lore'; bloom: boolean; journal?: string; idx: number; planet: number; got: boolean; hidden: boolean; revealed: boolean; mats: THREE.Material[]; locked: boolean }
-interface Glitch { g: THREE.Group; planet: number; path: 'orbit' | 'ring'; a: THREE.Vector3; b: THREE.Vector3; th: number; sp: number; hp: number; alive: boolean; t: number; shards: THREE.Mesh[]; shadow: boolean; lastHit: number; flash: number; shield: boolean; shieldT: number; stun: number; shieldMesh: THREE.Mesh | null }
+interface Glitch { g: THREE.Group; planet: number; path: 'orbit' | 'ring'; a: THREE.Vector3; b: THREE.Vector3; th: number; sp: number; hp: number; alive: boolean; t: number; shards: THREE.Mesh[]; shadow: boolean; lastHit: number; flash: number; shield: boolean; shieldT: number; stun: number; shieldMesh: THREE.Mesh | null; fu?: { value: number } }
 interface Pad { m: THREE.Mesh; planet: number; p: THREE.Vector3; n: THREE.Vector3; power: number; kind: 'launch' | 'bounce'; needs?: string; mat: THREE.MeshBasicMaterial; target?: number; hidden: boolean; revealed: boolean }
 interface HackNode { g: THREE.Group; planet: number; p: THREE.Vector3; hits: number; need: number; lastHit: number; ring: THREE.Mesh; mat: THREE.MeshBasicMaterial; done: boolean; planetId: string; flash: number; firewall: boolean; fwT: number; mode: 'spin' | 'patience'; still: number; stillNeed: number; cage: THREE.Mesh | null }
 interface Hazard { m: THREE.Mesh; mat: THREE.MeshBasicMaterial; planet: number; p: THREE.Vector3; n: THREE.Vector3; r: number; period: number; phase: number; hot: boolean; force: number /* 0 natural, 1 hot, 2 warning, -1 cool */; boss: boolean }
@@ -72,7 +72,7 @@ export function startGame(canvas: HTMLCanvasElement) {
   spinRing.rotation.x = Math.PI / 2; spinRing.position.y = 1.0; spinRing.visible = false; senseiRoot.add(spinRing); glow(spinRing, false);
   // graphics polish only: Sensei's sampled colours stay exact (not tone-mapped); a thin silhouette outline + a soft blob shadow
   rig.root.traverse(o => { const m = (o as THREE.Mesh).material; if (m) (Array.isArray(m) ? m : [m]).forEach(x => { x.toneMapped = false; }); });
-  outline(rig.root, 0.085, 0x0b0d18);
+  outline(rig.root, 0.085, 0x0b0d18); rimLight(rig.root, 0.12, 4.0);
   const shSensei = blobShadow(1.7), shComp = blobShadow(1.6), shKeeper = blobShadow(1.1); scene.add(shSensei, shComp, shKeeper);
   const ride = { lean: 0, brace: 0, prevFace: new V(0, 0, -1), sway: 0, airT: 0, vnPrev: 0 };
 
@@ -189,15 +189,16 @@ export function startGame(canvas: HTMLCanvasElement) {
       if (shadow && pl.restored) return;
       const g = new THREE.Group(); const shards: THREE.Mesh[] = []; const tough = (gd.hp ?? 1) > 1;
       const cols = tough ? [0xff2040, 0x1a0030, 0xff2bd6, 0x000000] : [0xff2bd6, 0x2bf0ff, 0x1a1a22, 0xf8ff3a];
+      const fu = { value: 0 };
       for (let i = 0; i < 9; i++) {
-        const m = new THREE.Mesh(new THREE.BoxGeometry(0.4 + Math.random() * 0.4, 0.3 + Math.random() * 0.5, 0.4), new THREE.MeshBasicMaterial({ color: cols[i % 4] }));
+        const m = new THREE.Mesh(new THREE.BoxGeometry(0.4 + Math.random() * 0.4, 0.3 + Math.random() * 0.5, 0.4), glitchSkin(new THREE.MeshBasicMaterial({ color: cols[i % 4] }), fu));
         m.userData.o = new V().randomDirection().multiplyScalar(tough ? 0.5 : 0.35); m.position.copy(m.userData.o); g.add(m); shards.push(m);
       }
       if (tough) g.scale.setScalar(1.35);
       let shieldMesh: THREE.Mesh | null = null;
       if (gd.shield) { shieldMesh = new THREE.Mesh(new THREE.IcosahedronGeometry(1.05, 0), new THREE.MeshBasicMaterial({ color: 0xff2bd6, wireframe: true })); g.add(shieldMesh); }
       wg.add(g); glowBright(g, 0.5);
-      glitches.push({ g, planet: gd.planet, path: gd.path, a: new V(...(gd.a ?? [0, 0, 1])).normalize(), b: new V(...(gd.b ?? [1, 0, 0])).normalize(), th: gd.th, sp: gd.sp, hp: gd.hp ?? 1, alive: true, t: 0, shards, shadow, lastHit: -1, flash: 0, shield: !!gd.shield, shieldT: 0, stun: 0, shieldMesh });
+      glitches.push({ g, planet: gd.planet, path: gd.path, a: new V(...(gd.a ?? [0, 0, 1])).normalize(), b: new V(...(gd.b ?? [1, 0, 0])).normalize(), th: gd.th, sp: gd.sp, hp: gd.hp ?? 1, alive: true, t: 0, shards, shadow, lastHit: -1, flash: 0, shield: !!gd.shield, shieldT: 0, stun: 0, shieldMesh, fu });
     });
 
     // hack nodes (shadow terminals)
@@ -232,7 +233,7 @@ export function startGame(canvas: HTMLCanvasElement) {
     });
 
     // boss (guards the key; Shadower in the rift / past the Gates)
-    if (world.boss && !bossBeaten(world)) { boss = makeBoss(bossCtx, world.boss); glowBright(boss.rig.g, 0.6); }
+    if (world.boss && !bossBeaten(world)) { boss = makeBoss(bossCtx, world.boss); glowBright(boss.rig.g, 0.6); rimLight(boss.rig.g, 0.45, 2.4); }
     bossHpPrev = boss ? boss.hp : 0;
 
     // portals
@@ -561,7 +562,7 @@ export function startGame(canvas: HTMLCanvasElement) {
     comp.rig = null; comp.flee = 0; comp.calling = false; comp.fluttered = false; comp.flutT = 0;
     document.body.classList.toggle('hatched', !!save.flags.hatched);
     if (!save.flags.hatched) { comp.mounted = false; document.body.classList.remove('riding'); return; }
-    comp.rig = buildCompanion(); outline(comp.rig.g, 0.022, 0x061a0a); wg.add(comp.rig.g); comp.p.copy(player.p); comp.n.copy(up); comp.face.copy(player.face); comp.mounted = compWantMount;
+    comp.rig = buildCompanion(); outline(comp.rig.g, 0.022, 0x061a0a); rimLight(comp.rig.g, 0.16, 3.2); wg.add(comp.rig.g); comp.p.copy(player.p); comp.n.copy(up); comp.face.copy(player.face); comp.mounted = compWantMount;
     if (!comp.mounted) { const r = new V().crossVectors(player.face, up).normalize(); comp.p.addScaledVector(r, -1.6); }
     updateComp(0, 0);
   }
@@ -822,7 +823,7 @@ export function startGame(canvas: HTMLCanvasElement) {
       if (!e.alive) { e.t += dt; e.shards.forEach(s => { s.position.addScaledVector(s.userData.o, dt * 14); s.scale.setScalar(Math.max(0, 1 - e.t * 2)); }); if (e.t > 0.55) e.g.visible = false; continue; }
       e.stun = Math.max(0, e.stun - dt); e.shieldT = Math.max(0, e.shieldT - dt); const shielded = e.shield && e.shieldT <= 0;
       if (e.shieldMesh) { e.shieldMesh.visible = shielded || (e.shieldT < 1.5 && e.shieldT > 0 && Math.sin(time * 30) > 0); e.shieldMesh.rotation.y += dt * 2; e.shieldMesh.rotation.x += dt * 1.3; }
-      if (e.stun <= 0) e.th += e.sp * dt; e.flash = Math.max(0, e.flash - dt);
+      if (e.stun <= 0) e.th += e.sp * dt; e.flash = Math.max(0, e.flash - dt); if (e.fu) e.fu.value = e.flash > 0 ? Math.min(1, e.flash * 3.5) : 0;
       const sp = glitchSpot(e); const gp = gpTmp.copy(sp.p).addScaledVector(sp.n, 0.8); e.g.position.copy(gp); orient(e.g, sp.n);
       e.shards.forEach((s, i) => { s.position.copy(s.userData.o).multiplyScalar(1 + Math.sin(time * 18 + i) * 0.25); s.visible = e.flash > 0 ? Math.sin(time * 80) > 0 : Math.sin(time * 40 + i * 3) > -0.8; });
       const d = gp.distanceTo(tPos);

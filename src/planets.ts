@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
-import { planetMaterial, glow, GQ, OCC } from './gfx';
+import { planetMaterial, glow, GQ, OCC, sway } from './gfx';
 
 const V = THREE.Vector3;
 export type Shape = 'sphere' | 'cube' | 'torus' | 'cylinder';
@@ -139,7 +139,7 @@ export class Planet {
       m.scale.set(s, 1, s); m.userData.bake = true; const wp = this.place(m, this.randomSpot(rnd), 0.03); this.track(m, wp);
       if (i < (decor.flowers ?? 0)) { // a lotus: two rings of splayed petals around a gold heart
         const pm = this.lambert(0xffa8d8); pm.emissive.setHex(0x3a1028);
-        const f = new THREE.Mesh(lotusGeo(), pm); f.position.copy(m.position); f.quaternion.copy(m.quaternion); f.translateY(0.08); f.rotateY(rnd() * 6.28); f.userData.bake = true; this.group.add(f); this.track(f, wp);
+        const f = new THREE.Mesh(lotusGeo(), pm); f.position.copy(m.position); f.quaternion.copy(m.quaternion); f.translateY(0.08); f.rotateY(rnd() * 6.28); f.userData.bake = true; f.userData.sway = 0.4; this.group.add(f); this.track(f, wp);
         const heart = new THREE.Mesh(heartGeo, new THREE.MeshBasicMaterial({ color: 0xffd86b })); heart.position.y = 0.22; heart.userData.bake = true; f.add(heart); glow(heart, false);
       }
     }
@@ -180,6 +180,7 @@ export class Planet {
       const mat = sm.clone(); mat.color.setHex(0xffffff);
       const k = sm.userData.emiK as number | undefined;
       if (k) { mat.emissive.setHex(0); mat.onBeforeCompile = sh => { sh.fragmentShader = sh.fragmentShader.replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>\n#ifdef USE_INSTANCING_COLOR\n totalEmissiveRadiance += vColor * ${k.toFixed(3)};\n#endif`); }; mat.customProgramCacheKey = () => 'emiK' + k; }
+      if (src.userData.sway) sway(mat, src.userData.sway, 0.12, 0.35);
       const im = new THREE.InstancedMesh(src.geometry, mat, list.length); im.layers.mask = src.layers.mask; im.raycast = () => {};
       list.forEach((m, i) => { im.setMatrixAt(i, m4.multiplyMatrices(inv, m.matrixWorld)); im.setColorAt(i, c.copy((m.material as THREE.MeshBasicMaterial).color)); });
       im.computeBoundingSphere(); this.group.add(im);
@@ -207,12 +208,12 @@ export class Planet {
     };
     const lam = (hex: number, emi = 0) => { const m = new THREE.MeshLambertMaterial({ color: hex, flatShading: true }); if (emi) m.emissive.setHex(hex).multiplyScalar(emi); return m; };
     if (d.theme === 'hub' || d.theme === 'pond') {
-      add(tuftGeo(), lam(0xffffff), k(5), -0.05, 0.7, 1.3, d.theme === 'hub' ? [0x5fbf7a, 0x3f9a5a, 0x7fd08a] : [0x4aa86a, 0x6fc07a, 0x3a8a5a]);
+      add(tuftGeo(), sway(lam(0xffffff), 0.2, 0.4, 0.55), k(5), -0.05, 0.7, 1.3, d.theme === 'hub' ? [0x5fbf7a, 0x3f9a5a, 0x7fd08a] : [0x4aa86a, 0x6fc07a, 0x3a8a5a]);
       add(pebbleGeo, lam(0xffffff), k(1.4), -0.08, 0.5, 1.1, [0x8892a4, 0x9aa4b4, 0x6a7384]);
-      if (d.theme === 'pond') add(reedGeo(), lam(0xffffff), k(1.2), -0.05, 0.8, 1.2, [0x6a8a4a, 0x7a9a5a]);
+      if (d.theme === 'pond') add(reedGeo(), sway(lam(0xffffff), 0.09, 0.5, 0.45), k(1.2), -0.05, 0.8, 1.2, [0x6a8a4a, 0x7a9a5a]);
     } else if (d.theme === 'spore') {
-      add(tuftGeo(), lam(0xffffff), k(3), -0.05, 0.6, 1.1, [0x7a5ad0, 0x5a8ad0, 0x9a6ad8]);
-      add(glowShroomGeo(), new THREE.MeshBasicMaterial({ color: 0xffffff }), k(2.2), -0.04, 0.6, 1.2, [0x5ff0e0, 0xff8ad8, 0xb6a0ff, 0x8affb0], true);
+      add(tuftGeo(), sway(lam(0xffffff), 0.2, 0.4, 0.55), k(3), -0.05, 0.6, 1.1, [0x7a5ad0, 0x5a8ad0, 0x9a6ad8]);
+      add(glowShroomGeo(), sway(new THREE.MeshBasicMaterial({ color: 0xffffff }), 0.3, 0.2, 0.3), k(2.2), -0.04, 0.6, 1.2, [0x5ff0e0, 0xff8ad8, 0xb6a0ff, 0x8affb0], true);
     } else if (d.theme === 'ember') {
       add(basaltGeo, lam(0xffffff), k(2.4), -0.2, 0.5, 1.3, [0x2a1a16, 0x3a2420, 0x1e1412]);
       add(crystalGeo, new THREE.MeshBasicMaterial({ color: 0xffffff }), k(1.2), 0.05, 0.6, 1.2, [0xff7a1a, 0xffb03a, 0xff4a1a], true);
@@ -258,10 +259,17 @@ function makeHackMaterial(shadow: THREE.Color) {
         float scan=step(0.92,fract(vW.y*2.5-uTime*1.5)); sh+=vec3(0.9,0.1,0.8)*scan*0.45;
         float blk=step(0.985,h2(vec2(floor(vW.x*0.7+vW.z*0.7),floor(uTime*9.0)))); sh=mix(sh,vec3(0.05,0.9,0.9)*0.8,blk*uGlitch);
         sh*=0.75+0.25*step(0.4,h2(vec2(floor(uTime*14.0),1.0)));
-        float d=distance(vW,uNode); float r=uRestore*45.0;
-        float m=uRestore>0.0?1.0-smoothstep(r-3.0,r,d):0.0;
-        float edge=smoothstep(2.0,0.0,abs(d-r))*step(0.001,uRestore)*step(uRestore,0.999);
-        vec3 col=mix(sh,tr,m)+vec3(0.1,0.9,0.9)*edge*0.7;
+        float d=distance(vW,uNode); float wob=(h2(floor(vW.xz*1.3)+floor(vW.y*1.3))-0.5)*1.6+sin(atan(vW.z-uNode.z,vW.x-uNode.x)*7.0+uTime*3.0)*0.8;
+        float r=uRestore*45.0; float dd=d+wob*step(0.001,uRestore)*step(uRestore,0.999);
+        float m=uRestore>0.0?1.0-smoothstep(r-3.0,r,dd):0.0;
+        float live=step(0.001,uRestore)*step(uRestore,0.999);
+        float x=r-dd; // >0 behind the front (restored side)
+        float lead=smoothstep(1.6,0.0,abs(x+0.6))*live;            // cyan leading edge
+        float mid=smoothstep(2.2,0.0,abs(x-2.2))*live;             // Taboshi green band
+        float tail=smoothstep(3.5,0.0,abs(x-5.5))*live;            // warm gold afterglow
+        float bloom=exp(-max(x,0.0)*0.12)*m*live;                  // freshly restored ground is briefly over-saturated
+        vec3 trs=mix(tr,tr*1.35+vec3(0.04,0.06,0.0),bloom);
+        vec3 col=mix(sh,trs,m)+vec3(0.15,0.95,1.0)*lead*0.85+vec3(0.21,0.84,0.33)*mid*0.55+vec3(1.0,0.78,0.3)*tail*0.25;
         gl_FragColor=vec4(col,1.0);
         #include <colorspace_fragment>
       }`,

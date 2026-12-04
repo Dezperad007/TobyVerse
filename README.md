@@ -62,3 +62,12 @@ Tests: `/workspace/tobyverse-shots/pw/phase3.mjs`.
 - **Final fight**: one of Shadower's phase-2 pylons floats 7.4 m up; only the flutter reaches it.
 - **Bigger worlds**: hub 13→18; Pond 12→20, Lily Moon 7→9 (+ Reed Isle r6, Bloom Isle r3.5); Sporegrove hollow 10→16, cube 6→8, ring 9→12 (+ Puffball r6, Spore Spire Isle r3.5); Emberreach ash 10→16, forge 6.5→9 (h 5→7), crown 6→8 (+ Cinder Isle r6, Kiln Isle r3.5); Mirror Garden 11→15; Threshold 7→10; Veil 12→16. Retune: run 9→10, jump 10.5→11.5, camera 6.2→7.2 back / 3.6→4.0 up, fog 95–290, slower angular glitch speeds, larger hot plates.
 - Old saves: past the Pond → Seed found (planted on the next hub visit); past the Mirror Rift → Hasu already hatched.
+
+## Graphics upgrade 2
+- Per-world colour grade (tint + shadow lift), vignette and film grain in one or two full-screen quads after bloom; grain and lift are High only.
+- Distant per-world silhouettes (floating garden isles, giant reeds, mushroom forests, ash spires, mirror shards, golden gates): one merged draw call per world.
+- Fake light shafts around the key light (one additive draw call, High only; planets occlude them by depth).
+- Animated water caustics/ripples (High) and drifting lava cracks; wind sway and contact darkening on grass, reeds, glow mushrooms and lotus (vertex shader).
+- Restore wave: pixel-dissolve front with cyan → Taboshi green → gold bands and a brief saturation bloom behind it.
+- Glitch enemies: crawling scanlines, dead-pixel sparkle and a white hit flash; bosses, Hasu and Sensei get a soft world-tinted rim light.
+- Title card: the Taboshi spiral turning behind the wordmark (respects reduced motion).
