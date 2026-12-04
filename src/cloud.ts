@@ -2,7 +2,7 @@
 // The local slot stays what the game reads; this module mirrors it to the cloud in the background:
 // pull + reconcile on login, debounced autosave after progress, a flush when the page is hidden, and a retry
 // queue while offline (the latest local save is what gets uploaded; nothing is lost by retrying later).
-import { save, SLOT, blankSave, writeSlot, onPersist, DEVICE_FIELDS, setRemoteStore, type Save } from './save';
+import { save, SLOT, blankSave, migrate, writeSlot, onPersist, DEVICE_FIELDS, setRemoteStore, type Save } from './save';
 import { GATES } from './worlds';
 
 export type CloudStatus = 'off' | 'syncing' | 'saved' | 'offline' | 'error';
@@ -47,6 +47,10 @@ export function covers(a: Partial<Save>, b: Partial<Save>): boolean {
   for (const k of ['gates', 'restored', 'flags', 'intro'] as const) for (const [x, v] of Object.entries(B[k])) if (v && !A[k][x]) return false;
   if (B.journal.some(j => !A.journal.includes(j)) || B.keepers.some(k => !A.keepers.includes(k))) return false;
   if (B.decode && !A.decode) return false;
+  // v3: finished missions and objective progress must not be lost either (older saves simply have none)
+  const AM = A.missions ?? { done: {}, prog: {} }, BM = B.missions ?? { done: {}, prog: {} };
+  for (const [id, v] of Object.entries(BM.done ?? {})) if (v && !AM.done?.[id]) return false;
+  for (const [id, pr] of Object.entries(BM.prog ?? {})) { if (AM.done?.[id]) continue; const ap = AM.prog?.[id] ?? []; if (pr.some((x, i) => x > (ap[i] ?? 0))) return false; }
   return true;
 }
 const loadMeta = (u: string): Meta => { try { return { version: 0, synced: '', pending: false, ...JSON.parse(localStorage.getItem(metaKey(u)) || '{}') }; } catch { return { version: 0, synced: '', pending: false }; } };
@@ -73,7 +77,7 @@ async function call(method: 'GET' | 'PUT', body?: unknown, keepalive = false): P
 // ---------- applying a cloud save ----------
 function adopt(c: CloudSnap, msg: string) {
   const keep = Object.fromEntries(DEVICE_FIELDS.map(k => [k, (save as any)[k]]));
-  const next = { ...blankSave(), ...journeyOf(c.save), ...keep } as Save;
+  const next = migrate({ ...journeyOf(c.save), ...keep } as Partial<Save>);
   meta = { version: c.version, synced: hashOf(next), pending: false, at: c.updatedAt ?? undefined }; saveMeta();
   blocked = true; writeSlot(SLOT, next); Object.assign(save, next);
   ui?.toast(msg, 3500); setTimeout(() => location.reload(), 900);

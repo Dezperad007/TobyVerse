@@ -12,8 +12,15 @@ export interface Save {
   keeper: string;                     // active Keeper
   coop: boolean;                      // Player 2 steers the Keeper
   quality?: 'auto' | 'high' | 'low';  // graphics quality setting
+  v?: number;                         // save schema version (3 = missions + checkpoints)
+  missions: MissionSave;              // mission progress (v3)
+  checkpoint: Record<string, Checkpoint>; // last safe spot per open world (v3 autosave)
 }
-const blank = (): Save => ({ spores: {}, gates: {}, restored: {}, intro: {}, flags: {}, journal: [], seen: 0, decode: false, muted: false, keepers: [], keeper: '', coop: false, quality: 'auto' });
+/** v3 mission state: the tracked mission, finished missions, and per-mission objective progress counters */
+export interface MissionSave { active: string; done: Record<string, boolean>; prog: Record<string, number[]> }
+export interface Checkpoint { planet: number; dir: [number, number, number] }
+export const SAVE_VERSION = 3;
+const blank = (): Save => ({ spores: {}, gates: {}, restored: {}, intro: {}, flags: {}, journal: [], seen: 0, decode: false, muted: false, keepers: [], keeper: '', coop: false, quality: 'auto', v: SAVE_VERSION, missions: { active: '', done: {}, prog: {} }, checkpoint: {} });
 // ---------- save slots + storage ----------
 // Guests use the original key. A logged-in player gets their own slot, namespaced by their account id, so
 // several people (or a guest and an account) can share one device. The active slot is remembered so the game
@@ -49,10 +56,18 @@ export function setActiveSlot(uid: string | null) { try { if (uid) localStorage.
 /** the slot this page session reads and writes (fixed at boot; switching slots reloads the page) */
 export const SLOT = activeSlot();
 export const blankSave = (): Save => blank();
-export const readSlot = (uid: string | null): Save | null => { const s = store.load(uid); return s ? { ...blank(), ...s } as Save : null; };
+/** v2 → v3: add mission + checkpoint sections (nothing existing changes; unknown future fields are kept) */
+export function migrate(s: Partial<Save>): Save {
+  const o = { ...blank(), ...s } as Save;
+  const m = (s.missions ?? {}) as Partial<MissionSave>;
+  o.missions = { active: typeof m.active === 'string' ? m.active : '', done: { ...(m.done ?? {}) }, prog: { ...(m.prog ?? {}) } };
+  o.checkpoint = s.checkpoint && typeof s.checkpoint === 'object' ? { ...s.checkpoint } : {};
+  o.v = Math.max(SAVE_VERSION, s.v ?? 0); return o;
+}
+export const readSlot = (uid: string | null): Save | null => { const s = store.load(uid); return s ? migrate(s) : null; };
 export const writeSlot = (uid: string | null, data: Save) => store.store(uid, data);
 export const slotExists = (uid: string | null) => store.exists(uid);
-function load(): Save { const s = store.load(SLOT); return s ? { ...blank(), ...s } : blank(); }
+function load(): Save { const s = store.load(SLOT); return s ? migrate(s) : blank(); }
 export const save: Save = load();
 // Phase-4 migration (least disruptive): a world whose rune was already taken counts its mini-boss as beaten
 // and its Keeper as met; the Mirror Rift still appears once, as new content.

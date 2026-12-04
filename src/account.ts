@@ -5,7 +5,7 @@ import { save, persist, SLOT, setActiveSlot, slotExists, readSlot, writeSlot, bl
 import { WORLDS, GATES } from './worlds';
 import type { PrivyState } from './privy-island';
 import { startCloud, peekCloud, markSynced, flushCloud, stopCloud, cloudState, journeyOf, type CloudStatus, type Summary } from './cloud';
-import { DEVICE_FIELDS } from './save';
+import { DEVICE_FIELDS, migrate } from './save';
 import type { User } from '@privy-io/react-auth';
 
 export const PRIVY_APP_ID = 'cmx8g2yzx020b0hjyrwff0enc';
@@ -112,7 +112,7 @@ async function beginSwitch(u: User, tokenFn: () => Promise<string | null>) {
   toast('Checking your cloud save…', 2500);
   const c = await peekCloud(tokenFn);
   if (c) {
-    const next = { ...blankSave(), ...journeyOf(c.save), ...Object.fromEntries(DEVICE_FIELDS.map(k => [k, (save as any)[k]])) } as Save;
+    const next = migrate({ ...journeyOf(c.save), ...Object.fromEntries(DEVICE_FIELDS.map(k => [k, (save as any)[k]])) } as Partial<Save>);
     persist(); writeSlot(p.id, next); markSynced(p.id, c, next);
     reloadInto(p.id, `Welcome back, ${p.name}. Loading your cloud save…`); return;
   }
