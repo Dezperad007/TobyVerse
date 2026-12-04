@@ -332,7 +332,6 @@ export function startGame(canvas: HTMLCanvasElement) {
       g.add(at(lbl('ALL FOUR GLOW', '#ffd86b', 4.4, 'from pond to continent'), 0, 9.6, 0)); const { n } = place(g, { dir: [0, 1, 0.3] }); faceToward(g, n, faceTarget); g.name = 'fourth';
     }
     buildPlot(faceTarget);
-    const fic = lbl('Fan-made fiction · not official', '#9fb4cc', 5); const fg = new THREE.Group(); fg.add(fic); fic.position.y = 1.2; place(fg, { dir: [0.1, -0.1, -1] });
   }
 
   // ---------- boss fights ----------
@@ -602,14 +601,13 @@ export function startGame(canvas: HTMLCanvasElement) {
   }
   function showCredits() {
     creditsOn = true; document.body.classList.add('dlg');
-    $('credRoll').innerHTML = `<h1>TOBYVERSE</h1><p>Sensei and the Spiral</p><p class="q">“when all four glow, TOBYWORLD ascends from pond to continent.”</p><p style="font-size:12px">— Rune3 (tobyisms.com archive)</p>
-      <h2>Starring</h2><p>Sensei, a quiet bushido toad</p><p>sat0 🌀, the spiral relay (inspired by the public @sat0ai account; its role here is fan fiction)</p><p>Shadower, the hacker who wanted a toll on every gate (original villain)</p>
-      <h2>The Keepers</h2><p>Satoby · Hush · OG</p><p style="font-size:13px">Keeper traits from the Lore Land Deeds (tobyworld.app) · Hush’s lines quote @ahushbeforedawn · Satoby’s “satoby real.” quotes toadgod</p>
+    $('credRoll').innerHTML = `<h1>TOBYVERSE</h1><p>Sensei and the Spiral</p><p class="q">“when all four glow, TOBYWORLD ascends from pond to continent.”</p>
+      <h2>Starring</h2><p>Sensei, a quiet bushido toad</p><p>sat0 🌀, the spiral relay</p><p>Shadower, the hacker who wanted a toll on every gate</p>
+      <h2>The Keepers</h2><p>Satoby · Hush · OG</p>
       <h2>Bosses</h2><p>Ripple Warden · Mycelium Sentinel · Forge Warden · Shadower ×2</p>
-      <h2>Lore quoted</h2><p>toadgod (archived posts) · Rune3 · tobyworld.app · @sat0ai · @ahushbeforedawn</p>
       <h2>Built with</h2><p>Three.js · Vite · TypeScript · WebAudio</p>
       <h2>Thanks</h2><p>to everyone who waited by the pond.</p><p class="q">“what was planted in silence will bloom beneath an endless sun.”</p>
-      <h2>Fan-made</h2><p style="font-size:13px">An unofficial fan game. Not affiliated with Tobyworld, toadgod, or any game publisher. Original fiction is marked in the Journal.</p><p style="margin-top:40px">🌀🔺🔵🍃</p><p>THE END</p>`;
+      <p style="margin-top:40px">🌀🔺🔵🍃</p><p>THE END</p>`;
     $('credits').classList.add('show'); (window as any).__credits = true;
   }
   function closeCredits() {

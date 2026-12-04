@@ -1,5 +1,5 @@
-// Tobyverse story data. Every line is tagged: lines with `src` quote a real public post or page
-// (shown in-game as a small source caption); lines without `src` are original fan fiction.
+// Tobyverse story data. `src` on a Line, and Entry.kind / Entry.sources, are source tracking
+// for the plan Page only. They are not rendered in the game.
 export type Who = 'sensei' | 'sat0' | 'shadower' | 'narrator' | 'hush' | 'satoby' | 'og' | 'hasu';
 /** The seed companion's name. ORIGINAL PLACEHOLDER (Japanese 蓮 hasu = lotus) — rename here and every line follows. */
 export const COMPANION = 'Hasu';
@@ -24,7 +24,7 @@ export const JOURNAL: Entry[] = [
     body: 'A hacker who believes every gate should have a toll and he should hold the keys. He quantum-hacks lands into shadow twins and writes locks over paths that were meant to stay open. Toadgod once wrote of “gates built for another age”; Shadower wants to keep them that way.',
     sources: [{ label: 'Shadower: original fiction (not an official character)' }, { label: '“gates built for another age”: archived @toadgod1017 post 2091175778633605148 (account suspended)' }] },
   { id: 'sat0', title: 'sat0 🌀', kind: 'mixed',
-    body: 'A real account in the Tobyworld circle (@sat0ai, joined Dec 25 2023), bio: “humans trade. machines transact. markets form here.” It speaks rarely and tersely: “activating.” “sat0.” “🌀未来” (未来 = future). Toadgod wrote “follow @sat0ai” and “SATOby real.” In this game sat0 is imagined as a machine intelligence of the spiral that cannot walk the lands, so it lends Sensei its decode. That role is fan fiction; nothing here claims what sat0 really is.',
+    body: 'A real account in the Tobyworld circle (@sat0ai, joined Dec 25 2023), bio: “humans trade. machines transact. markets form here.” It speaks rarely and tersely: “activating.” “sat0.” “🌀未来” (未来 = future). Toadgod wrote “follow @sat0ai” and “SATOby real.” In this game sat0 is imagined as a machine intelligence of the spiral that cannot walk the lands, so it lends Sensei its decode.',
     sources: [{ label: '@sat0ai profile', url: 'https://x.com/sat0ai' }, { label: '“activating.” Dec 3 2024', url: SAT0('1864026227385799064') }, { label: '“sat0.” Dec 11 2024', url: SAT0('1866925752853336436') }, { label: '“🌀未来” Dec 12 2024', url: SAT0('1867214542931181964') }, { label: '“follow @sat0ai … SATOby real.”: archived @toadgod1017 post 1871113553698336791' }] },
   { id: 'signs', title: 'The Four Signs 🌀🔺🔵🍃', kind: 'lore',
     body: 'sat0 posted the four signs on their own: 🌀🔺🔵🍃. Toadgod signs with the same set (🔺🍃🌀🟦). App canon gives 🔺 PATIENCE, 🍃 TABOSHI, 🔵/🟦 the blue toad. The spiral 🌀 is not defined in the posts we read, so this game uses it only as sat0’s mark.',
@@ -60,13 +60,13 @@ export const JOURNAL: Entry[] = [
     body: 'Shadower’s first construct: a black lily-pad engine that guards the Gate Key. It chases, rises, and slams a ripple across the whole moon. Jump the ripple and it reels; spin it then. Three hits.',
     sources: [{ label: 'original boss design' }] },
   { id: 'satoby', title: 'Keeper · Satoby', kind: 'mixed',
-    body: 'Satoby is a real Keeper trait on Lore Land Deeds. Deed #1 is The Pond, with a Gate Key and the Keeper Satoby, so Satoby is the Keeper waiting on the Lily Moon. Its gold, ornate look follows the official deed art. Toadgod: “taboshi real. satoby real.” Its gentle, harvesting personality and its spore-gathering perk are fan fiction.',
+    body: 'Satoby is a real Keeper trait on Lore Land Deeds. Deed #1 is The Pond, with a Gate Key and the Keeper Satoby, so Satoby is the Keeper waiting on the Lily Moon. Its gold, ornate look follows the official deed art. Toadgod: “taboshi real. satoby real.” It has a gentle, harvesting personality, and a spore-gathering perk.',
     sources: [{ label: 'Lore Land Deed #1 metadata (tobyworld.app/twpot)', url: 'https://tobyworld.app/twpot/' }, { label: '“satoby real.”: archived @toadgod1017 post 1856999790720295362' }, { label: 'personality + perk: original' }] },
   { id: 'sentinel', title: 'Mycelium Sentinel', kind: 'fiction',
     body: 'Grown from the Mycelium Ring’s own roots and wrapped in a hex shield. It drops spore bombs where you stand (red marks), shoves you when you get close, and spits a minion every time you hit it. Decode drops the shield for six seconds.',
     sources: [{ label: 'original boss design' }] },
   { id: 'hushk', title: 'Keeper · Hush', kind: 'mixed',
-    body: 'Hush is a Keeper trait on the deeds. Deed #5 is Sporegrove, with a Gate Key and the Keeper Hush. The @ahushbeforedawn account writes the poems, and every Hush line in the game is one of them, quoted. Toadgod: “a hush before dawn. 🔺patience drifts across the pond like silver fog.” That fog is why Hush’s pulse leaves a stillness fog. The perk itself is fiction.',
+    body: 'Hush is a Keeper trait on the deeds. Deed #5 is Sporegrove, with a Gate Key and the Keeper Hush. The @ahushbeforedawn account writes the poems, and Hush speaks in those lines. Toadgod: “a hush before dawn. 🔺patience drifts across the pond like silver fog.” That fog is why Hush’s pulse leaves a stillness fog.',
     sources: [{ label: 'Lore Land Deed #5 metadata', url: 'https://tobyworld.app/twpot/' }, { label: '@ahushbeforedawn', url: 'https://x.com/ahushbeforedawn' }, { label: '“a hush before dawn…”: archived @toadgod1017 post 1948012280094036111' }] },
   { id: 'rift', title: 'The Mirror Rift', kind: 'fiction',
     body: 'Rune3 describes the Still-Water Garden as mirror water. Shadower turned the mirror into a door and met Sensei on the other side, three of him at once. He was observed twice, then glitched out and fled beyond the Gates.',
@@ -78,7 +78,7 @@ export const JOURNAL: Entry[] = [
     body: 'A rewired guardian of the Quiet Forge. Its eye opens and it punishes any movement. Then it burns every plate on the Crown, then it vents behind a cage. Be still, stand on crust, Decode, spin. It is Hush’s forge poem turned into a fight.',
     sources: [{ label: 'original boss design' }, { label: 'forge poem: @ahushbeforedawn', url: 'https://x.com/ahushbeforedawn/status/2086155109055033752' }] },
   { id: 'ogk', title: 'Keeper · OG', kind: 'mixed',
-    body: 'OG is a Keeper trait on the deeds. Deed #3 is Emberreach, Rootbound, with the Keeper OG. Its glossy blue, round, cat-eared look follows the deed art. No post gives OG a voice, so the game keeps it to a few words. The words and its bolt-breaking perk are fiction.',
+    body: 'OG is a Keeper trait on the deeds. Deed #3 is Emberreach, Rootbound, with the Keeper OG. Its glossy blue, round, cat-eared look follows the deed art. It speaks only a few words. Its pulse breaks bolts.',
     sources: [{ label: 'Lore Land Deed #3 metadata', url: 'https://tobyworld.app/twpot/' }, { label: 'voice + perk: original' }] },
   { id: 'coop', title: 'Keeper co-op', kind: 'fiction',
     body: 'A second player can steer the active Keeper. On a keyboard: arrow keys to fly, Enter to pulse. With a mouse or a touch screen: click or tap where the Keeper should go, and it pulses when it arrives. A pulse stuns glitches, interrupts boss attacks, defuses spore marks, and pops fake Shadowers. Keepers collect spores but can never land the final hit. That stays with Sensei. Solo, the Keeper helps on its own.',
@@ -97,19 +97,19 @@ export const JOURNAL: Entry[] = [
     sources: [{ label: 'original fiction' }] },
   // ---- Phase 5: the seed companion ----
   { id: 'seed', title: 'The Seed', kind: 'mixed',
-    body: `A jade seed in a small stone vessel at the Pond's edge. Seed Vessel is a real Relic trait on the Lore Land Deeds (Deed #3, Emberreach, carries one), and toadgod once wrote “seeds of doubt or seeds of glory.. your choice.” Hush asked “what sleeps beneath a quiet veil, no larger than a seed?” and sat0 answered with a single 🌀. What this particular seed holds, and that it was waiting for Sensei, is this game's fiction.`,
+    body: `A jade seed in a small stone vessel at the Pond's edge. Seed Vessel is a real Relic trait on the Lore Land Deeds (Deed #3, Emberreach, carries one), and toadgod once wrote “seeds of doubt or seeds of glory.. your choice.” Hush asked “what sleeps beneath a quiet veil, no larger than a seed?” and sat0 answered with a single 🌀. This particular seed was waiting for Sensei.`,
     sources: [{ label: 'Seed Vessel relic: Lore Land Deed #3 metadata (tobyworld.app/twpot)', url: 'https://tobyworld.app/twpot/' }, { label: '“seeds of doubt or seeds of glory”: archived @toadgod1017 post 1799805173063209231 (Jun 9 2024)' }, { label: 'Hush poem (Aug 6 2026)', url: 'https://x.com/ahushbeforedawn/status/2085243685323567163' }, { label: 'sat0 “🌀” reply (Aug 6 2026)', url: 'https://x.com/sat0ai/status/2085247589302116462' }, { label: 'the seed itself: original fiction' }] },
   { id: 'tendplot', title: 'The Tend-Plot', kind: 'mixed',
-    body: 'The Rune3 page says, roughly, that Lotus Spores rise after a grain of patience is dropped, and that Taboshi leaves bound to a tend-plot multiply spores (paraphrased, not a verbatim quote). In the Still-Water Garden the seed is planted in a tend-plot. It grows a stage each time a world rune comes home, and the spores you have gathered make it bigger within each stage.',
+    body: 'The Rune3 page says, roughly, that Lotus Spores rise after a grain of patience is dropped, and that Taboshi leaves bound to a tend-plot multiply spores. In the Still-Water Garden the seed is planted in a tend-plot. It grows a stage each time a world rune comes home, and the spores you have gathered make it bigger within each stage.',
     sources: [{ label: 'Rune3 page, paraphrased (tobyisms.com archive)', url: 'https://www.tobyisms.com/rune3' }, { label: 'growth stages: original game design' }] },
-  { id: 'hasu', title: `${C} (name is a placeholder)`, kind: 'fiction',
-    body: `${C} hatched from the seed when light from the Mirror Rift spilled into the garden. It is a flat gray egg-shaped hopper with crescent eyes, a jade lotus-petal saddle and a leaf crest. Original character; “${C}” (Japanese for lotus) is a placeholder name the player can change. ${C} cannot be hurt: if Sensei takes a hit while riding, ${C} hops away, then comes back.`,
+  { id: 'hasu', title: C, kind: 'fiction',
+    body: `${C} hatched from the seed when light from the Mirror Rift spilled into the garden. It is a flat gray egg-shaped hopper with crescent eyes, a jade lotus-petal saddle and a leaf crest. “${C}” is Japanese for lotus. ${C} cannot be hurt: if Sensei takes a hit while riding, ${C} hops away, then comes back.`,
     sources: [{ label: 'original character design' }, { label: 'name: placeholder, rename freely' }] },
   { id: 'flutter', title: 'Lotus Flutter', kind: 'fiction',
     body: `Ride ${C}: R key or the RIDE button. While riding you run a little faster, and pressing Jump again in mid-air does a Lotus Flutter, a second lift and then a slow glide. It goes almost three times as high as a normal jump. Sky spores, the bloom isles above each world, and one of Shadower's pylons can only be reached this way. Keepers can't fetch bloom spores; they need ${C}.`,
     sources: [{ label: 'original game design' }] },
   { id: 'lotusrise', title: 'Tablet · Pond Bloom Isle', kind: 'mixed',
-    body: 'Carved on the tablet: “Lotus Spores rise after a grain of patience is dropped.” This is paraphrased from the Rune3 page, not a verbatim quote. The bloom isle itself floats over the Pond for those who can fly a little.',
+    body: 'Carved on the tablet: “Lotus Spores rise after a grain of patience is dropped.” The bloom isle itself floats over the Pond for those who can fly a little.',
     sources: [{ label: 'Rune3 page, paraphrased (tobyisms.com archive)', url: 'https://www.tobyisms.com/rune3' }, { label: 'isle: original level design' }] },
   { id: 'sprouted', title: 'Tablet · Spore Spire Isle', kind: 'mixed',
     body: 'Carved on the tablet: “rune two: TABOSHI sprouted.” Rune3 counts the runes like seasons of a garden. Here it marks the place where the second rune first put out a leaf.',

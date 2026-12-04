@@ -23,8 +23,7 @@ function render() {
   const box = $('dlgBox'); box.className = sp.cls;
   $('dlgWho').textContent = sp.name; $('dlgWho').style.display = sp.name ? '' : 'none';
   $('dlgText').textContent = l.text.slice(0, Math.floor(shown));
-  $('dlgSrc').textContent = l.src ? l.src : (l.who === 'narrator' && !l.src ? '' : 'original fiction');
-  $('dlgSrc').classList.toggle('quote', !!l.src);
+  $('dlgSrc').textContent = '';
   $('dlgMore').textContent = shown >= l.text.length ? (idx < queue.length - 1 ? '▸ next' : '▸ close') : '';
   $('dlgPage').textContent = `${idx + 1}/${queue.length}`;
 }
@@ -47,7 +46,7 @@ function close() {
 // ---- sat0 transmissions (non-blocking, top centre) ----
 let txT = 0, txFull = '', txShown = 0;
 export function transmit(text: string, src?: string, secs = 5) {
-  txFull = text; txShown = 0; txT = secs; $('txSrc').textContent = src ? 'quote · ' + src : '';
+  txFull = text; txShown = 0; txT = secs; $('txSrc').textContent = '';
   $('tx').classList.add('show'); $('txText').textContent = '';
   (window as any).__lastTx = text;
 }
@@ -69,12 +68,9 @@ export function openJournal() {
   ids.forEach((id, i) => {
     const e = by.get(id); if (!e) return;
     const art = document.createElement('article'); if (i >= save.seen) art.classList.add('new');
-    const h = document.createElement('h3'); h.textContent = e.title; const tag = document.createElement('span'); tag.className = 'tag ' + e.kind;
-    tag.textContent = e.kind === 'lore' ? 'sourced lore' : e.kind === 'fiction' ? 'original fiction' : 'lore + fiction'; h.append(' ', tag); art.append(h);
+    const h = document.createElement('h3'); h.textContent = e.title; art.append(h);
     const p = document.createElement('p'); p.textContent = e.body; art.append(p);
-    const ul = document.createElement('ul');
-    e.sources.forEach(s => { const li = document.createElement('li'); if (s.url) { const a = document.createElement('a'); a.href = s.url; a.target = '_blank'; a.rel = 'noopener'; a.textContent = s.label; li.append(a); } else li.textContent = s.label; ul.append(li); });
-    art.append(ul); list.append(art);
+    list.append(art);
   });
   if (!ids.length) list.textContent = 'Nothing yet. Explore.';
   for (let k = ids.length; k < JOURNAL.length; k++) { const a = document.createElement('article'); a.className = 'locked'; a.textContent = '— undiscovered —'; list.append(a); }
