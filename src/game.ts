@@ -474,7 +474,7 @@ export function startGame(canvas: HTMLCanvasElement) {
     for (const h of hazards) if (h.boss) h.force = w === 'emberreach' ? 0 : -1;
     const pl = planets[def.planet]; if (pl.hackedActive) { pl.startRestore(boss.p.clone()); save.restored[`${w}:${pl.def.id}`] = true; persist(); }
     const key = orbs.find(o => o.kind === 'key' && o.locked);
-    const reveal = () => { if (key) { key.locked = false; key.m.visible = !key.got; sfx('key'); say(`The ${world.keyName} is free — go and take it!`, 5000); } };
+    const reveal = () => { if (key && (!key.needs || save.flags[key.needs])) { key.locked = false; key.m.visible = !key.got; sfx('key'); say(`The ${world.keyName} is free — go and take it!`, 5000); } };
     sfx('restore'); say(`${boss.title} defeated!`, 3000);
     const k = KEEPER_OF[w];
     if (def.win) runScript(def.win, () => { if (k) unlockKeeper(k); reveal(); }); else { if (k) unlockKeeper(k); reveal(); }
@@ -929,7 +929,7 @@ export function startGame(canvas: HTMLCanvasElement) {
     if (player.flyTo >= 0 && Math.random() < 0.7) G$.fx.emit({ p: player.p.clone().addScaledVector(up, 0.8), n: up, count: 1, color: 0xff9be0, speed: 0.3, life: 0.5, size: 0.35, jitter: 0.3 });
 
     // collect
-    for (const o of orbs) if (o.locked && o.needs && save.flags[o.needs]) { o.locked = false; o.m.visible = !o.got; sfx('key'); G$.fx.emit({ p: o.p.clone(), count: 26, color: 0xa8ffe0, speed: 4, spread: 1, life: 0.9, size: 0.3 }); }
+    for (const o of orbs) if (o.locked && o.needs && save.flags[o.needs] && !(o.kind === 'key' && world.boss && !bossBeaten(world))) { /* M5: a step-gated Gate Stone still waits for its world boss */ o.locked = false; o.m.visible = !o.got; sfx('key'); G$.fx.emit({ p: o.p.clone(), count: 26, color: 0xa8ffe0, speed: 4, spread: 1, life: 0.9, size: 0.3 }); }
     for (const pr of props) if (!pr.on && pr.lit && save.flags[pr.lit]) lightProp(pr, true);
     if (!grownSeen && grown()) { grownSeen = true; learn('grown'); say(`${COMPANION} grew tall in the Taboshi Grove! Root Tether: spin beside a root anchor to swing to the next one.`, 7000); spawnComp(); }
     if (!fledgeSeen && fledge()) { fledgeSeen = true; learn('fledgling'); say(`${COMPANION} grew leaf wings! Riding: a second flutter, and hold Jump to glide.`, 7000);
