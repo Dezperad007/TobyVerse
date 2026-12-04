@@ -128,10 +128,10 @@ export function planetMaterial(theme: Theme): THREE.MeshToonMaterial {
         { // water: noise-broken sun glints + a broad sheen on the bluer low-lying colours
           float wet = smoothstep(0.05, 0.25, vColor.b - vColor.r);
           vec3 q = vWP * 2.6 + vec3(uTime * 0.6, 0.0, -uTime * 0.45);
-          ${hi ? 'vec3 n2 = normalize(normal + (vec3(gn(q), gn(q + 5.2), gn(q + 9.7)) - 0.5) * 0.55);' : 'float n0 = gn(q); vec3 n2 = normalize(normal + vec3(n0 - 0.5, 0.5 * sin(q.z * 1.3 + n0 * 4.0), 0.5 * cos(q.x * 1.1 - n0 * 3.0)) * 0.4);'}
+          ${hi ? 'vec3 n2 = normalize(normal + (vec3(gn(q), gn(q + 5.2), gn(q + 9.7)) - 0.5) * 0.55);' : 'vec3 n2 = normalize(normal + vec3(sin(q.x * 1.7 + q.z), sin(q.z * 1.3 - q.y * 0.7), cos(q.y * 1.1 + q.x * 0.9)) * 0.18);'}
           vec3 H = normalize(Ld + vv); float g = pow(max(dot(n2, H), 0.0), 140.0);
           float glint = smoothstep(0.35, 0.75, g) * ${hi ? 'smoothstep(0.35, 0.7, gn(q * 1.7 + 4.0))' : '0.7'};
-          float sheen = pow(max(dot(normal, H), 0.0), 12.0);
+          float sheen = ${hi ? 'pow(max(dot(normal, H), 0.0), 12.0)' : '0.0'};
           outgoingLight += (vec3(1.0, 0.98, 0.9) * glint * ${hi ? '0.55' : '0.45'} + vec3(0.5, 0.8, 0.95) * sheen * 0.08) * wet;
         }
         #endif
@@ -261,7 +261,7 @@ export function fireflies(center: THREE.Vector3, r0: number, r1: number, n: numb
       void main(){ vec3 p = position + vec3(sin(uTime*0.6+phase), sin(uTime*0.8+phase*1.3)*0.6, cos(uTime*0.5+phase*0.7)) * 0.9;
       vC = color; vK = kind; vR = uTime * (0.6 + fract(phase) * 0.8) + phase;
       vec4 mv = modelViewMatrix * vec4(p,1.0); vA = pow(0.5+0.5*sin(uTime*2.3+phase*3.1), 4.0);
-      gl_PointSize = (kind > 0.5 ? (26.0 + 12.0*vA) : (14.0 + 10.0*vA)) * 40.0 / max(1.0, -mv.z); gl_Position = projectionMatrix * mv; }`,
+      gl_PointSize = (kind > 0.5 ? (${GQ.level === 'high' ? '26.0 + 12.0*vA' : '15.0 + 9.0*vA'}) : (14.0 + 10.0*vA)) * 40.0 / max(1.0, -mv.z); gl_Position = projectionMatrix * mv; }`,
     fragmentShader: `varying float vA; varying vec3 vC; varying float vK; varying float vR; void main(){ vec2 d = gl_PointCoord - 0.5; float r = length(d); if (r > 0.5) discard;
       float a;
       if (vK > 0.5) { float cs = cos(vR), sn = sin(vR); vec2 q = abs(mat2(cs, -sn, sn, cs) * d);
@@ -466,7 +466,7 @@ export class Gfx {
           if (disc > 0.0) { ts = b - sqrt(disc); vec3 n = normalize(d * ts - C);
             float l = dot(n, uSun); float t = smoothstep(-0.06, 0.06, l) * 0.62 + smoothstep(0.42, 0.54, l) * 0.38;
             vec3 ax = normalize(vec3(0.25, 1.0, 0.15)); float lat = dot(n, ax);
-            float bd = bands > 0.5 ? 0.5 + 0.5 * sin(lat * 13.0 + gn(n * 3.0) * 3.0) : smoothstep(0.45, 0.7, gn(n * 4.0 + 2.0));
+            float bd = uHi > 0.5 ? (bands > 0.5 ? 0.5 + 0.5 * sin(lat * 13.0 + gn(n * 3.0) * 3.0) : smoothstep(0.45, 0.7, gn(n * 4.0 + 2.0))) : (bands > 0.5 ? 0.5 + 0.5 * sin(lat * 13.0 + n.x * 2.0) : 0.5 + 0.5 * sin(n.x * 5.0 + n.z * 3.0));
             vec3 base = mix(ca, cb, bd * 0.75);
             float fr = 1.0 - clamp(dot(n, -d), 0.0, 1.0);
             pc = base * (0.16 + 0.88 * t) + mix(ca, vec3(1.0), 0.5) * smoothstep(0.55, 1.0, fr) * (0.18 + 0.55 * max(l, 0.0));
@@ -484,7 +484,7 @@ export class Gfx {
           col += uA * smoothstep(0.40, 0.85, n) * (0.35 + 0.65 * band) * 0.72 + uB * smoothstep(0.48, 0.92, n2) * 0.46;
           // galactic band: a luminous core with dark dust lanes (dust lanes on High)
           col += mix(uA, vec3(1.0, 0.95, 0.9), 0.35) * (0.06 * band + 0.16 * core * core);
-          if (uHi > 0.5) { float du = smoothstep(0.42, 0.68, fbm(d * 7.0 + 3.3)); col *= 1.0 - du * core * 0.55; }
+          if (uHi > 0.5) { float du = core > 0.0 ? smoothstep(0.30, 0.62, gn(d * 7.0 + 3.3) * 0.65 + gn(d * 15.0) * 0.35) : 0.0; col *= 1.0 - du * core * 0.55; }
           // dense star field, denser inside the band
           vec3 sp = d * 150.0; vec3 c = floor(sp); float r = gh(c);
           if (r > 1.0 - 0.012 * uStar * (1.0 + 2.2 * band)) { vec3 o = vec3(gh(c+1.3), gh(c+2.7), gh(c+5.1)); float dd = length(fract(sp) - o * 0.6 - 0.2); float tw = 0.6 + 0.4 * sin(uTime * (1.5 + r * 7.0) + r * 60.0);
@@ -497,7 +497,7 @@ export class Gfx {
               float fl = (exp(-x * 90.0) * exp(-y * 9.0) + exp(-y * 90.0) * exp(-x * 9.0)) * 0.8 + exp(-rr * rr * 2200.0) * 1.6;
               vec3 sc = mix(vec3(0.7, 0.85, 1.0), vec3(1.0, 0.85, 0.6), o2.y); col += mix(sc, uA + 0.4, 0.25) * fl * tw; } }
           // sun corona
-          float sd = max(dot(d, uSun), 0.0); col += uSunC * (pow(sd, 900.0) * 1.4 + pow(sd, 60.0) * 0.22 + pow(sd, 8.0) * 0.05);
+          float sd = max(dot(d, uSun), 0.0); col += uHi > 0.5 ? uSunC * (pow(sd, 900.0) * 1.4 + pow(sd, 60.0) * 0.22 + pow(sd, 8.0) * 0.05) : uSunC * pow(sd, 60.0) * 0.3;
           planet(col, d, uP1, uP1a, uP1b, uRing, 1.0);
           planet(col, d, uP2, uP2c, uP2c * 0.55, 0.0, 0.0);
           gl_FragColor = vec4(col, 1.0);\n#include <colorspace_fragment>\n }`,
