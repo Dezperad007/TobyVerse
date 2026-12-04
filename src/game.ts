@@ -978,13 +978,18 @@ export function startGame(canvas: HTMLCanvasElement) {
   let titleSub: string | null = null;
   /** the title card again for an Act unlock (once per Act); sub replaces the subtitle for that showing */
   function playTitle(sub?: string) { titleWant = true; titleSub = sub ?? null; }
-  if (!save.flags['act:1'] && !titleWant) playTitle('Act I · The Pond Remembers'); /* returning players: the Act I release unlocks with the title, once */
+  /* Act unlocks are remembered per device, outside the synced save, so showing one never makes this save differ from its cloud copy */
+  const ACT_KEY = 'tobyverse.act';
+  const actSeen = () => { try { return +(localStorage.getItem(ACT_KEY) || 0); } catch { return 0; } };
+  const markAct = (n: number) => { try { if (actSeen() < n) localStorage.setItem(ACT_KEY, String(n)); } catch { /* private mode: it may show again */ } };
+  if (actSeen() < 1 && !save.flags['act:1'] && !titleWant) playTitle('Act I · The Pond Remembers'); /* returning players: the Act I release unlocks with the title, once */
   function titleTick() {
     if (titleOn && (dlgActive() || journalOpen() || document.body.classList.contains('bossui'))) { endTitle(false); return; } // never restarts behind a dialogue
     if (!titleWant || titleOn || dlgActive() || journalOpen()) return;
     let el = document.getElementById('titleCard'); if (!el) { el = titleEl?.cloneNode(true) as HTMLElement | null; if (!el) { titleWant = false; return; } document.body.appendChild(el); }
-    { const sb = el.querySelector('.sub'); if (sb) sb.textContent = titleSub ?? 'The Quantum Spiral'; titleSub = null; }
-    titleWant = false; titleOn = true; save.flags.titleSeen = true; save.flags['act:1'] = true; persist();
+    { const sb = el.querySelector('.sub'); if (sb) sb.textContent = titleSub ?? 'The Quantum Spiral'; }
+    const actReplay = titleSub !== null; titleSub = null;
+    titleWant = false; titleOn = true; markAct(1); if (!actReplay && !save.flags.titleSeen) { save.flags.titleSeen = true; persist(); }
     el.classList.remove('skip', 'out'); el.classList.add('show');
     el.addEventListener('animationend', e => { if ((e as AnimationEvent).animationName === 'tvIn' && titleOn) endTitle(false); });
     const mine = el; setTimeout(() => { if (titleOn && document.getElementById('titleCard') === mine) endTitle(false); }, 3600); /* fallback if animationend is late */
