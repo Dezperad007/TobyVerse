@@ -21,7 +21,7 @@ import { IS_IOS, IS_STANDALONE, guardContextLoss, onViewportChange } from './pla
 import { Fields } from './fields';
 import { Missions, DEV_MISSIONS } from './missions';
 import { musicWorld, musicIntensity, musicState } from './music';
-import { Gfx, GQ, toon, glow, glowBright, atmosphere, fadeAtmosphere, blobShadow, placeBlob, outline, rimLight, glitchSkin, fireflies, lookOf, TABOSHI_L, type Quality } from './gfx';
+import { Gfx, GQ, dressRig, counterfeitShimmer, toon, glow, glowBright, atmosphere, fadeAtmosphere, blobShadow, placeBlob, outline, rimLight, glitchSkin, fireflies, lookOf, TABOSHI_L, type Quality } from './gfx';
 
 const V = THREE.Vector3;
 const Yv = new V(0, 1, 0);
@@ -321,7 +321,7 @@ export function startGame(canvas: HTMLCanvasElement) {
     });
 
     // boss (guards the key; Shadower in the rift / past the Gates)
-    if (world.boss && !bossBeaten(world)) { boss = makeBoss(bossCtx, world.boss); glowBright(boss.rig.g, 0.6); rimLight(boss.rig.g, 0.45, 2.4); }
+    if (world.boss && !bossBeaten(world)) { boss = makeBoss(bossCtx, world.boss); if (world.boss.kind === 'ronin') { glowBright(boss.rig.g, 0.6); rimLight(boss.rig.g, 0.45, 2.4); } else dressRig(boss.rig.g); /* M8: lit, outlined bosses (the Ronin Echo is Sensei's own shape: left as it was) */ }
     bossHpPrev = boss ? boss.hp : 0;
 
     // portals
@@ -723,6 +723,13 @@ export function startGame(canvas: HTMLCanvasElement) {
     parts.legL.rotation.x = comp.flutT > 0 ? -0.9 + Math.sin(time * 30) * 0.5 : sw; parts.legR.rotation.x = comp.flutT > 0 ? -0.9 - Math.sin(time * 30) * 0.5 : -sw;
     parts.saddle.rotation.y = comp.flutT > 0 ? time * 14 : 0; // the lotus petals whirl during a flutter
     parts.body.scale.set(1, comp.flutT > 0 ? 0.92 : 1, 1); parts.body.rotation.z = comp.mounted ? ride.lean * 0.6 : 0;
+    if (elder()) { /* M8: Hasu Elder idle: the veil ring drifts and turns, the crown leaves sway, the long wingtips breathe; slower and calmer when standing */
+      const ud = comp.rig.g.userData; if (!ud.eb) { const b = parts.body as THREE.Object3D; ud.eb = { veil: b.getObjectByName('veil'), crown: b.children.filter(o => o.name === 'crown').map(o => [o, o.rotation.z] as const), wing: b.children.filter(o => o.name === 'wing').map(o => [o, o.rotation.z, o.position.x] as const), vy: (b.getObjectByName('veil')?.position.y ?? 1.82) }; }
+      const E = ud.eb, k = moving ? 0.35 : 1, t = time;
+      if (E.veil) { E.veil.position.y = E.vy + Math.sin(t * 1.3) * 0.06 * k; E.veil.rotation.z = t * 0.4; E.veil.rotation.y = Math.sin(t * 0.7) * 0.12 * k; }
+      E.crown.forEach(([o, z]: readonly [THREE.Object3D, number], j: number) => { o.rotation.z = z + Math.sin(t * 1.6 + j * 1.1) * 0.08 * k; });
+      E.wing.forEach(([o, z]: readonly [THREE.Object3D, number, number], j: number) => { const sx = Math.sign(o.position.x) || 1; o.rotation.z = z + sx * (Math.sin(t * 1.1 + j * 0.5) * 0.07 * k + (comp.flutT > 0 ? Math.sin(t * 28) * 0.3 : 0)); });
+    }
     g.visible = true;
   }
   function compHudText() {
@@ -1428,7 +1435,10 @@ export function startGame(canvas: HTMLCanvasElement) {
         else { flag(pd.flag); lightProp(pr, true); sfx('restore'); const n = AD_FAKES.filter((_, j) => save.flags[`seam${j}`]).length; say(`Seam shut. A counterfeit isle goes quiet · ${n} of 5.`, 3000); } }
     }
     if (relockAt >= 0 && time > relockAt) { relockAt = -1; if (world.id === 'hub' && !relockTold) { relockTold = true; transmit('the gates are sealed again. the fourth rune went dark. the way through is the tenth gate, on the continent.', undefined, 8); } }
-    if (world.id === 'deeds') AD_FAKES.forEach((pi, j) => { const pl = planets[pi]; if (pl) pl.group.visible = !!save.flags[`seam${j}`] || Math.sin(time * 2.3 + j * 2) > -0.985; }); /* counterfeit isles blink until their seam is shut */
+    if (world.id === 'deeds') AD_FAKES.forEach((pi, j) => { const pl = planets[pi]; if (!pl) return; pl.group.visible = true; /* M8: counterfeit isles shimmer (scan bands, sheen, sliced glitches) until their seam is shut, then settle */
+      let u = pl.group.userData.shim as { value: number } | undefined; if (!u) { u = { value: save.flags[`seam${j}`] ? 0 : 1 }; pl.group.userData.shim = u; pl.mesh.material = counterfeitShimmer(pl.mesh.material as THREE.Material, u); }
+      u.value += ((save.flags[`seam${j}`] ? 0 : 1) - u.value) * Math.min(1, dt * 1.5); });
+    if (world.id === 'deeds' && planets[0]) { const dd = player.p.distanceTo(planets[0].c); G$.heat(1 - THREE.MathUtils.smoothstep(dd, 12, 52)); } /* M8: warmer near the Deed Forge */
     if (world.id === 'continent' && tenthOpen()) { const i = portals.findIndex(x => x.locked && WORLDS[x.def.to]?.tenth); /* the Tenth Gate opened this session: rebuild its portal unlocked */
       if (i >= 0) { const old = portals[i]; wg.remove(old.group); portals.splice(i, 1); buildPortal(old.def); } }
     if (world.id === 'continent' && tenthOpen() && !save.flags.tenthSeen && player.grounded && !epi) { tenthT += dt; if (tenthT > 1.5) { flag('tenthSeen'); learn('tenth'); runScript('tenthOpen'); } }
@@ -1437,6 +1447,7 @@ export function startGame(canvas: HTMLCanvasElement) {
   /** the silhouette faces the ring; once the Gates are open it turns away; in the epilogue it steps into the dark (runs during dialogue too) */
   function silTick(dt: number) {
     if (!sil) return; const want = tenthOpen() || epi ? Math.PI : 0; silYaw += (want - silYaw) * Math.min(1, dt * 0.5); sil.rotation.y = silYaw;
+    { const cm = sil.userData.body.material as THREE.SpriteMaterial, want2 = silYaw > Math.PI / 2 ? sil.userData.back : sil.userData.front; if (cm.map !== want2) { cm.map = want2; cm.needsUpdate = true; } } /* M8: the painted card turns by swapping paintings */
     if (silWalk >= 0) { silWalk += dt; const k = Math.max(0, 1 - silWalk / 16); sil.position.set(SILHOUETTE[0], SILHOUETTE[1] - silWalk * 1.2, SILHOUETTE[2] - silWalk * 8);
       (sil.userData.body.material as THREE.MeshBasicMaterial).opacity = k; (sil.userData.halo.material as THREE.SpriteMaterial).opacity = 0.5 * k; if (k <= 0) sil.visible = false; }
   }
@@ -1635,7 +1646,7 @@ export function startGame(canvas: HTMLCanvasElement) {
     comp, toggleRide: () => toggleRide(), seedStage: () => seedStage(), previewPlot: (n?: number) => refreshPlot(n), overview: (on: boolean, dist?: number) => { overviewOn = on; ovDist = dist ?? null; camInit = false; }, shotCam: (from: number[] | null, to?: number[], upv?: number[]) => { shotCam = from ? { from: new V(...from), to: new V(...to!), up: new V(...(upv ?? [0, 1, 0])) } : null; camInit = false; },
     get m4() { return { anchors, cams, sunPhase, slowF, alarmT, camBlind, motionT, bubble: !!bubble?.visible }; }, /* M4 test hook */
     get m5() { return { era, echoes: echoes.length, strings: strings.length, grains: grainCount(), rhythmN, segs: fields.segs.length }; }, setEra: (k: number) => setEra(k, false), /* M5 test hook */
-    get missions() { return missions; }, get props() { return props; }, get lod() { return { n: lodSet.length, off: lodSet.filter(e => e.off).length, open: !!world.open }; }, currentPts: (i: number) => world.currents?.[i]?.pts ?? null, get m7() { return { daily: dailyG ? { isle: dailyG.userData.isle, claimed: dailyClaimed(), info: dailyInfo, pos: dailyG.position.toArray() } : null, crown: !!crown, crownParent: crown?.parent === rig.root, signs: signCount(save.flags), plates: PLATES.filter((_, j) => save.flags[PLATE_FLAG(j)]).length, spores: totalSpores() }; }, get m6() { return { tenthOpen: tenthOpen(), placed: placed(), act4All: act4All(), elder: elder(), rune4: rune4(), epi, chestBusy, sil: sil ? { yaw: silYaw, walk: silWalk, visible: sil.visible, pos: sil.position.toArray() } : null }; }, musicState, playTitle, get titleOn() { return titleOn; }, say, transmit, layoutHud, clearMessages, play, gfx: G$, rig, renderer, audioState, audioError, setQuality: (q: Quality) => setQuality(q), ride,
+    get missions() { return missions; }, get props() { return props; }, get heat() { return G$.heatLevel; }, get lod() { return { n: lodSet.length, off: lodSet.filter(e => e.off).length, open: !!world.open }; }, currentPts: (i: number) => world.currents?.[i]?.pts ?? null, get m7() { return { daily: dailyG ? { isle: dailyG.userData.isle, claimed: dailyClaimed(), info: dailyInfo, pos: dailyG.position.toArray() } : null, crown: !!crown, crownParent: crown?.parent === rig.root, signs: signCount(save.flags), plates: PLATES.filter((_, j) => save.flags[PLATE_FLAG(j)]).length, spores: totalSpores() }; }, get m6() { return { tenthOpen: tenthOpen(), placed: placed(), act4All: act4All(), elder: elder(), rune4: rune4(), epi, chestBusy, sil: sil ? { yaw: silYaw, walk: silWalk, visible: sil.visible, pos: sil.position.toArray() } : null }; }, musicState, playTitle, get titleOn() { return titleOn; }, say, transmit, layoutHud, clearMessages, play, gfx: G$, rig, renderer, audioState, audioError, setQuality: (q: Quality) => setQuality(q), ride,
     lookAt: (x: number, y: number, z: number) => { camFwd.set(x, y, z).sub(player.p); camFwd.addScaledVector(up, -camFwd.dot(up)).normalize(); player.face.copy(camFwd); camInit = false; },
   };
   const clock = new THREE.Clock();

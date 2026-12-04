@@ -3,6 +3,10 @@ import * as THREE from 'three';
 import type { Planet, Spot } from './planets';
 import { buildShadower, buildWarden, buildSentinel, buildForge, type Rig, type KeeperKind } from './models';
 import { buildSensei } from './sensei';
+import { dressRig, toon } from './gfx';
+import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
+/** M8: in-fight copies get the same dressing as the boss itself (so the real one is never given away) */
+const dressed = (r: Rig) => { dressRig(r.g); return r; };
 import type { Sfx } from './audio';
 
 const V = THREE.Vector3; const Y = new V(0, 1, 0);
@@ -230,6 +234,21 @@ export class Forge extends Boss {
 }
 
 // ---------------- Shadower (mid-game rift + final, past the Gates) ----------------
+/** M8: a carved Gate Race arch (stone pillars, an upswept lintel, a spiral keystone), one merged geometry per material */
+let archGeo: { stone: THREE.BufferGeometry; dark: THREE.BufferGeometry } | null = null;
+function carvedArch(): THREE.Group {
+  if (!archGeo) { const st: THREE.BufferGeometry[] = [], dk: THREE.BufferGeometry[] = [];
+    const add = (arr: THREE.BufferGeometry[], g: THREE.BufferGeometry, x: number, y: number, z = 0, rz = 0) => { if (rz) g.rotateZ(rz); g.translate(x, y, z); arr.push(g.index ? g.toNonIndexed() : g); };
+    for (const x of [-1.55, 1.55]) { add(st, new THREE.CylinderGeometry(0.2, 0.25, 2.9, 8), x, 1.45); add(dk, new THREE.BoxGeometry(0.62, 0.22, 0.62), x, 0.11); add(dk, new THREE.BoxGeometry(0.52, 0.16, 0.52), x, 2.96);
+      for (let k = 0; k < 3; k++) add(dk, new THREE.TorusGeometry(0.235, 0.035, 4, 12).rotateX(Math.PI / 2), x, 0.75 + k * 0.7); }
+    add(st, new THREE.BoxGeometry(3.9, 0.26, 0.42), 0, 3.12); add(st, new THREE.BoxGeometry(0.42, 0.2, 0.44), -2.02, 3.22, 0, 0.35); add(st, new THREE.BoxGeometry(0.42, 0.2, 0.44), 2.02, 3.22, 0, -0.35);
+    add(dk, new THREE.BoxGeometry(3.3, 0.14, 0.34), 0, 2.78); add(st, new THREE.CylinderGeometry(0.34, 0.34, 0.16, 6).rotateX(Math.PI / 2), 0, 3.12, 0.22);
+    add(dk, new THREE.TorusGeometry(0.2, 0.04, 4, 14, Math.PI * 1.6), 0, 3.12, 0.31);
+    add(st, new THREE.CylinderGeometry(1.15, 1.35, 0.18, 14), 0, 0.09);
+    const strip = (a: THREE.BufferGeometry[]) => mergeGeometries(a.map(g => { for (const k of Object.keys(g.attributes)) if (k !== 'position' && k !== 'normal') g.deleteAttribute(k); return g; }))!;
+    archGeo = { stone: strip(st), dark: strip(dk) }; }
+  const g = new THREE.Group(); g.add(new THREE.Mesh(archGeo.stone, toon(0x8a8296))); g.add(new THREE.Mesh(archGeo.dark, toon(0x4a4258))); return g;
+}
 export class Shadower extends Boss {
   static FLOAT = 6.2; // high pylon lift (m): normal jump apex ≈ 2.5 m can't reach, flutter ≈ 7 m can
   readonly title = 'Shadower';
@@ -240,7 +259,7 @@ export class Shadower extends Boss {
   get final() { return this.def.kind === 'shadowFinal'; }
   /** phase numbers: the final has the Gate Race first, so copies / crown / patience are phases 2-4 there (1-3 in the Mirror Rift) */
   P(n: number) { return this.final ? n + 1 : n; }
-  build() { return buildShadower(); }
+  build() { return buildShadower(); } /* dressed in game.ts */
   reset() { // a reset keeps the phase (fair checkpoint)
     this.clear(); this.killCopies(); this.st = 'idle'; this.t = 0; this.vuln = false; this.still = 0; this.ctx.barrier(null); if (this.circle) { this.ctx.wg.remove(this.circle); this.circle = null; }
     if (this.final && this.phase === 1) { this.hp = this.max; this.gates.forEach(gt => this.lightGate(gt, false)); this.racers.forEach((r, i) => this.racerHome(r, i)); }
@@ -256,7 +275,7 @@ export class Shadower extends Boss {
     const n = this.nCopies(), real = Math.floor(Math.random() * n), off = Math.random() * 6.28;
     for (let i = 0; i < n; i++) {
       const a = off + i / n * Math.PI * 2; const p = this.pp.clone().addScaledVector(t1, Math.cos(a) * 6.5).addScaledVector(t2, Math.sin(a) * 6.5); this.surf(p, 1.0);
-      const rig = i === real ? this.rig : buildShadower(); if (i !== real) this.ctx.wg.add(rig.g); rig.g.visible = true;
+      const rig = i === real ? this.rig : dressed(buildShadower()); if (i !== real) this.ctx.wg.add(rig.g); rig.g.visible = true;
       this.copies.push({ rig, p, real: i === real, fire: 1.0 + i * 0.45 });
     }
     this.p.copy(this.copies[real].p); this.st = 'volley'; this.t = 0; this.ctx.sfx('hack');
@@ -371,10 +390,10 @@ export class Shadower extends Boss {
   buildRace() {
     if (this.gates.length) return;
     for (const dir of Shadower.RACE) { const s = this.pl.spot({ dir }); const g = new THREE.Group(); g.position.copy(s.p); g.quaternion.setFromUnitVectors(Y, s.n);
-      const ring = new THREE.Mesh(new THREE.TorusGeometry(1.25, 0.13, 6, 28), B(0x3a3448)); ring.position.y = 1.45; g.add(ring);
-      g.add(new THREE.Mesh(new THREE.CylinderGeometry(1.1, 1.3, 0.16, 12), B(0x2a2434)));
+      const ring = new THREE.Mesh(new THREE.TorusGeometry(1.2, 0.09, 6, 32), B(0x3a3448)); ring.position.y = 1.55; g.add(ring); /* the lit inlay */
+      g.add(carvedArch());
       this.ctx.wg.add(g); this.gates.push({ g, ring, p: s.p.clone().addScaledVector(s.n, 1), lit: false }); }
-    for (let i = 0; i < 2; i++) { const rig = buildShadower(); rig.g.scale.setScalar(0.8); this.ctx.wg.add(rig.g); const r = { rig, p: new V(), cd: 0, out: 0 }; this.racerHome(r, i); this.racers.push(r); }
+    for (let i = 0; i < 2; i++) { const rig = dressed(buildShadower()); rig.g.scale.setScalar(0.8); this.ctx.wg.add(rig.g); const r = { rig, p: new V(), cd: 0, out: 0 }; this.racerHome(r, i); this.racers.push(r); }
   }
   racerHome(r: { p: THREE.Vector3; cd: number; out: number; rig: Rig }, i: number) { r.p.copy(this.pl.spot({ dir: [i ? -0.6 : 0.6, -0.95, i ? 0.4 : -0.4] }).p); r.cd = 1.5; r.out = 0; r.rig.g.visible = true; }
   lightGate(gt: { ring: THREE.Mesh; lit: boolean }, on: boolean) { gt.lit = on; ((gt.ring.material) as THREE.MeshBasicMaterial).color.setHex(on ? 0xffd86b : 0x3a3448); }
@@ -418,7 +437,7 @@ export class Spoof extends Boss {
   trail: { t: number; p: THREE.Vector3 }[] = []; plates: Plate[] = []; stunT = 0; boltT = 0; clock = 0;
   get delay() { return [0.7, 0.85, 1.0][Math.max(0, Math.min(2, this.hp - 1))]; }
   build() {
-    const r = buildShadower(); r.g.scale.setScalar(0.85);
+    const r = dressed(buildShadower()); r.g.scale.setScalar(0.85);
     r.g.traverse(o => { const m = o as THREE.Mesh; const mt = m.material as THREE.MeshBasicMaterial | undefined; if (!mt || !mt.color) return;
       const c = mt.clone(); if (c.color.getHex() === 0xff2bd6) c.color.setHex(0x5ff0ff); else c.color.lerp(new THREE.Color(0x7a5aff), 0.45); m.material = c; });
     return r;
@@ -926,9 +945,9 @@ interface Mk { rig: Rig; p: THREE.Vector3; real: boolean; out: number }
 export class Counterfeiter extends Boss {
   readonly title = 'The Counterfeiter';
   masks: Mk[] = []; trueT = 0; markT = 0; boltT = 0; spinA = 0; c = new V(); /* the masks circle a point that drifts after you */
-  build() { return buildMask(); }
+  build() { return buildMask(); } /* dressed in game.ts */
   init() { super.init(); this.tag = 'FORGER';
-    for (let i = 0; i < 2; i++) { const rig = buildMask(); this.ctx.wg.add(rig.g); this.masks.push({ rig, p: new V(), real: false, out: 0 }); }
+    for (let i = 0; i < 2; i++) { const rig = dressed(buildMask()); this.ctx.wg.add(rig.g); this.masks.push({ rig, p: new V(), real: false, out: 0 }); }
     this.masks.push({ rig: this.rig, p: this.p, real: true, out: 0 }); this.c.copy(this.p); return this; }
   reset() { super.reset(); this.c.copy(this.p); this.trueT = 0; this.markT = 0; this.boltT = 0; for (const m of this.masks) { m.out = 0; m.rig.g.visible = true; } this.paintAll(); }
   defeat() { super.defeat(); for (const m of this.masks) if (!m.real) this.ctx.wg.remove(m.rig.g); }
@@ -968,15 +987,15 @@ export class LastToll extends Boss {
   stage = 0; forms: THREE.Group[] = []; trail: { t: number; p: THREE.Vector3 }[] = []; clock = 0; still = 0; frozenT = 0; volleyT = 0; markT = 0;
   nerves: { m: THREE.Mesh; p: THREE.Vector3; hit: number }[] = []; lit = 0; rootT = 0; masks: Mk[] = []; trueT = 0; spinA = 0; c = new V();
   build() { const g = new THREE.Group(), body = new THREE.Group(); g.add(body);
-    const spoof = buildShadower(); spoof.g.scale.setScalar(0.85); spoof.g.traverse(o => { const m = (o as THREE.Mesh).material as THREE.MeshBasicMaterial | undefined; if (m && m.color) { m.transparent = true; m.opacity = 0.75; } });
+    const spoof = dressed(buildShadower()); spoof.g.scale.setScalar(0.85); spoof.g.traverse(o => { const m = (o as THREE.Mesh).material as THREE.MeshBasicMaterial | undefined; if (m && m.color) { m.transparent = true; m.opacity = 0.75; } });
     const toll = new THREE.Group(); toll.add(mesh(new THREE.BoxGeometry(1.8, 2.2, 1.4), B(0x3a3a48), 0, 1.1, 0)); toll.add(mesh(new THREE.BoxGeometry(1.0, 0.6, 0.08), B(0xff6a2a), 0, 1.7, 0.72)); toll.add(mesh(new THREE.BoxGeometry(2.6, 0.16, 0.16), B(0xffd23a), 1.4, 1.9, 0));
     const root = new THREE.Group(); root.add(mesh(new THREE.IcosahedronGeometry(0.9, 0), B(0x2a1a12), 0, 1.0, 0)); for (let k = 0; k < 6; k++) { const a = k / 6 * Math.PI * 2; const t = mesh(new THREE.ConeGeometry(0.16, 1.6, 4), B(k % 2 ? 0x4a2a1a : 0xff2bd6), Math.cos(a) * 0.9, 0.6, Math.sin(a) * 0.9); t.rotation.set(Math.sin(a) * 0.9, 0, -Math.cos(a) * 0.9); root.add(t); }
-    const mk = buildMask().g;
+    const mk = dressed(buildMask()).g;
     this.forms = [spoof.g, toll, root, mk]; this.forms.forEach((f, i) => { f.visible = i === 0; body.add(f); });
     return { g, parts: { body, face: (mk.children[0] as THREE.Group).children[1] } }; }
   init() { super.init(); this.tag = 'LIEUTENANTS';
     for (const d of [[1, 0.3, 0], [-0.5, 0.3, 0.86], [-0.5, 0.3, -0.86]] as [number, number, number][]) { const s = this.pl.spot({ dir: d }); const m = mesh(new THREE.CylinderGeometry(0.35, 0.5, 1.4, 6), B(0x5a3a2a)); m.position.copy(s.p).addScaledVector(s.n, 0.7); m.quaternion.setFromUnitVectors(Y, s.n); m.visible = false; this.ctx.wg.add(m); this.nerves.push({ m, p: s.p.clone(), hit: -1 }); }
-    for (let i = 0; i < 2; i++) { const rig = buildMask(); rig.g.visible = false; this.ctx.wg.add(rig.g); this.masks.push({ rig, p: new V(), real: false, out: 0 }); }
+    for (let i = 0; i < 2; i++) { const rig = dressed(buildMask()); rig.g.visible = false; this.ctx.wg.add(rig.g); this.masks.push({ rig, p: new V(), real: false, out: 0 }); }
     return this; }
   setStage(k: number) { this.stage = k; this.t = 0; this.c.copy(this.p); this.still = 0; this.frozenT = 0; this.rootT = 0; this.trueT = 0; this.trail = []; this.clear();
     this.forms.forEach((f, i) => f.visible = i === k); this.nerves.forEach(n => n.m.visible = k === 2); this.masks.forEach(m => { m.rig.g.visible = k === 3; m.out = 0; }); this.paintNerves();

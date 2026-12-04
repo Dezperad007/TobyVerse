@@ -372,6 +372,52 @@ export function rimLight(root: THREE.Object3D, k = 0.35, pow = 3.0, skip?: (m: T
 }
 
 
+// ---------------- M8: boss shading. Boss rigs were flat MeshBasic colours; this gives their solid parts the soft-toon light,
+// cool shadow and rim of the rest of the cast, in place (the material objects stay the same, so fights that recolour or
+// flash them keep working). Bright, saturated "glow" parts and see-through shields stay unlit.
+/** M8: the counterfeit-isle shimmer. Wraps a planet material (keeping its own patch) with drifting violet scan bands, an
+ *  iridescent sheen and rare sliced glitches. u.value 1 = counterfeit, 0 = seam shut (looks like the plain material). */
+export function counterfeitShimmer(m: THREE.Material, u: { value: number }): THREE.Material {
+  const c = m.clone(); const prev = m.onBeforeCompile, key = m.customProgramCacheKey.bind(m);
+  c.onBeforeCompile = (sh, r) => { prev.call(m, sh, r); sh.uniforms.uShim = u; sh.uniforms.uTime = shared.uTime;
+    sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nuniform float uShim; uniform float uTime;\nfloat shH(float x){return fract(sin(x*91.345)*43758.5453);}')
+      .replace('#include <begin_vertex>', `#include <begin_vertex>
+      { float sl = step(0.955, shH(floor(position.y * 3.0) + floor(uTime * 7.0))); transformed.x += uShim * sl * (shH(floor(uTime * 11.0)) - 0.5) * 0.7; }`);
+    const hasWP = sh.fragmentShader.includes('varying vec3 vWP');
+    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nuniform float uShim;' + (sh.fragmentShader.includes('uniform float uTime') ? '' : ' uniform float uTime;'))
+      .replace('#include <dithering_fragment>', `#include <dithering_fragment>
+      { vec2 sp = gl_FragCoord.xy; float y = ${hasWP ? 'vWP.y * 2.2' : 'sp.y * 0.03'};
+        float band = smoothstep(0.80, 0.86, fract(y - uTime * 1.3)) * (1.0 - smoothstep(0.92, 0.98, fract(y - uTime * 1.3)));
+        float fine = step(0.5, fract(sp.y * 0.5)) * 0.06;
+        vec3 iri = 0.5 + 0.5 * cos(6.2831 * (vec3(0.0, 0.33, 0.67) + y * 0.15 + uTime * 0.25));
+        vec3 c0 = gl_FragColor.rgb;
+        gl_FragColor.rgb = mix(c0, c0 * (0.88 + 0.24 * iri) + vec3(0.55, 0.35, 0.9) * band * 0.4 - fine, uShim); }`); };
+  c.customProgramCacheKey = () => key() + '|shim'; return c;
+}
+export function bossShade(root: THREE.Object3D) {
+  const done = new Set<THREE.Material>();
+  root.traverse(o => { const m = o as THREE.Mesh; if (!m.isMesh || m.userData.hull) return;
+    for (const mt of (Array.isArray(m.material) ? m.material : [m.material]) as THREE.MeshBasicMaterial[]) {
+      if (done.has(mt) || !(mt as any).isMeshBasicMaterial || mt.wireframe || (mt.transparent && mt.opacity < 0.9) || mt.vertexColors) continue;
+      if (mt.onBeforeCompile !== THREE.Material.prototype.onBeforeCompile) continue; const c = mt.color, hi = Math.max(c.r, c.g, c.b), lo = Math.min(c.r, c.g, c.b);
+      if (hi >= 0.78 && hi - lo >= 0.4) continue; done.add(mt);
+      mt.onBeforeCompile = sh => { sh.uniforms.uHeroRim = heroRim;
+        sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vBN; varying vec3 vBV;')
+          .replace('#include <project_vertex>', '#include <project_vertex>\nvBN = normalize(normalMatrix * normal); vBV = -mvPosition.xyz;');
+        sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nuniform vec3 uHeroRim; varying vec3 vBN; varying vec3 vBV;')
+          .replace('#include <opaque_fragment>', `{ vec3 n = normalize(vBN); float l = dot(n, normalize(vec3(0.35, 0.78, 0.52)));
+            float band = smoothstep(-0.06, 0.08, l) * 0.72 + smoothstep(0.52, 0.64, l) * 0.28;
+            outgoingLight = mix(outgoingLight * vec3(0.46, 0.44, 0.64), outgoingLight * 1.1, band);
+            float fr = pow(1.0 - clamp(abs(dot(n, normalize(vBV))), 0.0, 1.0), 2.6); outgoingLight += uHeroRim * fr * 0.42; }
+#include <opaque_fragment>`); };
+      mt.customProgramCacheKey = () => 'bossShade'; mt.needsUpdate = true; } });
+}
+
+/** M8: the full boss dressing, once per rig: soft-toon shading, ink outline (High), bloom on glow parts, rim light */
+export function dressRig(g: THREE.Object3D) { if (g.userData.dressed) return g; g.userData.dressed = true; bossShade(g);
+  if (GQ.level === 'high') outline(g, 0.03, 0x0b0d18, o => ((o as THREE.Mesh).material as THREE.Material)?.transparent === true);
+  glowBright(g, 0.6); rimLight(g, 0.45, 2.4); return g; }
+
 // ---------------- glitch enemy skin: crawling scanlines, dead-pixel sparkle and a white hit flash ----------------
 export function glitchSkin(mat: THREE.Material, flash: { value: number }) {
   mat.onBeforeCompile = sh => { sh.uniforms.uTime = shared.uTime; sh.uniforms.uFlash = flash;
@@ -705,11 +751,19 @@ export class Gfx {
     this.hemi.color.setHex(L.hemiSky); this.hemi.groundColor.setHex(L.hemiGround); this.sun.color.setHex(L.sun); this.rimL.color.setHex(L.rim); rimColor.value.setHex(L.rim); heroRim.value.setHex(L.rim);
     this.clear.setHex(sky); this.scene.background = null; if (this.scene.fog) (this.scene.fog as THREE.Fog).color.setHex(L.fog);
     this.fx.clear();
-    const Gd = gradeOf(id); this.gMul.uniforms.uTint.value.setRGB(...Gd.tint); this.gAdd.uniforms.uLift.value.setRGB(...Gd.lift); this.finalM.uniforms.uTint.value.setRGB(...Gd.tint); this.finalM.uniforms.uLift.value.setRGB(...Gd.lift);
+    this.heatK = -1; const Gd = gradeOf(id); this.gradeNow = Gd; this.gMul.uniforms.uTint.value.setRGB(...Gd.tint); this.gAdd.uniforms.uLift.value.setRGB(...Gd.lift); this.finalM.uniforms.uTint.value.setRGB(...Gd.tint); this.finalM.uniforms.uLift.value.setRGB(...Gd.lift);
     this.raysMat.uniforms.uC.value.setHex(Gd.ray); this.raysMat.uniforms.uK.value = Gd.rayK;
     if (this.silhouette) { this.silhouette.removeFromParent(); this.silhouette.geometry.dispose(); (this.silhouette.material as THREE.Material).dispose(); this.silhouette = null; }
     this.silhouette = skyline(id, Gd.sil, Gd.silGlow, L.mid); if (this.silhouette) this.scene.add(this.silhouette);
   }
+  private gradeNow: Grade | null = null; private heatK = -1;
+  /** M8 Archipelago heat gradient: k 0..1 warms the world grade (tint toward ember, a little red-gold shadow lift) as you near the Deed Forge */
+  heat(k: number) {
+    const G = this.gradeNow; if (!G || Math.abs(k - this.heatK) < 0.004) return; this.heatK = k;
+    const t = [G.tint[0] * (1 + 0.07 * k), G.tint[1] * (1 - 0.01 * k), G.tint[2] * (1 - 0.11 * k)] as const, l = [G.lift[0] + 0.022 * k, G.lift[1] + 0.007 * k, G.lift[2]] as const;
+    this.gMul.uniforms.uTint.value.setRGB(...t); this.finalM.uniforms.uTint.value.setRGB(...t); this.gAdd.uniforms.uLift.value.setRGB(...l); this.finalM.uniforms.uLift.value.setRGB(...l);
+  }
+  get heatLevel() { return this.heatK; }
   /** M4 Dawnwalk Bowl sundial: re-tint the sky for dawn (0) / noon (1) / dusk (2) */
   dayPhase(ph: number) { const u = this.skyMat.uniforms; const P = [[0x3a2a4a, 0x8a5a5a, 0xffb08a], [0x4a7ab8, 0x8ab8e0, 0xfff0c8], [0x2a1030, 0x7a2a3a, 0xff7a3a]][ph % 3];
     u.uTop.value.setHex(P[0]); u.uMid.value.setHex(P[1]); u.uSunC.value.setHex(P[2]); this.sun.color.setHex(P[2]); }

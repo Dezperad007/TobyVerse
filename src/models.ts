@@ -201,21 +201,41 @@ export function buildSeedStage(stage: number): THREE.Group {
   return g;
 }
 
-/** M6: a far silhouette on the skybridge. A dark, faceless toad shape, always distant (one merged mesh plus a dim rim halo).
+/** M8: the far silhouette as a painted card: one camera-facing sprite painted on a canvas (dusk haze, a dark faceless toad,
+ *  a thin warm rim and mist across its feet). Two paintings, facing the ring and turned away; the turn swaps them.
  *  It is never reachable and never shows a face. */
+function paintSil(back: boolean): THREE.CanvasTexture {
+  const S = 512, c = document.createElement('canvas'); c.width = c.height = S; const x = c.getContext('2d')!;
+  const hz = x.createRadialGradient(S / 2, S * 0.56, 20, S / 2, S * 0.56, S * 0.5); hz.addColorStop(0, 'rgba(120,70,90,0.42)'); hz.addColorStop(0.55, 'rgba(60,34,60,0.18)'); hz.addColorStop(1, 'rgba(20,10,30,0)');
+  x.fillStyle = hz; x.fillRect(0, 0, S, S);
+  const body = () => { x.beginPath();
+    if (!back) { // seated, head up, facing out: two eye bumps over a broad head, forelegs planted
+      x.moveTo(96, 452); x.bezierCurveTo(70, 380, 104, 300, 168, 272); x.bezierCurveTo(150, 236, 166, 186, 196, 168);
+      x.bezierCurveTo(194, 132, 236, 120, 248, 150); x.quadraticCurveTo(256, 140, 264, 150); x.bezierCurveTo(276, 120, 318, 132, 316, 168);
+      x.bezierCurveTo(346, 186, 362, 236, 344, 272); x.bezierCurveTo(408, 300, 442, 380, 416, 452); x.lineTo(338, 452); x.lineTo(334, 380); x.lineTo(306, 452);
+      x.lineTo(206, 452); x.lineTo(178, 380); x.lineTo(174, 452); x.closePath();
+    } else { // turned away: the rounded back, a low spine ridge and haunches, the head sunk forward out of sight
+      x.moveTo(90, 452); x.bezierCurveTo(60, 370, 110, 280, 190, 250); x.bezierCurveTo(206, 210, 240, 196, 256, 204);
+      x.bezierCurveTo(272, 196, 306, 210, 322, 250); x.bezierCurveTo(402, 280, 452, 370, 422, 452); x.closePath(); } };
+  x.save(); x.shadowColor = 'rgba(255,190,120,0.85)'; x.shadowBlur = 26; body(); x.fillStyle = '#07060c'; x.fill(); x.restore();
+  const sh = x.createLinearGradient(0, 130, 0, 452); sh.addColorStop(0, '#1a1220'); sh.addColorStop(0.45, '#0a0810'); sh.addColorStop(1, '#040308');
+  body(); x.fillStyle = sh; x.fill();
+  x.save(); body(); x.clip(); x.globalCompositeOperation = 'lighter'; // a thin warm rim along the lit (upper left) edge
+  x.lineWidth = 7; x.strokeStyle = 'rgba(255,196,130,0.5)'; x.translate(5, 5); body(); x.stroke();
+  x.globalCompositeOperation = 'source-over'; x.lineWidth = 2; x.strokeStyle = 'rgba(40,26,46,0.55)';
+  for (let i = 0; i < 14; i++) { const y = 220 + i * 16; x.beginPath(); x.moveTo(110 + (i * 37) % 60, y); x.bezierCurveTo(200, y - 10, 300, y + 8, 410 - (i * 23) % 50, y - 4); x.stroke(); } // brush texture
+  x.restore();
+  for (let i = 0; i < 9; i++) { const y = 418 + i * 9, w = 0.12 + (i % 3) * 0.05; const m = x.createLinearGradient(40, 0, S - 40, 0); // mist over the feet
+    m.addColorStop(0, 'rgba(90,60,90,0)'); m.addColorStop(0.5, `rgba(120,86,110,${w})`); m.addColorStop(1, 'rgba(90,60,90,0)'); x.fillStyle = m; x.fillRect(40, y, S - 80, 7); }
+  const fade = x.createLinearGradient(0, 452, 0, S); fade.addColorStop(0, 'rgba(0,0,0,0)'); fade.addColorStop(1, 'rgba(0,0,0,1)');
+  x.globalCompositeOperation = 'destination-out'; x.fillStyle = fade; x.fillRect(0, 452, S, S - 452); x.globalCompositeOperation = 'source-over';
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 2; return t;
+}
 export function buildSilhouette(): THREE.Group {
-  const g = new THREE.Group(); const parts: THREE.BufferGeometry[] = [];
-  const add = (geo: THREE.BufferGeometry, x: number, y: number, z: number, sx = 1, sy = 1, sz = 1) => { geo.scale(sx, sy, sz); geo.translate(x, y, z); parts.push(geo.index ? geo.toNonIndexed() : geo); };
-  add(new THREE.SphereGeometry(1, 16, 10), 0, 1.0, 0, 1.25, 0.9, 1.05);      // body
-  add(new THREE.SphereGeometry(0.8, 14, 8), 0, 1.75, 0.55, 1.05, 0.7, 0.85); // head
-  for (const sx of [-1, 1]) {
-    add(new THREE.SphereGeometry(0.26, 10, 6), sx * 0.45, 2.25, 0.6);         // eye bumps (no face, no eyes drawn)
-    add(new THREE.CylinderGeometry(0.16, 0.2, 0.9, 6), sx * 0.75, 0.45, 0.65); // forelegs
-    add(new THREE.SphereGeometry(0.5, 10, 6), sx * 0.95, 0.35, -0.35, 1, 0.55, 1.3); // haunches
-  }
-  const geo = mergeGeometries(parts.map(p => { p.deleteAttribute('uv'); return p; }));
-  const m = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ color: 0x07060c, transparent: true, opacity: 1, fog: false })); g.add(m);
+  const g = new THREE.Group(); const front = paintSil(false), back = paintSil(true);
+  const card = new THREE.Sprite(new THREE.SpriteMaterial({ map: front, transparent: true, depthWrite: false, fog: false, opacity: 1, toneMapped: false }));
+  card.scale.set(4.4, 4.4, 1); card.position.set(0, 1.45, 0); g.add(card);
   const tex = (() => { const c = document.createElement('canvas'); c.width = c.height = 64; const x = c.getContext('2d')!; const gr = x.createRadialGradient(32, 32, 4, 32, 32, 32); gr.addColorStop(0, 'rgba(255,216,140,0.55)'); gr.addColorStop(1, 'rgba(255,216,140,0)'); x.fillStyle = gr; x.fillRect(0, 0, 64, 64); return new THREE.CanvasTexture(c); })();
   const halo = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, transparent: true, depthWrite: false, fog: false, opacity: 0.5 })); halo.scale.setScalar(5.5); halo.position.set(0, 1.4, -0.6); halo.renderOrder = -1; g.add(halo);
-  g.userData.body = m; g.userData.halo = halo; return g;
+  card.renderOrder = 0; g.userData.body = card; g.userData.halo = halo; g.userData.front = front; g.userData.back = back; return g;
 }
