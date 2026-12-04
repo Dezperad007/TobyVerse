@@ -9,7 +9,7 @@ export interface OrbDef {
   journal?: string;  // lore tablet → journal entry
   needs?: string;    // reward spore: appears once this flag is set (a mission reward)
 }
-export interface PadDef { planet: number; spot: Spot; kind: 'launch' | 'bounce' | 'dive' /* dive: Mirror Dive through a shell to the same spot on its other face */; power?: number; flag?: string /* locked until this flag (or 'door:N') */; flagMsg?: string; needs?: string /* planet id that must be restored */; target?: number /* planet index the launch aims at */; hidden?: boolean; wake?: number[] /* asleep until these orbs (indices) are collected */ }
+export interface PadDef { planet: number; spot: Spot; kind: 'launch' | 'bounce' | 'dive' /* dive: Mirror Dive through a shell to the same spot on its other face */; power?: number; flag?: string /* locked until this flag (or 'door:N') */; flagMsg?: string; aim?: Spot /* aim at this spot on the target instead of its centre (ring targets) */; needs?: string /* planet id that must be restored */; target?: number /* planet index the launch aims at */; hidden?: boolean; wake?: number[] /* asleep until these orbs (indices) are collected */ }
 export interface GlitchDef { planet: number; path: 'orbit' | 'ring'; a?: [number, number, number]; b?: [number, number, number]; th: number; sp: number; hp?: number; shadow?: boolean; shield?: boolean }
 export interface NodeDef { planet: number; spot: Spot; planetId: string; hits: number; firewall?: boolean; mode?: 'spin' | 'patience'; still?: number }
 export interface HazardDef { planet: number; spot: Spot; r: number; period: number; phase: number; boss?: boolean /* driven by the boss fight */ }
@@ -76,7 +76,7 @@ export const WORLDS: Record<string, WorldDef> = {
       { id: 'terrace', name: 'Lily Terrace', shape: 'torus', pos: TERRACE_POS, size: 12, tube: 2.5, theme: 'hub', color: 0x3f9a8a, decor: { pads: 12, flowers: 6 } }], /* M3: Door II, the Act II hub ring */
     spawn: { planet: 0, spot: d(0, 0.45, 1), look: d(0, 0.85, 0.7) },
     orbs: [], glitches: [], nodes: [],
-    pads: [{ planet: 0, spot: d(0.72, 0.2, -0.66), kind: 'launch', target: 1, flag: 'door:2' }, { planet: 1, spot: TERRACE_BACK, kind: 'launch', target: 0 }],
+    pads: [{ planet: 0, spot: d(0.72, 0.38, -0.62), kind: 'launch', target: 1, flag: 'door:2', aim: TERRACE_BACK }, { planet: 1, spot: TERRACE_BACK, kind: 'launch', target: 0 }],
     portals: [
       { planet: 0, spot: d(1, 0.45, 0.35), to: 'pond', label: 'World 1 · The Pond', color: 0x4fb4fe },
       { planet: 0, spot: d(-1, 0.45, 0.35), to: 'sporegrove', label: 'World 2 · Sporegrove', color: 0xb07cff },

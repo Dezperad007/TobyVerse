@@ -29,8 +29,11 @@ export const MW_TIERS = [{ r: 22, h: 2.5, y: 0 }, { r: 16, h: 2.5, y: 5 }, { r: 
 export const tierTop = (i: number, a: number, rr: number): Spot => rr <= 0 ? d(0, 1, 0) : d(Math.cos(a) * rr, MW_TIERS[i].h, Math.sin(a) * rr);
 const MW_UP = [0, 1.6, 3.2, 4.8]; // updraft angles (tier i -> i+1)
 const MW_KITES = [{ y: 6, r: 32, rate: 0.05 }, { y: 14, r: 30, rate: -0.04 }, { y: 22, r: 28, rate: 0.06 }];
-const updraft = (i: number) => { const a = MW_UP[i], t = MW_TIERS[i], n = MW_TIERS[i + 1]; const r0 = (t.r + n.r) / 2 + (i === 3 ? 0 : 0), r1 = n.r * 0.6;
-  return { pts: [[Math.cos(a) * r0, t.y + t.h + 0.4, Math.sin(a) * r0], [Math.cos(a) * (r0 * 0.7 + r1 * 0.3), n.y + n.h + 1.0, Math.sin(a) * (r0 * 0.7 + r1 * 0.3)], [Math.cos(a) * r1, n.y + n.h + 3.4, Math.sin(a) * r1]] as V3[], r: 2.6, speed: 10, lift: 0.95, color: 0xfff0c8 }; };
+/** where an updraft from terrace i sets you down: the open ring of terrace i+1 (between its rim and the next wall) */
+export const mwLand = (i: number) => (MW_TIERS[i + 1].r + (MW_TIERS[i + 2]?.r ?? 0)) / 2;
+const updraft = (i: number) => { const a = MW_UP[i], t = MW_TIERS[i], n = MW_TIERS[i + 1]; const r0 = (t.r + n.r) / 2, r1 = mwLand(i), top = n.y + n.h;
+  const P = (r: number, y: number): V3 => [Math.cos(a) * r, y, Math.sin(a) * r];
+  return { pts: [P(r0, t.y + t.h + 0.4), P(r0, top + 2.6), P((r0 + r1) / 2, top + 3.2), P(r1, top + 2.2)], r: 2.6, speed: 10, lift: 0.95, color: 0xfff0c8 }; };
 // ---------- Seven Reeds: a dojo disc ringed by seven reed towers, each topped by a small isle ----------
 export const RD_N = 7, RD_RING = 10, RD_H = 11, RD_DOJO = { r: 14, h: 1.5 };
 const reedA = (i: number) => i / RD_N * PI * 2;
@@ -62,7 +65,7 @@ export const ACT2_WORLDS: Record<string, WorldDef> = {
       ...WS_ISLE.map((a, i): PadDef => ({ planet: 0, spot: T(a + 0.35), kind: 'launch', target: i + 1 })),
       ...WS_ISLE.map((a, i): PadDef => ({ planet: i + 1, spot: d(Math.cos(a), 0.15, Math.sin(a)), kind: 'launch', target: 0 })),
       { planet: 0, spot: T(2.7, PI), kind: 'launch', target: 5 },
-      { planet: 5, spot: d(-0.9, 0.2, 0.4), kind: 'launch', target: 0 },
+      { planet: 5, spot: d(0.2, -0.9, -0.4), kind: 'launch', target: 0 }, /* away from where the inner-rim launch lands */
     ],
     glitches: [
       { planet: 2, path: 'orbit', a: [0, 1, 0], b: [1, 0, 0], th: 0, sp: 0.5 },
@@ -140,8 +143,8 @@ export const ACT2_WORLDS: Record<string, WorldDef> = {
     id: 'reeds', name: 'Seven Reeds', subtitle: 'Act II · seven reeds, one pond', sky: 0x101012, keyName: 'Seven Reeds Gate Stone', door: 2, act: 2,
     planets: [
       { id: 'dojo', name: 'Reed Dojo', shape: 'cylinder', pos: [0, 0, 0], size: RD_DOJO.r, height: RD_DOJO.h, round: 1.2, theme: 'hub', color: 0xcfc8b4, decor: { pads: 10, flowers: 3 } },
-      ...Array.from({ length: RD_N }, (_, i) => ({ id: 'reed' + i, name: 'Reed ' + (i + 1), shape: 'cylinder' as const, pos: [Math.cos(reedA(i)) * RD_RING, RD_DOJO.h + RD_H, Math.sin(reedA(i)) * RD_RING] as V3, size: 1.6, height: RD_H, round: 0.6, theme: 'hub' as const, color: 0x3a3a38 })),
-      ...Array.from({ length: RD_N }, (_, i) => ({ id: 'reedtop' + i, name: 'Reed Crown', shape: 'sphere' as const, pos: [Math.cos(reedA(i)) * RD_RING, RD_DOJO.h + RD_H * 2 + 2.4, Math.sin(reedA(i)) * RD_RING] as V3, size: 2.5, theme: 'hub' as const, color: 0x8a8a84, decor: { flowers: 1, pads: 1 } })),
+      ...Array.from({ length: RD_N }, (_, i) => ({ id: 'reed' + i, name: 'Reed ' + (i + 1), shape: 'cylinder' as const, pos: [Math.cos(reedA(i)) * RD_RING, RD_H + 0.3, Math.sin(reedA(i)) * RD_RING] as V3 /* the foot sits inside the dojo, so there is no seam to fall through */, size: 1.6, height: RD_H, round: 0.6, theme: 'hub' as const, color: 0x3a3a38 })),
+      ...Array.from({ length: RD_N }, (_, i) => ({ id: 'reedtop' + i, name: 'Reed Crown', shape: 'sphere' as const, pos: [Math.cos(reedA(i)) * RD_RING, RD_H * 2 + 0.3 + 2.4, Math.sin(reedA(i)) * RD_RING] as V3, size: 2.5, theme: 'hub' as const, color: 0x8a8a84, decor: { flowers: 1, pads: 1 } })),
     ],
     spawn: { planet: 0, spot: d(Math.cos(0.45) * 6, RD_DOJO.h, Math.sin(0.45) * 6), look: d(1, 0.12, 0) },
     orbs: [
@@ -204,7 +207,7 @@ export const ACT2_WORLDS: Record<string, WorldDef> = {
 };
 
 /** Hub additions: the Lily Terrace (a ring planet past the garden) and its Act II doors */
-export const TERRACE_POS: V3 = along(0.75, -0.1, -0.65, 42);
+export const TERRACE_POS: V3 = along(0.75, 0.3, -0.65, 42);
 const TA = Math.atan2(0.65, -0.75); // ring angle that faces the garden
 export const TERRACE_BACK: Spot = T(TA);
 export const TERRACE_PORTALS: PortalDef[] = [
@@ -241,9 +244,9 @@ export const ACT2_MISSIONS: MissionDef[] = [
     { kind: 'collect', orbs: [7], label: 'Take what the Hollow kept' }], reward: { flag: 'mossHollow' } }),
   // Windsong Terraces
   S('meadow:climb', { world: 'meadow', title: 'Climb the Terraces', blurb: 'Ride the warm updrafts from terrace to terrace and ring the summit chime.', objectives: [
-    { kind: 'reach', planet: 1, spot: tierTop(1, MW_UP[0], 11), r: 5, label: 'Ride up to the Wind Terrace' },
-    { kind: 'reach', planet: 2, spot: tierTop(2, MW_UP[1], 6.6), r: 4.5, label: 'Ride up to the Chime Terrace' },
-    { kind: 'reach', planet: 3, spot: tierTop(3, MW_UP[2], 4.2), r: 4, label: 'Ride up to the High Terrace' },
+    { kind: 'reach', planet: 1, spot: tierTop(1, MW_UP[0], mwLand(0)), r: 5, label: 'Ride up to the Wind Terrace' },
+    { kind: 'reach', planet: 2, spot: tierTop(2, MW_UP[1], mwLand(1)), r: 4.5, label: 'Ride up to the Chime Terrace' },
+    { kind: 'reach', planet: 3, spot: tierTop(3, MW_UP[2], mwLand(2)), r: 4, label: 'Ride up to the High Terrace' },
     { kind: 'reach', planet: 4, spot: d(0.4, 1, 0.2), r: 3.5, label: 'Ring the summit chime' },
     { kind: 'collect', orbs: [10], label: 'Take the Gate Stone' }], reward: { flag: 'meadowClimb' } }),
   S('meadow:slalom', { world: 'meadow', side: true, title: 'Kite Slalom', blurb: 'Rings bob along the low terrace. Weave through them before the wind turns.', objectives: [

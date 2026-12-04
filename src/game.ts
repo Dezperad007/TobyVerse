@@ -31,7 +31,7 @@ const G = 26, RUN = 10, JUMP = 11.5, PAD = 21, SPIN_T = 0.5, DEC_R = 10, DEC_CD 
 interface Prop { g: THREE.Group; lamp: THREE.MeshBasicMaterial; halo: THREE.Sprite; kind: PropDef['kind']; lit?: string; on: boolean; planet: number }
 interface Orb { m: THREE.Object3D; p: THREE.Vector3; kind: 'spore' | 'key' | 'seed' | 'lore'; bloom: boolean; journal?: string; idx: number; planet: number; got: boolean; hidden: boolean; revealed: boolean; mats: THREE.Material[]; locked: boolean; needs?: string }
 interface Glitch { g: THREE.Group; planet: number; path: 'orbit' | 'ring'; a: THREE.Vector3; b: THREE.Vector3; th: number; sp: number; hp: number; alive: boolean; t: number; shards: THREE.Mesh[]; shadow: boolean; lastHit: number; flash: number; shield: boolean; shieldT: number; stun: number; shieldMesh: THREE.Mesh | null; fu?: { value: number } }
-interface Pad { m: THREE.Mesh; planet: number; p: THREE.Vector3; n: THREE.Vector3; power: number; kind: 'launch' | 'bounce' | 'dive'; needs?: string; flag?: string; flagMsg?: string; spot: Spot; mat: THREE.MeshBasicMaterial; target?: number; hidden: boolean; revealed: boolean; wake?: number[] }
+interface Pad { m: THREE.Mesh; planet: number; p: THREE.Vector3; n: THREE.Vector3; power: number; kind: 'launch' | 'bounce' | 'dive'; needs?: string; flag?: string; flagMsg?: string; spot: Spot; aim?: Spot; mat: THREE.MeshBasicMaterial; target?: number; hidden: boolean; revealed: boolean; wake?: number[] }
 interface HackNode { g: THREE.Group; planet: number; p: THREE.Vector3; hits: number; need: number; lastHit: number; ring: THREE.Mesh; mat: THREE.MeshBasicMaterial; done: boolean; planetId: string; flash: number; firewall: boolean; fwT: number; mode: 'spin' | 'patience'; still: number; stillNeed: number; cage: THREE.Mesh | null }
 interface Hazard { m: THREE.Mesh; mat: THREE.MeshBasicMaterial; planet: number; p: THREE.Vector3; n: THREE.Vector3; r: number; period: number; phase: number; hot: boolean; force: number /* 0 natural, 1 hot, 2 warning, -1 cool */; boss: boolean }
 interface Portal { def: PortalDef; group: THREE.Group; center: THREE.Vector3; locked: string | null; disc: THREE.Mesh }
@@ -104,7 +104,7 @@ export function startGame(canvas: HTMLCanvasElement) {
   const learn = (...ids: string[]) => { let any = false; ids.forEach(i => { if (unlock(i)) any = true; }); if (any) { journalBadge(); say('Journal updated (L)', 2500); } };
   const runScript = (k: string, cb?: () => void) => { const lines = SCRIPTS[k]; if (lines) play(lines, cb); };
   const camFwd = new V(0, 0, -1), camUp = new V(0, 1, 0), camPos = new V(), up = new V();
-  const t1 = new V(), t2 = new V(), t3 = new V(), t4 = new V(), nTmp = new V();
+  const t1 = new V(), t2 = new V(), t3 = new V(), t4 = new V(), nTmp = new V(), qUp = new THREE.Quaternion();
   player.upv = up;
   // ---------- bosses, leaves & Keepers (phase 4) ----------
   const KEEPER_OF: Record<string, KeeperKind> = { pond: 'satoby', sporegrove: 'hush', emberreach: 'og' };
@@ -209,7 +209,7 @@ export function startGame(canvas: HTMLCanvasElement) {
       const ring = new THREE.Mesh(new THREE.TorusGeometry(0.9, 0.08, 8, 24), new THREE.MeshBasicMaterial({ color: bounce ? 0xfff0a0 : 0xfff0a0 })); ring.rotation.x = Math.PI / 2; ring.position.y = 0.15; m.add(ring);
       (ring.material as THREE.MeshBasicMaterial).transparent = true; glow(ring, false);
       if (pd.kind === 'dive') m.add(at(lbl('Mirror Dive', '#d8c8ff', 2.6, 'step in to cross the lake'), 0, 2.2, 0));
-      pads.push({ m, planet: pd.planet, p: p.clone(), n: n.clone(), power: pd.power ?? PAD, kind: pd.kind, needs: pd.needs, flag: pd.flag, flagMsg: pd.flagMsg, spot: pd.spot, mat, target: pd.target, hidden: !!pd.hidden, revealed: !pd.hidden, wake: pd.wake });
+      pads.push({ m, planet: pd.planet, p: p.clone(), n: n.clone(), power: pd.power ?? PAD, kind: pd.kind, needs: pd.needs, flag: pd.flag, flagMsg: pd.flagMsg, spot: pd.spot, aim: pd.aim, mat, target: pd.target, hidden: !!pd.hidden, revealed: !pd.hidden, wake: pd.wake });
     });
 
     // glitch enemies
@@ -341,15 +341,15 @@ export function startGame(canvas: HTMLCanvasElement) {
     // mirror pond
     const mirror = new THREE.Mesh(new THREE.CircleGeometry(3.2, 32), new THREE.MeshBasicMaterial({ color: 0x8fd8ff })); mirror.rotation.x = -Math.PI / 2; const mg = new THREE.Group(); mg.add(mirror); mirror.position.y = 0.06; place(mg, { dir: [-0.85, 0.3, -0.6] });
     // gate monuments (lit when the world's key is collected)
+    // Gate Stones: one standing stone per Act I world, lit when that world's key is home. They are markers, not doors
+    // (M3: the old pillar-and-lintel monuments looked like a second portal for each world), so one shared label sits over the middle stone.
     GATES.slice(0, 3).forEach((gt, i) => {
       const on = !!save.gates[gt.world]; const g = new THREE.Group();
-      const stone = toon(0x7c8598, true);
-      for (const sx of [-1, 1]) { const pil = new THREE.Mesh(new THREE.BoxGeometry(0.6, 3.2, 0.6), stone); pil.position.set(sx * 1.4, 1.6, 0); g.add(pil); }
-      const lin = new THREE.Mesh(new THREE.BoxGeometry(3.6, 0.6, 0.7), stone); lin.position.y = 3.4; g.add(lin);
-      const glow = new THREE.Mesh(new THREE.PlaneGeometry(2.2, 3), new THREE.MeshBasicMaterial({ color: on ? 0x4fb4fe : 0x1a2230, transparent: true, opacity: on ? 0.55 : 0.5, side: THREE.DoubleSide, forceSinglePass: true, blending: on ? THREE.AdditiveBlending : THREE.NormalBlending, depthWrite: false })); glow.position.y = 1.6; g.add(glow); if (on) glow.layers.enable(1);
-      g.add(at(lbl(`GATE ${i + 1} · ${gt.short}`, on ? '#7fd0ff' : '#8a93a6', 3.6, on ? 'UNLOCKED' : 'sealed'), 0, 4.6, 0));
-      const dirs = HUB.gates;
-      const { n } = place(g, { dir: dirs[i] }); faceToward(g, n, faceTarget);
+      const stone = new THREE.Mesh(new THREE.DodecahedronGeometry(0.8, 0), toon(0x7c8598, true)); stone.scale.set(0.8, 2.1, 0.65); stone.position.y = 1.55; g.add(stone);
+      const band = new THREE.Mesh(new THREE.TorusGeometry(0.62, 0.08, 6, 18), new THREE.MeshBasicMaterial({ color: on ? 0x7fe3ff : 0x2a3240 })); band.rotation.x = Math.PI / 2; band.position.y = 1.9; band.scale.set(1, 0.8, 1); g.add(band); if (on) glow(band, false);
+      const base = new THREE.Mesh(new THREE.CylinderGeometry(1.0, 1.2, 0.22, 9), toon(0x56606b, true)); base.position.y = 0.11; g.add(base);
+      if (i === 1) g.add(at(lbl('Gate Stones', '#7fd0ff', 3.6, GATES.slice(0, 3).map(x => `${x.short} ${save.gates[x.world] ? 'open' : 'sealed'}`).join(' · ')), 0, 4.4, 0));
+      const { n } = place(g, { dir: HUB.gates[i] }); faceToward(g, n, faceTarget);
       g.userData.gate = gt.world;
     });
     hubTotalLabel = lbl(`Total Lotus Spores: ${totalSpores()}`, '#ffd86b', 4);
@@ -815,7 +815,7 @@ export function startGame(canvas: HTMLCanvasElement) {
 
     // ground contact against nearest planet (sphere / rounded cube / torus via signed distance)
     const n2 = nearest(player.p, t4); player.planet = n2.i;
-    if (player.flyTo < 0 || (n2.d <= 0.06 && player.flyT > 0.25)) { if (!inZone) up.copy(t4); player.flyTo = -1; }
+    if (player.flyTo < 0 || (n2.d <= 0.06 && player.flyT > 0.25)) { if (!inZone) { if (up.dot(t4) < 0.94) { qUp.setFromUnitVectors(up, t4); camFwd.applyQuaternion(qUp); player.face.applyQuaternion(qUp); } up.copy(t4); } player.flyTo = -1; } /* M3: a sharp surface change (walking onto a wall) carries the heading over instead of flattening it */
     const cn = inZone ? t4 : up; // contact along the true surface normal inside a gravity zone
     const vnow = player.v.dot(cn);
     if (n2.d <= 0) { player.p.addScaledVector(cn, -n2.d); if (vnow < 0) player.v.addScaledVector(cn, -vnow); player.grounded = true; }
@@ -839,7 +839,7 @@ export function startGame(canvas: HTMLCanvasElement) {
         if (pd.kind === 'dive') { mirrorDive(pd); continue; }
         if (pd.flag === 'door:2') { learn('door2'); say('Door II · the Lily Terrace', 2000); }
         const dir = t2.copy(pd.n);
-        if (pd.target !== undefined && planets[pd.target]) { const to = planets[pd.target].c.clone().sub(pd.p).normalize(); dir.multiplyScalar(0.55).add(to);
+        if (pd.target !== undefined && planets[pd.target]) { const to = (pd.aim ? planets[pd.target].spot(pd.aim).p : planets[pd.target].c).clone().sub(pd.p).normalize(); dir.multiplyScalar(0.55).add(to);
           /* a target behind the pad's own body (a bloom above its planet) must not aim the launch into the ground: keep an outward lift */
           const out = dir.dot(pd.n); if (out < 0.45) { if (dir.lengthSq() - out * out < 1e-3) dir.add(t1.set(pd.n.y, pd.n.z, -pd.n.x).cross(pd.n).normalize()); dir.addScaledVector(pd.n, 0.45 - out); } dir.normalize(); }
         player.v.copy(dir).multiplyScalar(pd.power); player.grounded = false; player.flyTo = pd.kind === 'launch' && pd.target !== undefined ? pd.target : -1; player.flyT = 0; player.padCd = pd.kind === 'bounce' ? 0.4 : 0.6; sfx('launch'); if (pd.kind === 'launch') say('Lotus launch!', 1200);
@@ -1114,8 +1114,8 @@ export function startGame(canvas: HTMLCanvasElement) {
   }
   function checkpoint(dt: number) {
     if (!world.open || !player.grounded || (cpT -= dt) > 0) return; cpT = 2;
-    const pl = planets[player.planet]; if (!pl || pl.moving || pl.xf) return;
-    const d = player.p.clone().sub(pl.c).normalize(); const old = save.checkpoint[world.id];
+    const pl = planets[player.planet]; if (!pl || pl.moving || pl.def.shape === 'ribbon') return; /* M3: still tilted / hollow bodies checkpoint too, in their local frame */
+    const d = player.p.clone().sub(pl.c).normalize(); if (pl.xf) d.applyQuaternion(pl.qi); const old = save.checkpoint[world.id];
     const out = pl.def.shape === 'shell' && player.p.distanceTo(pl.c) > pl.def.size + (pl.def.thick ?? 1.2) * 0.5 ? true : undefined; /* M3: which face of a hollow world */
     if (old && old.planet === player.planet && !!old.out === !!out && d.dot(new V(...old.dir)) > 0.9995) return;
     save.checkpoint[world.id] = out ? { planet: player.planet, dir: [+d.x.toFixed(4), +d.y.toFixed(4), +d.z.toFixed(4)], out } : { planet: player.planet, dir: [+d.x.toFixed(4), +d.y.toFixed(4), +d.z.toFixed(4)] }; persist();
