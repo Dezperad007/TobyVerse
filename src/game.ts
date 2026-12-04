@@ -29,7 +29,7 @@ const G = 26, RUN = 10, JUMP = 11.5, PAD = 21, SPIN_T = 0.5, DEC_R = 10, DEC_CD 
 interface Prop { g: THREE.Group; lamp: THREE.MeshBasicMaterial; halo: THREE.Sprite; kind: 'lantern' | 'stone'; lit?: string; on: boolean; planet: number }
 interface Orb { m: THREE.Object3D; p: THREE.Vector3; kind: 'spore' | 'key' | 'seed' | 'lore'; bloom: boolean; journal?: string; idx: number; planet: number; got: boolean; hidden: boolean; revealed: boolean; mats: THREE.Material[]; locked: boolean; needs?: string }
 interface Glitch { g: THREE.Group; planet: number; path: 'orbit' | 'ring'; a: THREE.Vector3; b: THREE.Vector3; th: number; sp: number; hp: number; alive: boolean; t: number; shards: THREE.Mesh[]; shadow: boolean; lastHit: number; flash: number; shield: boolean; shieldT: number; stun: number; shieldMesh: THREE.Mesh | null; fu?: { value: number } }
-interface Pad { m: THREE.Mesh; planet: number; p: THREE.Vector3; n: THREE.Vector3; power: number; kind: 'launch' | 'bounce'; needs?: string; mat: THREE.MeshBasicMaterial; target?: number; hidden: boolean; revealed: boolean }
+interface Pad { m: THREE.Mesh; planet: number; p: THREE.Vector3; n: THREE.Vector3; power: number; kind: 'launch' | 'bounce'; needs?: string; mat: THREE.MeshBasicMaterial; target?: number; hidden: boolean; revealed: boolean; wake?: number[] }
 interface HackNode { g: THREE.Group; planet: number; p: THREE.Vector3; hits: number; need: number; lastHit: number; ring: THREE.Mesh; mat: THREE.MeshBasicMaterial; done: boolean; planetId: string; flash: number; firewall: boolean; fwT: number; mode: 'spin' | 'patience'; still: number; stillNeed: number; cage: THREE.Mesh | null }
 interface Hazard { m: THREE.Mesh; mat: THREE.MeshBasicMaterial; planet: number; p: THREE.Vector3; n: THREE.Vector3; r: number; period: number; phase: number; hot: boolean; force: number /* 0 natural, 1 hot, 2 warning, -1 cool */; boss: boolean }
 interface Portal { def: PortalDef; group: THREE.Group; center: THREE.Vector3; locked: string | null; disc: THREE.Mesh }
@@ -193,7 +193,7 @@ export function startGame(canvas: HTMLCanvasElement) {
       m.position.copy(p).addScaledVector(n, 0.08); orient(m, n); wg.add(m);
       const ring = new THREE.Mesh(new THREE.TorusGeometry(0.9, 0.08, 8, 24), new THREE.MeshBasicMaterial({ color: bounce ? 0xfff0a0 : 0xfff0a0 })); ring.rotation.x = Math.PI / 2; ring.position.y = 0.15; m.add(ring);
       (ring.material as THREE.MeshBasicMaterial).transparent = true; glow(ring, false);
-      pads.push({ m, planet: pd.planet, p: p.clone(), n: n.clone(), power: pd.power ?? PAD, kind: pd.kind, needs: pd.needs, mat, target: pd.target, hidden: !!pd.hidden, revealed: !pd.hidden });
+      pads.push({ m, planet: pd.planet, p: p.clone(), n: n.clone(), power: pd.power ?? PAD, kind: pd.kind, needs: pd.needs, mat, target: pd.target, hidden: !!pd.hidden, revealed: !pd.hidden, wake: pd.wake });
     });
 
     // glitch enemies
@@ -777,10 +777,12 @@ export function startGame(canvas: HTMLCanvasElement) {
       { const m = new THREE.Mesh(new THREE.TorusGeometry(0.6, 0.06, 6, 28), new THREE.MeshBasicMaterial({ color: TABOSHI_L, transparent: true })); m.position.copy(player.p); orient(m, up); m.rotateX(Math.PI / 2); wg.add(glow(m)); waves.push({ m, t: 0, r: 2.2 }); }
       G$.fx.emit({ p: player.p, n: up, count: 22, color: TABOSHI_L, speed: 5, ring: true, life: 0.8, size: 0.32, drag: 3 }); ride.brace = -0.35;
     }
-    const cu = fields.any ? fields.currentAt(player.p, cDir, cCen) : null; // currents ease gravity and carry the player
+    const cu = fields.any && player.flyTo < 0 ? fields.currentAt(player.p, cDir, cCen) : null; // currents ease gravity and carry the player (not during a pad launch)
     vn -= G * (comp.flutT > 0 ? FLUT_G : 1) * (cu ? 1 - cu.lift * cu.k : 1) * dt; comp.flutT = Math.max(0, comp.flutT - dt);
     player.v.copy(vt).addScaledVector(up, vn);
-    if (cu) { player.v.addScaledVector(cDir, (cu.speed - player.v.dot(cDir)) * Math.min(1, 3 * dt) * cu.k); player.v.addScaledVector(t4.copy(cCen).sub(player.p), 1.5 * cu.k * dt); }
+    if (cu) { player.v.addScaledVector(cDir, (cu.speed - player.v.dot(cDir)) * Math.min(1, 3 * dt) * cu.k); player.v.addScaledVector(t4.copy(cCen).sub(player.p), 4 * cu.k * dt);
+      /* damp sideways drift so a current rides like a rail (no swinging into the rim of a hollow's mouth) */
+      const vpar = player.v.dot(cDir); t4.copy(player.v).addScaledVector(cDir, -vpar); player.v.addScaledVector(t4, -Math.min(1, 3 * dt) * cu.k); }
     player.p.addScaledVector(player.v, dt);
 
     // ground contact against nearest planet (sphere / rounded cube / torus via signed distance)
@@ -797,13 +799,14 @@ export function startGame(canvas: HTMLCanvasElement) {
 
     // pads (launch / bounce)
     for (const pd of pads) {
-      const locked = !!pd.needs && !mushNeeds(pd.needs);
+      const asleep = !!pd.wake && pd.wake.some(i => !orbs.find(o => o.idx === i)?.got);
+      const locked = (!!pd.needs && !mushNeeds(pd.needs)) || asleep;
       pd.mat.color.setHex(locked ? 0x3a3344 : pd.kind === 'bounce' ? 0xffa23a : pd.hidden ? 0x7fe3ff : 0xff7bd0);
       const ghost = pd.hidden && !pd.revealed; pd.m.visible = !ghost || Math.sin(time * 9) > 0.6;
       pd.mat.opacity = ghost ? 0.12 : 1; ((pd.m.children[0] as THREE.Mesh).material as THREE.MeshBasicMaterial).opacity = ghost ? 0.12 : 1;
       if (ghost || player.padCd > 0 || player.planet !== pd.planet || !player.grounded) continue;
       if (player.p.distanceTo(pd.p) < 1.3) {
-        if (locked) { player.padCd = 1.2; say('The pad is shadow-locked. Hack back the node first!', 2500); continue; }
+        if (locked) { player.padCd = 1.2; say(asleep ? 'The pad is asleep. Gather the spores in here to wake it.' : 'The pad is shadow-locked. Hack back the node first!', 2500); continue; }
         const dir = t2.copy(pd.n);
         if (pd.target !== undefined && planets[pd.target]) { const to = planets[pd.target].c.clone().sub(pd.p).normalize(); dir.multiplyScalar(0.55).add(to).normalize(); }
         player.v.copy(dir).multiplyScalar(pd.power); player.grounded = false; player.flyTo = pd.kind === 'launch' && pd.target !== undefined ? pd.target : -1; player.flyT = 0; player.padCd = pd.kind === 'bounce' ? 0.4 : 0.6; sfx('launch'); if (pd.kind === 'launch') say('Lotus launch!', 1200);

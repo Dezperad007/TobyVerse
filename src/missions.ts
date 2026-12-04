@@ -20,7 +20,7 @@ export const MISSIONS: MissionDef[] = [
     { kind: 'reach', planet: 0, spot: dd(LANTERNS[2]), r: 3.2, label: 'Wake the deep-water lantern' },
     { kind: 'collect', orbs: [30, 31], label: 'Gather the lantern spores' }], reward: { flag: 'pondLanterns' } },
   { id: 'pond:hollow', world: 'pond', title: 'Into the Hollow Lily', after: 'pond:lanterns', blurb: 'A great lily bud floats past the shore. Ride the glowing current from the water into its open mouth.', objectives: [
-    { kind: 'reach', planet: 4, spot: dd([0, -1, 0]), r: 5, label: 'Ride the current into the Hollow Lily' },
+    { kind: 'reach', planet: 4, spot: dd([0, -1, 0]), r: 7, label: 'Ride the current into the Hollow Lily' },
     { kind: 'collect', orbs: [24, 25, 26], label: 'Gather the spores inside' }], reward: { flag: 'pondHollow' } },
   { id: 'pond:race', world: 'pond', side: true, title: 'Reed Ring Run', blurb: 'Golden rings trail down from the meadow. Run through all six before time runs out. Hasu helps.', objectives: [
     { kind: 'race', planet: 0, spots: RACE.map(dd), alt: 1.5, time: 34, label: 'Run the rings' },

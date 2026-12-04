@@ -8,7 +8,7 @@ export interface OrbDef {
   journal?: string;  // lore tablet → journal entry
   needs?: string;    // reward spore: appears once this flag is set (a mission reward)
 }
-export interface PadDef { planet: number; spot: Spot; kind: 'launch' | 'bounce'; power?: number; needs?: string /* planet id that must be restored */; target?: number /* planet index the launch aims at */; hidden?: boolean }
+export interface PadDef { planet: number; spot: Spot; kind: 'launch' | 'bounce'; power?: number; needs?: string /* planet id that must be restored */; target?: number /* planet index the launch aims at */; hidden?: boolean; wake?: number[] /* asleep until these orbs (indices) are collected */ }
 export interface GlitchDef { planet: number; path: 'orbit' | 'ring'; a?: [number, number, number]; b?: [number, number, number]; th: number; sp: number; hp?: number; shadow?: boolean; shield?: boolean }
 export interface NodeDef { planet: number; spot: Spot; planetId: string; hits: number; firewall?: boolean; mode?: 'spin' | 'patience'; still?: number }
 export interface HazardDef { planet: number; spot: Spot; r: number; period: number; phase: number; boss?: boolean /* driven by the boss fight */ }
@@ -74,7 +74,7 @@ export const WORLDS: Record<string, WorldDef> = {
       { id: 'pond', name: 'Pond Planet', shape: 'macro', pos: [0, 0, 0], size: POND_R, amp: 1.9, theme: 'pond', color: 0x2f8f9a, decor: { pads: 70, flowers: 22 },
         flats: [
           { dir: [0, 12, 6], r: 0.14 }, { dir: [-0.3, 0.1, 1], r: 0.1 }, { dir: [1, 0, 0.18], r: 0.08 }, { dir: [0.25, 0.2, -1], r: 0.08 },
-          { dir: [0, 1, 0], r: 0.12 }, { dir: [0.3, 0.9, 0.55], r: 0.06 }, { dir: [0, 0.15, 1], r: 0.08 },
+          { dir: [0, 1, 0], r: 0.12 }, { dir: [0.3, 0.9, 0.55], r: 0.06 }, { dir: [0, -0.26, 0.97], r: 0.09 }, { dir: [0, 0.01, 1], r: 0.07 },
           ...LANTERNS.map(v => ({ dir: v, r: 0.05 })), ...STONES.map(v => ({ dir: v, r: 0.05 })),
         ] },
       { id: 'moon', name: 'Lily Moon', shape: 'sphere', pos: [POND_R + 25, 0, 0], size: 9, theme: 'pond', color: 0x3a9a6a, decor: { pads: 10, flowers: 3 } },
@@ -110,14 +110,14 @@ export const WORLDS: Record<string, WorldDef> = {
       { planet: 0, spot: d(1, 0, 0.18), kind: 'launch', target: 1 }, { planet: 1, spot: d(-0.8, 0.1, -0.7), kind: 'launch', target: 0 },
       { planet: 0, spot: d(0.25, 0.2, -1), kind: 'launch', target: 2 }, { planet: 2, spot: d(0.1, 0.3, 1), kind: 'launch', target: 0 },
       { planet: 3, spot: d(0.6, 0.6, 0.5), kind: 'launch', target: 0, power: 14 },
-      { planet: 4, spot: d(0.15, -1, 0.25), kind: 'launch', target: 0 }, /* M2: out of the Hollow Lily, back through its mouth */
+      { planet: 4, spot: d(0.1, -1, 0.1), kind: 'launch', target: 0, wake: [24, 25, 26] }, /* M2: out of the Hollow Lily, back through its mouth */
     ],
     glitches: [
       { planet: 0, path: 'orbit', a: [0, 0, 1], b: [1, 0, 0], th: 0, sp: 0.12 },
       { planet: 0, path: 'orbit', a: [0, 1, 0], b: [-1, 0, 0], th: 1.5, sp: -0.1 },
       { planet: 2, path: 'orbit', a: [1, 0, 0], b: [0, 1, 0], th: 0.5, sp: 0.45 },
     ],
-    currents: [{ pts: [[0, 7.8, 51.6], [0, 6, 62], [0, 1.5, 72], [0, 0, 80], [0, 0, 95]], r: 3.2, speed: 14, lift: 0.85, color: 0x9ff5d0 }],
+    currents: [{ pts: [[0, -13.3, 50.6], [0, -10.5, 60], [0, -4.5, 69], [0, -0.6, 76], [0, 0, 99]], r: 3.2, speed: 14, lift: 0.9, color: 0x9ff5d0 }], /* straight down the Hollow Lily's axis: you fly through its mouth and land on the far wall */
     props: [
       ...LANTERNS.map((v, i) => ({ planet: 0, spot: d(...v), kind: 'lantern' as const, lit: `m:pond:lanterns:${i}` })),
       ...STONES.map((v, i) => ({ planet: 0, spot: d(...v), kind: 'stone' as const, lit: `m:pond:echo:${i}` })),
