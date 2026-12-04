@@ -131,7 +131,7 @@ export class Planet {
       else if (qx >= qy) n.set(ux, 0, uz); else n.set(0, sy, 0);
       return len + Math.min(Math.max(qx, qy), 0) - r;
     }
-    const L = Math.hypot(dx, dz) || 1e-6, rx = dx / L * size, rz = dz / L * size;
+    const L0 = Math.hypot(dx, dz), L = L0 > 1e-4 ? L0 : 1, rx = L0 > 1e-4 ? dx / L * size : size, rz = L0 > 1e-4 ? dz / L * size : 0; /* M8: on the axis the nearest tube point is anywhere on the ring (was the centre, so the Still Sky's top read as inside the Continent) */
     const vx = dx - rx, vy = dy, vz = dz - rz, l = Math.hypot(vx, vy, vz) || 1e-6;
     n.set(vx / l, vy / l, vz / l); return l - (this.def.tube ?? 3);
   }
