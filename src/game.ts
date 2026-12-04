@@ -1396,6 +1396,7 @@ export function startGame(canvas: HTMLCanvasElement) {
     g.scale.setScalar(1.8); g.position.y = SENSEI_TOTAL + 1.1; rig.root.add(g); return g;
   }
   function act7Tick(dt: number) {
+    if ((save.flags.gallopCup || save.flags.ascended || save.flags.keepersTrial) && !save.journal.includes('extras7')) learn('extras7'); /* set by finishing an M7 side mission */
     const tot = totalSpores(); if (crownSeen < 0) crownSeen = tot;
     if (tot >= CROWN_SPORES && !crown) crown = buildCrown(); if (tot < CROWN_SPORES && crown) { rig.root.remove(crown); crown = null; }
     if (crown) { crown.rotation.y += dt * 0.6; crown.position.y = SENSEI_TOTAL + 1.1 + Math.sin(time * 2) * 0.08; }
