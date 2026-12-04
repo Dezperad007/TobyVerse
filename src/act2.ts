@@ -28,7 +28,7 @@ export const MW_TIERS = [{ r: 22, h: 2.5, y: 0 }, { r: 16, h: 2.5, y: 5 }, { r: 
 /** a point on terrace i's top face at radius rr and angle a, as a ray direction from that terrace's centre */
 export const tierTop = (i: number, a: number, rr: number): Spot => rr <= 0 ? d(0, 1, 0) : d(Math.cos(a) * rr, MW_TIERS[i].h, Math.sin(a) * rr);
 const MW_UP = [0, 1.6, 3.2, 4.8]; // updraft angles (tier i -> i+1)
-const MW_KITES = [{ y: 6, r: 32, rate: 0.05 }, { y: 14, r: 30, rate: -0.04 }, { y: 22, r: 28, rate: 0.06 }];
+const MW_KITES = [{ y: 10, r: 30, a: 4.3 }, { y: 14, r: 27, a: 5.6 }, { y: 22, r: 24, a: 2.6 }]; // anchored beside the pad that reaches each one
 /** where an updraft from terrace i sets you down: the open ring of terrace i+1 (between its rim and the next wall) */
 export const mwLand = (i: number) => (MW_TIERS[i + 1].r + (MW_TIERS[i + 2]?.r ?? 0)) / 2;
 const updraft = (i: number) => { const a = MW_UP[i], t = MW_TIERS[i], n = MW_TIERS[i + 1]; const r0 = (t.r + n.r) / 2, r1 = mwLand(i), top = n.y + n.h;
@@ -65,7 +65,7 @@ export const ACT2_WORLDS: Record<string, WorldDef> = {
       ...WS_ISLE.map((a, i): PadDef => ({ planet: 0, spot: T(a + 0.35), kind: 'launch', target: i + 1 })),
       ...WS_ISLE.map((a, i): PadDef => ({ planet: i + 1, spot: d(Math.cos(a), 0.15, Math.sin(a)), kind: 'launch', target: 0 })),
       { planet: 0, spot: T(2.7, PI), kind: 'launch', target: 5 },
-      { planet: 5, spot: d(0.2, -0.9, -0.4), kind: 'launch', target: 0 }, /* away from where the inner-rim launch lands */
+      { planet: 5, spot: d(0.9, 0, -0.43), kind: 'launch', target: 0, aim: T(2.7 - PI, PI) }, /* opposite where the inner-rim launch lands; aims at the belt's inner rim, not its (shared) centre */
     ],
     glitches: [
       { planet: 2, path: 'orbit', a: [0, 1, 0], b: [1, 0, 0], th: 0, sp: 0.5 },
@@ -114,7 +114,7 @@ export const ACT2_WORLDS: Record<string, WorldDef> = {
     id: 'meadow', name: 'Windsong Terraces', subtitle: 'Act II · the meadow ziggurat', sky: 0x5a3a4a, keyName: 'Windsong Gate Stone', door: 2, act: 2,
     planets: [
       ...MW_TIERS.map((t, i) => ({ id: 'tier' + i, name: ['Low Terrace', 'Wind Terrace', 'Chime Terrace', 'High Terrace', 'Summit'][i], shape: 'cylinder' as const, pos: [0, t.y, 0] as V3, size: t.r, height: t.h, round: i === 4 ? 1.1 : 1.5, theme: 'hub' as const, color: [0x5a9a4a, 0x6aaa52, 0x7ab85a, 0x8ac062, 0xa0c86a][i], decor: { pads: [26, 16, 9, 4, 0][i], flowers: [8, 5, 3, 2, 0][i] } })),
-      ...MW_KITES.map((k, i) => ({ id: 'kite' + i, name: 'Kite Isle', shape: 'sphere' as const, pos: [k.r, k.y, 0] as V3, size: 3, theme: 'hub' as const, color: [0xd8a060, 0xc890d0, 0x80c0e0][i], decor: { flowers: 1, pads: 1 }, motion: { orbit: { c: [0, k.y, 0] as V3, axis: [0, 1, 0] as V3, r: k.r, rate: k.rate, phase: i * 2.1 } } })),
+      ...MW_KITES.map((k, i) => ({ id: 'kite' + i, name: 'Kite Isle', shape: 'sphere' as const, pos: [Math.cos(k.a) * k.r, k.y, Math.sin(k.a) * k.r] as V3, size: 3, theme: 'hub' as const, color: [0xd8a060, 0xc890d0, 0x80c0e0][i], decor: { flowers: 1, pads: 1 } })),
     ],
     spawn: { planet: 0, spot: tierTop(0, 1.4, 20), look: tierTop(0, 0, 18) },
     orbs: [
@@ -128,7 +128,7 @@ export const ACT2_WORLDS: Record<string, WorldDef> = {
     ],
     pads: [
       { planet: 0, spot: tierTop(0, 4.3, 20.5), kind: 'launch', target: 5 }, { planet: 1, spot: tierTop(1, 5.6, 15), kind: 'launch', target: 6 }, { planet: 2, spot: tierTop(2, 2.6, 10), kind: 'launch', target: 7 },
-      ...MW_KITES.map((_, i): PadDef => ({ planet: 5 + i, spot: d(-0.5, 0.8, -0.3), kind: 'launch', target: 0 })),
+      ...MW_KITES.map((k, i): PadDef => ({ planet: 5 + i, spot: d(-Math.cos(k.a), -0.35, -Math.sin(k.a)), kind: 'launch', target: i, aim: tierTop(i, k.a, MW_TIERS[i].r - 1.5) })), /* back to the rim of the terrace that launched you */
     ],
     glitches: [{ planet: 0, path: 'orbit', a: [1, 0.12, 0], b: [0, 0.12, 1], th: 0, sp: 0.18 }],
     nodes: [], portals: [home(0, tierTop(0, 1.0, 20))],
