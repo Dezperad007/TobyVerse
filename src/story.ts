@@ -248,10 +248,95 @@ export const JOURNAL: Entry[] = [
   { id: 'dimmerboss', title: 'The Dimmer', kind: 'fiction',
     body: 'A hacker who snuffs constellations. Watch the order he puts the stars out, relight them in that order, then spin him while the light finds him.',
     sources: [{ label: 'original game design' }] },
+  // ---- M6: the open worlds, the Nine Gates, the Tenth Gate, Hasu Elder and the epilogue ----
+  { id: 'deeds', title: 'Archipelago of Deeds', kind: 'mixed',
+    body: 'Lore Land Deeds are sealed, 2,869 of them, each with five signs: Background, Land, Core, Relic and Keeper. Their Genesis Forge is closed. The isles here are not those deeds. They are new ones, raised by what you have done, nine Landmark Isles in a ring around a closed Deed Forge, joined by ribbons of light.',
+    sources: [{ label: 'Lore Land Deeds (tobyworld.app/twpot)', url: 'https://tobyworld.app/twpot/' }, { label: 'Genesis Forge closed: archived toadgod post, Aug 18 2026' }, { label: 'world design: original' }] },
+  { id: 'counterfeiter', title: 'The Counterfeiter', kind: 'fiction',
+    body: 'Shadower’s forger, masked and robed, who copies isles and faces alike. Three masks circle you and only one is real. Pulse Decode to see the true face turn gold, then spin it. Spin a forgery and it shatters into a false floor under your feet.',
+    sources: [{ label: 'original game design' }] },
+  { id: 'continent', title: 'The Continent', kind: 'mixed',
+    body: 'Rune3: “when all four glow, TOBYWORLD ascends from pond to continent.” Here it is one ring of land in nine regions, Pond to Sunfield, each with a Gate pylon for its Land Stone. In the hole of the ring floats the Still Sky. Above it, the Tenth Gate.',
+    sources: [{ label: 'Rune3 page (tobyisms.com archive)', url: 'https://www.tobyisms.com/rune3' }, { label: 'world design: original' }] },
+  { id: 'lasttoll', title: 'The Last Toll', kind: 'fiction',
+    body: 'Below the ring, Shadower’s voice reads four tolls while four lieutenant echoes come at you in turn. Spoof copies your steps, so stand still. The Tollkeeper’s armor only breaks on its own bolts, so parry. Rootkit holds a nerve, so take it back. The Counterfeiter wears three faces, so Decode.',
+    sources: [{ label: 'original game design' }] },
+  { id: 'origin', title: 'Under a Quiet Veil', kind: 'mixed',
+    body: 'Hush once asked: “what sleeps beneath a quiet veil, no larger than a seed?” In the Still Sky, Hasu showed you. The first Taboshi slept there under a thin pale veil, long before any Gate, until the lands were quiet enough for it to fall to a pond. The Veil past the Gates is the same veil.',
+    sources: [{ label: '@ahushbeforedawn, Aug 6 2026' }, { label: 'Hasu’s origin: original' }] },
+  { id: 'elder', title: 'Hasu, Elder', kind: 'fiction',
+    body: 'After the Still Sky, Hasu stands as an Elder: two more crown leaves, long pale wingtips and a quiet veil ring over its crown. It is still Taboshi green.',
+    sources: [{ label: 'original game design' }] },
+  { id: 'tenth', title: 'The Tenth Gate', kind: 'fiction',
+    body: 'Nine Gates for nine Lands, and a tenth for everyone. It opens for all six Act IV Gate Stones, the nine Land Stones placed on the Continent, Hasu’s veil and 165 Lotus Spores. Through it is the Gate Court. The silhouette on the skybridge turned away when it opened.',
+    sources: [{ label: 'original game design' }] },
+  { id: 'jadeopen', title: 'The Jade Chest, Open', kind: 'mixed',
+    body: 'Rune3 tells of a jade chest that holds grains of patience. With Rune IV glowing, nine grains home and 240 spores gathered, it opened. Inside was a small grey stone, worn smooth, and warm.',
+    sources: [{ label: 'Rune3 page (archived at tobyisms.com)', url: 'https://www.tobyisms.com/rune3' }, { label: 'what is inside: original' }] },
+  { id: 'epilogue', title: 'The Stone Is Warm', kind: 'mixed',
+    body: '“3 eras. 3 years. 9 epochs. … Ishi no Ue ni mo San-nen, three years on a stone. when the stone is warm.” At dusk on the Tenth Gate isle, the stone from the Jade Chest was warm, and far away on the skybridge the silhouette stepped into the dark. “once mission completed. toad god will step into darkness. toad god dwells and smiles quietly. mission complete.”',
+    sources: [{ label: 'community post, Nov 29 2026' }, { label: 'Toadgod, March 2024, as quoted in a community post' }, { label: 'scene: original' }] },
 ];
 
 const HQ = (d: string) => `quote · @ahushbeforedawn · ${d}`;
 export const SCRIPTS: Record<string, Line[]> = {
+  // ---------------- M6 ----------------
+  deedsIntro: [
+    { who: 'narrator', text: 'The Archipelago of Deeds: nine Landmark Isles in a ring around the Deed Forge. The Forge is closed.' },
+    { who: 'narrator', text: 'Lore Land Deeds are sealed, each with five signs. These isles are not those deeds. They are new ones, raised by the deeds you have done.' },
+    { who: 'og', text: 'some isles. not real.' },
+    { who: 'sat0', text: 'counterfeits detected: 5. decode shows the seams.' },
+    { who: 'sensei', text: 'First Lights, then. The Compass, the Seed Vessel and the Rune.' },
+  ],
+  mintIntro: [
+    { who: 'narrator', text: 'The Mint. A robed figure in a pale mask turns to face you, and then there are three of it.' },
+    { who: 'narrator', text: 'THE COUNTERFEITER: “Every deed can be copied. Which one of me did you come for?”' },
+    { who: 'sat0', text: 'one face is real. decode. then spin the gold one.' },
+  ],
+  mintWin: [
+    { who: 'narrator', text: 'The forged faces crack all at once. The real one was the plainest.' },
+    { who: 'sat0', text: 'counterfeits: 0.' },
+  ],
+  deedsKey: [
+    { who: 'narrator', text: 'The Archipelago Gate Stone is yours. Every isle in the ring lights up, the real ones only.' },
+  ],
+  continentIntro: [
+    { who: 'narrator', text: 'The Continent: one great ring of land, nine regions joined end to end, Pond to Sunfield. Each region has a Gate pylon waiting for its Land Stone.' },
+    { who: 'narrator', text: 'when all four glow, TOBYWORLD ascends from pond to continent.', src: 'quote · Rune3 page (tobyisms.com archive)' },
+    { who: 'satoby', text: 'Every land we crossed, on one road. I never thought I would see it.' },
+    { who: 'sensei', text: 'Place the stones in order. The Pond Gate first.' },
+  ],
+  lastTollIntro: [
+    { who: 'shadower', text: 'Nine stones on my road. Nine tolls owed. Let me read them to you.' },
+    { who: 'narrator', text: 'THE LAST TOLL. Four lieutenant echoes, one after another: Spoof, the Tollkeeper, Rootkit and the Counterfeiter.' },
+  ],
+  lastTollWin: [
+    { who: 'shadower', text: 'Unpaid. All of it. …Fine. Come past the Gates and pay me in person.' },
+    { who: 'sensei', text: 'We will come. We will not pay.' },
+  ],
+  continentKey: [
+    { who: 'sat0', text: 'continent gate stone: home. nine lands. one road.' },
+    { who: 'narrator', text: 'Something in the hole of the ring has gone very quiet. Hasu keeps looking at it.' },
+  ],
+  origin: [
+    { who: 'narrator', text: 'The Still Sky is the quietest place you have ever stood. Hasu stops. So do you.' },
+    { who: 'narrator', text: 'A memory that is not yours: a seed, no larger than a fingertip, asleep here under a thin pale veil, long before any Gate was built.' },
+    { who: 'hush', text: 'what sleeps beneath a quiet veil, no larger than a seed?', src: HQ('Aug 6 2026') },
+    { who: 'narrator', text: 'The first Taboshi slept here. When the lands were quiet enough, it fell, all the way down to a pond, and waited for someone patient.' },
+    { who: 'hasu', text: '(Hasu presses its forehead to the place where the seed slept.)' },
+    { who: 'sat0', text: 'origin found. small. green. old.' },
+    { who: 'narrator', text: 'Hasu stands taller. Two new leaves open in its crown and a quiet veil ring settles over them. Hasu is an Elder.' },
+  ],
+  tenthOpen: [
+    { who: 'narrator', text: 'Six Gate Stones in the sky. Nine Land Stones on the ring. A skybridge of light rises from the ring to the Tenth Gate.' },
+    { who: 'narrator', text: 'Far beyond it, a dark silhouette has watched every Gate open. Now it turns away.' },
+    { who: 'sat0', text: 'tenth gate: open. the court is waiting.' },
+  ],
+  chestOpen: [
+    { who: 'narrator', text: 'Nine grains in nine slots. The lid lifts on its own.' },
+    { who: 'narrator', text: 'Inside there is only a small grey stone, worn smooth.' },
+    { who: 'sensei', text: 'Three years on a stone. Hasu, let us take it where the Gates can see it.' },
+  ],
   seedFound: [
     { who: 'narrator', text: 'A jade seed rests in a small stone vessel at the water\'s edge.' },
     { who: 'sensei', text: 'Small. Warm. It feels like it\'s listening.' },
@@ -339,41 +424,53 @@ export const SCRIPTS: Record<string, Line[]> = {
     { who: 'narrator', text: 'OG joins. Its stuns last longer and its pulse breaks bolts. All three Keepers walk with you now.' },
   ],
   beyondIntro: [
-    { who: 'narrator', text: 'Past the Gates: a threshold of pale stone, and above it the Shadow Veil, where the fourth rune sleeps.' },
+    { who: 'narrator', text: 'Past the Gates: the Gate Court. The Nine Gates stand around it in a ring, each one lit by the Land Stone you placed. Above it hangs the Shadow Veil, where the fourth rune sleeps.' },
     { who: 'hush', text: '世界はゆっくりと目覚めつつある。 (the world is slowly waking)', src: HQ('Aug 18 2026') + ' · translation added' },
     { who: 'satoby', text: 'Gates built for another age. We keep these ones open.' },
     { who: 'og', text: 'together.' },
+    { who: 'hasu', text: '(Hasu looks up at the Veil for a long time.)' },
     { who: 'sat0', text: 'final signal. take the pad up. i will be in your ear.' },
   ],
   finalIntro: [
-    { who: 'shadower', text: 'You brought them all. Three runes, three Keepers, one frog. And still you want to give the Gates away?' },
+    { who: 'shadower', text: 'You opened the Tenth Gate. Six stones, nine Lands, three Keepers, one frog. And still you want to give the Gates away?' },
     { who: 'sensei', text: 'They were never mine to sell. Or yours.' },
-    { who: 'shadower', text: 'Then come and observe me.' },
-    { who: 'narrator', text: 'FINAL BOSS · SHADOWER. Phase 1 of 3: collapse his copies with Decode and spin him twice.' },
+    { who: 'shadower', text: 'Then race me for them.' },
+    { who: 'narrator', text: 'FINAL BOSS · SHADOWER. Phase 1 of 4, the Gate Race: spin beside the five gates on the Veil to light them all. His copies walk to the lit ones and close them, so spin the copies away.' },
   ],
   final2: [
+    { who: 'shadower', text: 'Light is cheap. Can you tell me from me?' },
+    { who: 'sat0', text: 'superposition. decode collapses it.' },
+    { who: 'narrator', text: 'Phase 2 of 4: collapse his copies with Decode and spin the real Shadower twice.' },
+  ],
+  final3: [
     { who: 'shadower', text: 'Enough. I will write a firewall over the whole sky.' },
     { who: 'sat0', text: 'three pylons hold him up. decode each. spin each. jump his ripples.' },
     { who: 'sat0', text: `one pylon floats high. ride ${C}. flutter up to it.` },
-    { who: 'narrator', text: 'Phase 2 of 3: bring down the three firewall pylons, then spin him when he falls.' },
+    { who: 'narrator', text: 'Phase 3 of 4: bring down the three firewall pylons, then spin him when he falls.' },
   ],
-  final3: [
+  final4: [
     { who: 'shadower', text: 'Noise! All of it! Let the patient drown in it!' },
     { who: 'hush', text: 'hold the leaf. keep what you know. follow the lore. let stillness grow.', src: HQ('Aug 10 2026') },
-    { who: 'narrator', text: 'Phase 3 of 3: survive the noise. When the gold ring appears, stand in it and be still — the Keepers hold the barrier. Then Decode and spin.' },
+    { who: 'narrator', text: 'Phase 4 of 4: survive the noise. When the gold ring appears, stand in it and be still. The Keepers hold the barrier. Then Decode and spin.' },
   ],
   finalWin: [
     { who: 'shadower', text: '…a toll on every gate. That was the plan. Who holds a door open for free?' },
     { who: 'sensei', text: 'A toad does.' },
     { who: 'shadower', text: 'Then keep your continent.' },
     { who: 'sat0', text: '1111.', src: 'quote · @sat0ai · Dec 16 2024' },
-    { who: 'narrator', text: 'The Veil mends. At its crown, the fourth rune is waking. Go and lift it.' },
+    { who: 'narrator', text: 'The noise drains out of the Veil, and under it is something thin and pale and very quiet. Hasu knows it. This is the veil from the Still Sky.' },
+    { who: 'narrator', text: 'At its crown, the fourth rune is waking. Go and lift it.' },
   ],
   finale: [
-    { who: 'narrator', text: 'when all four glow, TOBYWORLD ascends from pond to continent.', src: 'quote · Rune3 page (tobyisms.com archive)' },
-    { who: 'narrator', text: 'what was planted in silence will bloom beneath an endless sun.', src: 'quote · tobyworld.app' },
+    { who: 'narrator', text: 'At the crown of the Veil, the Keepers stand in a ring: Satoby, Hush and OG. sat0’s rings turn overhead. Hasu, an Elder now, stands where the first seed slept.' },
+    { who: 'satoby', text: 'Gates built for another age. We kept these ones open.' },
     { who: 'hush', text: '可能性は無限です (possibilities are infinite)', src: HQ('Aug 27 2026') + ' · translation added' },
+    { who: 'og', text: 'together. warm.' },
     { who: 'sat0', text: '🌀未来', src: 'quote · @sat0ai · Dec 12 2024' },
+    { who: 'hasu', text: '(Hasu lifts its crown. The veil ring over it shines.)' },
+    { who: 'narrator', text: 'when all four glow, TOBYWORLD ascends from pond to continent.', src: 'quote · Rune3 page (tobyisms.com archive)' },
+    { who: 'narrator', text: 'Rune IV wakes. Below, the Nine Gates and the Tenth glow in the four sign colours.' },
+    { who: 'narrator', text: 'what was planted in silence will bloom beneath an endless sun.', src: 'quote · tobyworld.app' },
     { who: 'sensei', text: 'The Gates stay open. For everyone who waited.' },
   ],
   prologue: [
@@ -615,4 +712,23 @@ export function sat0Hint(g: Record<string, boolean>): Line[] {
   if (!g.emberreach) return [{ who: 'sat0', text: 'the mirror rift, then emberreach. the forge is patience-locked. stillness is a tool.' }, { who: 'sat0', text: '777,777,777', src: 'quote · @sat0ai · Dec 11 2024' }];
   if (!g.beyond) return [{ who: 'sat0', text: 'three of four. the last rune is past the gates. take the keepers.' }, { who: 'sat0', text: 'Culture 🌀 / Real World 🌎 / Base 🟦 / [loading ...]', src: 'quote · @sat0ai · Aug 13 2026' }];
   return [{ who: 'sat0', text: 'four of four. continent.' }, { who: 'sat0', text: '🌀未来', src: 'quote · @sat0ai · Dec 12 2024' }];
+}
+
+/** M6 epilogue, The Stone Is Warm: each ash altar choice in the Forge of Echoes changes one line */
+export function epilogueLines(f: Record<string, boolean>): Line[] {
+  const pick = (i: number, ash: Line, kept: Line, none: Line) => f[`ash${i}`] ? ash : f[`kept${i}`] ? kept : none;
+  return [
+    { who: 'narrator', text: 'Dusk on the Continent. The Tenth Gate stands open over the Still Sky. In your hand is the small grey stone from the Jade Chest.' },
+    { who: 'sensei', text: 'It is warm.' },
+    { who: 'narrator', text: '3 eras. 3 years. 9 epochs. Ishi no Ue ni mo San-nen, three years on a stone. when the stone is warm.', src: 'quote · community post · Nov 29 2026' },
+    pick(0, { who: 'satoby', text: 'You gave the first ingot to the flame. The Forge is a little warmer for it.' }, { who: 'satoby', text: 'You kept the first ingot. Good. Someone should remember how it was made.' }, { who: 'satoby', text: 'Three ingots still wait in the Forge of Echoes. There is no hurry.' }),
+    pick(1, { who: 'hush', text: 'one became ash. ash feeds the reeds.' }, { who: 'hush', text: 'one was kept. a kept thing is a promise.' }, { who: 'hush', text: 'the altars are patient too.' }),
+    pick(2, { who: 'og', text: 'ash. warm.' }, { who: 'og', text: 'kept. warm.' }, { who: 'og', text: 'warm.' }),
+    { who: 'hasu', text: '(Hasu settles beside you, Taboshi green in the last light.)' },
+    { who: 'narrator', text: 'Far out past the skybridge, the silhouette that watched every Gate open turns from the ring. It does not look back. It steps into the dark.' },
+    { who: 'narrator', text: 'once mission completed. toad god will step into darkness. toad god dwells and smiles quietly. mission complete.', src: 'quote · Toadgod · March 2024, as quoted in a community post' },
+    { who: 'narrator', text: 'Across the ring, lanterns come on, one per region. The people of the nine Lands are crossing the Gates.' },
+    { who: 'sat0', text: '🌀' },
+    { who: 'sensei', text: 'The lands are yours now. All of you.' },
+  ];
 }

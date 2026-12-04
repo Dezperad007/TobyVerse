@@ -61,6 +61,8 @@ const LOOKS: Record<string, Look> = {
   epoch:      { top: 0x0a1a3a, mid: 0x0c1020, bot: 0x2a2010, nebA: 0x4a8aff, nebB: 0x6adf8a, stars: 1.2, atm: 0xbfd8ff, rim: 0xe8f0ff, sun: 0xfff4d8, hemiSky: 0xd8e8ff, hemiGround: 0x1a1a24, fog: 0x0a0c18 },
   current:    { top: 0x041a2a, mid: 0x06101c, bot: 0x0a2a3a, nebA: 0x2bf0ff, nebB: 0x8a6aff, stars: 1.0, atm: 0x7ff0ff, rim: 0x9ff8ff, sun: 0xe0ffff, hemiSky: 0xc8f8ff, hemiGround: 0x061420, fog: 0x04101a },
   nebula:     { top: 0x14062a, mid: 0x0a041a, bot: 0x1a0a30, nebA: 0xb05aff, nebB: 0xff7ae0, stars: 1.6, atm: 0xd8b0ff, rim: 0xf0d8ff, sun: 0xfff0ff, hemiSky: 0xe8d0ff, hemiGround: 0x100620, fog: 0x0a0418 },
+  deeds:      { top: 0x1a1430, mid: 0x0e0a1c, bot: 0x2a1a28, nebA: 0xffc890, nebB: 0xb08aff, stars: 1.1, atm: 0xffe0b0, rim: 0xfff0d0, sun: 0xfff0d8, hemiSky: 0xffe8c8, hemiGround: 0x18101c, fog: 0x100c18 },
+  continent:  { top: 0x10304a, mid: 0x0c1a24, bot: 0x2a3a1a, nebA: 0x8aff9a, nebB: 0xffd86b, stars: 0.9, atm: 0xc8ffd8, rim: 0xf0ffe0, sun: 0xfff4c8, hemiSky: 0xe0ffe8, hemiGround: 0x142014, fog: 0x0c1a18 },
   toll:       { top: 0x1a0608, mid: 0x100406, bot: 0x0a0a14, nebA: 0xffb020, nebB: 0xff2b5a, stars: 0.6, atm: 0xffc04a, rim: 0xff7be8, sun: 0xffe0f6, hemiSky: 0xffc8f0, hemiGround: 0x1a0828, fog: 0x14051f },
   root:       { top: 0x0a1a0a, mid: 0x061006, bot: 0x14200a, nebA: 0x5fd65a, nebB: 0xc8a04a, stars: 0.8, atm: 0x9aff8a, rim: 0x9ff0e0, sun: 0xfff2d0, hemiSky: 0xbff3ff, hemiGround: 0x1a2a48, fog: 0x0b1028 },
 };
@@ -85,6 +87,8 @@ const SKYP: Record<string, SkyP> = {
   epoch:      { d: [0.6, 0.4, 0.69], r: 0.14, a: 0xe8f0ff, b: 0x4a8aff, ring: 1, m: [-0.6, 0.5, -0.6], mr: 0.06, mc: 0x8aff9a },
   current:    { d: [-0.55, 0.45, 0.7], r: 0.12, a: 0xc8ffff, b: 0x2bb0ff, ring: 1, m: [0.6, 0.6, -0.5], mr: 0.05, mc: 0xffffff },
   nebula:     { d: [0.5, 0.5, -0.7], r: 0.1, a: 0xffe0ff, b: 0xb05aff, ring: 1, m: [-0.6, 0.4, 0.7], mr: 0.08, mc: 0xffd8f0 },
+  deeds:      { d: [0.55, 0.4, -0.73], r: 0.15, a: 0xfff0d0, b: 0xffb060, ring: 0, m: [-0.6, 0.5, 0.6], mr: 0.06, mc: 0xd8c8ff },
+  continent:  { d: [-0.6, 0.3, -0.74], r: 0.2, a: 0xfff4c8, b: 0xffc860, ring: 1, m: [0.6, 0.55, 0.55], mr: 0.05, mc: 0xe0ffe8 },
   toll:       { d: [0.3, 0.25, -0.92], r: 0.14, a: 0xffc04a, b: 0x6a1a10, ring: 1, m: [-0.8, 0.4, 0.4], mr: 0.04, mc: 0xffffff },
   root:       { d: [-0.7, 0.25, 0.65], r: 0.13, a: 0xb8ff9a, b: 0x3a6a2a, ring: 1, m: [0.2, 0.3, -0.93], mr: 0.05, mc: 0xffe0b0 },
 };
@@ -110,6 +114,8 @@ const GRADES: Record<string, Grade> = {
   epoch:      { tint: [0.98, 1.0, 1.04], lift: [0.004, 0.008, 0.016], ray: 0xd8e8ff, rayK: 0.5, sil: 0x0a1020, silGlow: 0x8ab0ff },
   current:    { tint: [0.96, 1.02, 1.05], lift: [0.0, 0.012, 0.016], ray: 0xc8ffff, rayK: 0.5, sil: 0x041420, silGlow: 0x4ff0ff },
   nebula:     { tint: [1.02, 0.97, 1.05], lift: [0.012, 0.004, 0.018], ray: 0xf0d8ff, rayK: 0.45, sil: 0x140620, silGlow: 0xd08aff },
+  deeds:      { tint: [1.04, 1.0, 0.98], lift: [0.012, 0.008, 0.012], ray: 0xffe0b0, rayK: 0.55, sil: 0x140c1c, silGlow: 0xffc890 },
+  continent:  { tint: [1.0, 1.03, 0.98], lift: [0.006, 0.012, 0.006], ray: 0xf0ffd8, rayK: 0.55, sil: 0x0c1a10, silGlow: 0xa8ffb0 },
   toll:       { tint: [1.04, 0.97, 0.93], lift: [0.012, 0.0, 0.014], ray: 0xffc870, rayK: 0.4, sil: 0x16061e, silGlow: 0xff4be0 },
   root:       { tint: [0.98, 1.03, 0.95], lift: [0.0, 0.010, 0.016], ray: 0xe0ffc8, rayK: 0.5, sil: 0x061424, silGlow: 0x5ff0d0 },
 };
@@ -380,7 +386,7 @@ export function glitchSkin(mat: THREE.Material, flash: { value: number }) {
 
 // ---------------- distant world silhouettes (one merged draw call per world) ----------------
 function skylineGeo(id: string): THREE.BufferGeometry | null {
-  { const AL: Record<string, string> = { waystone: 'beyond', mossmere: 'sporegrove', meadow: 'hub', reeds: 'pond', drift: 'pond', frostveil: 'beyond', sunfield: 'emberreach', vault: 'sporegrove', toll: 'emberreach', root: 'pond', echoes: 'emberreach', epoch: 'beyond', current: 'pond', nebula: 'beyond' }; if (AL[id]) id = AL[id]; } /* Act II worlds reuse a fitting silhouette set (tinted by their grade) */
+  { const AL: Record<string, string> = { waystone: 'beyond', mossmere: 'sporegrove', meadow: 'hub', reeds: 'pond', drift: 'pond', frostveil: 'beyond', sunfield: 'emberreach', vault: 'sporegrove', toll: 'emberreach', root: 'pond', echoes: 'emberreach', epoch: 'beyond', current: 'pond', nebula: 'beyond', deeds: 'sporegrove', continent: 'hub' }; if (AL[id]) id = AL[id]; } /* Act II worlds reuse a fitting silhouette set (tinted by their grade) */
   const parts: THREE.BufferGeometry[] = []; let seed = 7; for (const ch of id) seed = (seed * 31 + ch.charCodeAt(0)) >>> 0;
   const rnd = () => { seed = (seed * 1664525 + 1013904223) >>> 0; return seed / 4294967296; };
   const R = 380, up = new V(0, 1, 0), q = new THREE.Quaternion(), m4 = new THREE.Matrix4();

@@ -202,10 +202,6 @@ export const ACT4_WORLDS: Record<string, WorldDef> = {
     enterScript: 'nebulaIntro', enterJournal: ['nebula'],
     keyHint: 'The Dimmer waits in the Dark Constellation.',
   },
-  // M6 open worlds and the Tenth Gate: their doors stand on the Sky Terrace, sealed until they rise
-  deeds: { id: 'deeds', name: 'Archipelago of Deeds', subtitle: 'Act IV', sky: 0x05030c, soon: true, sealedMsg: 'Still under the cloud sea', planets: [], spawn: { planet: 0, spot: d(0, 1, 0) }, orbs: [], pads: [], glitches: [], nodes: [], portals: [] },
-  continent: { id: 'continent', name: 'The Continent', subtitle: 'Act IV', sky: 0x05030c, soon: true, sealedMsg: 'New lands will rise from the mist', planets: [], spawn: { planet: 0, spot: d(0, 1, 0) }, orbs: [], pads: [], glitches: [], nodes: [], portals: [] },
-  tenth: { id: 'tenth', name: 'The Tenth Gate', subtitle: 'Act IV', sky: 0x05030c, soon: true, sealedMsg: 'Six Act IV stones, nine Land Stones', planets: [], spawn: { planet: 0, spot: d(0, 1, 0) }, orbs: [], pads: [], glitches: [], nodes: [], portals: [] },
 };
 
 /** Hub additions: the Sky Terrace (Door IV, high over the garden) */
@@ -221,7 +217,7 @@ export const SKY_PORTALS: PortalDef[] = [
   { planet: 3, spot: T(SKY_SLOTS[3]), to: 'nebula', label: 'Rune Nebula', color: 0xd88aff },
   { planet: 3, spot: T(SKY_SLOTS[4]), to: 'deeds', label: 'Archipelago of Deeds', color: 0xffd8a0 },
   { planet: 3, spot: T(SKY_SLOTS[5]), to: 'continent', label: 'The Continent', color: 0xa8ffc8 },
-  { planet: 3, spot: T(SKY_SLOTS[6]), to: 'tenth', label: 'The Tenth Gate', color: 0xffd86b },
+  { planet: 3, spot: T(SKY_SLOTS[6]), to: 'beyond', label: 'The Tenth Gate', color: 0xffd86b, sub: 'Past the Gates' }, /* M6: the way past the Gates */
 ];
 /** Ember Terrace slot that faces the Sky Terrace (it held the Door IV placeholder portal) */
 export const EMBER_TO_SKY = (emberPos: V3): Spot => T(Math.atan2(SKY_POS[2] - emberPos[2], SKY_POS[0] - emberPos[0]));

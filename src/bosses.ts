@@ -6,7 +6,7 @@ import { buildSensei } from './sensei';
 import type { Sfx } from './audio';
 
 const V = THREE.Vector3; const Y = new V(0, 1, 0);
-export type BossKind = 'warden' | 'sentinel' | 'forge' | 'shadowMid' | 'shadowFinal' | 'spoof' | 'cairn' | 'mimic' | 'windbreaker' | 'ronin' | 'tollkeeper' | 'rootkit' | 'rimewyrm' | 'scarab' | 'combocube' | 'echosmith' | 'epocheater' | 'antispiral' | 'dimmer';
+export type BossKind = 'warden' | 'sentinel' | 'forge' | 'shadowMid' | 'shadowFinal' | 'spoof' | 'cairn' | 'mimic' | 'windbreaker' | 'ronin' | 'tollkeeper' | 'rootkit' | 'rimewyrm' | 'scarab' | 'combocube' | 'echosmith' | 'epocheater' | 'antispiral' | 'dimmer' | 'counterfeiter' | 'lasttoll';
 export interface BossDef { kind: BossKind; planet: number; spot: Spot; arena: Spot; intro?: string; win?: string; inner?: boolean /* M4: fights inside a hollow body (starts only once you are inside) */ }
 export interface Ctx {
   wg: THREE.Group; planets: Planet[]; player: any; input: { x: number; y: number };
@@ -234,13 +234,20 @@ export class Shadower extends Boss {
   static FLOAT = 6.2; // high pylon lift (m): normal jump apex ≈ 2.5 m can't reach, flutter ≈ 7 m can
   readonly title = 'Shadower';
   copies: Copy[] = []; lungeDir = new V(); pylons: Pylon[] = []; still = 0; circle: THREE.Mesh | null = null; circleP = new V(); signs: THREE.Group | null = null; shieldT = 0; hitsP1 = 0; noiseT = 0; plateFlip = 0;
+  /* M6 Gate Race (the final's new phase 1): relight a ring of five gates on the Veil while two copies close them */
+  gates: { g: THREE.Group; ring: THREE.Mesh; p: THREE.Vector3; lit: boolean }[] = []; racers: { rig: Rig; p: THREE.Vector3; cd: number; out: number }[] = []; raceT = 0;
+  static RACE: [number, number, number][] = [0, 1, 2, 3, 4].map(k => [Math.cos(k * 1.2566 + 0.3), -0.42, Math.sin(k * 1.2566 + 0.3)] as [number, number, number]);
   get final() { return this.def.kind === 'shadowFinal'; }
+  /** phase numbers: the final has the Gate Race first, so copies / crown / patience are phases 2-4 there (1-3 in the Mirror Rift) */
+  P(n: number) { return this.final ? n + 1 : n; }
   build() { return buildShadower(); }
   reset() { // a reset keeps the phase (fair checkpoint)
     this.clear(); this.killCopies(); this.st = 'idle'; this.t = 0; this.vuln = false; this.still = 0; this.ctx.barrier(null); if (this.circle) { this.ctx.wg.remove(this.circle); this.circle = null; }
-    if (this.phase === 1) { this.hp = this.max; this.hitsP1 = 0; } if (this.phase === 2) this.pylons.forEach(p => { p.down = false; p.g.visible = true; p.fw = 0; });
+    if (this.final && this.phase === 1) { this.hp = this.max; this.gates.forEach(gt => this.lightGate(gt, false)); this.racers.forEach((r, i) => this.racerHome(r, i)); }
+    if (this.phase === this.P(1)) { this.hp = this.max - (this.final ? 1 : 0); this.hitsP1 = 0; } if (this.phase === this.P(2)) this.pylons.forEach(p => { p.down = false; p.g.visible = true; p.fw = 0; });
     this.home();
-    if (this.phase === 2) this.st = 'crown'; else if (this.phase === 3) { this.st = 'noise'; this.plateFlip = 0; for (const h of this.ctx.hazards()) if (h.boss) h.force = -1; }
+    if (this.final && this.phase === 1) this.st = 'race';
+    else if (this.phase === this.P(2)) this.st = 'crown'; else if (this.phase === this.P(3)) { this.st = 'noise'; this.plateFlip = 0; for (const h of this.ctx.hazards()) if (h.boss) h.force = -1; }
   }
   killCopies() { for (const c of this.copies) if (!c.real) this.ctx.wg.remove(c.rig.g); this.copies = []; }
   nCopies() { return this.final ? 4 : 3; }
@@ -262,7 +269,8 @@ export class Shadower extends Boss {
     visor.color.setHex(this.vuln ? 0x2bf0ff : 0xff2bd6);
     const bs = (this.final ? 10 : 8.5);
     switch (this.st) {
-      case 'idle': this.split(); break;
+      case 'idle': if (this.final && this.phase === 1) { this.buildRace(); this.st = 'race'; } else this.split(); break;
+      case 'race': this.race(dt); break;
       case 'volley': {
         this.tip = 'Which one is real? Pulse Decode (F) near them to collapse the superposition.'; this.vuln = false;
         for (const c of this.copies) { c.fire -= dt; this.surf(c.p, 1.0); c.rig.g.position.copy(c.p); this.faceTo(c.rig.g, this.surf(c.p.clone(), 0, new V()).clone(), this.pp); this.glitchFx(c.rig, 1);
@@ -346,7 +354,7 @@ export class Shadower extends Boss {
   }
   startLunge() { this.killCopies(); this.copies = []; this.rig.g.visible = true; const d = this.pp.clone().sub(this.p); const n = this.surf(this.p.clone(), 0, new V()); d.addScaledVector(n, -d.dot(n)).normalize(); this.lungeDir.copy(d); this.st = 'lunge'; this.t = 0; }
   toPhase2() {
-    this.phase = 2; this.ctx.onPhase(2); this.killCopies(); this.copies = []; this.rig.g.visible = true; this.st = 'crown'; this.t = 0; this.clear();
+    this.phase = this.P(2); this.ctx.onPhase(this.phase); this.killCopies(); this.copies = []; this.rig.g.visible = true; this.st = 'crown'; this.t = 0; this.clear();
     if (!this.pylons.length) for (const d of [[1, 0.15, 0], [-0.5, 0.15, 0.87], [-0.5, 0.15, -0.87]] as [number, number, number][]) {
       const lift = d[0] === 1 && this.ctx.flyer?.() ? Shadower.FLOAT : 0; // the high pylon: only reachable with the Lotus Flutter
       const s = this.pl.spot({ dir: d }); const g = new THREE.Group(); g.position.copy(s.p).addScaledVector(s.n, lift); g.quaternion.setFromUnitVectors(Y, s.n);
@@ -358,7 +366,37 @@ export class Shadower extends Boss {
       this.ctx.wg.add(g); this.pylons.push({ g, cage, p: s.p.clone().addScaledVector(s.n, 1.2 + lift), fw: 0, down: false, high: lift > 0 });
     }
   }
-  toPhase3() { this.phase = 3; this.ctx.onPhase(3); this.st = 'noise'; this.t = 0; this.plateFlip = 0; this.vuln = false; }
+  toPhase3() { this.phase = this.P(3); this.ctx.onPhase(this.phase); this.st = 'noise'; this.t = 0; this.plateFlip = 0; this.vuln = false; }
+  // ---- final phase 1 (M6): the Gate Race ----
+  buildRace() {
+    if (this.gates.length) return;
+    for (const dir of Shadower.RACE) { const s = this.pl.spot({ dir }); const g = new THREE.Group(); g.position.copy(s.p); g.quaternion.setFromUnitVectors(Y, s.n);
+      const ring = new THREE.Mesh(new THREE.TorusGeometry(1.25, 0.13, 6, 28), B(0x3a3448)); ring.position.y = 1.45; g.add(ring);
+      g.add(new THREE.Mesh(new THREE.CylinderGeometry(1.1, 1.3, 0.16, 12), B(0x2a2434)));
+      this.ctx.wg.add(g); this.gates.push({ g, ring, p: s.p.clone().addScaledVector(s.n, 1), lit: false }); }
+    for (let i = 0; i < 2; i++) { const rig = buildShadower(); rig.g.scale.setScalar(0.8); this.ctx.wg.add(rig.g); const r = { rig, p: new V(), cd: 0, out: 0 }; this.racerHome(r, i); this.racers.push(r); }
+  }
+  racerHome(r: { p: THREE.Vector3; cd: number; out: number; rig: Rig }, i: number) { r.p.copy(this.pl.spot({ dir: [i ? -0.6 : 0.6, -0.95, i ? 0.4 : -0.4] }).p); r.cd = 1.5; r.out = 0; r.rig.g.visible = true; }
+  lightGate(gt: { ring: THREE.Mesh; lit: boolean }, on: boolean) { gt.lit = on; ((gt.ring.material) as THREE.MeshBasicMaterial).color.setHex(on ? 0xffd86b : 0x3a3448); }
+  clearRace() { for (const gt of this.gates) this.ctx.wg.remove(gt.g); for (const r of this.racers) this.ctx.wg.remove(r.rig.g); this.gates = []; this.racers = []; }
+  race(dt: number) {
+    const lit = this.gates.filter(g => g.lit).length; this.vuln = false;
+    this.tip = `Gate Race: ${lit}/5 gates lit. Spin beside a dark gate to light it; spin a copy to stop it closing them.`;
+    const bot = this.pl.spot({ dir: [0, -1, 0] }); this.p.copy(bot.p).addScaledVector(bot.n, 6.5 + Math.sin(this.t * 2) * 0.4); this.rig.g.position.copy(this.p); this.faceTo(this.rig.g, bot.n, this.pp); this.glitchFx(this.rig, 1);
+    this.raceT += dt; if (this.raceT > 6.5) { this.raceT = 0; this.ring(bot.p.clone(), 7.5); this.ctx.sfx('purge'); }
+    for (const gt of this.gates) { gt.ring.rotation.z += dt * (gt.lit ? 2 : 0.3);
+      if (!gt.lit && this.spinHit(gt.p, 2.9)) { this.lightGate(gt, true); this.ctx.sfx('restore'); } }
+    for (const r of this.racers) {
+      if (r.out > 0) { r.out -= dt; if (r.out <= 0) { r.rig.g.visible = true; r.cd = 1; } continue; }
+      this.surf(r.p, 1.0); r.rig.g.position.copy(r.p); this.faceTo(r.rig.g, this.surf(r.p.clone(), 0, new V()).clone(), this.pp); this.glitchFx(r.rig, 1);
+      if (this.spinHit(r.p, 3.0)) { r.out = 4; r.rig.g.visible = false; this.ctx.sfx('hit'); this.ctx.say('Copy scattered!', 1200); continue; }
+      r.cd -= dt; if (r.cd > 0) continue;
+      let best: typeof this.gates[number] | null = null, bd = 1e9; for (const gt of this.gates) if (gt.lit) { const dd = gt.p.distanceTo(r.p); if (dd < bd) { bd = dd; best = gt; } }
+      if (best) { this.moveToward(r.p, best.p, 2.6, dt, 1.0); if (bd < 1.5) { this.lightGate(best, false); r.cd = 1.6; this.ctx.sfx('hack'); this.ctx.say('A copy closed a gate!', 1500); } }
+    }
+    if (this.gates.length && this.gates.every(g => g.lit)) { this.damage(); this.clearRace(); this.phase = 2; this.ctx.onPhase(2); this.st = 'idle'; this.t = 0; this.clear(); }
+  }
+  defeat() { super.defeat(); this.clearRace(); }
   decode(pos: THREE.Vector3, r: number) {
     if (this.st === 'volley' && this.copies.some(c => c.p.distanceTo(pos) < r)) { const real = this.realCopy()!; this.p.copy(real.p); this.killCopies(); this.copies = []; this.rig.g.visible = true; this.st = 'observed'; this.t = 0; return 'superposition collapsed'; }
     if (this.st === 'crown') { let n = 0; for (const p of this.pylons) if (!p.down && p.p.distanceTo(pos) < r) { p.fw = 8; n++; } return n ? `${n} pylon firewall${n > 1 ? 's' : ''} down` : null; }
@@ -370,7 +408,7 @@ export class Shadower extends Boss {
     if (this.st === 'volley') { const fake = this.copies.find(c => !c.real && c.p.distanceTo(pos) < r + 1); if (fake) { this.ctx.wg.remove(fake.rig.g); this.copies = this.copies.filter(c => c !== fake); return 'Keeper popped a fake Shadower!'; } }
     return broke ? `Keeper broke ${broke} bolt${broke > 1 ? 's' : ''}!` : null;
   }
-  state() { return { ...super.state(), copies: this.copies.length, pylons: this.pylons.filter(p => !p.down).length, still: +this.still.toFixed(2), hitsP1: this.hitsP1, shieldT: this.shieldT }; }
+  state() { return { ...super.state(), gatesLit: this.gates.filter(g => g.lit).length, gateP: this.gates.map(g => g.p.toArray()), racers: this.racers.filter(r => r.out <= 0).length, copies: this.copies.length, pylons: this.pylons.filter(p => !p.down).length, still: +this.still.toFixed(2), hitsP1: this.hitsP1, shieldT: this.shieldT }; }
 }
 
 // ---------------- Act II: Spoof (Drift Lake) — Shadower's mimic copies where you were a moment ago ----------------
@@ -871,13 +909,135 @@ export class Dimmer extends Boss {
   state() { return { ...super.state(), mode: this.mode, seq: this.seq, got: this.got }; }
 }
 
+// ======================= M6: the open-world bosses =======================
+/** a robed figure with a pale mask (the Counterfeiter, and its forged copies: they look the same until Decode) */
+function buildMask(): Rig {
+  const g = new THREE.Group(), body = new THREE.Group(); g.add(body);
+  body.add(mesh(new THREE.ConeGeometry(0.95, 2.2, 8), B(0x2a2034), 0, 1.1, 0));
+  const face = mesh(new THREE.SphereGeometry(0.62, 14, 10), B(0xf0e6cc), 0, 2.45, 0.12); face.scale.set(1, 1.25, 0.55); body.add(face);
+  for (const sx of [-0.2, 0.2]) body.add(mesh(new THREE.BoxGeometry(0.22, 0.05, 0.05), B(0x140c18), sx, 2.55, 0.46));
+  const halo = mesh(new THREE.TorusGeometry(0.95, 0.06, 6, 24), B(0xb08a3a), 0, 2.45, -0.25); body.add(halo);
+  const seam = mesh(new THREE.BoxGeometry(0.04, 1.2, 0.04), B(0xff2bd6), 0.05, 2.45, 0.47); seam.visible = false; body.add(seam);
+  return { g, parts: { body, face, halo, seam } };
+}
+const paint = (o: THREE.Object3D, c: number) => { const m = (o as THREE.Mesh).material as THREE.MeshBasicMaterial; if (m.userData.c !== undefined) m.userData.c = c; else m.color.setHex(c); };
+interface Mk { rig: Rig; p: THREE.Vector3; real: boolean; out: number }
+// ---------------- Archipelago of Deeds: the Counterfeiter (three masks; Decode shows the true face, spin it) ----------------
+export class Counterfeiter extends Boss {
+  readonly title = 'The Counterfeiter';
+  masks: Mk[] = []; trueT = 0; markT = 0; boltT = 0; spinA = 0;
+  build() { return buildMask(); }
+  init() { super.init(); this.tag = 'FORGER';
+    for (let i = 0; i < 2; i++) { const rig = buildMask(); this.ctx.wg.add(rig.g); this.masks.push({ rig, p: new V(), real: false, out: 0 }); }
+    this.masks.push({ rig: this.rig, p: this.p, real: true, out: 0 }); return this; }
+  reset() { super.reset(); this.trueT = 0; this.markT = 0; this.boltT = 0; for (const m of this.masks) { m.out = 0; m.rig.g.visible = true; } this.paintAll(); }
+  defeat() { super.defeat(); for (const m of this.masks) if (!m.real) this.ctx.wg.remove(m.rig.g); }
+  paintAll() { for (const m of this.masks) { paint(m.rig.parts.face, this.trueT > 0 && m.real ? 0xffd86b : 0xf0e6cc); m.rig.parts.seam.visible = this.trueT > 0 && !m.real; } }
+  shuffle() { const k = Math.floor(Math.random() * 3); const real = this.masks.find(m => m.real)!, other = this.masks[k]; if (other !== real) { const t = other.rig; other.rig = real.rig; real.rig = t; const tp = other.p.clone(); other.p.copy(real.p); real.p.copy(tp); } }
+  tick(dt: number) {
+    this.trueT = Math.max(0, this.trueT - dt); this.markT += dt; this.boltT += dt; this.spinA += dt * (0.35 + (this.max - this.hp) * 0.12);
+    const up = this.ctx.player.upv ?? Y; const t1 = new V().crossVectors(up, Math.abs(up.y) < 0.9 ? Y : new V(1, 0, 0)).normalize(), t2 = new V().crossVectors(up, t1);
+    this.masks.forEach((m, i) => { const a = this.spinA + i * 2.094; m.p.copy(this.pp).addScaledVector(t1, Math.cos(a) * 5.5).addScaledVector(t2, Math.sin(a) * 5.5); const n = this.surf(m.p, 0).clone();
+      m.rig.g.position.copy(m.p); this.faceTo(m.rig.g, n, this.pp);
+      if (m.out > 0) { m.out -= dt; m.rig.g.visible = m.out <= 0; return; }
+      if (this.spinHit(m.p, 2.9)) {
+        if (m.real && this.trueT > 0) { this.damage(); this.trueT = 0; if (this.hp <= 0) return this.defeat(); this.ctx.say(`The true face cracks! ${this.hp} left — the masks trade places.`, 2600); this.shuffle(); }
+        else if (m.real) { this.ctx.sfx('shield'); this.ctx.say('Which face is real? Pulse Decode (F) to see it.', 2200); }
+        else { m.out = 3; m.rig.g.visible = false; this.ctx.sfx('hit'); this.mark(this.pp); this.ctx.say('A forgery! It shatters and forges a false floor under you — move!', 2400); }
+      } });
+    if (this.done || this.st === 'dead') return;
+    this.p.copy(this.masks.find(m => m.real)!.p);
+    this.vuln = this.trueT > 0; this.paintAll();
+    this.tip = this.vuln ? `TRUE FACE ${this.trueT.toFixed(1)}s — spin the gold mask!` : 'Three masks, one real. Pulse Decode (F) near them to see the true face.';
+    if (this.markT > 3.2) { this.markT = 0; this.mark(this.pp); }
+    if (this.hp < this.max && this.boltT > 2.8) { this.boltT = 0; const f = this.masks.find(m => !m.real && m.out <= 0); if (f) this.bolt(f.p, 7); }
+  }
+  decode(pos: THREE.Vector3, r: number) { if (!this.masks.some(m => m.p.distanceTo(pos) < r + 3)) return null; this.trueT = 4.5; this.paintAll(); return 'true face shown'; }
+  state() { return { ...super.state(), trueT: +this.trueT.toFixed(2), realP: this.masks.find(m => m.real)!.p.toArray(), fakes: this.masks.filter(m => !m.real && m.out <= 0).length }; }
+}
+// ---------------- The Continent: the Last Toll (four lieutenant echoes; Shadower's voice reads the toll) ----------------
+export const TOLL_LINES = [
+  'Toll one: your shadow. Even your footsteps pay me.',
+  'Toll two: your strength. Every blow you strike comes back to me.',
+  'Toll three: your roots. Whatever grows here grows on my land.',
+  'Toll four: your face. Who are you, without my mark on you?',
+];
+export class LastToll extends Boss {
+  readonly title = 'The Last Toll';
+  stage = 0; forms: THREE.Group[] = []; trail: { t: number; p: THREE.Vector3 }[] = []; clock = 0; still = 0; frozenT = 0; volleyT = 0; markT = 0;
+  nerves: { m: THREE.Mesh; p: THREE.Vector3; hit: number }[] = []; lit = 0; rootT = 0; masks: Mk[] = []; trueT = 0; spinA = 0;
+  build() { const g = new THREE.Group(), body = new THREE.Group(); g.add(body);
+    const spoof = buildShadower(); spoof.g.scale.setScalar(0.85); spoof.g.traverse(o => { const m = (o as THREE.Mesh).material as THREE.MeshBasicMaterial | undefined; if (m && m.color) { m.transparent = true; m.opacity = 0.75; } });
+    const toll = new THREE.Group(); toll.add(mesh(new THREE.BoxGeometry(1.8, 2.2, 1.4), B(0x3a3a48), 0, 1.1, 0)); toll.add(mesh(new THREE.BoxGeometry(1.0, 0.6, 0.08), B(0xff6a2a), 0, 1.7, 0.72)); toll.add(mesh(new THREE.BoxGeometry(2.6, 0.16, 0.16), B(0xffd23a), 1.4, 1.9, 0));
+    const root = new THREE.Group(); root.add(mesh(new THREE.IcosahedronGeometry(0.9, 0), B(0x2a1a12), 0, 1.0, 0)); for (let k = 0; k < 6; k++) { const a = k / 6 * Math.PI * 2; const t = mesh(new THREE.ConeGeometry(0.16, 1.6, 4), B(k % 2 ? 0x4a2a1a : 0xff2bd6), Math.cos(a) * 0.9, 0.6, Math.sin(a) * 0.9); t.rotation.set(Math.sin(a) * 0.9, 0, -Math.cos(a) * 0.9); root.add(t); }
+    const mk = buildMask().g;
+    this.forms = [spoof.g, toll, root, mk]; this.forms.forEach((f, i) => { f.visible = i === 0; body.add(f); });
+    return { g, parts: { body, face: (mk.children[0] as THREE.Group).children[1] } }; }
+  init() { super.init(); this.tag = 'LIEUTENANTS';
+    for (const d of [[1, 0.3, 0], [-0.5, 0.3, 0.86], [-0.5, 0.3, -0.86]] as [number, number, number][]) { const s = this.pl.spot({ dir: d }); const m = mesh(new THREE.CylinderGeometry(0.35, 0.5, 1.4, 6), B(0x5a3a2a)); m.position.copy(s.p).addScaledVector(s.n, 0.7); m.quaternion.setFromUnitVectors(Y, s.n); m.visible = false; this.ctx.wg.add(m); this.nerves.push({ m, p: s.p.clone(), hit: -1 }); }
+    for (let i = 0; i < 2; i++) { const rig = buildMask(); rig.g.visible = false; this.ctx.wg.add(rig.g); this.masks.push({ rig, p: new V(), real: false, out: 0 }); }
+    return this; }
+  setStage(k: number) { this.stage = k; this.t = 0; this.still = 0; this.frozenT = 0; this.rootT = 0; this.trueT = 0; this.trail = []; this.clear();
+    this.forms.forEach((f, i) => f.visible = i === k); this.nerves.forEach(n => n.m.visible = k === 2); this.masks.forEach(m => { m.rig.g.visible = k === 3; m.out = 0; }); this.paintNerves();
+    if (k < TOLL_LINES.length) this.ctx.say(`Shadower’s voice: “${TOLL_LINES[k]}”`, 5000); }
+  reset() { super.reset(); this.setStage(0); }
+  defeat() { super.defeat(); for (const n of this.nerves) this.ctx.wg.remove(n.m); for (const m of this.masks) this.ctx.wg.remove(m.rig.g); this.nerves = []; this.masks = []; }
+  paintNerves() { this.nerves.forEach((nv, k) => (nv.m.material as THREE.MeshBasicMaterial).color.setHex(k === this.lit && this.rootT <= 0 ? 0x7fffd0 : 0x5a3a2a)); }
+  next(msg: string) { this.damage(); if (this.hp <= 0) return this.defeat(); this.ctx.say(msg, 2400); this.setStage(this.stage + 1); }
+  returned() { super.returned(); if (this.stage === 1 && this.st !== 'dead') this.next('Toll returned! The Tollkeeper’s echo breaks.'); }
+  tick(dt: number) {
+    if (this.t < dt * 1.5 && this.stage === 0 && !this.trail.length) this.ctx.say(`Shadower’s voice: “${TOLL_LINES[0]}”`, 5000);
+    const pl = this.ctx.player; this.clock += dt; this.markT += dt; this.volleyT += dt;
+    switch (this.stage) {
+      case 0: { // Spoof's echo walks where you walked; give it nothing to copy
+        this.trail.push({ t: this.clock, p: this.pp.clone() }); while (this.trail.length > 2 && this.trail[1].t < this.clock - 1.0) this.trail.shift();
+        const still = pl.grounded && Math.hypot(this.ctx.input.x, this.ctx.input.y) < 0.05 && pl.spin <= 0;
+        this.frozenT = Math.max(0, this.frozenT - dt);
+        if (this.frozenT <= 0) { this.still = still ? this.still + dt : 0; if (this.still >= 1.5) { this.frozenT = 3.2; this.still = 0; this.ctx.sfx('learn'); this.ctx.say('Nothing to copy. The echo freezes — spin it!', 2200); }
+          const tgt = this.trail[0]?.p ?? this.pp; this.moveToward(this.p, tgt, 7, dt, 0); if (this.p.distanceTo(this.pp) < 1.4) this.ctx.hurt(this.p, 'Your own echo walks through you!'); }
+        this.vuln = this.frozenT > 0; this.tip = this.vuln ? `FROZEN ${this.frozenT.toFixed(1)}s — spin the echo!` : `It copies your steps. Stand still to give it nothing (${this.still.toFixed(1)} / 1.5s).`;
+        if (this.vuln && this.spinHit(this.p)) return this.next('The Spoof echo breaks.');
+        if (!this.vuln) this.deflect(this.p, 'It copies your spin. Be still first.');
+        this.place(0); break; }
+      case 1: { // the Tollkeeper's echo: parry the toll back
+        this.tip = 'Toll-proof armor. Spin just as a gold toll bolt reaches you to send it back!';
+        this.moveToward(this.p, this.pp, 1.5, dt, 0);
+        if (this.volleyT > 2.3) { this.volleyT = 0; this.bolt(this.p, 6); const b = this.bolts[this.bolts.length - 1]; (b.m.material as THREE.MeshBasicMaterial).color.setHex(0xffc23a); b.m.scale.setScalar(1.35); b.life = 5; }
+        if (this.p.distanceTo(this.pp) < 1.7) this.ctx.hurt(this.p, 'The toll arm swats you!');
+        this.deflect(this.p, 'CLANK. Parry a gold bolt back instead.'); this.vuln = this.bolts.some(b => b.ret); this.place(0); break; }
+      case 2: { // Rootkit's echo: take back the glowing nerve
+        this.rootT = Math.max(0, this.rootT - dt); const nv = this.nerves[this.lit];
+        if (nv && this.rootT <= 0 && pl.spin > 0 && pl.spinId !== nv.hit && nv.p.distanceTo(pl.p) < 2.6) { nv.hit = pl.spinId; this.rootT = 3.8; this.ctx.sfx('restore'); this.ctx.say('The nerve is yours. The echo is rooted — spin it!', 2200); this.paintNerves(); }
+        this.vuln = this.rootT > 0;
+        if (this.vuln) { this.tip = `ROOTED ${this.rootT.toFixed(1)}s — spin the echo!`; if (this.spinHit(this.p) || this.dashHit(this.p)) { this.lit = (this.lit + 1) % 3; return this.next('The Rootkit echo lets go.'); } if (this.rootT <= 0) this.paintNerves(); }
+        else { this.tip = 'Spin the glowing nerve to take it back.'; this.moveToward(this.p, this.pp, 2.4, dt, 0); if (this.markT > 2.8) { this.markT = 0; this.mark(this.pp); } if (this.p.distanceTo(this.pp) < 1.5) this.ctx.hurt(this.p, 'Root tendrils lash you!'); this.deflect(this.p, 'Take back the glowing nerve first.'); }
+        this.place(0); break; }
+      case 3: { // the Counterfeiter's echo: three faces, one real
+        this.trueT = Math.max(0, this.trueT - dt); this.spinA += dt * 0.5;
+        const up = pl.upv ?? Y; const t1 = new V().crossVectors(up, Math.abs(up.y) < 0.9 ? Y : new V(1, 0, 0)).normalize(), t2 = new V().crossVectors(up, t1);
+        const all: { g: THREE.Object3D; p: THREE.Vector3; real: boolean; m?: Mk }[] = [{ g: this.rig.g, p: this.p, real: true }, ...this.masks.map(m => ({ g: m.rig.g, p: m.p, real: false, m }))];
+        all.forEach((m, i) => { const a = this.spinA + i * 2.094; m.p.copy(this.pp).addScaledVector(t1, Math.cos(a) * 5).addScaledVector(t2, Math.sin(a) * 5); const n = this.surf(m.p, 0).clone(); m.g.position.copy(m.p); this.faceTo(m.g, n, this.pp);
+          if (m.m && m.m.out > 0) { m.m.out -= dt; m.g.visible = m.m.out <= 0; } });
+        paint(this.rig.parts.face, this.trueT > 0 ? 0xffd86b : 0xf0e6cc); this.vuln = this.trueT > 0;
+        this.tip = this.vuln ? `TRUE FACE ${this.trueT.toFixed(1)}s — spin the gold mask!` : 'Three faces. Pulse Decode (F) to see the real one.';
+        if (this.vuln && this.spinHit(this.p, 2.9)) return this.next('The last echo falls.');
+        for (const m of this.masks) if (m.out <= 0 && this.spinHit(m.p, 2.9)) { m.out = 3; m.rig.g.visible = false; this.ctx.sfx('hit'); this.mark(this.pp); }
+        if (!this.vuln) this.deflect(this.p, 'Which face is real? Decode first.');
+        if (this.markT > 3.4) { this.markT = 0; this.mark(this.pp); }
+        break; }
+    }
+  }
+  decode(pos: THREE.Vector3, r: number) { if (this.stage !== 3 || pos.distanceTo(this.p) > r + 4) return null; this.trueT = 4.5; return 'true face shown'; }
+  state() { return { ...super.state(), stage: this.stage, frozen: this.frozenT > 0, rooted: this.rootT > 0, lit: this.lit, nerveP: this.nerves[this.lit]?.p.toArray(), trueT: +this.trueT.toFixed(2) }; }
+}
+
 export function makeBoss(ctx: Ctx, def: BossDef): Boss {
   switch (def.kind) {
     case 'warden': return new Warden(ctx, def, 3).init();
     case 'sentinel': return new Sentinel(ctx, def, 3).init();
     case 'forge': return new Forge(ctx, def, 3).init();
     case 'shadowMid': return new Shadower(ctx, def, 3).init();
-    case 'shadowFinal': return new Shadower(ctx, def, 4).init();
+    case 'shadowFinal': return new Shadower(ctx, def, 5).init(); /* M6: Gate Race + copies (2) + crown + patience */
     case 'spoof': return new Spoof(ctx, def, 3).init();
     case 'cairn': return new Cairnbreaker(ctx, def, 3).init();
     case 'mimic': return new KiribakoMimic(ctx, def, 3).init();
@@ -892,5 +1052,7 @@ export function makeBoss(ctx: Ctx, def: BossDef): Boss {
     case 'epocheater': return new EpochEater(ctx, def, 3).init();
     case 'antispiral': return new AntiSpiral(ctx, def, 3).init();
     case 'dimmer': return new Dimmer(ctx, def, 3).init();
+    case 'counterfeiter': return new Counterfeiter(ctx, def, 3).init();
+    case 'lasttoll': return new LastToll(ctx, def, 4).init();
   }
 }

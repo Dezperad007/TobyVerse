@@ -25,6 +25,8 @@ const THEMES: Record<string, Theme> = {
   epoch:      { bpm: 64, root: 52, mode: ION, prog: [0, 4, 5, 3, 0, 4, 3, 4], mix: { pad: 0.6, arp: 0.3, bass: 0.3, bell: 0.5, perc: 0.08, lead: 0.3 }, arp: [0, 4, 7, 9, 7, 4], wave: 'sine', bright: 2200 },
   current:    { bpm: 84, root: 54, mode: LYD, prog: [0, 1, 4, 0, 5, 1, 3, 4], mix: { pad: 0.45, arp: 0.5, bass: 0.35, bell: 0.35, perc: 0.2, lead: 0.3 }, arp: [0, 2, 4, 6, 7, 6, 4, 2], wave: 'sine', bright: 2800, swing: 0.04 },
   nebula:     { bpm: 58, root: 49, mode: AEO, prog: [0, 5, 3, 6, 0, 2, 5, 4], mix: { pad: 0.7, arp: 0.25, bass: 0.25, bell: 0.6, perc: 0.04, lead: 0.2 }, arp: [0, 7, 12, 7, 3, 7], wave: 'sine', bright: 1600 },
+  deeds:      { bpm: 78, root: 53, mode: MIX, prog: [0, 3, 4, 0, 5, 3, 6, 4], mix: { pad: 0.5, arp: 0.4, bass: 0.35, bell: 0.45, perc: 0.18, lead: 0.3 }, arp: [0, 4, 7, 12, 7, 4], wave: 'triangle', bright: 2200 },
+  continent:  { bpm: 72, root: 55, mode: ION, prog: [0, 4, 5, 3, 0, 4, 1, 4], mix: { pad: 0.6, arp: 0.35, bass: 0.35, bell: 0.5, perc: 0.12, lead: 0.35 }, arp: [0, 4, 7, 9, 12, 9, 7, 4], wave: 'sine', bright: 2600 },
   toll:       { bpm: 104, root: 49, mode: PHR, prog: [0, 1, 6, 0, 5, 1, 6, 4], mix: { pad: 0.3, arp: 0.45, bass: 0.55, bell: 0.15, perc: 0.4, lead: 0.25 }, arp: [0, 0, 3, 0, 6, 0, 3, 1], wave: 'square', bright: 1400 },
   root:       { bpm: 76, root: 52, mode: AEO, prog: [0, 3, 5, 4, 0, 6, 3, 4], mix: { pad: 0.5, arp: 0.3, bass: 0.45, bell: 0.4, perc: 0.2, lead: 0.3 }, arp: [0, 2, 4, 2, 6, 4], wave: 'triangle', bright: 1700 },
 };

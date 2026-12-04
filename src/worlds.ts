@@ -2,6 +2,7 @@ import type { PlanetDef, Spot } from './planets';
 import type { BossDef } from './bosses';
 import { ACT2_WORLDS, TERRACE_POS, TERRACE_PORTALS, TERRACE_BACK } from './act2';
 import { ACT3_WORLDS, EMBER_POS, EMBER_PORTALS, EMBER_BACK, EMBER_LAND, LILY_TO_EMBER, EMBER_DOOR4 } from './act3';
+import { ACT6_WORLDS, COURT_PROPS } from './act6';
 import { ACT4_WORLDS, SKY_POS, SKY_PORTALS, SKY_BACK, SKY_LAND, JADE_GRAINS } from './act4';
 
 export interface OrbDef {
@@ -38,9 +39,11 @@ export interface WorldDef {
   eras?: boolean;    // M5 Epoch Stone: spinning an era stone shifts the era; era bodies are solid only in their era
   grav?: number;     // M5 Rune Nebula: gravity scale (low gravity)
   sealedMsg?: string; // M5: the lock line on a door that is not open yet (worlds still to come)
+  tenth?: boolean;  // M6: reached only through the Tenth Gate (derived: six Act IV stones, nine Land Stones, Hasu's veil, 165 spores)
 }
 /** world props: lanterns and echo stones that light when a flag is set (mission step flags are m:<id>:<step>) */
-export interface PropDef { planet: number; spot: Spot; kind: 'lantern' | 'stone' | 'shroom' | 'brazier' | 'bell' | 'crate' | 'chime' | 'lotus' | 'sundial' | 'chest' | 'terminal' | 'camera' | 'anchor' | 'anvil' | 'altar' | 'erastone' | 'glyph' | 'star'; lit?: string; era?: number /* M5 glyph: wakes in this era */; to?: number /* M5 star stone: the isle its Starstring reaches */ }
+export interface PropDef { planet: number; spot: Spot; kind: 'lantern' | 'stone' | 'shroom' | 'brazier' | 'bell' | 'crate' | 'chime' | 'lotus' | 'sundial' | 'chest' | 'terminal' | 'camera' | 'anchor' | 'anvil' | 'altar' | 'erastone' | 'glyph' | 'star' | 'seam' | 'pylon' | 'relocker' | 'gatearch'; lit?: string; era?: number /* M5 glyph: wakes in this era */; to?: number /* M5 star stone: the isle its Starstring reaches */;
+  /* M6 */ name?: string; sub?: string; color?: number; hidden?: boolean /* only Decode shows it */; flag?: string /* a spin beside it sets this flag */; decodeFlag?: string /* a Decode beside it sets this flag */; showIf?: string; goneIf?: string }
 /** gravity zone: inside it, "down" is a fixed direction (sphere r, or box with half extents) */
 export interface ZoneDef { c: [number, number, number]; r?: number; half?: [number, number, number]; dir: [number, number, number] }
 /** current: a stream along a polyline that carries the player (speed m/s) and eases gravity (lift 0..1) */
@@ -50,7 +53,6 @@ export const GATES: GateDef[] = [
   { world: 'pond', name: 'Gate of the Pond', short: 'Pond' },
   { world: 'sporegrove', name: 'Gate of the Sporegrove', short: 'Sporegrove' },
   { world: 'emberreach', name: 'Gate of Emberreach', short: 'Emberreach' },
-  { world: 'beyond', name: 'The Fourth Rune', short: 'Rune 4' },
   // Act II (M3): shown in the HUD once Door II opens; Rune II lights (derived) when all five are open
   { world: 'waystone', name: 'Waystone Gate', short: 'Waystone', act: 2 },
   { world: 'mossmere', name: 'Mossmere Gate', short: 'Mossmere', act: 2 },
@@ -70,6 +72,8 @@ export const GATES: GateDef[] = [
   { world: 'nebula', name: 'Nebula Gate', short: 'Nebula', act: 4 },
   { world: 'deeds', name: 'Archipelago Gate', short: 'Isles', act: 4 },
   { world: 'continent', name: 'Continent Gate', short: 'Continent', act: 4 },
+  // M6: Rune IV closes the Act IV list. It lights only when the four-phase finale is won (save.flags.rune4)
+  { world: 'beyond', name: 'Rune IV', short: 'Rune IV', act: 4 },
 ];
 const d = (x: number, y: number, z: number): Spot => ({ dir: [x, y, z] });
 /** a world-space position at `dist` from the origin along a direction (for side planets placed off a main sphere) */
@@ -311,10 +315,10 @@ export const WORLDS: Record<string, WorldDef> = {
     enterJournal: ['shadowface'],
   },
   beyond: {
-    id: 'beyond', name: 'Past the Gates', subtitle: 'the threshold and the Shadow Veil', sky: 0x05030c, keyName: 'Fourth Rune', requires: 'emberreach', needsDecode: true,
+    id: 'beyond', name: 'Past the Gates', subtitle: 'the Gate Court and the Shadow Veil', sky: 0x05030c, keyName: 'Fourth Rune', requires: 'emberreach', needsDecode: true, tenth: true,
     needsFlag: { flag: 'riftDone', msg: 'Sealed — answer the Mirror Rift first' },
     planets: [
-      { id: 'threshold', name: 'Threshold', shape: 'sphere', pos: [0, 0, 0], size: 10, theme: 'hub', color: 0xb9b08a, decor: { pads: 8, flowers: 8 } },
+      { id: 'threshold', name: 'Gate Court', shape: 'sphere', pos: [0, 0, 0], size: 14, theme: 'hub', color: 0xb9b08a, decor: { pads: 8, flowers: 8 } },
       { id: 'veil', name: 'Shadow Veil', shape: 'sphere', pos: [0, 42, 0], size: 16, theme: 'spore', color: 0x4a5a7a, hacked: true, decor: { mushrooms: 10 } },
     ],
     spawn: { planet: 0, spot: d(0, 0.3, 1), look: d(0, 1, 0) },
@@ -327,15 +331,17 @@ export const WORLDS: Record<string, WorldDef> = {
     hazards: [[1, 0.4, 0.3], [-1, 0.4, 0.3], [0.3, 0.4, 1], [0.3, 0.4, -1], [0.7, 0.75, -0.6], [-0.7, 0.75, 0.6], [0.7, -0.2, 0.7], [-0.7, -0.2, -0.7]]
       .map(v => ({ planet: 1, spot: d(v[0], v[1], v[2]), r: 2.2, period: 4, phase: 0, boss: true })),
     portals: [{ ...back, spot: d(0, -0.2, -1) }],
+    props: COURT_PROPS, /* M6: the Nine Gates stand in a ring around the court */
     boss: { kind: 'shadowFinal', planet: 1, spot: d(0, 0.6, 1), arena: d(0, -0.85, 0.5), intro: 'finalIntro', win: 'finalWin' },
     enterScript: 'beyondIntro', enterJournal: ['beyond'], keyScript: 'finale', keyJournal: 'rune4',
-    keyHint: 'The fourth rune sleeps until Shadower falls.',
+    keyHint: 'The fourth rune sleeps until Shadower falls on the Veil above the court.',
   },
   // Engine test bed (M1b): every gravity-toolkit shape, motion, zone, current, a streamed macro planet and test missions.
   // dev: never listed, never counted, unreachable from the game (only the test hook loads it).
   ...ACT2_WORLDS,
   ...ACT3_WORLDS,
   ...ACT4_WORLDS,
+  ...ACT6_WORLDS,
   lab: {
     id: 'lab', name: 'Test Bed', subtitle: '', sky: 0x0a1428, dev: true, open: true,
     planets: [

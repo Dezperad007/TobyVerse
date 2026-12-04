@@ -4,16 +4,17 @@ import { buildSensei, SENSEI_HEIGHT, SENSEI_TOTAL } from './sensei';
 import { input, initInput, pollAxes, p2, jumpHeld } from './input';
 import { ACT2_IDS, ACT2_STD } from './act2';
 import { ACT3_IDS, ACT3_STD } from './act3';
+import { ACT4_ALL, LANDS, TENTH_SPORES, CHEST_SPORES, SILHOUETTE, AD_FAKES } from './act6';
 import { ACT4_IDS, FE_ANVILS, FE_ALTARS, FE_ECHO_T, FE_BEAT, ERA_NAMES, RN_STRING_T, GRAIN_WORLDS } from './act4';
 import { makeBoss, type Boss, type Ctx } from './bosses';
-import { buildKeeper, animateKeeper, KEEPER_INFO, buildCompanion, buildSeedStage, type KeeperKind, type Rig } from './models';
+import { buildKeeper, animateKeeper, KEEPER_INFO, buildCompanion, buildSilhouette, buildSeedStage, type KeeperKind, type Rig } from './models';
 import { WORLDS, GATES, type WorldDef, type PortalDef, type PropDef } from './worlds';
 import { Planet, makeLabel, type Spot } from './planets';
 import { initAccount, accountOpen } from './account';
 import { save, persist, totalSpores, unlock } from './save';
 import { play, tickDialogue, advance, skipAll, dlgActive, dlgState, openJournal, closeJournal, journalOpen, journalBadge } from './dialogue';
 import { say, transmit, tickHud, layoutHud, clearMessages, initHud, num, iconText } from './hud';
-import { SCRIPTS, TX, TX_SRC, sat0Hint, COMPANION, JOURNAL } from './story';
+import { SCRIPTS, TX, TX_SRC, sat0Hint, COMPANION, JOURNAL, epilogueLines } from './story';
 import { sfx, toggleMute, isMuted, initAudioLifecycle, audioState, audioError } from './audio';
 import { IS_IOS, IS_STANDALONE, guardContextLoss, onViewportChange } from './platform';
 import { Fields } from './fields';
@@ -31,7 +32,7 @@ const FLUT_V = 8.5, FLUT_T = 0.65, FLUT_G = 0.25, GLIDE_V = 2.2, RIDE_RUN = 1.15
 // Phase 5 retune for the bigger worlds: a little more run speed and jump height (apex ≈ JUMP²/2G ≈ 2.5 m)
 const G = 26, RUN = 10, JUMP = 11.5, PAD = 21, SPIN_T = 0.5, DEC_R = 10, DEC_CD = 2.5;
 
-interface Prop { g: THREE.Group; lamp: THREE.MeshBasicMaterial; halo: THREE.Sprite; kind: PropDef['kind']; lit?: string; on: boolean; planet: number; era?: number; to?: number }
+interface Prop { g: THREE.Group; lamp: THREE.MeshBasicMaterial; halo: THREE.Sprite; kind: PropDef['kind']; lit?: string; on: boolean; planet: number; era?: number; to?: number; pd: PropDef; revealed?: boolean }
 interface Orb { m: THREE.Object3D; p: THREE.Vector3; kind: 'spore' | 'key' | 'seed' | 'lore' | 'grain'; bloom: boolean; journal?: string; idx: number; planet: number; got: boolean; hidden: boolean; revealed: boolean; mats: THREE.Material[]; locked: boolean; needs?: string }
 interface Glitch { g: THREE.Group; planet: number; path: 'orbit' | 'ring'; a: THREE.Vector3; b: THREE.Vector3; th: number; sp: number; hp: number; alive: boolean; t: number; shards: THREE.Mesh[]; shadow: boolean; lastHit: number; flash: number; shield: boolean; shieldT: number; stun: number; shieldMesh: THREE.Mesh | null; fu?: { value: number } }
 interface Pad { drop?: boolean; m: THREE.Mesh; planet: number; p: THREE.Vector3; n: THREE.Vector3; power: number; kind: 'launch' | 'bounce' | 'dive' | 'flip'; needs?: string; flag?: string; flagMsg?: string; spot: Spot; aim?: Spot; mat: THREE.MeshBasicMaterial; target?: number; hidden: boolean; revealed: boolean; wake?: number[] }
@@ -121,7 +122,7 @@ export function startGame(canvas: HTMLCanvasElement) {
   // ---------- bosses, leaves & Keepers (phase 4) ----------
   const KEEPER_OF: Record<string, KeeperKind> = { pond: 'satoby', sporegrove: 'hush', emberreach: 'og' };
   const KEEPER_J: Record<KeeperKind, string> = { satoby: 'satoby', hush: 'hushk', og: 'ogk' };
-  const BOSS_J: Record<string, string> = { warden: 'warden', sentinel: 'sentinel', forge: 'forgeboss', shadowMid: 'shadowface', shadowFinal: 'shadowface', spoof: 'spoof', cairn: 'cairnboss', mimic: 'mimicboss', windbreaker: 'windboss', ronin: 'roninboss', tollkeeper: 'tollboss', rootkit: 'rootboss', rimewyrm: 'wyrmboss', scarab: 'scarabboss', combocube: 'cubeboss', echosmith: 'smithboss', epocheater: 'eaterboss', antispiral: 'antiboss', dimmer: 'dimmerboss' };
+  const BOSS_J: Record<string, string> = { counterfeiter: 'counterfeiter', lasttoll: 'lasttoll', warden: 'warden', sentinel: 'sentinel', forge: 'forgeboss', shadowMid: 'shadowface', shadowFinal: 'shadowface', spoof: 'spoof', cairn: 'cairnboss', mimic: 'mimicboss', windbreaker: 'windboss', ronin: 'roninboss', tollkeeper: 'tollboss', rootkit: 'rootboss', rimewyrm: 'wyrmboss', scarab: 'scarabboss', combocube: 'cubeboss', echosmith: 'smithboss', epocheater: 'eaterboss', antispiral: 'antiboss', dimmer: 'dimmerboss' };
   let bossHpPrev = 0; let boss: Boss | null = null, leaves = 3, inv = 0, pendingReset = false, creditsOn = false;
   /* M3 doors: derived from Gates + spores every time, never stored (so nothing on boot writes to the synced save) */
   const act2Stones = () => ACT2_IDS.filter(id => save.gates[id]).length;
@@ -137,7 +138,7 @@ export function startGame(canvas: HTMLCanvasElement) {
   let sunPhase = 0;
   /* 'over:N' (M4): a moving body N is overhead (within ~30 degrees of straight up from the world centre) */
   const overhead = (i: number) => { const pl = planets[i]; return !!pl && pl.c.y / Math.max(1e-3, pl.c.length()) > 0.86; };
-  const flagOn = (f: string) => f.startsWith('door:') ? doorOpen(+f.slice(5)) : f === 'sun:noon' ? sunPhase === 1 : f.startsWith('era:') ? era === +f.slice(4) : f.startsWith('over:') ? overhead(+f.slice(5)) : !!save.flags[f];
+  const flagOn = (f: string) => f === 'tenth' ? tenthOpen() : f.startsWith('door:') ? doorOpen(+f.slice(5)) : f === 'sun:noon' ? sunPhase === 1 : f.startsWith('era:') ? era === +f.slice(4) : f.startsWith('over:') ? overhead(+f.slice(5)) : !!save.flags[f];
   const doorMsg = (n: number) => n === 2 ? 'Door II is sealed — open the first three Gates and gather 20 Lotus Spores'
     : n === 3 ? 'Door III is sealed — open all five Act II Gates and gather 60 Lotus Spores' : 'Door IV is sealed — open all five Act III Gates and gather 110 Lotus Spores';
   /** M4: the Bushido katas (Dash) unlock with the Seven Reeds; Parry works for anyone (a well-timed spin) and is learned on first use */
@@ -148,7 +149,18 @@ export function startGame(canvas: HTMLCanvasElement) {
   /** M3: after the Lotus Rite in Drift Lake, Hasu is a Fledgling (derived from the flag, nothing new stored) */
   const fledge = () => !!save.flags.driftLotus;
   let fledgeSeen = fledge();
-  const bossBeaten = (w: WorldDef) => w.id === 'rift' ? !!save.flags.riftDone : !!save.flags['boss:' + w.id];
+  /* M6: the Gate Court's Shadower is a new fight (four phases), so veterans of the old three-phase finale replay it. Nothing old is rewritten */
+  const bossKey = (id: string) => id === 'beyond' ? 'boss:veil' : 'boss:' + id;
+  const bossBeaten = (w: WorldDef) => w.id === 'rift' ? !!save.flags.riftDone : !!save.flags[bossKey(w.id)];
+  /* M6, all derived: Hasu Elder (the Still Sky), the nine Land Stones placed, the Tenth Gate, Rune IV */
+  const elder = () => !!save.flags['m:continent:veil:1'];
+  let elderSeen = elder();
+  const placed = () => LANDS.filter((_, k) => save.flags[`m:continent:gates:${k}`]).length;
+  const act4All = () => ACT4_ALL.filter(id => save.gates[id]).length;
+  const tenthOpen = () => act4All() >= ACT4_ALL.length && placed() >= LANDS.length && elder() && totalSpores() >= TENTH_SPORES;
+  const tenthMsg = () => `The Tenth Gate is shut. It opens for all six Act IV Gate Stones (${act4All()}/6), the nine Land Stones placed on the Continent (${placed()}/9), ${elder() ? 'Hasu’s veil (found)' : 'Hasu’s veil'} and ${TENTH_SPORES} Lotus Spores (${totalSpores()}).`;
+  const rune4 = () => !!save.flags.rune4;
+  let relockTold = false;
   const keeper = { kind: null as KeeperKind | null, rig: null as Rig | null, p: new V(), n: new V(0, 1, 0), target: null as THREE.Vector3 | null, pulseOnArrive: false, cd: 0, aiCd: 0, pulses: 0, collected: 0, lastMsg: '' };
   const fogs: { p: THREE.Vector3; t: number; m: THREE.Mesh }[] = [];
   let barrierG: THREE.Group | null = null;
@@ -179,10 +191,12 @@ export function startGame(canvas: HTMLCanvasElement) {
     /* gate diamonds fill in as Gates open; the fourth is a rune glyph (the ◆/◇ stay in the text for readers) */
     /* Act I shows its four; once Door II opens the list becomes the five Act II Gates plus Rune II (lit when all five are open) */
     /* M4: once Door III opens it shows the five Act III Gates plus Rune III */
-    const act = doorOpen(4) ? 4 : doorOpen(3) ? 3 : doorOpen(2) ? 2 : 1, a2 = act > 1, gl = GATES.filter(g => (g.act ?? 1) === act);
+    const act = doorOpen(4) ? 4 : doorOpen(3) ? 3 : doorOpen(2) ? 2 : 1, a2 = act > 1, gl0 = GATES.filter(g => (g.act ?? 1) === act), gl = [...gl0.filter(g => g.world !== 'beyond'), ...gl0.filter(g => g.world === 'beyond')];
+    const gOn = (w: string) => w === 'beyond' ? rune4() : !!save.gates[w]; const r1 = !a2 && gl.every(g => gOn(g.world));
     const r2 = act === 3 ? rune3() : a2 && act2Stones() >= ACT2_IDS.length, AN = act === 4 ? 'IV' : act === 3 ? 'III' : 'II';
-    const gk = (act === 4 ? 'IV' : act === 3 ? 'III' : a2 ? 'II' : 'I') + gl.map(g => save.gates[g.world] ? 1 : 0).join('') + (r2 ? 'r' : ''); if ($('gates').dataset.k !== gk) { $('gates').dataset.k = gk;
-    $('gates').innerHTML = `<span class="gl">${a2 ? 'Act ' + AN : 'Gates'}</span> ` + gl.map(g => `<span class="gate${save.gates[g.world] ? ' on' : ''}${g.world === 'beyond' ? ' rune' : ''}" title="${g.name}"><i aria-hidden="true">${save.gates[g.world] ? '◆' : '◇'}</i>${g.short}</span>`).join(' ')
+    const gk = (act === 4 ? 'IV' : act === 3 ? 'III' : a2 ? 'II' : 'I') + gl.map(g => gOn(g.world) ? 1 : 0).join('') + (r2 ? 'r' : '') + (r1 ? 'r1' : ''); if ($('gates').dataset.k !== gk) { $('gates').dataset.k = gk;
+    $('gates').innerHTML = `<span class="gl">${a2 ? 'Act ' + AN : 'Gates'}</span> ` + gl.map(g => `<span class="gate${gOn(g.world) ? ' on' : ''}${g.world === 'beyond' ? ' rune' : ''}" title="${g.name}"><i aria-hidden="true">${gOn(g.world) ? '◆' : '◇'}</i>${g.short}</span>`).join(' ')
+      + (!a2 ? ` <span class="gate rune${r1 ? ' on' : ''}" title="Rune I"><i aria-hidden="true">${r1 ? '◆' : '◇'}</i>Rune I</span>` : '') /* M6: Act I closes with a derived Rune I (Rune IV moved to Act IV) */
       + (a2 && act < 4 ? ` <span class="gate rune${r2 ? ' on' : ''}" title="Rune ${AN}"><i aria-hidden="true">${r2 ? '◆' : '◇'}</i>Rune ${AN}</span>` : ''); } /* M5: Act IV lists its six stones; Rune IV lights at the end of the finale (M6) */
     $('bMute').textContent = isMuted() ? 'SFX OFF' : 'SFX ON'; $('bMute').classList.toggle('off', isMuted());
   }
@@ -205,7 +219,7 @@ export function startGame(canvas: HTMLCanvasElement) {
 
     // collectibles
     world.orbs.forEach((od, idx) => {
-      const got = od.kind === 'key' ? !!save.gates[world.id] : od.kind === 'grain' ? !!save.flags['grain:' + world.id] : od.kind === 'seed' ? !!save.flags.seedFound : od.kind === 'lore' ? !!save.flags['lore:' + od.journal] : (save.spores[world.id] || []).includes(idx);
+      const got = od.kind === 'key' ? (world.id === 'beyond' ? rune4() : !!save.gates[world.id]) : od.kind === 'grain' ? !!save.flags['grain:' + world.id] : od.kind === 'seed' ? !!save.flags.seedFound : od.kind === 'lore' ? !!save.flags['lore:' + od.journal] : (save.spores[world.id] || []).includes(idx);
       const { p, n } = planets[od.planet].spot(od.spot); const key = od.kind === 'key';
       const grp = new THREE.Group(); const hidden = !!od.hidden; const bloom = !!od.bloom;
       const col = key ? 0xffd86b : od.kind === 'grain' ? 0x3fbf86 : hidden ? 0x7fe3ff : od.kind === 'lore' ? 0xd9f5e8 : bloom || od.kind === 'seed' ? 0x5fd6a0 : 0xa8ffe0;
@@ -306,13 +320,15 @@ export function startGame(canvas: HTMLCanvasElement) {
     portalFace.copy(faceTarget); world.portals.forEach(buildPortal);
 
     if (world.id === "hub") { faceTargetHub.copy(faceTarget); buildHub(faceTarget); }
+    sil = null; silWalk = -1; chestBusy = false; tenthT = 0; if (world.id === 'continent' && (!save.flags.epilogue || epi)) buildSil(); /* M6: the far silhouette (gone for good after the epilogue) */
 
     // spawn
-    const resumed = world.open ? resumeAt() : null; /* open worlds pick up at the last checkpoint, even through the portal */
-    const arrive = !resumed && from && portals.find(pt => pt.def.to === from);
+    const forced = arriveAt && arriveAt.world === world.id ? arriveAt : null; arriveAt = null; /* M6: the epilogue lands on the Tenth Gate isle */
+    const resumed = !forced && world.open ? resumeAt() : null; /* open worlds pick up at the last checkpoint, even through the portal */
+    const arrive = !forced && !resumed && from && portals.find(pt => pt.def.to === from);
     const sp = arrive ? ((): { p: THREE.Vector3; n: THREE.Vector3 } => { const s = planets[arrive.def.planet].spot(arrive.def.spot); const tg = new V().crossVectors(s.n, new V(0, 0, 1)); if (tg.lengthSq() < 0.01) tg.set(1, 0, 0); tg.normalize(); const pos = s.p.clone().addScaledVector(tg, 4.2); const nn = new V(); const pl = planets[arrive.def.planet]; const dd = pl.sdf(pos, nn); pos.addScaledVector(nn, -dd); return { p: pos, n: nn }; })()
-      : resumed ?? planets[world.spawn.planet].spot(world.spawn.spot);
-    player.p.copy(sp.p); player.v.set(0, 0, 0); player.flyTo = -1; player.stun = 0; player.spin = 0; player.grounded = true; player.planet = !arrive && world.open && save.checkpoint[world.id] ? save.checkpoint[world.id].planet : world.spawn.planet;
+      : forced ? planets[forced.planet].spot(forced.spot) : resumed ?? planets[world.spawn.planet].spot(world.spawn.spot);
+    player.p.copy(sp.p); player.v.set(0, 0, 0); player.flyTo = -1; player.stun = 0; player.spin = 0; player.grounded = true; player.planet = forced ? forced.planet : !arrive && world.open && save.checkpoint[world.id] ? save.checkpoint[world.id].planet : world.spawn.planet;
     up.copy(sp.n); camUp.copy(sp.n);
     if (world.spawn.look && !arrive) { camFwd.copy(planets[world.spawn.planet].spot(world.spawn.look).p).sub(sp.p); camFwd.addScaledVector(sp.n, -camFwd.dot(sp.n)); }
     else { camFwd.crossVectors(sp.n, new V(1, 0, 0)); if (camFwd.lengthSq() < 0.01) camFwd.crossVectors(sp.n, new V(0, 0, 1)); }
@@ -326,7 +342,9 @@ export function startGame(canvas: HTMLCanvasElement) {
 
     $('tx').classList.remove('show');
     document.body.classList.toggle('decode', save.decode); journalBadge();
-    if (world.id === 'hub') {
+    if (world.id === 'hub' && save.gates.beyond && !rune4() && !relockTold) { relockTold = true; setTimeout(() => { if (world.id === 'hub') transmit('the gates are sealed again. the fourth rune went dark. the way through is the tenth gate, on the continent.', undefined, 8); }, 9000); } /* M6 re-lock: told, never written */
+    if (epi && world.id === 'continent') startEpilogue();
+    else if (world.id === 'hub') {
       save.keepers.forEach(k => learn(KEEPER_J[k as KeeperKind]));
       if (save.keepers.length) learn('coop');
       const beats = seedBeats();
@@ -350,6 +368,8 @@ export function startGame(canvas: HTMLCanvasElement) {
   const shortLock = (t: string) => { if (t.length <= 34) return t;
     const m = t.match(/^Door (II|III|IV) is sealed/); if (m) return { II: 'Needs 3 Gates + 20 spores', III: 'Needs Rune II + 60 spores', IV: 'Needs Rune III + 110 spores' }[m[1]]!;
     if (/^Door [IV]+ · /.test(t)) return t.replace(/^Door [IV]+ · /, '');
+    if (t.startsWith('Sealed again')) return 'Sealed again · the Tenth Gate';
+    if (t.startsWith('The Tenth Gate is shut')) return `Shut · ${act4All()}/6 IV · ${placed()}/9 placed`;
     const st = t.match(/bring (\d+) (Act [IV]+) Gate Stones \((\d+)\/\d+\)/); if (st) return `Sealed · ${st[3]}/${st[1]} ${st[2]} Stones`;
     return t.slice(0, 33) + '…'; };
   const portalFace = new V();
@@ -358,10 +378,11 @@ export function startGame(canvas: HTMLCanvasElement) {
     if (pd.showIf && !save.gates[pd.showIf]) return;
     if (pd.hideIfFlag && save.flags[pd.hideIfFlag]) return;
     if (pd.showIfFlag && !save.flags[pd.showIfFlag]) return;
-    if (target.door && !doorOpen(target.door)) locked = doorMsg(target.door);
+    if (target.tenth && !tenthOpen()) locked = world.id === 'hub' ? 'Sealed again — the way past the Gates is now the Tenth Gate, on the Continent' : tenthMsg(); /* M6 re-lock (derived) */
+    else if (target.door && !doorOpen(target.door)) locked = doorMsg(target.door);
     else if (target.id === 'act4') locked = doorOpen(4) ? 'Door IV · Act IV is still being built' : doorMsg(4);
     else if (target.soon) locked = target.sealedMsg ?? 'Sealed';
-    else if (target.stones && (target.act === 3 ? act3Stones() : act2Stones()) < target.stones) { const n = target.act === 3 ? act3Stones() : act2Stones(); locked = `Sealed — bring ${target.stones} Act ${target.act === 3 ? 'III' : 'II'} Gate Stones (${n}/${target.stones})`; }
+    else if (target.stones && (target.act === 4 ? act4Stones() : target.act === 3 ? act3Stones() : act2Stones()) < target.stones) { const n = target.act === 4 ? act4Stones() : target.act === 3 ? act3Stones() : act2Stones(); locked = `Sealed — bring ${target.stones} Act ${target.act === 4 ? 'IV' : target.act === 3 ? 'III' : 'II'} Gate Stones (${n}/${target.stones})`; }
     else if (target.requires && !save.gates[target.requires]) locked = `Sealed — unlock ${GATES.find(g => g.world === target.requires)!.name}`;
     else if (target.needsDecode && !save.decode) locked = 'Sealed — talk to sat0 at the relay';
     else if (target.needsFlag && !save.flags[target.needsFlag.flag] && !(target.needsFlag.unlessGate && save.gates[target.needsFlag.unlessGate])) locked = target.needsFlag.msg;
@@ -426,7 +447,7 @@ export function startGame(canvas: HTMLCanvasElement) {
       const { p, n } = place(g, { dir: HUB.relay }); faceToward(g, n, faceTarget);
       sat0 = { g, core, rings, sats, face, base: p.clone(), near: false };
     }
-    if (save.gates.beyond) { // after the finale: the fourth glow over the gate row
+    if (rune4()) { // after the finale: the fourth glow over the gate row (M6: Rune IV, the four-phase finale)
       const g = new THREE.Group(); const halo = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTex, color: 0xffd86b, blending: THREE.AdditiveBlending, depthWrite: false, transparent: true })); halo.scale.setScalar(7); halo.position.y = 7; g.add(halo);
       const ring = new THREE.Mesh(new THREE.TorusGeometry(2.2, 0.12, 8, 40), new THREE.MeshBasicMaterial({ color: 0xffd86b })); ring.position.y = 7; g.add(glow(ring, false)); g.userData.spinRing = ring;
       g.add(at(lbl('ALL FOUR GLOW', '#ffd86b', 4.4, 'from pond to continent'), 0, 9.6, 0)); const { n } = place(g, { dir: [0, 1, 0.3] }); faceToward(g, n, faceTarget); g.name = 'fourth';
@@ -470,7 +491,7 @@ export function startGame(canvas: HTMLCanvasElement) {
   }
   function bossDefeated() {
     if (!boss) return; const def = boss.def; const w = world.id; boss.started = false;
-    save.flags['boss:' + w] = true; persist(); $('boss').classList.remove('show');
+    save.flags[bossKey(w)] = true; persist(); $('boss').classList.remove('show');
     for (const h of hazards) if (h.boss) h.force = w === 'emberreach' ? 0 : -1;
     const pl = planets[def.planet]; if (pl.hackedActive) { pl.startRestore(boss.p.clone()); save.restored[`${w}:${pl.def.id}`] = true; persist(); }
     const key = orbs.find(o => o.kind === 'key' && o.locked);
@@ -499,7 +520,7 @@ export function startGame(canvas: HTMLCanvasElement) {
     el.classList.add('show'); document.body.classList.add('bossui'); el.classList.toggle('vuln', boss.vuln);
     const fin = boss.def.kind === 'shadowFinal';
     const total = boss.def.kind === 'shadowMid' ? 2 : boss.max, left = boss.def.kind === 'shadowMid' ? Math.max(0, 2 - (boss as any).hitsP1) : boss.hp;
-    $('bossName').textContent = boss.title.toUpperCase() + (fin ? `  ·  PHASE ${boss.phase} / 3` : boss.def.kind === 'shadowMid' ? '  ·  MIRROR RIFT' : '  ·  MINI-BOSS');
+    $('bossName').textContent = boss.title.toUpperCase() + (fin ? `  ·  PHASE ${boss.phase} / 4` : boss.def.kind === 'shadowMid' ? '  ·  MIRROR RIFT' : '  ·  MINI-BOSS');
     { const hk = left + '/' + total; const hp = $('bossHp'); if (hp.dataset.k !== hk) { hp.dataset.k = hk; hp.innerHTML = Array.from({ length: Math.max(0, total) }, (_, i) => `<i class="pip${i < left ? ' on' : ''}">${i < left ? '◆' : '◇'}</i>`).join(''); } }
     $('bossTip').textContent = boss.tip;
     { const lv = $('bossLeaves'), lk = String(leaves); if (lv.dataset.k !== lk) { lv.dataset.k = lk; lv.innerHTML = [0, 1, 2].map(i => `<i class="lf${i < leaves ? '' : ' off'}"></i>`).join(''); lv.title = `${leaves} of 3 lotus leaves left`; } }
@@ -650,7 +671,7 @@ export function startGame(canvas: HTMLCanvasElement) {
     comp.rig = null; comp.flee = 0; comp.calling = false; comp.fluttered = false; comp.flutT = 0;
     document.body.classList.toggle('hatched', !!save.flags.hatched);
     if (!save.flags.hatched) { comp.mounted = false; document.body.classList.remove('riding'); return; }
-    comp.rig = buildCompanion(fledge(), grown()); outline(comp.rig.g, 0.022, 0x061a0a); rimLight(comp.rig.g, 0.16, 3.2); wg.add(comp.rig.g); comp.p.copy(player.p); comp.n.copy(up); comp.face.copy(player.face); comp.mounted = compWantMount;
+    comp.rig = buildCompanion(fledge(), grown(), elder()); outline(comp.rig.g, 0.022, 0x061a0a); rimLight(comp.rig.g, 0.16, 3.2); wg.add(comp.rig.g); comp.p.copy(player.p); comp.n.copy(up); comp.face.copy(player.face); comp.mounted = compWantMount;
     if (!comp.mounted) { const r = new V().crossVectors(player.face, up).normalize(); comp.p.addScaledVector(r, -1.6); }
     updateComp(0, 0);
   }
@@ -697,19 +718,22 @@ export function startGame(canvas: HTMLCanvasElement) {
   function compHudText() {
     if (!save.flags.hatched) { if (world.id === 'hub' && save.flags.seedPlanted) { const st = seedStage(); return `🌱 Seed · ${STAGE_NAME[st]} (stage ${Math.min(st, 4)}/4) · fed ${totalSpores()} spores`; } return save.flags.seedFound && !save.flags.seedPlanted ? '🌱 Carrying the Seed' : ''; }
     if (!comp.rig) return '';
-    if (comp.mounted) return grown() ? `🪷 Riding ${COMPANION} (Grown) · two flutters · hold Jump: glide · R: hop off` : fledge() ? `🪷 Riding ${COMPANION} (Fledgling) · Jump in mid-air: two flutters · hold Jump: glide · R: hop off` : `🪷 Riding ${COMPANION} · Jump in mid-air: Lotus Flutter${comp.fluttered ? ' (used, land to refresh)' : ''} · R: hop off`;
+    if (comp.mounted) return grown() ? `🪷 Riding ${COMPANION} (${elder() ? 'Elder' : 'Grown'}) · two flutters · hold Jump: glide · R: hop off` : fledge() ? `🪷 Riding ${COMPANION} (Fledgling) · Jump in mid-air: two flutters · hold Jump: glide · R: hop off` : `🪷 Riding ${COMPANION} · Jump in mid-air: Lotus Flutter${comp.fluttered ? ' (used, land to refresh)' : ''} · R: hop off`;
     if (comp.flee > 0) return `${COMPANION} is spooked (${comp.flee.toFixed(1)}s)`;
     return comp.calling ? `${COMPANION} is hopping over…` : `${COMPANION} nearby · R / RIDE to ride`;
   }
   function showCredits() {
     creditsOn = true; document.body.classList.add('dlg','credits');
+    const ash = [0, 1, 2].filter(i => save.flags[`ash${i}`]).length, kept = [0, 1, 2].filter(i => save.flags[`kept${i}`]).length;
+    const bosses = Object.keys(save.flags).filter(k => k.startsWith('boss:')).length + (save.flags.riftDone ? 1 : 0);
     $('credRoll').innerHTML = `<h1>TobyVerse</h1><p>The Quantum Spiral</p><p class="q">“when all four glow, TOBYWORLD ascends from pond to continent.”</p>
-      <h2>Starring</h2><p>Sensei, a quiet bushido toad</p><p>sat0 🌀, the spiral relay</p><p>Shadower, the hacker who wanted a toll on every gate</p>
+      <h2>Your journey</h2><p>${totalSpores()} Lotus Spores · ${GATES.filter(g => g.world !== 'beyond' && save.gates[g.world]).length} Gates · ${grainCount()} of 9 Jade Grains</p><p>${bosses} guardians answered · ${save.keepers.length} Keepers beside you</p>${ash + kept ? `<p>${ash} ${ash === 1 ? 'ingot' : 'ingots'} became ash · ${kept} kept</p>` : ''}
+      <h2>Starring</h2><p>Sensei, a quiet bushido toad</p><p>${COMPANION}, Taboshi green, now an Elder</p><p>sat0 🌀, the spiral relay</p><p>Shadower, the hacker who wanted a toll on every gate</p>
       <h2>The Keepers</h2><p>Satoby · Hush · OG</p>
-      <h2>Bosses</h2><p>Ripple Warden · Mycelium Sentinel · Forge Warden · Shadower ×2</p>
+      <h2>Guardians</h2><p>Ripple Warden · Mycelium Sentinel · Forge Warden · Spoof · Cairnbreaker · Kiribako Mimic · Windbreaker · Ronin Echo</p><p>Tollkeeper · Rootkit · Rimewyrm · Dune Scarab Queen · Combination Cube · Echo Smith · Epoch Eater · Anti-Spiral · the Dimmer</p><p>The Counterfeiter · the Last Toll · Shadower ×2</p>
       <h2>Built with</h2><p>Three.js · Vite · TypeScript · WebAudio</p>
       <h2>Thanks</h2><p>to everyone who waited by the pond.</p><p class="q">“what was planted in silence will bloom beneath an endless sun.”</p>
-      <p style="margin-top:40px">🌀🔺🔵🍃</p><p>THE END</p>`;
+      <p style="margin-top:40px">🌀🔺🔵🍃</p><p>${save.flags.epilogue ? 'THE END' : 'THE END · the Jade Chest is still warm'}</p>`;
     $('credits').classList.add('show'); (window as any).__credits = true;
   }
   function closeCredits() {
@@ -741,6 +765,9 @@ export function startGame(canvas: HTMLCanvasElement) {
     const bits: string[] = [];
     const bm = boss && boss.active ? boss.decode(here, r) : null; if (bm) { bits.push(bm); sfx('shield'); }
     const ss = starstring(here); if (ss) bits.push(ss);
+    for (const pr of props) { if (pr.g.position.distanceTo(here) > r) continue; /* M6: seams and runes that answer Decode */
+      if (pr.pd.hidden && !pr.revealed) { pr.revealed = true; pr.g.visible = true; bits.push('a counterfeit seam shows'); }
+      if (pr.pd.decodeFlag && pr.g.position.distanceTo(here) < 4.5 && flag(pr.pd.decodeFlag)) { lightProp(pr, true); sfx('learn'); bits.push('the Ancient Rune reads: every deed has an isle'); } }
     if (found) bits.push(`${found} cipher ${found > 1 ? 'objects' : 'object'} decoded`);
     if (walls) bits.push('firewall down'); if (shields) bits.push(`${shields} shield${shields > 1 ? 's' : ''} dropped`); else if (frozen) bits.push('glitches frozen');
     say(bits.length ? '🌀 ' + bits.join(' · ') + '!' : '🌀 Decode pulse — no signal here.', 2600);
@@ -796,7 +823,7 @@ export function startGame(canvas: HTMLCanvasElement) {
   function step(dt: number) {
     time += dt; pollAxes(); tickDialogue(dt); tickHud(dt);
     planets.forEach(pl => pl.update(dt, time));
-    updateWaves(dt); fadeLabels();
+    updateWaves(dt); fadeLabels(); silTick(dt);
     const hackedHere = planets[player.planet]?.hackedActive;
     $('glitchfx').classList.toggle('on', !!hackedHere);
     if (p2.toggle) { p2.toggle = false; if (!isPaused()) toggleCoop(); }
@@ -898,7 +925,7 @@ export function startGame(canvas: HTMLCanvasElement) {
       pd.mat.opacity = ghost ? 0.12 : 1; ((pd.m.children[0] as THREE.Mesh).material as THREE.MeshBasicMaterial).opacity = ghost ? 0.12 : 1;
       if (ghost || player.padCd > 0 || player.planet !== pd.planet || !player.grounded) continue;
       if (player.p.distanceTo(pd.p) < 1.3) {
-        if (locked) { player.padCd = 1.2; say(flagged ? (pd.flagMsg ?? (pd.flag!.startsWith('door:') ? doorMsg(+pd.flag!.slice(5)) : 'Sealed.')) : asleep ? 'The pad is asleep. Gather the spores in here to wake it.' : 'The pad is shadow-locked. Hack back the node first!', 2500); continue; }
+        if (locked) { player.padCd = 1.2; say(flagged ? (pd.flag === 'tenth' ? tenthMsg() : pd.flagMsg ?? (pd.flag!.startsWith('door:') ? doorMsg(+pd.flag!.slice(5)) : 'Sealed.')) : asleep ? 'The pad is asleep. Gather the spores in here to wake it.' : 'The pad is shadow-locked. Hack back the node first!', 2500); continue; }
         if (pd.kind === 'dive') { mirrorDive(pd); continue; }
         if (pd.kind === 'flip') { flipSide(pd); continue; }
         if (pd.flag === 'door:2') { learn('door2'); say('Door II · the Lily Terrace', 2000); }
@@ -931,6 +958,7 @@ export function startGame(canvas: HTMLCanvasElement) {
     // collect
     for (const o of orbs) if (o.locked && o.needs && save.flags[o.needs] && !(o.kind === 'key' && world.boss && !bossBeaten(world))) { /* M5: a step-gated Gate Stone still waits for its world boss */ o.locked = false; o.m.visible = !o.got; sfx('key'); G$.fx.emit({ p: o.p.clone(), count: 26, color: 0xa8ffe0, speed: 4, spread: 1, life: 0.9, size: 0.3 }); }
     for (const pr of props) if (!pr.on && pr.lit && save.flags[pr.lit]) lightProp(pr, true);
+    if (!elderSeen && elder()) { elderSeen = true; learn('elder', 'origin'); runScript('origin', () => { spawnComp(); say(`${COMPANION} is an Elder now. Still Taboshi green, with a quiet veil over the crown.`, 7000); }); }
     if (!grownSeen && grown()) { grownSeen = true; learn('grown'); say(`${COMPANION} grew tall in the Taboshi Grove! Root Tether: spin beside a root anchor to swing to the next one.`, 7000); spawnComp(); }
     if (!fledgeSeen && fledge()) { fledgeSeen = true; learn('fledgling'); say(`${COMPANION} grew leaf wings! Riding: a second flutter, and hold Jump to glide.`, 7000);
       if (comp.rig) { const keep = comp.mounted, pp = comp.p.clone(); wg.remove(comp.rig.g); disposeGroup(comp.rig.g); compWantMount = keep; spawnComp(); comp.p.copy(pp); } }
@@ -942,9 +970,9 @@ export function startGame(canvas: HTMLCanvasElement) {
       if (o.kind === 'lore') { save.flags['lore:' + o.journal] = true; persist(); sfx('learn'); learn(o.journal!); const e = JOURNAL.find(j => j.id === o.journal); say(`Lore tablet: ${e ? e.title : ''} — read it in the Journal (L).`, 5000); continue; }
       if (o.kind === 'spore') { (save.spores[world.id] ||= []).push(o.idx); if (o.bloom) say('Bloom spore! Only a flutter reaches those.', 1600); sfx('collect'); persist(); updateHud(); const left = orbs.filter(x => x.kind === 'spore' && !x.got).length; if (!left) say('All Lotus Spores gathered here!', 4000); }
       else {
-        save.gates[world.id] = true; persist(); updateHud(); sfx('key');
-        say(world.id === 'beyond' ? 'The Fourth Rune wakes. All four glow.' : `${world.keyName} found! ${GATES.find(g => g.world === world.id)?.name} is open. Return to the Still-Water Garden.`, 8000);
-        if (world.id === 'beyond') { learn('rune4', 'finale'); if (flag('key:beyond')) runScript('finale', showCredits); else showCredits(); }
+        save.gates[world.id] = true; if (world.id === 'beyond') save.flags.rune4 = true; persist(); updateHud(); sfx('key');
+        say(world.id === 'beyond' ? 'Rune IV wakes. All four glow.' : `${world.keyName} found! ${GATES.find(g => g.world === world.id)?.name} is open. Return to the Still-Water Garden.`, 8000);
+        if (world.id === 'beyond') { learn('rune4', 'finale'); if (flag('key:rune4')) runScript('finale', showCredits); else showCredits(); }
         if (world.keyJournal) learn(world.keyJournal);
         if (world.id === 'pond') learn('keepers');
         if (world.id === 'sporegrove') transmit(TX.sporeRune, TX_SRC.sporeRune, 7);
@@ -987,7 +1015,7 @@ export function startGame(canvas: HTMLCanvasElement) {
     // hack nodes (firewall + spin, or firewall + stillness)
     const still = player.grounded && Math.hypot(input.x, input.y) < 0.05 && player.spin <= 0 && player.stun <= 0;
     stillT = still && player.v.lengthSq() < 0.5 ? stillT + dt : 0;
-    act3Tick(dt); act4Tick(dt);
+    act3Tick(dt); act4Tick(dt); act6Tick(dt);
     let abil = '';
     for (const nd of nodes) {
       nd.ring.rotation.z += dt * (nd.done ? 1 : 3); nd.flash = Math.max(0, nd.flash - dt);
@@ -1205,14 +1233,31 @@ export function startGame(canvas: HTMLCanvasElement) {
       const ped = new THREE.Mesh(new THREE.CylinderGeometry(0.35, 0.55, 0.9, 6), toon(0x3a2a4a, true)); ped.position.y = 0.45; g.add(ped);
       const st = new THREE.Mesh(new THREE.OctahedronGeometry(0.5, 0), lamp); st.position.y = 1.5; g.add(st);
       g.add(at(lbl('Star Stone', '#f0e0ff', 2.4, 'Decode here: Starstring'), 0, 2.9, 0));
+    } else if (pd.kind === 'seam') { /* M6: a counterfeit seam: a crooked crack of light only Decode shows; spin it shut */
+      { const parts: THREE.BufferGeometry[] = []; for (let k = 0; k < 4; k++) parts.push(new THREE.BoxGeometry(0.14, 0.55, 0.14).rotateZ((k % 2 ? 0.5 : -0.5)).translate((k % 2 ? 0.12 : -0.12), 0.3 + k * 0.45, 0)); const m = new THREE.Mesh(mergeGeometries(parts), lamp); g.add(m); }
+      lamp.color.setHex(0xff2bd6); g.add(at(lbl('Seam', '#ffb0f0', 2.2, 'spin it shut'), 0, 2.8, 0));
+    } else if (pd.kind === 'pylon') { /* M6: a Gate pylon on the Continent; its crystal takes the Land Stone */
+      { const parts: THREE.BufferGeometry[] = [new THREE.CylinderGeometry(1.1, 1.4, 0.4, 8).translate(0, 0.2, 0), new THREE.CylinderGeometry(0.45, 0.6, 3.6, 8).translate(0, 2.2, 0), new THREE.CylinderGeometry(0.75, 0.5, 0.35, 8).translate(0, 4.1, 0)]; g.add(new THREE.Mesh(mergeGeometries(parts), toon(0x8a8478, true))); }
+      const cr = new THREE.Mesh(new THREE.OctahedronGeometry(0.55, 0), lamp); cr.position.y = 4.85; cr.scale.set(1, 1.4, 1); g.add(cr);
+      const band = new THREE.Mesh(new THREE.TorusGeometry(0.62, 0.07, 6, 18), new THREE.MeshBasicMaterial({ color: pd.color ?? 0xffd86b })); band.rotation.x = Math.PI / 2; band.position.y = 1.2; g.add(band);
+    } else if (pd.kind === 'relocker') { /* M6: a relocker, a magenta padlock clamped on a Gate */
+      const body = new THREE.Mesh(new THREE.BoxGeometry(1.0, 0.85, 0.5), lamp); body.position.y = 0.9; g.add(body); lamp.color.setHex(0xff2bd6);
+      const sh = new THREE.Mesh(new THREE.TorusGeometry(0.34, 0.09, 6, 16, Math.PI), toon(0x3a2a44)); sh.position.y = 1.32; g.add(sh);
+      g.add(at(lbl('Relocker', '#ff9ae8', 2.2, 'spin it off'), 0, 2.4, 0));
+    } else if (pd.kind === 'gatearch') { /* M6: one of the Nine Gates in the Gate Court */
+      { const parts: THREE.BufferGeometry[] = []; for (const sx of [-1, 1]) parts.push(new THREE.BoxGeometry(0.4, 3.4, 0.4).translate(sx * 1.4, 1.7, 0)); parts.push(new THREE.BoxGeometry(3.6, 0.4, 0.5).translate(0, 3.5, 0)); g.add(new THREE.Mesh(mergeGeometries(parts), toon(0x8a8478, true))); }
+      const arc = new THREE.Mesh(new THREE.TorusGeometry(1.15, 0.09, 6, 20, Math.PI), lamp); arc.position.y = 2.0; g.add(arc);
     } else {
       const stone = new THREE.Mesh(new THREE.DodecahedronGeometry(0.75, 0), toon(0x6f7d8c, true)); stone.scale.set(0.85, 2.0, 0.7); stone.position.y = 1.2; g.add(stone);
       const band = new THREE.Mesh(new THREE.TorusGeometry(0.62, 0.07, 6, 18), lamp); band.rotation.x = Math.PI / 2; band.position.y = 1.5; band.scale.set(1, 0.85, 1); g.add(band);
       const base = new THREE.Mesh(new THREE.CylinderGeometry(1.0, 1.2, 0.2, 9), toon(0x56606b, true)); base.position.y = 0.1; g.add(base);
     }
+    if (pd.name) g.add(at(lbl(pd.name, '#f4ecd0', 2.6, pd.sub), 0, pd.kind === 'pylon' ? 6.2 : pd.kind === 'gatearch' ? 4.6 : 3.2, 0)); /* M6 named props */
     const halo = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTex, color: 0xffd86b, blending: THREE.AdditiveBlending, depthWrite: false, transparent: true, opacity: 0 }));
-    halo.scale.setScalar(pd.kind === 'lantern' ? 2.6 : 3.2); halo.position.set(pd.kind === 'lantern' ? 0.55 : 0, pd.kind === 'lantern' ? 2.1 : pd.kind === 'shroom' ? 1.8 : pd.kind === 'brazier' ? 1.5 : pd.kind === 'bell' ? 1.9 : pd.kind === 'crate' ? 0.8 : pd.kind === 'chime' ? 1.9 : pd.kind === 'lotus' ? 1.1 : pd.kind === 'anvil' ? 1.2 : pd.kind === 'star' ? 1.5 : pd.kind === 'glyph' ? 0.95 : 1.5, 0); g.add(halo);
-    wg.add(g); const pr: Prop = { g, lamp, halo, kind: pd.kind, lit: pd.lit, on: false, planet: pd.planet, era: pd.era, to: pd.to }; props.push(pr);
+    halo.scale.setScalar(pd.kind === 'lantern' ? 2.6 : 3.2); halo.position.set(pd.kind === 'lantern' ? 0.55 : 0, pd.kind === 'lantern' ? 2.1 : pd.kind === 'shroom' ? 1.8 : pd.kind === 'brazier' ? 1.5 : pd.kind === 'bell' ? 1.9 : pd.kind === 'crate' ? 0.8 : pd.kind === 'chime' ? 1.9 : pd.kind === 'lotus' ? 1.1 : pd.kind === 'anvil' ? 1.2 : pd.kind === 'star' ? 1.5 : pd.kind === 'glyph' ? 0.95 : pd.kind === 'pylon' ? 4.85 : pd.kind === 'gatearch' ? 2.0 : 1.5, 0); g.add(halo);
+    wg.add(g); const pr: Prop = { g, lamp, halo, kind: pd.kind, lit: pd.lit, on: false, planet: pd.planet, era: pd.era, to: pd.to, pd }; props.push(pr);
+    if (pd.hidden && !(pd.flag && save.flags[pd.flag])) g.visible = false; else pr.revealed = true;
+    if (pd.showIf || pd.goneIf) g.visible = (!pd.showIf || !!save.flags[pd.showIf]) && !(pd.goneIf && save.flags[pd.goneIf]);
     if (pd.lit && save.flags[pd.lit]) lightProp(pr, false);
     if (pd.kind === 'anchor' && grown()) lightProp(pr, false);
   }
@@ -1306,7 +1351,48 @@ export function startGame(canvas: HTMLCanvasElement) {
     for (let k = strings.length - 1; k >= 0; k--) { const s = strings[k]; s.t -= dt; (s.m.material as THREE.MeshBasicMaterial).opacity = Math.min(0.8, s.t * 0.5);
       if (s.t <= 0) { wg.remove(s.m); fields.segs.splice(fields.segs.indexOf(s.seg as any), 1); strings.splice(k, 1); } }
     if (world.id === 'vault' && player.planet === 5) { const pr = props.find(x => x.kind === 'chest'); const n = grainCount();
-      if (pr && n >= GRAIN_WORLDS.length && pr.g.position.distanceTo(player.p) < 3.2 && flag('jadeFull')) { learn('jadechest'); sfx('restore'); say('Nine Jade Grains rest in the Jade Chest. Its lid is warm. It is waiting for something beyond the Tenth Gate.', 7000); } }
+      if (pr && n >= GRAIN_WORLDS.length && pr.g.position.distanceTo(player.p) < 3.2 && flag('jadeFull')) { learn('jadechest'); sfx('restore'); say('Nine Jade Grains rest in the Jade Chest. Its lid is warm. It is waiting for something beyond the Tenth Gate.', 7000); }
+      chestTick(pr, n); }
+  }
+  /** M6 per-frame mechanics: prop visibility (relockers), spin-to-set props (counterfeit seams), flickering fakes, the Tenth Gate */
+  let m6Spin = -1, tenthT = 0, chestSpin = -1, chestBusy = false, epi = false;
+  let arriveAt: { world: string; planet: number; spot: Spot } | null = null;
+  let sil: THREE.Group | null = null, silYaw = 0, silWalk = -1;
+  function act6Tick(dt: number) {
+    const spun = player.spin > 0;
+    for (const pr of props) { const pd = pr.pd;
+      if (pd.showIf || pd.goneIf) { const v = (!pd.showIf || !!save.flags[pd.showIf]) && !(pd.goneIf && save.flags[pd.goneIf]);
+        if (pr.g.visible !== v) { pr.g.visible = v; if (!v) G$.fx.emit({ p: pr.g.position.clone().addScaledVector(up, 1), count: 30, color: 0xff2bd6, speed: 5, life: 0.6, size: 0.3 }); } }
+      if (pd.flag && spun && m6Spin !== player.spinId && !save.flags[pd.flag] && pr.g.position.distanceTo(player.p) < 2.9) { m6Spin = player.spinId;
+        if (pd.hidden && !pr.revealed) say('This isle feels wrong. Pulse Decode (F) to find its seam.', 2600);
+        else { flag(pd.flag); lightProp(pr, true); sfx('restore'); const n = AD_FAKES.filter((_, j) => save.flags[`seam${j}`]).length; say(`Seam shut. A counterfeit isle goes quiet · ${n} of 5.`, 3000); } }
+    }
+    if (world.id === 'deeds') AD_FAKES.forEach((pi, j) => { const pl = planets[pi]; if (pl) pl.group.visible = !!save.flags[`seam${j}`] || Math.sin(time * 2.3 + j * 2) > -0.985; }); /* counterfeit isles blink until their seam is shut */
+    if (world.id === 'continent' && tenthOpen() && !save.flags.tenthSeen && player.grounded && !epi) { tenthT += dt; if (tenthT > 1.5) { flag('tenthSeen'); learn('tenth'); runScript('tenthOpen'); } }
+  }
+  function buildSil() { sil = buildSilhouette(); sil.scale.setScalar(16); sil.position.set(...SILHOUETTE); silYaw = tenthOpen() ? Math.PI : 0; sil.rotation.y = silYaw; wg.add(sil); }
+  /** the silhouette faces the ring; once the Gates are open it turns away; in the epilogue it steps into the dark (runs during dialogue too) */
+  function silTick(dt: number) {
+    if (!sil) return; const want = tenthOpen() || epi ? Math.PI : 0; silYaw += (want - silYaw) * Math.min(1, dt * 0.5); sil.rotation.y = silYaw;
+    if (silWalk >= 0) { silWalk += dt; const k = Math.max(0, 1 - silWalk / 16); sil.position.set(SILHOUETTE[0], SILHOUETTE[1] - silWalk * 1.2, SILHOUETTE[2] - silWalk * 8);
+      (sil.userData.body.material as THREE.MeshBasicMaterial).opacity = k; (sil.userData.halo.material as THREE.SpriteMaterial).opacity = 0.5 * k; if (k <= 0) sil.visible = false; }
+  }
+  /** M6: the Jade Chest opens for Rune IV, nine grains and 240 spores. Spin beside it */
+  function chestTick(pr: Prop | undefined, n: number) {
+    if (!pr || chestBusy || n < GRAIN_WORLDS.length || !rune4() || pr.g.position.distanceTo(player.p) > 3.2) return;
+    const ready = totalSpores() >= CHEST_SPORES;
+    if (!sess.has('chestTip')) { sess.add('chestTip'); say(ready ? 'The Jade Chest hums under your hand. Spin to open it.' : `The lid is warm. It waits for ${CHEST_SPORES} Lotus Spores (${totalSpores()} so far).`, 5000); }
+    if (ready && player.spin > 0 && chestSpin !== player.spinId) { chestSpin = player.spinId; openChest(pr); }
+  }
+  function openChest(pr: Prop) {
+    chestBusy = true; const lid = pr.g.children.find(c => (c as THREE.Mesh).material === pr.lamp); if (lid) { lid.position.set(0, 1.55, -0.75); lid.rotation.x = -1.2; }
+    lightProp(pr, true); sfx('key'); G$.fx.emit({ p: pr.g.position.clone().addScaledVector(up, 1.5), n: up, count: 90, color: 0x5fe6a0, speed: 7, life: 1.2, size: 0.35, drag: 2 }); learn('jadeopen');
+    (window as any).__chest = { t: time };
+    runScript('chestOpen', () => { arriveAt = { world: 'continent', planet: 3, spot: { dir: [0.35, 1, -0.25] } }; epi = true; go('continent'); });
+  }
+  function startEpilogue() {
+    SCRIPTS.epilogueNow = epilogueLines(save.flags); silWalk = 0; (window as any).__epilogue = { t: time };
+    runScript('epilogueNow', () => { flag('epilogue'); learn('epilogue'); epi = false; playTitle('Epilogue · The Stone Is Warm', 4); (window as any).__epilogue = { t: time, done: true }; });
   }
   /** M5 Starstring: Decode beside a star stone strings a ribbon of light to the next isle for a few seconds */
   function starstring(here: THREE.Vector3) {
@@ -1332,7 +1418,8 @@ export function startGame(canvas: HTMLCanvasElement) {
     (window as any).__lastDive = { to: out ? 'below' : 'above', t: time };
   }
   function lightProp(pr: Prop, fx: boolean) {
-    const LIT = { lantern: 0xffd86b, stone: 0x7fe3ff, shroom: 0xd8a0ff, brazier: 0xff8a3a, bell: 0xffe8a0, crate: 0xa8ffe0, chime: 0xfff0c8, lotus: 0xffa8d8, sundial: 0xffd890, chest: 0x5fd6a0, terminal: 0xffc04a, camera: 0xff3048, anchor: 0x9aff8a, anvil: 0xffa04a, altar: 0xffd86b, erastone: 0x9ab8ff, glyph: 0xbfe8ff, star: 0xfff0c8 } as const;
+    const LIT: Record<string, number> = { seam: 0xffd86b, pylon: 0xffd86b, relocker: 0xff2bd6, gatearch: 0xffd86b, lantern: 0xffd86b, stone: 0x7fe3ff, shroom: 0xd8a0ff, brazier: 0xff8a3a, bell: 0xffe8a0, crate: 0xa8ffe0, chime: 0xfff0c8, lotus: 0xffa8d8, sundial: 0xffd890, chest: 0x5fd6a0, terminal: 0xffc04a, camera: 0xff3048, anchor: 0x9aff8a, anvil: 0xffa04a, altar: 0xffd86b, erastone: 0x9ab8ff, glyph: 0xbfe8ff, star: 0xfff0c8 } as const;
+    const col = pr.pd?.color ?? LIT[pr.kind]; LIT[pr.kind] = col; /* M6: pylons and Gate arches light in their Land's colour */
     pr.on = true; pr.lamp.color.setHex(LIT[pr.kind]); glow(pr.g.children.find(c => (c as THREE.Mesh).material === pr.lamp) as THREE.Mesh);
     (pr.halo.material as THREE.SpriteMaterial).opacity = 0.85; (pr.halo.material as THREE.SpriteMaterial).color.setHex(LIT[pr.kind]);
     if (fx) G$.fx.emit({ p: pr.halo.getWorldPosition(new V()), count: 22, color: LIT[pr.kind], speed: 3, spread: 1, life: 0.8, size: 0.28 });
@@ -1462,7 +1549,7 @@ export function startGame(canvas: HTMLCanvasElement) {
     comp, toggleRide: () => toggleRide(), seedStage: () => seedStage(), previewPlot: (n?: number) => refreshPlot(n), overview: (on: boolean, dist?: number) => { overviewOn = on; ovDist = dist ?? null; camInit = false; }, shotCam: (from: number[] | null, to?: number[], upv?: number[]) => { shotCam = from ? { from: new V(...from), to: new V(...to!), up: new V(...(upv ?? [0, 1, 0])) } : null; camInit = false; },
     get m4() { return { anchors, cams, sunPhase, slowF, alarmT, camBlind, motionT, bubble: !!bubble?.visible }; }, /* M4 test hook */
     get m5() { return { era, echoes: echoes.length, strings: strings.length, grains: grainCount(), rhythmN, segs: fields.segs.length }; }, setEra: (k: number) => setEra(k, false), /* M5 test hook */
-    get missions() { return missions; }, get props() { return props; }, musicState, playTitle, get titleOn() { return titleOn; }, say, transmit, layoutHud, clearMessages, play, gfx: G$, rig, renderer, audioState, audioError, setQuality: (q: Quality) => setQuality(q), ride,
+    get missions() { return missions; }, get props() { return props; }, get m6() { return { tenthOpen: tenthOpen(), placed: placed(), act4All: act4All(), elder: elder(), rune4: rune4(), epi, chestBusy, sil: sil ? { yaw: silYaw, walk: silWalk, visible: sil.visible, pos: sil.position.toArray() } : null }; }, musicState, playTitle, get titleOn() { return titleOn; }, say, transmit, layoutHud, clearMessages, play, gfx: G$, rig, renderer, audioState, audioError, setQuality: (q: Quality) => setQuality(q), ride,
     lookAt: (x: number, y: number, z: number) => { camFwd.set(x, y, z).sub(player.p); camFwd.addScaledVector(up, -camFwd.dot(up)).normalize(); player.face.copy(camFwd); camInit = false; },
   };
   const clock = new THREE.Clock();

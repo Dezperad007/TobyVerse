@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 // Flat, unlit geometric models for bosses, Shadower and the Keepers (all original designs).
 const B = (c: number, o: Partial<THREE.MeshBasicMaterialParameters> = {}) => new THREE.MeshBasicMaterial({ color: c, ...o });
 const mesh = (g: THREE.BufferGeometry, m: THREE.Material, x = 0, y = 0, z = 0) => { const o = new THREE.Mesh(g, m); o.position.set(x, y, z); return o; };
@@ -144,7 +145,7 @@ function shade(g: THREE.BufferGeometry, light: number, base: number, dark: numbe
 }
 const SHADE = (light: number, base: number, dark: number) => new THREE.MeshBasicMaterial({ vertexColors: true, toneMapped: false, color: 0xffffff, userData: { base, light, dark } });
 /** Taboshi-green egg-shaped hopper with crescent eyes, a pale lotus-petal saddle and a bright leaf crest. ~1.3 m tall. */
-export function buildCompanion(fledge = false, grown = false): Rig {
+export function buildCompanion(fledge = false, grown = false, elder = false): Rig {
   const g = new THREE.Group(), body = new THREE.Group(); g.add(body);
   const dark = T(TABOSHI_D), ink = T(INK);
   const egg = mesh(shade(new THREE.SphereGeometry(0.62, 22, 14), 0x4fae58, TABOSHI, TABOSHI_D, 0.3, 0.78), SHADE(0x4fae58, TABOSHI, TABOSHI_D), 0, 0.78, 0); egg.scale.set(1, 1.12, 1.05); body.add(egg);
@@ -177,6 +178,11 @@ export function buildCompanion(fledge = false, grown = false): Rig {
     for (let i = -1; i <= 1; i++) { const l = mesh(new THREE.SphereGeometry(0.16, 8, 5), T(i ? TABOSHI_L : TABOSHI), i * 0.16, 1.5 - Math.abs(i) * 0.05, -0.28); l.scale.set(0.35, 1.25, 0.6); l.rotation.set(-0.3, 0, -i * 0.5); l.name = 'crown'; body.add(l); }
     body.scale.set(1.12, 1, 1.1);
   }
+  if (elder) { // M6 Hasu Elder: two more crown leaves, long wingtips and a quiet veil ring over the crown. The body stays Taboshi green (#2D8B36)
+    for (const sx of [-1, 1]) { const l = mesh(new THREE.SphereGeometry(0.15, 8, 5), T(TABOSHI_L), sx * 0.3, 1.42, -0.3); l.scale.set(0.32, 1.1, 0.55); l.rotation.set(-0.3, 0, -sx * 0.9); l.name = 'crown'; body.add(l);
+      const tip = mesh(new THREE.SphereGeometry(0.22, 8, 5), T(TABOSHI_PALE), sx * 1.05, 1.18, -0.42); tip.scale.set(0.16, 0.5, 1.2); tip.rotation.set(-0.3, sx * 0.3, sx * 0.8); tip.name = 'wing'; body.add(tip); }
+    const veil = mesh(new THREE.TorusGeometry(0.42, 0.03, 4, 28), T(TABOSHI_PALE, { transparent: true, opacity: 0.75 }), 0, 1.82, -0.28); veil.rotation.x = Math.PI / 2; veil.name = 'veil'; body.add(veil);
+  }
   return { g, parts: { body, egg, saddle, crest, legL: legs[0], legR: legs[1], eyeL: eyes[0], eyeR: eyes[1] } };
 }
 /** Tend-plot growth stage model. 1 seed · 2 sprout · 3 closed bud · 4 Taboshi pod in a lotus · 5 opened (hatched). */
@@ -193,4 +199,23 @@ export function buildSeedStage(stage: number): THREE.Group {
     const band = mesh(new THREE.TorusGeometry(0.46, 0.03, 4, 20), lt, 0, 1.6, 0); band.rotation.x = Math.PI / 2; g.add(band); band.layers.enable(1); g.add(mesh(new THREE.TorusGeometry(0.47, 0.015, 4, 20), pale, 0, 1.75, 0)).rotation.x = Math.PI / 2; return g; }
   petals(8, 0.5, 1.35, 1.25, jd); petals(8, 0.3, 0.9, 1.3, jade); // opened lotus, empty — Hasu hatched
   return g;
+}
+
+/** M6: a far silhouette on the skybridge. A dark, faceless toad shape, always distant (one merged mesh plus a dim rim halo).
+ *  It is never reachable and never shows a face. */
+export function buildSilhouette(): THREE.Group {
+  const g = new THREE.Group(); const parts: THREE.BufferGeometry[] = [];
+  const add = (geo: THREE.BufferGeometry, x: number, y: number, z: number, sx = 1, sy = 1, sz = 1) => { geo.scale(sx, sy, sz); geo.translate(x, y, z); parts.push(geo.index ? geo.toNonIndexed() : geo); };
+  add(new THREE.SphereGeometry(1, 16, 10), 0, 1.0, 0, 1.25, 0.9, 1.05);      // body
+  add(new THREE.SphereGeometry(0.8, 14, 8), 0, 1.75, 0.55, 1.05, 0.7, 0.85); // head
+  for (const sx of [-1, 1]) {
+    add(new THREE.SphereGeometry(0.26, 10, 6), sx * 0.45, 2.25, 0.6);         // eye bumps (no face, no eyes drawn)
+    add(new THREE.CylinderGeometry(0.16, 0.2, 0.9, 6), sx * 0.75, 0.45, 0.65); // forelegs
+    add(new THREE.SphereGeometry(0.5, 10, 6), sx * 0.95, 0.35, -0.35, 1, 0.55, 1.3); // haunches
+  }
+  const geo = mergeGeometries(parts.map(p => { p.deleteAttribute('uv'); return p; }));
+  const m = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ color: 0x07060c, transparent: true, opacity: 1, fog: false })); g.add(m);
+  const tex = (() => { const c = document.createElement('canvas'); c.width = c.height = 64; const x = c.getContext('2d')!; const gr = x.createRadialGradient(32, 32, 4, 32, 32, 32); gr.addColorStop(0, 'rgba(255,216,140,0.55)'); gr.addColorStop(1, 'rgba(255,216,140,0)'); x.fillStyle = gr; x.fillRect(0, 0, 64, 64); return new THREE.CanvasTexture(c); })();
+  const halo = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, transparent: true, depthWrite: false, fog: false, opacity: 0.5 })); halo.scale.setScalar(5.5); halo.position.set(0, 1.4, -0.6); halo.renderOrder = -1; g.add(halo);
+  g.userData.body = m; g.userData.halo = halo; return g;
 }
