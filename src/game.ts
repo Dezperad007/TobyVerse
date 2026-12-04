@@ -4,6 +4,7 @@ import { buildSensei, SENSEI_HEIGHT, SENSEI_TOTAL } from './sensei';
 import { input, initInput, pollAxes, p2, jumpHeld } from './input';
 import { ACT2_IDS, ACT2_STD } from './act2';
 import { ACT3_IDS, ACT3_STD } from './act3';
+import { ACT4_IDS, FE_ANVILS, FE_ALTARS, FE_ECHO_T, FE_BEAT, ERA_NAMES, RN_STRING_T, GRAIN_WORLDS } from './act4';
 import { makeBoss, type Boss, type Ctx } from './bosses';
 import { buildKeeper, animateKeeper, KEEPER_INFO, buildCompanion, buildSeedStage, type KeeperKind, type Rig } from './models';
 import { WORLDS, GATES, type WorldDef, type PortalDef, type PropDef } from './worlds';
@@ -30,8 +31,8 @@ const FLUT_V = 8.5, FLUT_T = 0.65, FLUT_G = 0.25, GLIDE_V = 2.2, RIDE_RUN = 1.15
 // Phase 5 retune for the bigger worlds: a little more run speed and jump height (apex ≈ JUMP²/2G ≈ 2.5 m)
 const G = 26, RUN = 10, JUMP = 11.5, PAD = 21, SPIN_T = 0.5, DEC_R = 10, DEC_CD = 2.5;
 
-interface Prop { g: THREE.Group; lamp: THREE.MeshBasicMaterial; halo: THREE.Sprite; kind: PropDef['kind']; lit?: string; on: boolean; planet: number }
-interface Orb { m: THREE.Object3D; p: THREE.Vector3; kind: 'spore' | 'key' | 'seed' | 'lore'; bloom: boolean; journal?: string; idx: number; planet: number; got: boolean; hidden: boolean; revealed: boolean; mats: THREE.Material[]; locked: boolean; needs?: string }
+interface Prop { g: THREE.Group; lamp: THREE.MeshBasicMaterial; halo: THREE.Sprite; kind: PropDef['kind']; lit?: string; on: boolean; planet: number; era?: number; to?: number }
+interface Orb { m: THREE.Object3D; p: THREE.Vector3; kind: 'spore' | 'key' | 'seed' | 'lore' | 'grain'; bloom: boolean; journal?: string; idx: number; planet: number; got: boolean; hidden: boolean; revealed: boolean; mats: THREE.Material[]; locked: boolean; needs?: string }
 interface Glitch { g: THREE.Group; planet: number; path: 'orbit' | 'ring'; a: THREE.Vector3; b: THREE.Vector3; th: number; sp: number; hp: number; alive: boolean; t: number; shards: THREE.Mesh[]; shadow: boolean; lastHit: number; flash: number; shield: boolean; shieldT: number; stun: number; shieldMesh: THREE.Mesh | null; fu?: { value: number } }
 interface Pad { drop?: boolean; m: THREE.Mesh; planet: number; p: THREE.Vector3; n: THREE.Vector3; power: number; kind: 'launch' | 'bounce' | 'dive' | 'flip'; needs?: string; flag?: string; flagMsg?: string; spot: Spot; aim?: Spot; mat: THREE.MeshBasicMaterial; target?: number; hidden: boolean; revealed: boolean; wake?: number[] }
 interface HackNode { g: THREE.Group; planet: number; p: THREE.Vector3; hits: number; need: number; lastHit: number; ring: THREE.Mesh; mat: THREE.MeshBasicMaterial; done: boolean; planetId: string; flash: number; firewall: boolean; fwT: number; mode: 'spin' | 'patience'; still: number; stillNeed: number; cage: THREE.Mesh | null }
@@ -100,6 +101,11 @@ export function startGame(canvas: HTMLCanvasElement) {
   let stillT = 0; /* seconds standing still (M3 'still' mission steps) */
   /* M4 mechanics state (all session-only) */
   let slowF = 1, bubble: THREE.Mesh | null = null, alarmT = 0, camBlind = 0, dashReq = false;
+  /* M5 mechanics state (all session-only): the Epoch Stone era, Echo Strike echoes, Starstring ribbons, era ghosts */
+  let era = 0; const ERA_COLS = [0x4f8cff, 0xff6a4a, 0x5fd67a];
+  const echoes: { p: THREE.Vector3; t: number; m: THREE.Object3D }[] = [];
+  const strings: { seg: object; m: THREE.Mesh; t: number }[] = [];
+  const eraGhosts: { pl: Planet; m: THREE.Mesh }[] = [];
   const anchors: { p: THREE.Vector3; planet: number; g: THREE.Group }[] = [];
   const cams: { g: THREE.Group; head: THREE.Object3D; cone: THREE.Mesh; p: THREE.Vector3; n: THREE.Vector3; planet: number; ph: number }[] = [];
   let time = 0, portalCd = 0, loading = false, camInit = false, hubTotalLabel: THREE.Sprite | null = null, faceTargetHub = new V();
@@ -115,11 +121,14 @@ export function startGame(canvas: HTMLCanvasElement) {
   // ---------- bosses, leaves & Keepers (phase 4) ----------
   const KEEPER_OF: Record<string, KeeperKind> = { pond: 'satoby', sporegrove: 'hush', emberreach: 'og' };
   const KEEPER_J: Record<KeeperKind, string> = { satoby: 'satoby', hush: 'hushk', og: 'ogk' };
-  const BOSS_J: Record<string, string> = { warden: 'warden', sentinel: 'sentinel', forge: 'forgeboss', shadowMid: 'shadowface', shadowFinal: 'shadowface', spoof: 'spoof', cairn: 'cairnboss', mimic: 'mimicboss', windbreaker: 'windboss', ronin: 'roninboss', tollkeeper: 'tollboss', rootkit: 'rootboss' };
+  const BOSS_J: Record<string, string> = { warden: 'warden', sentinel: 'sentinel', forge: 'forgeboss', shadowMid: 'shadowface', shadowFinal: 'shadowface', spoof: 'spoof', cairn: 'cairnboss', mimic: 'mimicboss', windbreaker: 'windboss', ronin: 'roninboss', tollkeeper: 'tollboss', rootkit: 'rootboss', rimewyrm: 'wyrmboss', scarab: 'scarabboss', combocube: 'cubeboss', echosmith: 'smithboss', epocheater: 'eaterboss', antispiral: 'antiboss', dimmer: 'dimmerboss' };
   let bossHpPrev = 0; let boss: Boss | null = null, leaves = 3, inv = 0, pendingReset = false, creditsOn = false;
   /* M3 doors: derived from Gates + spores every time, never stored (so nothing on boot writes to the synced save) */
   const act2Stones = () => ACT2_IDS.filter(id => save.gates[id]).length;
   const act3Stones = () => ACT3_IDS.filter(id => save.gates[id]).length;
+  const act4Stones = () => ACT4_IDS.filter(id => save.gates[id]).length;
+  /* M5 Jade Grains: derived from the grain flags (the chest is never written, it just counts) */
+  const grainCount = () => GRAIN_WORLDS.filter(w => save.flags['grain:' + w]).length;
   const doorOpen = (n: number) => n === 2 ? !!(save.gates.pond && save.gates.sporegrove && save.gates.emberreach) && totalSpores() >= 20
     : n === 3 ? act2Stones() >= ACT2_IDS.length && totalSpores() >= 60
     : n === 4 ? act3Stones() >= ACT3_IDS.length && totalSpores() >= 110 : true;
@@ -128,7 +137,7 @@ export function startGame(canvas: HTMLCanvasElement) {
   let sunPhase = 0;
   /* 'over:N' (M4): a moving body N is overhead (within ~30 degrees of straight up from the world centre) */
   const overhead = (i: number) => { const pl = planets[i]; return !!pl && pl.c.y / Math.max(1e-3, pl.c.length()) > 0.86; };
-  const flagOn = (f: string) => f.startsWith('door:') ? doorOpen(+f.slice(5)) : f === 'sun:noon' ? sunPhase === 1 : f.startsWith('over:') ? overhead(+f.slice(5)) : !!save.flags[f];
+  const flagOn = (f: string) => f.startsWith('door:') ? doorOpen(+f.slice(5)) : f === 'sun:noon' ? sunPhase === 1 : f.startsWith('era:') ? era === +f.slice(4) : f.startsWith('over:') ? overhead(+f.slice(5)) : !!save.flags[f];
   const doorMsg = (n: number) => n === 2 ? 'Door II is sealed — open the first three Gates and gather 20 Lotus Spores'
     : n === 3 ? 'Door III is sealed — open all five Act II Gates and gather 60 Lotus Spores' : 'Door IV is sealed — open all five Act III Gates and gather 110 Lotus Spores';
   /** M4: the Bushido katas (Dash) unlock with the Seven Reeds; Parry works for anyone (a well-timed spin) and is learned on first use */
@@ -145,7 +154,7 @@ export function startGame(canvas: HTMLCanvasElement) {
   let barrierG: THREE.Group | null = null;
   function nearest(p: THREE.Vector3, outN: THREE.Vector3): { i: number; d: number } {
     let bi = 0, bd = 1e9;
-    planets.forEach((pl, i) => { const d = pl.sdf(p, nTmp); if (d < bd) { bd = d; bi = i; outN.copy(nTmp); } });
+    planets.forEach((pl, i) => { if (pl.def.era !== undefined && pl.def.era !== era) return; /* M5: an era body is not there in other eras */ const d = pl.sdf(p, nTmp); if (d < bd) { bd = d; bi = i; outN.copy(nTmp); } });
     return { i: bi, d: bd };
   }
   function disposeGroup(g: THREE.Object3D) {
@@ -170,11 +179,11 @@ export function startGame(canvas: HTMLCanvasElement) {
     /* gate diamonds fill in as Gates open; the fourth is a rune glyph (the ◆/◇ stay in the text for readers) */
     /* Act I shows its four; once Door II opens the list becomes the five Act II Gates plus Rune II (lit when all five are open) */
     /* M4: once Door III opens it shows the five Act III Gates plus Rune III */
-    const act = doorOpen(3) ? 3 : doorOpen(2) ? 2 : 1, a2 = act > 1, gl = GATES.filter(g => (g.act ?? 1) === act);
-    const r2 = act === 3 ? rune3() : a2 && act2Stones() >= ACT2_IDS.length, AN = act === 3 ? 'III' : 'II';
-    const gk = (act === 3 ? 'III' : a2 ? 'II' : 'I') + gl.map(g => save.gates[g.world] ? 1 : 0).join('') + (r2 ? 'r' : ''); if ($('gates').dataset.k !== gk) { $('gates').dataset.k = gk;
+    const act = doorOpen(4) ? 4 : doorOpen(3) ? 3 : doorOpen(2) ? 2 : 1, a2 = act > 1, gl = GATES.filter(g => (g.act ?? 1) === act);
+    const r2 = act === 3 ? rune3() : a2 && act2Stones() >= ACT2_IDS.length, AN = act === 4 ? 'IV' : act === 3 ? 'III' : 'II';
+    const gk = (act === 4 ? 'IV' : act === 3 ? 'III' : a2 ? 'II' : 'I') + gl.map(g => save.gates[g.world] ? 1 : 0).join('') + (r2 ? 'r' : ''); if ($('gates').dataset.k !== gk) { $('gates').dataset.k = gk;
     $('gates').innerHTML = `<span class="gl">${a2 ? 'Act ' + AN : 'Gates'}</span> ` + gl.map(g => `<span class="gate${save.gates[g.world] ? ' on' : ''}${g.world === 'beyond' ? ' rune' : ''}" title="${g.name}"><i aria-hidden="true">${save.gates[g.world] ? '◆' : '◇'}</i>${g.short}</span>`).join(' ')
-      + (a2 ? ` <span class="gate rune${r2 ? ' on' : ''}" title="Rune ${AN}"><i aria-hidden="true">${r2 ? '◆' : '◇'}</i>Rune ${AN}</span>` : ''); }
+      + (a2 && act < 4 ? ` <span class="gate rune${r2 ? ' on' : ''}" title="Rune ${AN}"><i aria-hidden="true">${r2 ? '◆' : '◇'}</i>Rune ${AN}</span>` : ''); } /* M5: Act IV lists its six stones; Rune IV lights at the end of the finale (M6) */
     $('bMute').textContent = isMuted() ? 'SFX OFF' : 'SFX ON'; $('bMute').classList.toggle('off', isMuted());
   }
 
@@ -182,29 +191,33 @@ export function startGame(canvas: HTMLCanvasElement) {
     world = WORLDS[id]; clearMessages(); musicWorld(id); if (!world.dev) missions?.autoTrack(); /* any world with missions picks up its first open required one */
     planets.forEach(pl => pl.dispose()); disposeGroup(wg); scene.remove(wg); wg = new THREE.Group(); scene.add(wg);
     planets = []; orbs = []; glitches = []; pads = []; nodes = []; portals = []; hazards = []; props = []; labels = []; sat0 = null; hubTotalLabel = null; waves.length = 0; sess.clear();
-    boss = null; barrierG = null; fogs.length = 0; anchors.length = 0; cams.length = 0; bubble = null; slowF = 1; sunPhase = 0; alarmT = 0; keeper.rig = null; inv = 0; pendingReset = false; $('boss').classList.remove('show');
+    boss = null; barrierG = null; fogs.length = 0; anchors.length = 0; cams.length = 0; bubble = null; slowF = 1; sunPhase = 0; alarmT = 0; era = 0; echoes.length = 0; strings.length = 0; eraGhosts.length = 0; keeper.rig = null; inv = 0; pendingReset = false; $('boss').classList.remove('show');
     G$.setWorld(world.id, world.sky); const look = lookOf(world.id);
 
     planets = world.planets.map(pd => new Planet(pd, !!save.restored[`${world.id}:${pd.id}`]));
     fields = new Fields(world.zones, world.currents, wg, GQ.level !== 'high'); motionT = 0;
+    for (const pl of planets) if (pl.def.era !== undefined) { /* M5: a faint ghost shows where an era body sits in the other eras */
+      const gm = new THREE.Mesh(new THREE.TorusGeometry(pl.def.size, pl.def.tube ?? 1.5, 6, 64), new THREE.MeshBasicMaterial({ color: ERA_COLS[pl.def.era] ?? 0xffffff, transparent: true, opacity: 0.16, wireframe: GQ.level !== 'high', depthWrite: false }));
+      gm.position.copy(pl.c); gm.quaternion.copy(pl.q).multiply(new THREE.Quaternion().setFromAxisAngle(new V(1, 0, 0), Math.PI / 2)); wg.add(gm); eraGhosts.push({ pl, m: gm }); }
     planets.forEach(pl => { wg.add(pl.group); if (pl.def.shape === 'sphere') { const a = atmosphere(pl.def.size * 1.06 + 0.5, pl.hackedActive ? 0xff2bd6 : look.atm, pl.def.size < 5 ? 0.7 : 0.95); a.position.copy(pl.c); wg.add(a); pl.group.userData.atm = a; } });
     buildAmbience();
     const faceTarget = planets.length ? planets[world.spawn.planet].spot(world.spawn.spot).p : new V();
 
     // collectibles
     world.orbs.forEach((od, idx) => {
-      const got = od.kind === 'key' ? !!save.gates[world.id] : od.kind === 'seed' ? !!save.flags.seedFound : od.kind === 'lore' ? !!save.flags['lore:' + od.journal] : (save.spores[world.id] || []).includes(idx);
+      const got = od.kind === 'key' ? !!save.gates[world.id] : od.kind === 'grain' ? !!save.flags['grain:' + world.id] : od.kind === 'seed' ? !!save.flags.seedFound : od.kind === 'lore' ? !!save.flags['lore:' + od.journal] : (save.spores[world.id] || []).includes(idx);
       const { p, n } = planets[od.planet].spot(od.spot); const key = od.kind === 'key';
       const grp = new THREE.Group(); const hidden = !!od.hidden; const bloom = !!od.bloom;
-      const col = key ? 0xffd86b : hidden ? 0x7fe3ff : od.kind === 'lore' ? 0xd9f5e8 : bloom || od.kind === 'seed' ? 0x5fd6a0 : 0xa8ffe0;
+      const col = key ? 0xffd86b : od.kind === 'grain' ? 0x3fbf86 : hidden ? 0x7fe3ff : od.kind === 'lore' ? 0xd9f5e8 : bloom || od.kind === 'seed' ? 0x5fd6a0 : 0xa8ffe0;
       const bm = new THREE.MeshBasicMaterial({ color: col, transparent: true });
       let geo: THREE.BufferGeometry = key ? new THREE.IcosahedronGeometry(0.6) : new THREE.OctahedronGeometry(0.32);
       if (od.kind === 'seed') { geo = new THREE.SphereGeometry(0.26, 12, 8); geo.scale(0.8, 1.15, 0.8); }
       if (od.kind === 'lore') geo = new THREE.BoxGeometry(0.8, 1.0, 0.14);
+      if (od.kind === 'grain') { geo = new THREE.DodecahedronGeometry(0.34, 0); geo.scale(1, 0.7, 1); } /* M5: a weathered jade grain */
       grp.add(glow(new THREE.Mesh(geo, bm)));
       const gm = new THREE.SpriteMaterial({ map: glowTex, color: col, blending: THREE.AdditiveBlending, depthWrite: false, transparent: true });
       const sp = new THREE.Sprite(gm); sp.scale.setScalar(key ? 3.4 : od.kind === 'lore' ? 2.6 : 1.8); grp.add(sp);
-      if (key) { const r = new THREE.Mesh(new THREE.TorusGeometry(0.95, 0.05, 6, 24), new THREE.MeshBasicMaterial({ color: col })); r.name = 'keyring'; grp.add(glow(r)); }
+      if (key || od.kind === 'grain') { const r = new THREE.Mesh(new THREE.TorusGeometry(key ? 0.95 : 0.55, 0.05, 6, 24), new THREE.MeshBasicMaterial({ color: key ? col : 0xffd86b })); r.name = 'keyring'; grp.add(glow(r)); }
       const locked = (key && !!world.boss && !bossBeaten(world)) || (!!od.needs && !save.flags[od.needs]); /* the boss guards the key; reward spores wait for their mission step */
       const alt = od.alt ?? (key ? 2.1 : 1.8);
       const pos = p.clone().addScaledVector(n, alt); grp.position.copy(pos); grp.visible = !got && !locked; wg.add(grp);
@@ -309,6 +322,7 @@ export function startGame(canvas: HTMLCanvasElement) {
     (window as any).__world = world.id;
     if (world.stillField) { bubble = new THREE.Mesh(new THREE.SphereGeometry(1, 20, 14), new THREE.MeshBasicMaterial({ color: 0x9affd8, transparent: true, opacity: 0, side: THREE.BackSide, depthWrite: false, blending: THREE.AdditiveBlending })); bubble.visible = false; wg.add(bubble); }
     if (world.sundial) G$.dayPhase(sunPhase);
+    if (world.eras) setEra(0, false);
 
     $('tx').classList.remove('show');
     document.body.classList.toggle('decode', save.decode); journalBadge();
@@ -318,7 +332,8 @@ export function startGame(canvas: HTMLCanvasElement) {
       const beats = seedBeats();
       // seed / companion beats play after any main-story beat on this visit
       const tail = (then?: () => void) => { if (beats.length) playBeats(beats, () => { if (then) then(); else say(save.flags.hatched ? `${COMPANION} is with you. R / RIDE to ride, Jump in mid-air to flutter.` : 'The Seed grows with every rune you bring home.', 6000); }); else then?.(); };
-      if (doorOpen(3) && actSeen() < 3) playTitle('Act III · The Rootwalker Walks', 3); /* device-local, like Act I and II: nothing in the synced save changes */
+      if (doorOpen(4) && actSeen() < 4) playTitle('Act IV · The Spiral Turns', 4); /* M5, device-local */
+      else if (doorOpen(3) && actSeen() < 3) playTitle('Act III · The Rootwalker Walks', 3); /* device-local, like Act I and II: nothing in the synced save changes */
       else if (doorOpen(2) && actSeen() < 2) playTitle('Act II · Taboshi Rests in the Pond', 2); /* device-local, like Act I: nothing in the synced save changes */
       if (flag('prologue')) { learn('still', 'runes', 'sensei'); runScript('prologue'); }
       else if (save.gates.sporegrove && save.decode && !save.flags.riftDone && flag('riftAmbush')) { learn('rift'); runScript('riftAmbush', () => tail(() => say('The Mirror Rift is open over the garden pond.', 6000))); }
@@ -345,7 +360,7 @@ export function startGame(canvas: HTMLCanvasElement) {
     if (pd.showIfFlag && !save.flags[pd.showIfFlag]) return;
     if (target.door && !doorOpen(target.door)) locked = doorMsg(target.door);
     else if (target.id === 'act4') locked = doorOpen(4) ? 'Door IV · Act IV is still being built' : doorMsg(4);
-    else if (target.soon) locked = 'Coming soon';
+    else if (target.soon) locked = target.sealedMsg ?? 'Sealed';
     else if (target.stones && (target.act === 3 ? act3Stones() : act2Stones()) < target.stones) { const n = target.act === 3 ? act3Stones() : act2Stones(); locked = `Sealed — bring ${target.stones} Act ${target.act === 3 ? 'III' : 'II'} Gate Stones (${n}/${target.stones})`; }
     else if (target.requires && !save.gates[target.requires]) locked = `Sealed — unlock ${GATES.find(g => g.world === target.requires)!.name}`;
     else if (target.needsDecode && !save.decode) locked = 'Sealed — talk to sat0 at the relay';
@@ -429,6 +444,7 @@ export function startGame(canvas: HTMLCanvasElement) {
     onDefeat: () => bossDefeated(), onEscape: () => bossEscaped(),
     onPhase: ph => { leaves = 3; sfx('learn'); runScript('final' + ph); },
     flyer: () => !!save.flags.hatched,
+    sun: () => sunPhase, era: () => era,
     onParry: () => { player.parries++; if (flag('kataParry')) { learn('katas'); say('Parry! A spin just before a bolt lands sends it back.', 4500); } },
   } as Ctx;
   function fogAt(p: THREE.Vector3) { return fogs.some(f => f.p.distanceTo(p) < 4.2); }
@@ -724,6 +740,7 @@ export function startGame(canvas: HTMLCanvasElement) {
     for (const nd of nodes) if (!nd.done && nd.firewall && nd.p.distanceTo(here) < r) { nd.fwT = nd.mode === 'patience' ? 14 : 12; walls++; }
     const bits: string[] = [];
     const bm = boss && boss.active ? boss.decode(here, r) : null; if (bm) { bits.push(bm); sfx('shield'); }
+    const ss = starstring(here); if (ss) bits.push(ss);
     if (found) bits.push(`${found} cipher ${found > 1 ? 'objects' : 'object'} decoded`);
     if (walls) bits.push('firewall down'); if (shields) bits.push(`${shields} shield${shields > 1 ? 's' : ''} dropped`); else if (frozen) bits.push('glitches frozen');
     say(bits.length ? '🌀 ' + bits.join(' · ') + '!' : '🌀 Decode pulse — no signal here.', 2600);
@@ -850,7 +867,7 @@ export function startGame(canvas: HTMLCanvasElement) {
       G$.fx.emit({ p: player.p, n: up, count: 16, color: TABOSHI_L, speed: 4, ring: true, life: 0.7, size: 0.28, drag: 3 }); ride.brace = -0.25;
     }
     const cu = fields.any && player.flyTo < 0 ? fields.currentAt(player.p, cDir, cCen) : null; // currents ease gravity and carry the player (not during a pad launch)
-    vn -= G * (comp.flutT > 0 ? FLUT_G : 1) * (cu ? 1 - cu.lift * cu.k : 1) * dt; comp.flutT = Math.max(0, comp.flutT - dt);
+    vn -= G * (world.grav ?? 1) * (comp.flutT > 0 ? FLUT_G : 1) * (cu ? 1 - cu.lift * cu.k : 1) * dt; comp.flutT = Math.max(0, comp.flutT - dt);
     if (fledge() && comp.mounted && !player.grounded && player.flyTo < 0 && comp.fluttered && vn < -GLIDE_V && jumpHeld()) { vn = -GLIDE_V; comp.glides += dt; } /* M3 Fledgling: hold Jump to glide */
     player.v.copy(vt).addScaledVector(up, vn);
     if (cu) { player.v.addScaledVector(cDir, (cu.speed - player.v.dot(cDir)) * Math.min(1, 3 * dt) * cu.k); player.v.addScaledVector(t4.copy(cCen).sub(player.p), 4 * cu.k * dt);
@@ -886,6 +903,7 @@ export function startGame(canvas: HTMLCanvasElement) {
         if (pd.kind === 'flip') { flipSide(pd); continue; }
         if (pd.flag === 'door:2') { learn('door2'); say('Door II · the Lily Terrace', 2000); }
         if (pd.flag === 'door:3') { learn('door3'); say('Door III · the Ember Terrace', 2000); }
+        if (pd.flag === 'door:4') { learn('door4'); say('Door IV · the Sky Terrace', 2000); }
         const dir = t2.copy(pd.n);
         if (pd.drop && pd.target !== undefined && planets[pd.target]) { /* M4 drop pad: straight out over the nearest edge of its own body, then fall to the target below */
           const to = pd.p.clone().sub(planets[pd.planet].c); to.addScaledVector(pd.n, -to.dot(pd.n)); if (to.lengthSq() < 1e-4) to.set(pd.n.y, pd.n.z, -pd.n.x).cross(pd.n);
@@ -920,6 +938,7 @@ export function startGame(canvas: HTMLCanvasElement) {
     for (const o of orbs) if (!o.got && o.revealed && !o.locked && (o.p.distanceTo(player.p) < 2.0 || (o.kind === 'spore' && !o.bloom && keeper.rig && o.p.distanceTo(keeper.p) < 1.9))) {
       o.got = true; o.m.visible = false; G$.fx.emit({ p: o.p, count: o.kind === 'key' ? 60 : 22, color: o.kind === 'key' ? 0xffd86b : o.kind === 'seed' ? TABOSHI_L : o.bloom ? 0x5fd6a0 : 0xa8ffe0, speed: o.kind === 'key' ? 7 : 4.5, spread: 1, life: o.kind === 'key' ? 1.1 : 0.7, size: 0.3, drag: 2.5 }); if (o.m.userData.thread) o.m.userData.thread.visible = false; if (o.p.distanceTo(player.p) >= 2.0) { keeper.collected++; say(`${KEEPER_INFO[keeper.kind!].name} grabbed a Lotus Spore!`, 1500); }
       if (o.kind === 'seed') { save.flags.seedFound = true; persist(); sfx('key'); const v = o.m.userData.vessel as THREE.Object3D | undefined; if (v) v.visible = false; learn('seed'); runScript('seedFound', () => say('Bring the Seed home to the Still-Water Garden.', 5000)); continue; }
+      if (o.kind === 'grain') { save.flags['grain:' + world.id] = true; persist(); sfx('key'); learn('jadegrain'); const n = grainCount(); say(n >= GRAIN_WORLDS.length ? 'The ninth Jade Grain! Bring them to the Jade Chest in the Patience Vault.' : `A Jade Grain · ${n} of ${GRAIN_WORLDS.length}. The Jade Chest in the Patience Vault has a slot for it.`, 5000); continue; }
       if (o.kind === 'lore') { save.flags['lore:' + o.journal] = true; persist(); sfx('learn'); learn(o.journal!); const e = JOURNAL.find(j => j.id === o.journal); say(`Lore tablet: ${e ? e.title : ''} — read it in the Journal (L).`, 5000); continue; }
       if (o.kind === 'spore') { (save.spores[world.id] ||= []).push(o.idx); if (o.bloom) say('Bloom spore! Only a flutter reaches those.', 1600); sfx('collect'); persist(); updateHud(); const left = orbs.filter(x => x.kind === 'spore' && !x.got).length; if (!left) say('All Lotus Spores gathered here!', 4000); }
       else {
@@ -933,6 +952,8 @@ export function startGame(canvas: HTMLCanvasElement) {
         if (world.act === 2) { const n = act2Stones(); learn(world.id);
           if (n >= ACT2_IDS.length) { learn('runeII'); setTimeout(() => say('Rune II wakes. All five Act II Gates glow on the Lily Terrace.', 7000), 3500); }
           else if (n === 2 && !save.gates.drift && ACT2_STD.some(id => id === world.id)) setTimeout(() => say('Two Gate Stones! Drift Lake opens on the Lily Terrace.', 6000), 3500); }
+        if (world.act === 4) { const n = act4Stones(); learn(world.id);
+          if (n >= ACT4_IDS.length) { learn('act4four'); setTimeout(() => say('Four Act IV Gates glow. Beyond the Sky Terrace, the mist over the cloud sea is stirring.', 7000), 3500); } }
         if (world.act === 3) { const n = act3Stones(); learn(world.id);
           if (n >= ACT3_IDS.length) { learn('runeIII'); setTimeout(() => say('Rune III wakes. The Pond in the garden ascends.', 7000), 3500); }
           else if (n === 2 && !save.gates.root && ACT3_STD.some(id => id === world.id)) setTimeout(() => say('Two Act III Gate Stones! The Rootwalker opens on the Ember Terrace.', 6000), 3500); }
@@ -966,7 +987,7 @@ export function startGame(canvas: HTMLCanvasElement) {
     // hack nodes (firewall + spin, or firewall + stillness)
     const still = player.grounded && Math.hypot(input.x, input.y) < 0.05 && player.spin <= 0 && player.stun <= 0;
     stillT = still && player.v.lengthSq() < 0.5 ? stillT + dt : 0;
-    act3Tick(dt);
+    act3Tick(dt); act4Tick(dt);
     let abil = '';
     for (const nd of nodes) {
       nd.ring.rotation.z += dt * (nd.done ? 1 : 3); nd.flash = Math.max(0, nd.flash - dt);
@@ -1150,7 +1171,8 @@ export function startGame(canvas: HTMLCanvasElement) {
       const box = new THREE.Mesh(new THREE.BoxGeometry(2.2, 1.2, 1.4), toon(0x2f6b4a, true)); box.position.y = 0.6; g.add(box);
       const lid = new THREE.Mesh(new THREE.BoxGeometry(2.3, 0.22, 1.5), lamp); lid.position.y = 1.3; g.add(lid);
       { const sl: THREE.BufferGeometry[] = []; for (let k = 0; k < 9; k++) sl.push(new THREE.CylinderGeometry(0.1, 0.1, 0.06, 8).translate(-0.8 + (k % 3) * 0.8, 1.43, -0.4 + Math.floor(k / 3) * 0.4)); g.add(new THREE.Mesh(mergeGeometries(sl), toon(0x1a2a22))); }
-      g.add(at(lbl('Jade Chest', '#8fe6c0', 2.6, 'nine empty slots'), 0, 2.8, 0));
+      { const n = grainCount(); if (n) { const lit: THREE.BufferGeometry[] = []; for (let k = 0; k < n; k++) lit.push(new THREE.DodecahedronGeometry(0.12, 0).translate(-0.8 + (k % 3) * 0.8, 1.5, -0.4 + Math.floor(k / 3) * 0.4)); g.add(glow(new THREE.Mesh(mergeGeometries(lit), new THREE.MeshBasicMaterial({ color: 0x5fe6a0 })))); }
+        g.add(at(lbl('Jade Chest', '#8fe6c0', 2.6, n ? `${n} of 9 Jade Grains` : 'nine empty slots'), 0, 2.8, 0)); } /* M5: the grains you carry rest in their slots (derived, nothing stored) */
     } else if (pd.kind === 'terminal') { /* M4: an old toll terminal with a voice log */
       const post = new THREE.Mesh(new THREE.BoxGeometry(0.8, 1.5, 0.5), toon(0x3a2a2a, true)); post.position.y = 0.75; g.add(post);
       const scr = new THREE.Mesh(new THREE.BoxGeometry(0.66, 0.46, 0.06), lamp); scr.position.set(0, 1.25, 0.27); g.add(scr);
@@ -1165,14 +1187,32 @@ export function startGame(canvas: HTMLCanvasElement) {
       const post = new THREE.Mesh(new THREE.CylinderGeometry(0.25, 0.4, 2.2, 7), toon(0x5a3a22, true)); post.position.y = 1.1; g.add(post);
       const ring = new THREE.Mesh(new THREE.TorusGeometry(0.45, 0.09, 6, 16), lamp); ring.position.y = 2.3; g.add(ring);
       anchors.push({ p: p.clone(), planet: pd.planet, g });
+    } else if (pd.kind === 'anvil') { /* M5: a blacksmith's anvil on a stone block; its face glows when it rings */
+      const blk = new THREE.Mesh(new THREE.BoxGeometry(1.0, 0.8, 0.8), toon(0x3a2e2a, true)); blk.position.y = 0.4; g.add(blk);
+      const top = new THREE.Mesh(new THREE.BoxGeometry(1.7, 0.36, 0.7), lamp); top.position.y = 1.0; g.add(top);
+      const horn = new THREE.Mesh(new THREE.ConeGeometry(0.22, 0.7, 6), toon(0x4a3e3a)); horn.rotation.z = Math.PI / 2; horn.position.set(1.15, 1.0, 0); g.add(horn);
+    } else if (pd.kind === 'altar') { /* M5: an ash altar holding one ingot */
+      const ped = new THREE.Mesh(new THREE.CylinderGeometry(0.7, 0.9, 1.1, 8), toon(0x4a4440, true)); ped.position.y = 0.55; g.add(ped);
+      const ingot = new THREE.Mesh(new THREE.BoxGeometry(0.7, 0.22, 0.34), lamp); ingot.position.y = 1.25; g.add(ingot);
+    } else if (pd.kind === 'erastone') { /* M5: an era stone: three glyph faces on a turning plinth */
+      const ped = new THREE.Mesh(new THREE.CylinderGeometry(0.6, 0.8, 0.5, 6), toon(0x5a6070, true)); ped.position.y = 0.25; g.add(ped);
+      const tri = new THREE.Mesh(new THREE.CylinderGeometry(0.62, 0.62, 1.3, 3), lamp); tri.position.y = 1.2; g.add(tri);
+      g.add(at(lbl('Era Stone', '#c8d8ff', 2.4, 'spin to shift the era'), 0, 2.9, 0));
+    } else if (pd.kind === 'glyph') { /* M5: a carved glyph slab that wakes in its era (or when read) */
+      const slab = new THREE.Mesh(new THREE.BoxGeometry(1.1, 1.5, 0.22), toon(0x4a5060, true)); slab.position.y = 0.75; g.add(slab);
+      const mark = new THREE.Mesh(new THREE.TorusGeometry(0.32, 0.06, 4, pd.era === 1 ? 3 : 14), lamp); mark.position.set(0, 0.95, 0.13); g.add(mark);
+    } else if (pd.kind === 'star') { /* M5: a star stone: Decode beside it to string a ribbon of light to the next isle */
+      const ped = new THREE.Mesh(new THREE.CylinderGeometry(0.35, 0.55, 0.9, 6), toon(0x3a2a4a, true)); ped.position.y = 0.45; g.add(ped);
+      const st = new THREE.Mesh(new THREE.OctahedronGeometry(0.5, 0), lamp); st.position.y = 1.5; g.add(st);
+      g.add(at(lbl('Star Stone', '#f0e0ff', 2.4, 'Decode here: Starstring'), 0, 2.9, 0));
     } else {
       const stone = new THREE.Mesh(new THREE.DodecahedronGeometry(0.75, 0), toon(0x6f7d8c, true)); stone.scale.set(0.85, 2.0, 0.7); stone.position.y = 1.2; g.add(stone);
       const band = new THREE.Mesh(new THREE.TorusGeometry(0.62, 0.07, 6, 18), lamp); band.rotation.x = Math.PI / 2; band.position.y = 1.5; band.scale.set(1, 0.85, 1); g.add(band);
       const base = new THREE.Mesh(new THREE.CylinderGeometry(1.0, 1.2, 0.2, 9), toon(0x56606b, true)); base.position.y = 0.1; g.add(base);
     }
     const halo = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTex, color: 0xffd86b, blending: THREE.AdditiveBlending, depthWrite: false, transparent: true, opacity: 0 }));
-    halo.scale.setScalar(pd.kind === 'lantern' ? 2.6 : 3.2); halo.position.set(pd.kind === 'lantern' ? 0.55 : 0, pd.kind === 'lantern' ? 2.1 : pd.kind === 'shroom' ? 1.8 : pd.kind === 'brazier' ? 1.5 : pd.kind === 'bell' ? 1.9 : pd.kind === 'crate' ? 0.8 : pd.kind === 'chime' ? 1.9 : pd.kind === 'lotus' ? 1.1 : 1.5, 0); g.add(halo);
-    wg.add(g); const pr: Prop = { g, lamp, halo, kind: pd.kind, lit: pd.lit, on: false, planet: pd.planet }; props.push(pr);
+    halo.scale.setScalar(pd.kind === 'lantern' ? 2.6 : 3.2); halo.position.set(pd.kind === 'lantern' ? 0.55 : 0, pd.kind === 'lantern' ? 2.1 : pd.kind === 'shroom' ? 1.8 : pd.kind === 'brazier' ? 1.5 : pd.kind === 'bell' ? 1.9 : pd.kind === 'crate' ? 0.8 : pd.kind === 'chime' ? 1.9 : pd.kind === 'lotus' ? 1.1 : pd.kind === 'anvil' ? 1.2 : pd.kind === 'star' ? 1.5 : pd.kind === 'glyph' ? 0.95 : 1.5, 0); g.add(halo);
+    wg.add(g); const pr: Prop = { g, lamp, halo, kind: pd.kind, lit: pd.lit, on: false, planet: pd.planet, era: pd.era, to: pd.to }; props.push(pr);
     if (pd.lit && save.flags[pd.lit]) lightProp(pr, false);
     if (pd.kind === 'anchor' && grown()) lightProp(pr, false);
   }
@@ -1194,8 +1234,8 @@ export function startGame(canvas: HTMLCanvasElement) {
       if (bubble) { bubble.visible = slowF < 0.97; bubble.position.copy(player.p).addScaledVector(up, MID); bubble.scale.setScalar(3.4 + Math.sin(time * 2) * 0.1); (bubble.material as THREE.MeshBasicMaterial).opacity = (1 - slowF) * 0.4; }
     } else slowF = 1;
     if (world.sundial && player.spin > 0 && sunSpin !== player.spinId) {
-      const pr = props.find(x => x.kind === 'sundial');
-      if (pr && player.p.distanceTo(pr.g.position) < 3.6) { sunSpin = player.spinId; sunPhase = (sunPhase + 1) % 3; G$.dayPhase(sunPhase); lightProp(pr, true); sfx('learn');
+      const pr = props.find(x => x.kind === 'sundial' && player.p.distanceTo(x.g.position) < 3.6); /* M5: the Scarab Pit has its own small sundial */
+      if (pr) { sunSpin = player.spinId; sunPhase = (sunPhase + 1) % 3; G$.dayPhase(sunPhase); lightProp(pr, true); sfx('learn');
         say(['Dawn. A flower stirs on the East Arch.', 'Noon. The heat mirage turns solid.', 'Dusk. Long shadows point at the West Arch.'][sunPhase], 3200);
         if (sunPhase === 2) flag('sunDusk'); else if (sunPhase === 0 && save.flags.sunDusk) flag('sunDawn'); (window as any).__sun = sunPhase; }
     }
@@ -1220,6 +1260,67 @@ export function startGame(canvas: HTMLCanvasElement) {
         if (flag('rootTether')) learn('tether'); say(`Root Tether · ${COMPANION} swings you on`, 1500); (window as any).__lastTether = { from: bi, t: time }; }
     }
   }
+  /** M5 per-frame mechanics: Echo Strike, Anvil Rhythm, the ash altars, era stones and glyphs, Starstring, the Jade Chest */
+  let echoSpin = -1, eraSpin = -1, altarSpin = -1, rhythmSpin = -1, rhythmBeat = -9, rhythmN = 0;
+  const anvilP: number[] = [-9, -9, -9], anvilE: number[] = [-9, -9, -9];
+  function setEra(k: number, fx: boolean) {
+    era = k; for (const g of eraGhosts) { const on = g.pl.def.era === era; g.pl.group.visible = on; g.m.visible = !on; }
+    for (const pr of props) if (pr.kind === 'glyph' && pr.era !== undefined) { const on = pr.era === era; (pr.halo.material as THREE.SpriteMaterial).opacity = on ? 0.85 : pr.on ? 0.5 : 0; if (on) (pr.halo.material as THREE.SpriteMaterial).color.setHex(ERA_COLS[era]); }
+    if (fx) { sfx('learn'); G$.fx.emit({ p: player.p.clone().addScaledVector(up, 1), n: up, count: 50, color: ERA_COLS[era], speed: 10, ring: true, life: 0.8, size: 0.35, drag: 2 }); say(`Epoch Shift · the ${ERA_NAMES[era]} era`, 2200); }
+    (window as any).__era = era;
+  }
+  function echoFire(e: { p: THREE.Vector3; t: number; m: THREE.Object3D }) {
+    G$.fx.emit({ p: e.p.clone().addScaledVector(up, 1), n: up, count: 24, color: 0x7fb8ff, speed: 6, ring: true, life: 0.5, size: 0.3, drag: 3 }); sfx('spin');
+    props.forEach(pr => { if (pr.kind !== 'anvil' || pr.lit === 'm:echoes:rhythm:0') return; const i = FE_ANVILS.indexOf(pr.planet); if (i < 0 || pr.g.position.distanceTo(e.p) > 2.8) return; anvilE[i] = time; anvilCheck(i); });
+    if (boss && boss.active) boss.echoSpin(e.p);
+    for (const nd of nodes) if (!nd.done && nd.p.distanceTo(e.p) < 3) nd.flash = 0.3;
+    (window as any).__lastEcho = { t: time, p: e.p.toArray() };
+  }
+  function anvilCheck(i: number) { if (Math.abs(anvilP[i] - anvilE[i]) < 0.45 && flag(`echoAnvil${i}`)) { sfx('key'); learn('echostrike'); say(['The first echo anvil rings true!', 'The second anvil rings — two strikes as one.', 'The third anvil rings. The Smithy above is open.'][i], 3500); anvilP[i] = anvilE[i] = -9; } }
+  function act4Tick(dt: number) {
+    const spun = player.spin > 0;
+    if (world.echo) {
+      if (spun && echoSpin !== player.spinId) { echoSpin = player.spinId;
+        const g = new THREE.Group(); const body = new THREE.Mesh(new THREE.CapsuleGeometry(0.42, 0.9, 3, 8), new THREE.MeshBasicMaterial({ color: 0x7fb8ff, transparent: true, opacity: 0.35, depthWrite: false })); body.position.y = 0.9; g.add(body);
+        const ring = new THREE.Mesh(new THREE.TorusGeometry(1.0, 0.05, 4, 24), new THREE.MeshBasicMaterial({ color: 0x9fd0ff, transparent: true, opacity: 0.5 })); ring.rotation.x = Math.PI / 2; ring.position.y = 0.5; g.add(ring);
+        g.position.copy(player.p); orient(g, up); wg.add(g); echoes.push({ p: player.p.clone(), t: 0, m: g }); if (echoes.length > 3) { const old = echoes.shift()!; wg.remove(old.m); }
+        if (!sess.has('echoTip')) { sess.add('echoTip'); say('Echo Strike: your spin leaves an echo that strikes again 1.5 s later.', 4000); }
+        props.forEach(pr => { if (pr.kind !== 'anvil') return; if (pr.g.position.distanceTo(player.p) > 2.8) return;
+          if (pr.lit === 'm:echoes:rhythm:0') { const b = Math.round(time / FE_BEAT), off = Math.abs(time / FE_BEAT - b) * FE_BEAT;
+            if (off < 0.22 && b !== rhythmBeat) { rhythmN = b === rhythmBeat + 1 ? rhythmN + 1 : 1; rhythmBeat = b; sfx('learn'); say(`On the beat · ${rhythmN}/4`, 900); if (rhythmN >= 4 && flag('echoRhythm')) say('Anvil Rhythm! The flame sings back.', 3000); }
+            else if (off >= 0.22) { rhythmN = 0; rhythmBeat = -9; say('Off the beat. Watch the glow.', 1200); } return; }
+          const i = FE_ANVILS.indexOf(pr.planet); if (i >= 0) { anvilP[i] = time; anvilCheck(i); } });
+      }
+      for (let k = echoes.length - 1; k >= 0; k--) { const e = echoes[k]; e.t += dt; const fired = e.t >= FE_ECHO_T && e.t - dt < FE_ECHO_T; if (fired) echoFire(e);
+        const mt = (e.m.children[0] as THREE.Mesh).material as THREE.MeshBasicMaterial; mt.opacity = e.t < FE_ECHO_T ? 0.2 + 0.25 * (e.t / FE_ECHO_T) : Math.max(0, 0.45 - (e.t - FE_ECHO_T) * 1.5);
+        e.m.children[1].rotation.z += dt * (e.t > FE_ECHO_T ? 14 : 2); if (e.t > FE_ECHO_T + 0.35) { wg.remove(e.m); echoes.splice(k, 1); } }
+      const rh = props.find(pr => pr.lit === 'm:echoes:rhythm:0'); if (rh && !rh.on) { const off = Math.abs(time / FE_BEAT - Math.round(time / FE_BEAT)) * FE_BEAT; (rh.halo.material as THREE.SpriteMaterial).opacity = off < 0.22 ? 0.9 : 0.1; }
+      if (altarSpin !== player.spinId || stillT > 2.5) for (const pr of props) { if (pr.kind !== 'altar') continue; const i = FE_ALTARS.indexOf(pr.planet); if (i < 0 || save.flags[`altar${i}`] || pr.g.position.distanceTo(player.p) > 2.8) continue;
+        if (spun && altarSpin !== player.spinId) { altarSpin = player.spinId; save.flags[`ash${i}`] = true; flag(`altar${i}`); sfx('burn'); say('You give the ingot to the flame. One became ash.', 3200); }
+        else if (stillT > 2.5) { save.flags[`kept${i}`] = true; flag(`altar${i}`); sfx('learn'); say('You keep the ingot. One was kept.', 3200); } }
+    }
+    if (world.eras) {
+      if (spun && eraSpin !== player.spinId) for (const pr of props) if (pr.kind === 'erastone' && pr.g.position.distanceTo(player.p) < 3) { eraSpin = player.spinId; setEra((era + 1) % 3, true); lightProp(pr, false); (pr.lamp as THREE.MeshBasicMaterial).color.setHex(ERA_COLS[era]); break; }
+      if (stillT > 3) for (const pr of props) if (pr.kind === 'glyph' && pr.era === era && pr.g.position.distanceTo(player.p) < 2.8 && flag(`ishi${era}`)) { sfx('key'); say(`The ${ERA_NAMES[era]} glyph wakes. Three years on a stone.`, 3200); }
+    }
+    for (let k = strings.length - 1; k >= 0; k--) { const s = strings[k]; s.t -= dt; (s.m.material as THREE.MeshBasicMaterial).opacity = Math.min(0.8, s.t * 0.5);
+      if (s.t <= 0) { wg.remove(s.m); fields.segs.splice(fields.segs.indexOf(s.seg as any), 1); strings.splice(k, 1); } }
+    if (world.id === 'vault' && player.planet === 5) { const pr = props.find(x => x.kind === 'chest'); const n = grainCount();
+      if (pr && n >= GRAIN_WORLDS.length && pr.g.position.distanceTo(player.p) < 3.2 && flag('jadeFull')) { learn('jadechest'); sfx('restore'); say('Nine Jade Grains rest in the Jade Chest. Its lid is warm. It is waiting for something beyond the Tenth Gate.', 7000); } }
+  }
+  /** M5 Starstring: Decode beside a star stone strings a ribbon of light to the next isle for a few seconds */
+  function starstring(here: THREE.Vector3) {
+    for (const pr of props) { if (pr.kind !== 'star' || pr.to === undefined || pr.g.position.distanceTo(here) > 4) continue;
+      const to = planets[pr.to]; if (!to) continue; const a = here.clone().addScaledVector(up, 1.1); const dir = to.c.clone().sub(a); const b = to.c.clone().addScaledVector(dir.normalize(), -(to.def.size + 1.4));
+      const t = b.clone().sub(a); const len = t.length(); t.divideScalar(len);
+      const seg = { a, b, t, len, cur: { pts: [], r: 2.6, speed: 15, lift: 1, color: 0xfff0c8 } };
+      const m = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.12, len, 6, 1, true), new THREE.MeshBasicMaterial({ color: 0xfff0c8, transparent: true, opacity: 0.8, blending: THREE.AdditiveBlending, depthWrite: false }));
+      m.position.copy(a).add(b).multiplyScalar(0.5); m.quaternion.setFromUnitVectors(Yv, t); wg.add(glow(m, false));
+      (fields.segs as any[]).push(seg); strings.push({ seg, m, t: RN_STRING_T }); lightProp(pr, true);
+      if (flag('starstring')) learn('starstring'); (window as any).__lastString = { to: pr.to, t: time }; return 'Starstring: a string of light to the next isle';
+    }
+    return null;
+  }
   function mirrorDive(pd: Pad) {
     const pl = planets[pd.planet]; if (pl.def.shape !== 'shell') return; const out = !!pd.spot.out;
     const { p, n } = pl.spot({ dir: pd.spot.dir, out: !out });
@@ -1231,7 +1332,7 @@ export function startGame(canvas: HTMLCanvasElement) {
     (window as any).__lastDive = { to: out ? 'below' : 'above', t: time };
   }
   function lightProp(pr: Prop, fx: boolean) {
-    const LIT = { lantern: 0xffd86b, stone: 0x7fe3ff, shroom: 0xd8a0ff, brazier: 0xff8a3a, bell: 0xffe8a0, crate: 0xa8ffe0, chime: 0xfff0c8, lotus: 0xffa8d8, sundial: 0xffd890, chest: 0x5fd6a0, terminal: 0xffc04a, camera: 0xff3048, anchor: 0x9aff8a } as const;
+    const LIT = { lantern: 0xffd86b, stone: 0x7fe3ff, shroom: 0xd8a0ff, brazier: 0xff8a3a, bell: 0xffe8a0, crate: 0xa8ffe0, chime: 0xfff0c8, lotus: 0xffa8d8, sundial: 0xffd890, chest: 0x5fd6a0, terminal: 0xffc04a, camera: 0xff3048, anchor: 0x9aff8a, anvil: 0xffa04a, altar: 0xffd86b, erastone: 0x9ab8ff, glyph: 0xbfe8ff, star: 0xfff0c8 } as const;
     pr.on = true; pr.lamp.color.setHex(LIT[pr.kind]); glow(pr.g.children.find(c => (c as THREE.Mesh).material === pr.lamp) as THREE.Mesh);
     (pr.halo.material as THREE.SpriteMaterial).opacity = 0.85; (pr.halo.material as THREE.SpriteMaterial).color.setHex(LIT[pr.kind]);
     if (fx) G$.fx.emit({ p: pr.halo.getWorldPosition(new V()), count: 22, color: LIT[pr.kind], speed: 3, spread: 1, life: 0.8, size: 0.28 });
@@ -1360,6 +1461,7 @@ export function startGame(canvas: HTMLCanvasElement) {
     noTitle: () => { titleWant = false; titleSub = null; endTitle(false); }, /* test hook: suppress the title card */
     comp, toggleRide: () => toggleRide(), seedStage: () => seedStage(), previewPlot: (n?: number) => refreshPlot(n), overview: (on: boolean, dist?: number) => { overviewOn = on; ovDist = dist ?? null; camInit = false; }, shotCam: (from: number[] | null, to?: number[], upv?: number[]) => { shotCam = from ? { from: new V(...from), to: new V(...to!), up: new V(...(upv ?? [0, 1, 0])) } : null; camInit = false; },
     get m4() { return { anchors, cams, sunPhase, slowF, alarmT, camBlind, motionT, bubble: !!bubble?.visible }; }, /* M4 test hook */
+    get m5() { return { era, echoes: echoes.length, strings: strings.length, grains: grainCount(), rhythmN, segs: fields.segs.length }; }, setEra: (k: number) => setEra(k, false), /* M5 test hook */
     get missions() { return missions; }, get props() { return props; }, musicState, playTitle, get titleOn() { return titleOn; }, say, transmit, layoutHud, clearMessages, play, gfx: G$, rig, renderer, audioState, audioError, setQuality: (q: Quality) => setQuality(q), ride,
     lookAt: (x: number, y: number, z: number) => { camFwd.set(x, y, z).sub(player.p); camFwd.addScaledVector(up, -camFwd.dot(up)).normalize(); player.face.copy(camFwd); camInit = false; },
   };

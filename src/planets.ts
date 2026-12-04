@@ -26,6 +26,7 @@ export interface PlanetDef {
   amp?: number;            // macro: terrain height amplitude
   flats?: { dir: [number, number, number]; r: number }[]; // macro: flat clearings (direction + angular radius)
   inside?: boolean;        // M4 shell: decor dresses the inner face (a bowl you walk inside)
+  era?: number;            // M5 Epoch Stone: solid (and drawn) only in this era
 }
 /** moving bodies: spin about an axis through the centre, and/or orbit a point */
 export interface Motion { spin?: { axis: [number, number, number]; rate: number; beat?: { every: number; dur: number } /* M4: turn a quarter (rate ignored) every `every` s, over `dur` s */ };

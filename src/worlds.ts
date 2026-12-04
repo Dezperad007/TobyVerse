@@ -1,10 +1,11 @@
 import type { PlanetDef, Spot } from './planets';
 import type { BossDef } from './bosses';
 import { ACT2_WORLDS, TERRACE_POS, TERRACE_PORTALS, TERRACE_BACK } from './act2';
-import { ACT3_WORLDS, EMBER_POS, EMBER_PORTALS, EMBER_BACK, EMBER_LAND, LILY_TO_EMBER } from './act3';
+import { ACT3_WORLDS, EMBER_POS, EMBER_PORTALS, EMBER_BACK, EMBER_LAND, LILY_TO_EMBER, EMBER_DOOR4 } from './act3';
+import { ACT4_WORLDS, SKY_POS, SKY_PORTALS, SKY_BACK, SKY_LAND, JADE_GRAINS } from './act4';
 
 export interface OrbDef {
-  planet: number; spot: Spot; kind: 'spore' | 'key' | 'seed' | 'lore'; hidden?: boolean /* cipher spore: only Spiral Decode reveals it */;
+  planet: number; spot: Spot; kind: 'spore' | 'key' | 'seed' | 'lore' | 'grain' /* M5 Jade Grain: save.flags['grain:<world>'] */; hidden?: boolean /* cipher spore: only Spiral Decode reveals it */;
   alt?: number;      // height above the surface (sky spores sit out of normal jump reach)
   bloom?: boolean;   // companion route: only Sensei (riding Hasu) can take it, Keepers can't fetch it
   journal?: string;  // lore tablet → journal entry
@@ -33,9 +34,13 @@ export interface WorldDef {
   ice?: boolean;    // M4 Silverfog: low friction (momentum steering, spin to brake)
   stillField?: boolean; // M4 Patience Vault: standing still 1 s slows the world around you to 30%
   sundial?: boolean; // M4 Dawnwalk Bowl: spinning the sundial sets dawn / noon / dusk
+  echo?: boolean;    // M5 Forge of Echoes: every spin leaves an echo that repeats it 1.5 s later (Echo Strike)
+  eras?: boolean;    // M5 Epoch Stone: spinning an era stone shifts the era; era bodies are solid only in their era
+  grav?: number;     // M5 Rune Nebula: gravity scale (low gravity)
+  sealedMsg?: string; // M5: the lock line on a door that is not open yet (worlds still to come)
 }
 /** world props: lanterns and echo stones that light when a flag is set (mission step flags are m:<id>:<step>) */
-export interface PropDef { planet: number; spot: Spot; kind: 'lantern' | 'stone' | 'shroom' | 'brazier' | 'bell' | 'crate' | 'chime' | 'lotus' | 'sundial' | 'chest' | 'terminal' | 'camera' | 'anchor'; lit?: string }
+export interface PropDef { planet: number; spot: Spot; kind: 'lantern' | 'stone' | 'shroom' | 'brazier' | 'bell' | 'crate' | 'chime' | 'lotus' | 'sundial' | 'chest' | 'terminal' | 'camera' | 'anchor' | 'anvil' | 'altar' | 'erastone' | 'glyph' | 'star'; lit?: string; era?: number /* M5 glyph: wakes in this era */; to?: number /* M5 star stone: the isle its Starstring reaches */ }
 /** gravity zone: inside it, "down" is a fixed direction (sphere r, or box with half extents) */
 export interface ZoneDef { c: [number, number, number]; r?: number; half?: [number, number, number]; dir: [number, number, number] }
 /** current: a stream along a polyline that carries the player (speed m/s) and eases gravity (lift 0..1) */
@@ -58,6 +63,13 @@ export const GATES: GateDef[] = [
   { world: 'vault', name: 'Patience Gate', short: 'Vault', act: 3 },
   { world: 'toll', name: 'Toll Gate', short: 'Toll', act: 3 },
   { world: 'root', name: 'Rootwalker Gate', short: 'Rootwalker', act: 3 },
+  // Act IV (M5): shown once Door IV opens; the Archipelago and the Continent rise in M6
+  { world: 'echoes', name: 'Echo Gate', short: 'Echoes', act: 4 },
+  { world: 'epoch', name: 'Epoch Gate', short: 'Epoch', act: 4 },
+  { world: 'current', name: 'Current Gate', short: 'Current', act: 4 },
+  { world: 'nebula', name: 'Nebula Gate', short: 'Nebula', act: 4 },
+  { world: 'deeds', name: 'Archipelago Gate', short: 'Isles', act: 4 },
+  { world: 'continent', name: 'Continent Gate', short: 'Continent', act: 4 },
 ];
 const d = (x: number, y: number, z: number): Spot => ({ dir: [x, y, z] });
 /** a world-space position at `dist` from the origin along a direction (for side planets placed off a main sphere) */
@@ -84,11 +96,13 @@ export const WORLDS: Record<string, WorldDef> = {
     id: 'hub', name: 'Still-Water Garden', subtitle: 'Sacred Pond observatory', sky: 0x06142a,
     planets: [{ id: 'garden', name: 'Still-Water Garden', shape: 'sphere', pos: [0, 0, 0], size: 18, theme: 'hub', color: 0x2f86b8, decor: { pads: 24, flowers: 10 } },
       { id: 'terrace', name: 'Lily Terrace', shape: 'torus', pos: TERRACE_POS, size: 12, tube: 2.5, theme: 'hub', color: 0x3f9a8a, decor: { pads: 12, flowers: 6 } }, /* M3: Door II, the Act II hub ring */
-      { id: 'ember', name: 'Ember Terrace', shape: 'torus', pos: EMBER_POS, size: 12, tube: 2.5, theme: 'ember', color: 0xb8643a, decor: { flowers: 4, rocks: 6 } }], /* M4: Door III, the Act III hub ring */
+      { id: 'ember', name: 'Ember Terrace', shape: 'torus', pos: EMBER_POS, size: 12, tube: 2.5, theme: 'ember', color: 0xb8643a, decor: { flowers: 4, rocks: 6 } }, /* M4: Door III, the Act III hub ring */
+      { id: 'sky', name: 'Sky Terrace', shape: 'torus', pos: SKY_POS, size: 13, tube: 2.5, theme: 'hub', color: 0x8a9ad8, decor: { flowers: 4, pads: 6 } }], /* M5: Door IV, the Act IV hub ring */
     spawn: { planet: 0, spot: d(0, 0.45, 1), look: d(0, 0.85, 0.7) },
     orbs: [], glitches: [], nodes: [],
     pads: [{ planet: 0, spot: d(0.72, 0.38, -0.62), kind: 'launch', target: 1, flag: 'door:2', aim: TERRACE_BACK }, { planet: 1, spot: TERRACE_BACK, kind: 'launch', target: 0 },
-      { planet: 1, spot: LILY_TO_EMBER, kind: 'launch', target: 2, flag: 'door:3', aim: EMBER_LAND, label: 'Door III', labelSub: 'the Ember Terrace' }, { planet: 2, spot: EMBER_BACK, kind: 'launch', target: 0 }],
+      { planet: 1, spot: LILY_TO_EMBER, kind: 'launch', target: 2, flag: 'door:3', aim: EMBER_LAND, label: 'Door III', labelSub: 'the Ember Terrace' }, { planet: 2, spot: EMBER_BACK, kind: 'launch', target: 0 },
+      { planet: 2, spot: EMBER_DOOR4, kind: 'launch', target: 3, flag: 'door:4', aim: SKY_LAND, label: 'Door IV', labelSub: 'the Sky Terrace' }, { planet: 3, spot: SKY_BACK, kind: 'launch', target: 0 }],
     portals: [
       { planet: 0, spot: d(1, 0.45, 0.35), to: 'pond', label: 'World 1 · The Pond', color: 0x4fb4fe },
       { planet: 0, spot: d(-1, 0.45, 0.35), to: 'sporegrove', label: 'World 2 · Sporegrove', color: 0xb07cff },
@@ -97,6 +111,7 @@ export const WORLDS: Record<string, WorldDef> = {
       { planet: 0, spot: d(0, 0.8, -0.62), to: 'beyond', label: 'Past the Gates', color: 0xffd86b, showIf: 'emberreach' },
       ...TERRACE_PORTALS,
       ...EMBER_PORTALS,
+      ...SKY_PORTALS,
     ],
   },
   pond: {
@@ -318,9 +333,9 @@ export const WORLDS: Record<string, WorldDef> = {
   },
   // Engine test bed (M1b): every gravity-toolkit shape, motion, zone, current, a streamed macro planet and test missions.
   // dev: never listed, never counted, unreachable from the game (only the test hook loads it).
-  act4: { id: 'act4', name: 'Door IV', subtitle: 'Act IV', sky: 0x05030c, soon: true, planets: [], spawn: { planet: 0, spot: d(0, 1, 0) }, orbs: [], pads: [], glitches: [], nodes: [], portals: [] },
   ...ACT2_WORLDS,
   ...ACT3_WORLDS,
+  ...ACT4_WORLDS,
   lab: {
     id: 'lab', name: 'Test Bed', subtitle: '', sky: 0x0a1428, dev: true, open: true,
     planets: [
@@ -339,3 +354,6 @@ export const WORLDS: Record<string, WorldDef> = {
     currents: [{ pts: [[0, 13, 0], [0, 18, 20], [0, 8, 34]], r: 3, speed: 12, lift: 0.6 }],
   },
 };
+
+// M5 Jade Grains: appended to the end of each Land world's orb list (orb indices are save format: append only)
+for (const g of JADE_GRAINS) WORLDS[g.world].orbs.push(g.orb);

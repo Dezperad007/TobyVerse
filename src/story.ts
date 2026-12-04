@@ -196,6 +196,58 @@ export const JOURNAL: Entry[] = [
   { id: 'rootboss', title: 'Rootkit', kind: 'fiction',
     body: 'The lieutenant who hijacked the Rootwalker\'s Heart. Three nerves glow around the inside of the Heart. Spin the lit one and Rootkit is held fast by its own roots for a few seconds. Then spin Rootkit.',
     sources: [{ label: 'original game design' }] },
+  // ---------- M5: Act IV and the Act III world bosses ----------
+  { id: 'door4', title: 'Door IV · the Sky Terrace', kind: 'fiction',
+    body: 'When Rune III wakes and 110 Lotus Spores are home, a pad on the Ember Terrace launches you up to the Sky Terrace, the highest ring over the garden. Four doors stand open there. Three more stand in mist: the Archipelago of Deeds, The Continent, and the Tenth Gate.',
+    sources: [{ label: 'original game design' }] },
+  { id: 'echoes', title: 'Forge of Echoes', kind: 'mixed',
+    body: '“the forge has closed. the world is slowly awakening. millions of taboshi entered the flame. now scarcer. thousands of patience crossed the threshold.” Six anvil isles circle the Heart Flame. Everything you do here is done twice: once by you, and once by your echo.',
+    sources: [{ label: 'archived toadgod post, Aug 18 2026 (Genesis Forge closed)' }, { label: 'world design: original' }] },
+  { id: 'echostrike', title: 'Echo Strike', kind: 'fiction',
+    body: 'In the Forge of Echoes every spin leaves a ghost-blue echo that spins again 1.5 s later in the same spot. An echo anvil rings only when two strikes land at once: spin it, wait, and spin it again just as your echo strikes.',
+    sources: [{ label: 'original game design' }] },
+  { id: 'epoch', title: 'Epoch Stone', kind: 'mixed',
+    body: '“3 eras. 3 years. 9 epochs. blue 2024, triangle 2025, earth 2026. Ishi no Ue ni mo San-nen, three years on a stone.” Three rings circle the Stone, one per era, and each is solid only in its own era. Spin an era stone to shift the era.',
+    sources: [{ label: 'community post, Nov 29 2026' }, { label: 'world design: original' }] },
+  { id: 'current', title: 'Spiral Current', kind: 'mixed',
+    body: 'sat0’s domain: a river of light that spins outward from the Spiral Isle. Step into a ribbon and it carries you to the next eddy. The lane glyphs read 1111, 777,777,777, the four signs, and the spiral. What sat0 is, the current does not say.',
+    sources: [{ label: '@sat0ai posts (1111, 777,777,777)', url: 'https://x.com/sat0ai' }, { label: 'world design: original' }] },
+  { id: 'nebula', title: 'Rune Nebula', kind: 'mixed',
+    body: '“each pulse records itself upon the rune nebula, no deed too small, no croak unheard.” Gravity is light here and the isles are far apart. Pulse Decode beside a star stone and a string of light carries you across. One constellation looks like a sleeping leaf. Nobody has said why.',
+    sources: [{ label: 'archived toadgod post 1949468922270408877' }, { label: 'world design: original' }] },
+  { id: 'starstring', title: 'Starstring', kind: 'fiction',
+    body: 'Pulse Decode beside a star stone in the Rune Nebula and it strings a ribbon of light to the next isle for a few seconds. Step in; it carries you.',
+    sources: [{ label: 'original game design' }] },
+  { id: 'act4four', title: 'Four Gates in the Sky', kind: 'fiction',
+    body: 'The four Act IV Gate Stones are home. Below the Sky Terrace, the cloud sea is stirring, and something larger than any world so far is rising from the mist.',
+    sources: [{ label: 'original game design' }] },
+  { id: 'jadegrain', title: 'Jade Grains', kind: 'mixed',
+    body: 'Rune3 tells of a jade chest that holds grains of patience. Nine weathered Jade Grains hide in the nine Land worlds, each one behind a secret already solved: the Echo Stones, the Mushroom Chorus, a vent only Decode shows, the tenth stone, Hush’s Hollow, the three chimes, the Below, the last frost flake and the dawn flower. Each has a slot in the Jade Chest in the Patience Vault.',
+    sources: [{ label: 'Rune3 page (archived at tobyisms.com)', url: 'https://www.tobyisms.com/rune3' }, { label: 'placement: original game design' }] },
+  { id: 'jadechest', title: 'The Jade Chest, Full', kind: 'fiction',
+    body: 'Nine grains rest in nine slots. The lid is warm, but it does not open yet. Whatever is inside is waiting for the Tenth Gate.',
+    sources: [{ label: 'original game design' }] },
+  { id: 'wyrmboss', title: 'The Rimewyrm', kind: 'fiction',
+    body: 'A glitch-ice serpent coiled on the Rime Coil under Silverfog Peaks. Spins skid off its frost plates. Pulse Decode near it to crack them, then spin its head as it passes.',
+    sources: [{ label: 'original game design' }] },
+  { id: 'scarabboss', title: 'The Dune Scarab Queen', kind: 'fiction',
+    body: 'She burrows in the Scarab Pit high in Dawnwalk Bowl and only surfaces under the pit of the right hour. Spin the little sundial on the pit to set dawn, noon or dusk, then spin her out.',
+    sources: [{ label: 'original game design' }] },
+  { id: 'cubeboss', title: 'The Combination Cube', kind: 'fiction',
+    body: 'A giant lock in the Lock Court that turns too fast to read. Stand still and the Stillness Field slows it; spin when its gold core faces you, three combinations in all.',
+    sources: [{ label: 'original game design' }] },
+  { id: 'smithboss', title: 'The Echo Smith', kind: 'fiction',
+    body: 'It remembers your old fights. First it rams and ripples like the Ripple Warden, then it hides behind the Sentinel’s hex shield, then it opens the Forge Warden’s eye. The last time, strike with your echo: both at once.',
+    sources: [{ label: 'original game design' }] },
+  { id: 'eaterboss', title: 'The Epoch Eater', kind: 'fiction',
+    body: 'It eats an era at a time. Whatever era it just ate is where it is exposed: shift to that era at the stone on the dais, then spin it.',
+    sources: [{ label: 'original game design' }] },
+  { id: 'antiboss', title: 'The Anti-Spiral', kind: 'fiction',
+    body: 'A spiral hacked to turn backward. Near it your Decode turns backward too, and pushes instead of reveals. Push it onto the glowing mark, and while it is caught there, spin its core.',
+    sources: [{ label: 'original game design' }] },
+  { id: 'dimmerboss', title: 'The Dimmer', kind: 'fiction',
+    body: 'A hacker who snuffs constellations. Watch the order he puts the stars out, relight them in that order, then spin him while the light finds him.',
+    sources: [{ label: 'original game design' }] },
 ];
 
 const HQ = (d: string) => `quote · @ahushbeforedawn · ${d}`;
@@ -466,6 +518,79 @@ export const SCRIPTS: Record<string, Line[]> = {
     { who: 'narrator', text: 'Spoof breaks apart like a ripple, and the lake goes still.' },
     { who: 'shadower', text: 'Keep your reflection, then. I have plenty of other ideas.' },
     { who: 'sensei', text: `${C}, did you see that? The water is calm again.` },
+  ],
+  // ---------- M5 ----------
+  echoesIntro: [
+    { who: 'narrator', text: 'The Forge of Echoes. The great forge is closed, and the Heart Flame burns on alone.' },
+    { who: 'sensei', text: 'Everything here happens twice. Strike once, and listen for your own echo.' },
+  ],
+  smithIntro: [
+    { who: 'shadower', text: 'My Echo Smith remembers every fight you ever won, Sensei. Let us see if you do.' },
+    { who: 'sensei', text: 'Then I will fight them again, one at a time.' },
+  ],
+  smithWin: [
+    { who: 'narrator', text: 'The Echo Smith’s hammer cools. Its last echo bows and fades.' },
+  ],
+  epochIntro: [
+    { who: 'narrator', text: 'The Epoch Stone. Three rings, three eras, three years on a stone.' },
+    { who: 'sensei', text: 'A ring that is not here now may be here in another era. Spin the era stone and see.' },
+  ],
+  eaterIntro: [
+    { who: 'shadower', text: 'The Epoch Eater is hungry. It will eat your years, one by one.' },
+    { who: 'sensei', text: 'What it swallows, it must hold. Go where it has just eaten.' },
+  ],
+  eaterWin: [
+    { who: 'narrator', text: 'The Epoch Eater gives the three eras back. The Stone grows warm.' },
+  ],
+  currentIntro: [
+    { who: 'sat0', text: '1111.' },
+    { who: 'sensei', text: 'sat0’s current. Step into the light and let it carry you, eddy to eddy.' },
+  ],
+  antiIntro: [
+    { who: 'shadower', text: 'A spiral that turns backward. Even your little pulse will turn against you here.' },
+    { who: 'sat0', text: '🌀' },
+  ],
+  antiWin: [
+    { who: 'narrator', text: 'The Anti-Spiral slows, stops, and turns the right way round.' },
+    { who: 'sat0', text: 'activating.' },
+  ],
+  nebulaIntro: [
+    { who: 'narrator', text: 'The Rune Nebula. Every pulse records itself here. No deed too small.' },
+    { who: 'sensei', text: 'The air is light. Jump, and you will float. Decode beside a star stone to cross.' },
+  ],
+  dimmerIntro: [
+    { who: 'shadower', text: 'My Dimmer puts out whatever shines too brightly. Your stars, for instance.' },
+    { who: 'sensei', text: 'Watch the order the stars go dark. Then light them again.' },
+  ],
+  dimmerWin: [
+    { who: 'narrator', text: 'The Dark Constellation lights up. Among its stars, a shape like a sleeping leaf.' },
+    { who: 'hasu', text: '(Hasu stares at the leaf-shaped stars for a long time.)' },
+  ],
+  wyrmIntro: [
+    { who: 'narrator', text: 'Something long and pale uncoils on the Rime Coil.' },
+    { who: 'sensei', text: 'Its frost plates turn a spin. Crack them with Decode, then strike the head.' },
+  ],
+  wyrmWin: [
+    { who: 'narrator', text: 'The Rimewyrm melts into silver fog and drifts away.' },
+  ],
+  scarabIntro: [
+    { who: 'narrator', text: 'The sand in the Scarab Pit shifts. Three pits glow: dawn, noon and dusk.' },
+    { who: 'sensei', text: 'She keeps to one hour. Set the little sundial to it, and she must come up.' },
+  ],
+  scarabWin: [
+    { who: 'narrator', text: 'The Dune Scarab Queen burrows away for good. The Bowl is quiet.' },
+  ],
+  cubeIntro: [
+    { who: 'narrator', text: 'In the Lock Court, a lock the size of a house begins to turn.' },
+    { who: 'sensei', text: 'Too fast to read. So we stand still, and let the world slow down.' },
+  ],
+  cubeWin: [
+    { who: 'narrator', text: 'Three combinations, three clicks. The Combination Cube falls open, empty.' },
+    { who: 'sensei', text: 'Stillness is motion.' },
+  ],
+  door4: [
+    { who: 'shadower', text: 'Four lieutenants down. You think the gates are yours now? There is a toll on the Tenth.' },
+    { who: 'sensei', text: 'Then we keep walking until we reach it.' },
   ],
 };
 

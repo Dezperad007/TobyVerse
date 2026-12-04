@@ -50,6 +50,7 @@ export const ACT3_WORLDS: Record<string, WorldDef> = {
       { id: 'glassring', name: 'Glass Ring', shape: 'torus', pos: [0, 0, 0], size: FV_RING, tube: 3, theme: 'hub', color: 0xcfe8ff, decor: { pads: 6 } },
       { id: 'icecube', name: 'Ice Cube', shape: 'cube', pos: [0, 31, 0], size: 6, round: 1.2, theme: 'hub', color: 0xa8d8f0, decor: { rocks: 2 } },
       { id: 'eclipse', name: 'Eclipse Disc', shape: 'cylinder', pos: [0, 52, 0], size: 8, height: 0.7, round: 0.5, theme: 'hub', color: 0x2a2a3a, motion: { orbit: { c: [0, 0, 0], axis: [0, 0, 1], r: 52, rate: 6 * PI / 180, phase: PI / 2 } } },
+      { id: 'rimecoil', name: 'Rime Coil', shape: 'torus', pos: [0, -38, 0], size: 9, tube: 2.6, theme: 'hub', color: 0x9ad0f0, hacked: true }, /* M5: the Rimewyrm's ring */
     ],
     spawn: { planet: 0, spot: d(0.25, 0.5, 0.85), look: d(1, 0.3, 0) },
     orbs: [
@@ -63,11 +64,14 @@ export const ACT3_WORLDS: Record<string, WorldDef> = {
       spore(3, d(0, 1, 0.4)),                                                                                        // 14 the flake on the eclipse
       spore(0, d(-0.9, 0.1, -0.4), { hidden: true }),                                                                // 15 cipher spore
       spore(0, d(0.1, 0.95, -0.3), { needs: 'm:frost:flakes:0' }),                                                   // 16 flakes prize
+      spore(4, T(PI / 2), { needs: 'boss:frostveil' }),                                                              // 17 M5: the Rimewyrm's spore
     ],
     pads: [
       { planet: 0, spot: d(1, 0.06, 0), kind: 'launch', target: 1, aim: T(0) }, { planet: 1, spot: T(0.35), kind: 'launch', target: 0 },
       { planet: 0, spot: d(0.15, 1, 0.15), kind: 'launch', target: 2 }, { planet: 2, spot: d(0.4, -1, 0.4), kind: 'launch', target: 0 },
       { planet: 2, spot: d(-0.6, 1, 0.6), kind: 'launch', target: 3, flag: 'over:3', flagMsg: 'The Eclipse Disc is too far round. Wait until it passes overhead.', label: 'Eclipse launch', labelSub: 'wakes when the disc is overhead' }, { planet: 3, spot: d(0, -1, -0.5), kind: 'launch', target: 0, flag: 'face', flagMsg: 'The disc is too far round. Ride it back over the Droplet.' }, /* underside: faces the Droplet while overhead */
+      { planet: 0, spot: d(0.35, -1, -0.3), kind: 'launch', target: 4, aim: T(0), flag: 'm:frost:beacons:3', flagMsg: 'Something coils in the fog below. Light all four beacons first.', label: 'Rime Coil', labelSub: 'light the four beacons first' }, /* M5 */
+      { planet: 4, spot: T(0.35), kind: 'launch', target: 0 },
     ],
     glitches: [{ planet: 0, path: 'orbit', a: [0, 1, 0], b: [1, 0, 0], th: 0.8, sp: 0.35 }, { planet: 0, path: 'orbit', a: [1, 0, 0], b: [0, 0, 1], th: 2.2, sp: -0.3 }],
     nodes: [], portals: [home(0, d(-0.3, 0.25, 1))],
@@ -75,6 +79,7 @@ export const ACT3_WORLDS: Record<string, WorldDef> = {
       ...FV_BEACONS.map((v, i): PropDef => ({ planet: 0, spot: d(...v), kind: 'lantern', lit: `m:frost:beacons:${i}` })),
       { planet: 2, spot: d(0.6, 1, -0.6), kind: 'lantern', lit: 'm:frost:beacons:3' },
     ],
+    boss: { kind: 'rimewyrm', planet: 4, spot: T(PI), arena: T(0), intro: 'wyrmIntro', win: 'wyrmWin' }, /* M5 */
     enterScript: 'frostIntro', enterJournal: ['frostveil'],
   },
   sunfield: {
@@ -84,6 +89,7 @@ export const ACT3_WORLDS: Record<string, WorldDef> = {
       { id: 'sundial', name: 'Sundial Isle', shape: 'sphere', pos: [0, 0, 0], size: 5, theme: 'ember', color: 0xc89858, decor: { flowers: 1 } },
       ...SB_ARCH.map((v, i) => ({ id: 'arch' + i, name: ['East Arch', 'South Arch', 'West Arch', 'North Arch'][i], shape: 'cube' as const, pos: archPos(v), size: 4, round: 1.6, theme: 'ember' as const, color: 0xc0784a })),
       { id: 'sunisle', name: 'Sun Isle', shape: 'sphere', pos: along(0.5, 0.6, -0.6, 22), size: 3, theme: 'ember', color: 0xffc860 },
+      { id: 'scarabpit', name: 'Scarab Pit', shape: 'sphere', pos: along(-0.55, 0.5, 0.6, 21), size: 6, theme: 'ember', color: 0xc8904a, hacked: true }, /* M5: the Dune Scarab Queen's dune */
     ],
     spawn: { planet: 0, spot: d(0.25, -1, 0.3), look: d(0, 0, 1) },
     orbs: [
@@ -94,11 +100,14 @@ export const ACT3_WORLDS: Record<string, WorldDef> = {
       spore(6, d(0.6, 0.8, 0), { needs: 'm:sun:mirage:0' }),                                                         // 9 mirage prize
       spore(0, d(0, 0.3, -0.95), { hidden: true }),                                                                  // 10 cipher spore
       spore(3, archTop(SB_ARCH[1])), spore(5, archTop(SB_ARCH[3])),                                                  // 11-12 on the south and north arches
+      spore(7, d(0.6, 0.3, -0.7), { needs: 'boss:sunfield' }),                                                        // 13 M5: the Scarab Queen's spore
     ],
     pads: [
       { planet: 0, spot: d(0.05, -1, -0.25), kind: 'launch', target: 1 }, { planet: 1, spot: d(0.3, -1, 0), kind: 'launch', target: 0 },
       { planet: 0, spot: d(-0.35, -0.9, 0.25), kind: 'launch', target: 6, flag: 'sun:noon', flagMsg: 'A heat mirage. It only holds at noon — spin the sundial.', label: 'Heat Mirage', labelSub: 'holds only at noon' },
       { planet: 6, spot: d(0, -1, 0.3), kind: 'launch', target: 0 },
+      { planet: 0, spot: d(-0.3, -1, 0.35), kind: 'launch', target: 7, flag: 'm:sun:shadows:3', flagMsg: 'Something stirs in a dune high above. Find the dawn flower first.', label: 'Scarab Pit', labelSub: 'find the dawn flower first' }, /* M5 */
+      { planet: 7, spot: d(0.55, -0.8, -0.2), kind: 'launch', target: 0, aim: d(0, -1, 0) },
     ],
     glitches: [{ planet: 1, path: 'orbit', a: [1, 0, 0], b: [0, 0, 1], th: 0.5, sp: 0.4 }],
     nodes: [], portals: [home(0, d(-0.3, -1, 0.1))],
@@ -106,7 +115,9 @@ export const ACT3_WORLDS: Record<string, WorldDef> = {
       { planet: 1, spot: d(0, 1, 0), kind: 'sundial' },
       { planet: 2, spot: archTop(SB_ARCH[0]), kind: 'lotus', lit: 'm:sun:shadows:3' },
       { planet: 4, spot: archTop(SB_ARCH[2]), kind: 'stone', lit: 'm:sun:shadows:1' },
+      { planet: 7, spot: d(-0.2, 0.95, -0.25), kind: 'sundial' }, /* M5: a small sundial on the Scarab Pit */
     ],
+    boss: { kind: 'scarab', planet: 7, spot: d(0, 0.3, -0.95), arena: d(0, 0.6, 0.8), intro: 'scarabIntro', win: 'scarabWin' }, /* M5 */
     enterScript: 'sunIntro', enterJournal: ['sunfield'],
   },
   vault: {
@@ -119,6 +130,7 @@ export const ACT3_WORLDS: Record<string, WorldDef> = {
       { id: 'tick3', name: 'Lock Cube', shape: 'cube', pos: [0, 0, -24], size: 3, round: 0.8, theme: 'pond', color: 0x3a8a6a, motion: { spin: { axis: [0, 0, 1], rate: -0.45 } } },
       { id: 'room', name: 'Vault Room', shape: 'shell', pos: [0, -32, 0], size: 8, thick: 1.5, theme: 'pond', color: 0x2f7a5a },
       { id: 'hall', name: 'Antechamber', shape: 'cylinder', pos: [12, 22, -12], size: 6, height: 1, round: 0.8, theme: 'pond', color: 0x5ab88a, decor: { flowers: 2 } },
+      { id: 'court', name: 'Lock Court', shape: 'sphere', pos: [36, 25, -12], size: 6, theme: 'pond', color: 0x3a7a5a, hacked: true }, /* M5: the Combination Cube's court */
     ],
     spawn: { planet: 6, spot: d(Math.cos(0.4) * 3.5, 1, Math.sin(0.4) * 3.5), look: d(0, 1, -3) },
     orbs: [
@@ -130,12 +142,15 @@ export const ACT3_WORLDS: Record<string, WorldDef> = {
       spore(5, d(-0.4, -1, -0.3), { needs: 'm:vault:chest:0' }),                                                     // 7 Jade Chest prize
       spore(0, d(1, -0.5, -0.5), { hidden: true }),                                                                  // 8 cipher spore
       spore(5, out(0, -1, 0.2)),                                                                                     // 9 under the vault room
+      spore(7, d(0.6, 0.3, -0.7), { needs: 'boss:vault' }),                                                          // 10 M5: the Combination Cube's spore
     ],
     pads: [
       { planet: 6, spot: d(Math.cos(3 * PI / 4) * 4.6, 1, Math.sin(3 * PI / 4) * 4.6), kind: 'launch', target: 0, power: 12 } /* off the edge, down onto whichever face is up */, { planet: 0, spot: d(0.6, 0.6, 1), kind: 'launch', target: 6, flag: 'face', flagMsg: 'This pad faces away from the Antechamber. Wait for the vault to turn it round.' },
       { planet: 0, spot: d(1, -0.2, 0.55), kind: 'launch', target: 1 }, { planet: 1, spot: d(-1, 0.3, 0.3), kind: 'launch', target: 0 },
       { planet: 0, spot: d(-0.5, 0.3, -1), kind: 'launch', target: 5, aim: out(0, 1, 0) }, { planet: 5, spot: out(-0.45, 1, 0.3), kind: 'launch', target: 0 },
       { planet: 5, spot: out(0.3, 1, 0), kind: 'dive' }, { planet: 5, spot: d(0.3, -1, -0.45), kind: 'dive' },
+      { planet: 6, spot: d(Math.cos(-0.45) * 4.4, 1, Math.sin(-0.45) * 4.4), kind: 'launch', target: 7, flag: 'm:vault:turn:4', flagMsg: 'The Lock Court is sealed. Reach the vault room first.', label: 'Lock Court', labelSub: 'reach the vault room first' }, /* M5 */
+      { planet: 7, spot: d(-0.9, 0.3, 0.1), kind: 'launch', target: 6 },
     ],
     glitches: [{ planet: 6, path: 'orbit', a: [1, 0.05, 0], b: [0, 0.05, 1], th: 0, sp: 0.4 }],
     nodes: [], portals: [home(6, d(Math.cos(1.3) * 3.6, 1, Math.sin(1.3) * 3.6))],
@@ -143,6 +158,7 @@ export const ACT3_WORLDS: Record<string, WorldDef> = {
       ...PV_SEALS.map((v, i): PropDef => ({ planet: 0, spot: d(...v), kind: 'stone', lit: `m:vault:turn:${i}` })),
       { planet: 5, spot: d(0, -1, 0), kind: 'chest', lit: 'm:vault:chest:0' },
     ],
+    boss: { kind: 'combocube', planet: 7, spot: d(0, 0.3, -0.95), arena: d(0, 0.6, 0.8), intro: 'cubeIntro', win: 'cubeWin' }, /* M5 */
     enterScript: 'vaultIntro', enterJournal: ['vault'],
   },
   toll: {
@@ -231,8 +247,9 @@ export const EMBER_PORTALS: PortalDef[] = [
   { planet: 2, spot: T(EMBER_SLOTS[2]), to: 'vault', label: 'Patience Vault', color: 0x6ae0a8 },
   { planet: 2, spot: T(EMBER_SLOTS[3]), to: 'toll', label: 'Toll Road', color: 0xff6a3a },
   { planet: 2, spot: T(EMBER_SLOTS[4]), to: 'root', label: 'The Rootwalker', color: 0x8ad86a },
-  { planet: 2, spot: T(EMBER_SLOTS[5]), to: 'act4', label: 'Door IV', color: 0xb8a0ff },
 ];
+/** M5: the Ember Terrace slot that held the Door IV placeholder now holds the Door IV pad up to the Sky Terrace */
+export const EMBER_DOOR4: Spot = T(EMBER_SLOTS[5]);
 
 const S = (id: string, o: Omit<MissionDef, 'id'>): MissionDef => ({ id, ...o });
 export const ACT3_MISSIONS: MissionDef[] = [
@@ -240,6 +257,7 @@ export const ACT3_MISSIONS: MissionDef[] = [
   S('frost:beacons', { world: 'frostveil', title: 'Frost Beacons', blurb: 'Four beacons went dark in the silver fog. The ground is ice: steer with momentum, spin to brake.', objectives: [
     ...FV_BEACONS.map((v, i) => ({ kind: 'reach' as const, planet: 0, spot: d(...v), r: 3, label: ['Light the dawn-side beacon', 'Light the dusk-side beacon', 'Light the low beacon'][i] })),
     { kind: 'reach', planet: 2, spot: d(0.6, 1, -0.6), r: 2.6, label: 'Light the beacon on the Ice Cube' },
+    { kind: 'flag', flag: 'boss:frostveil', label: 'Beat the Rimewyrm on the Rime Coil below' },
     { kind: 'collect', orbs: [8], label: 'Take the Gate Stone on the Ice Cube' }], reward: { flag: 'frostBeacons' } }),
   S('frost:skate', { world: 'frostveil', side: true, title: 'Silverfog Skate', blurb: 'Fog gates line the Glass Ring. Skate through them all before the fog closes.', objectives: [
     { kind: 'race', planet: 1, spots: FV_SKATE.map(a => T(a)), alt: 1.5, time: 26, label: 'Skate the fog gates' },
@@ -256,6 +274,7 @@ export const ACT3_MISSIONS: MissionDef[] = [
     { kind: 'reach', planet: 4, spot: archTop(SB_ARCH[2]), r: 3, label: 'Read the dusk shadows on the West Arch' },
     { kind: 'flag', flag: 'sunDawn', label: 'Spin the sundial round to dawn' },
     { kind: 'reach', planet: 2, spot: archTop(SB_ARCH[0]), r: 3, label: 'Find the dawn flower on the East Arch' },
+    { kind: 'flag', flag: 'boss:sunfield', label: 'Beat the Dune Scarab Queen in the Scarab Pit' },
     { kind: 'collect', orbs: [7], label: 'Take the Gate Stone at the sundial' }], reward: { flag: 'sunShadows' } }),
   S('sun:dash', { world: 'sunfield', side: true, title: 'Dune Dash', blurb: 'Rings run along the Bowl’s equator. The far side is overhead; keep running.', objectives: [
     { kind: 'race', planet: 0, spots: SB_DASH.map(a => d(Math.cos(a), 0, Math.sin(a))), alt: 1.5, time: 30, label: 'Run the rings' },
@@ -267,6 +286,7 @@ export const ACT3_MISSIONS: MissionDef[] = [
   S('vault:turn', { world: 'vault', title: 'Turn of the Vault', blurb: 'The vault turns a quarter on every beat. Touch its four seals, then dive into the vault room.', objectives: [
     ...PV_SEALS.map((v, i) => ({ kind: 'reach' as const, planet: 0, spot: d(...v), r: 3, label: ['Touch the first seal', 'Touch the second seal', 'Touch the third seal', 'Touch the fourth seal'][i] })),
     { kind: 'reach', planet: 5, spot: d(0, -1, 0), r: 4.5, label: 'Dive into the vault room' },
+    { kind: 'flag', flag: 'boss:vault', label: 'Beat the Combination Cube in the Lock Court' },
     { kind: 'collect', orbs: [5], label: 'Take the Gate Stone in the vault room' }], reward: { flag: 'vaultTurn' } }),
   S('vault:still', { world: 'vault', side: true, title: 'Stillness Is Motion', blurb: 'The Quick Cube spins too fast to land on. Stand still a moment: the Stillness Field slows the world, not you.', objectives: [
     { kind: 'reach', planet: 1, spot: d(0, 1, 0), r: 2.6, label: 'Touch the seal on the Quick Cube' },
