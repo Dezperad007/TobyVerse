@@ -81,7 +81,7 @@ export abstract class Boss {
   }
   mark(at: THREE.Vector3) {
     const p = at.clone(); const n = this.surf(p, 0.08, new V()).clone();
-    const m = new THREE.Mesh(new THREE.RingGeometry(1.2, 1.6, 20), B(0xff3048, { side: THREE.DoubleSide, transparent: true })); m.position.copy(p); m.quaternion.setFromUnitVectors(new V(0, 0, 1), n); this.ctx.wg.add(m);
+    const m = new THREE.Mesh(new THREE.RingGeometry(1.2, 1.6, 20), B(0xff3048, { side: THREE.DoubleSide, forceSinglePass: true, transparent: true })); m.position.copy(p); m.quaternion.setFromUnitVectors(new V(0, 0, 1), n); this.ctx.wg.add(m);
     this.marks.push({ m, p, n, t: 0 });
   }
   updateFx(dt: number) {
@@ -302,7 +302,7 @@ export class Shadower extends Boss {
         this.noiseT += dt; if (this.noiseT > 1.6) { this.noiseT = 0; this.bolt(this.pl.spot({ dir: [this.pp.x - this.pl.c.x + 1, 2, this.pp.z - this.pl.c.z] }).p, 7.5); }
         if (this.t > 5) { this.st = 'circle'; this.t = 0; this.still = 0; for (const h of this.ctx.hazards()) if (h.boss) h.force = -1;
           this.circleP.copy(this.pp); this.surf(this.circleP, 0.06); const n = this.surf(this.circleP.clone(), 0, new V()).clone();
-          this.circle = new THREE.Mesh(new THREE.RingGeometry(1.8, 2.3, 40), B(0xffd86b, { side: THREE.DoubleSide, transparent: true, opacity: 0.6 })); this.circle.position.copy(this.circleP); this.circle.quaternion.setFromUnitVectors(new V(0, 0, 1), n); this.ctx.wg.add(this.circle);
+          this.circle = new THREE.Mesh(new THREE.RingGeometry(1.8, 2.3, 40), B(0xffd86b, { side: THREE.DoubleSide, forceSinglePass: true, transparent: true, opacity: 0.6 })); this.circle.position.copy(this.circleP); this.circle.quaternion.setFromUnitVectors(new V(0, 0, 1), n); this.ctx.wg.add(this.circle);
           this.ctx.barrier(this.circleP.clone()); this.ctx.transmit('stand in the gold ring. be still. the keepers hold the noise.', undefined, 5); }
         break;
       }

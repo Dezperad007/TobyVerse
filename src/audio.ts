@@ -1,11 +1,38 @@
 import { save, persist } from './save';
-let ctx: AudioContext | null = null; let master: GainNode | null = null;
+let ctx: AudioContext | null = null; let master: GainNode | null = null; let primed = false; let lastErr = '';
+/**
+ * Create / resume the AudioContext. Must run inside a user gesture on iOS (touchend / click / keydown count;
+ * older iOS ignores touchstart-only gestures), so it is wired to several gesture events and is idempotent.
+ * iOS also leaves the context 'suspended' or 'interrupted' after backgrounding, a call, or Siri: any later
+ * gesture or returning to the tab resumes it.
+ */
 export function unlockAudio() {
-  if (!ctx) {
-    const AC = window.AudioContext || (window as any).webkitAudioContext; if (!AC) return;
-    ctx = new AC(); master = ctx.createGain(); master.gain.value = 0.3; master.connect(ctx.destination);
-  }
-  if (ctx.state === 'suspended') ctx.resume();
+  try {
+    if (!ctx) {
+      const AC = window.AudioContext || (window as any).webkitAudioContext; if (!AC) return;
+      // iOS 17+: an 'ambient' session mixes with the user's music and follows the silent switch
+      const as = (navigator as any).audioSession; if (as && as.type !== 'ambient') { try { as.type = 'ambient'; } catch { /* read-only */ } }
+      ctx = new AC(); master = ctx.createGain(); master.gain.value = 0.3; master.connect(ctx.destination);
+    }
+    if (ctx.state !== 'running') ctx.resume().then(() => { lastErr = ''; }, e => { lastErr = String(e?.message || e); });
+    if (!primed) { // a one-sample silent buffer started inside the gesture fully unlocks output on older iOS
+      primed = true; const b = ctx.createBuffer(1, 1, 22050), s = ctx.createBufferSource(); s.buffer = b; s.connect(ctx.destination); s.start(0);
+    }
+  } catch { /* audio is optional */ }
+}
+export const audioState = () => ctx ? ctx.state : 'none';
+/** test / diagnostics: last resume() failure (e.g. no output device) */
+export const audioError = () => lastErr;
+/** wire gesture + lifecycle events (call once) */
+export function initAudioLifecycle() {
+  const g = () => unlockAudio();
+  for (const ev of ['pointerdown', 'pointerup', 'touchend', 'click', 'keydown']) addEventListener(ev, g, { passive: true, capture: true });
+  document.addEventListener('visibilitychange', () => {
+    if (!ctx) return;
+    if (document.hidden) ctx.suspend().catch(() => {}); // save battery in the background
+    else if (ctx.state !== 'running') ctx.resume().catch(() => {}); // may need the next tap on iOS, handled by g()
+  });
+  addEventListener('pageshow', () => { if (ctx && ctx.state !== 'running') ctx.resume().catch(() => {}); });
 }
 export const isMuted = () => save.muted;
 export function toggleMute() { save.muted = !save.muted; persist(); return save.muted; }
@@ -28,7 +55,7 @@ function noise(dur: number, vol: number, f0: number, f1: number) {
 }
 export type Sfx = 'jump' | 'spin' | 'collect' | 'launch' | 'hit' | 'purge' | 'hack' | 'restore' | 'key' | 'portal' | 'decode' | 'burn' | 'tx' | 'learn' | 'blip' | 'shield';
 export function sfx(n: Sfx) {
-  if (save.muted || !ctx) return;
+  if (save.muted || !ctx || ctx.state !== 'running') return;
   switch (n) {
     case 'jump': tone('square', 260, 620, 0.16, 0.12); break;
     case 'spin': noise(0.28, 0.5, 600, 2400); break;

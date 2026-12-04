@@ -70,6 +70,18 @@ export class Planet {
     for (let i = 0; i < 40; i++) { const mid = (lo + hi) / 2; q.copy(this.c).addScaledVector(dir, mid); if (this.sdf(q, n) < 0) lo = mid; else hi = mid; }
     q.copy(this.c).addScaledVector(dir, lo); this.sdf(q, n); return { p: q.clone(), n };
   }
+  /** allocation-free surface point along a unit direction from the centre (per-frame callers such as glitches) */
+  surfaceAt(dir: THREE.Vector3, outP: THREE.Vector3, outN: THREE.Vector3) {
+    if (this.def.shape === 'sphere') { outN.copy(dir); outP.copy(this.c).addScaledVector(dir, this.def.size); return; }
+    let lo = 0, hi = this.def.size * 4;
+    for (let i = 0; i < 40; i++) { const mid = (lo + hi) / 2; outP.copy(this.c).addScaledVector(dir, mid); if (this.sdf(outP, outN) < 0) lo = mid; else hi = mid; }
+    outP.copy(this.c).addScaledVector(dir, lo); this.sdf(outP, outN);
+  }
+  /** allocation-free torus spot (a around the ring, b around the tube) */
+  torusAt(a: number, b: number, outP: THREE.Vector3, outN: THREE.Vector3) {
+    const t = this.def.tube ?? 3, ca = Math.cos(a), sa = Math.sin(a), cb = Math.cos(b), sb = Math.sin(b);
+    outN.set(ca * cb, sb, sa * cb); outP.set(this.c.x + ca * this.def.size, this.c.y, this.c.z + sa * this.def.size).addScaledVector(outN, t);
+  }
   randomSpot(r: () => number): Spot {
     if (this.def.shape === 'torus') return { a: r() * Math.PI * 2, b: r() * Math.PI * 2 };
     const v = new V().randomDirection(); return { dir: [v.x, v.y, v.z] };
@@ -103,7 +115,7 @@ export class Planet {
     else m = planetMaterial(def.theme);
     this.mesh = new THREE.Mesh(geo, m); this.mesh.layers.enable(OCC);
     this.group.add(this.mesh);
-    this.decorate(rnd);
+    this.decorate(rnd); if (!this.hackedActive) { this.bake(); this.decor.length = 0; }
     this.flora.visible = !this.hackedActive; this.group.add(this.flora); this.foliage(hashRnd(def.id + ':flora'));
   }
 
@@ -124,32 +136,57 @@ export class Planet {
     for (let i = 0; i < (decor.pads ?? 0); i++) {
       const s = 0.9 + rnd() * 1.4;
       const m = new THREE.Mesh(padGeo, this.lambert(new THREE.Color().setHSL(0.3 + rnd() * 0.06, 0.55, 0.32 + rnd() * 0.1).getHex()));
-      m.scale.set(s, 1, s); const wp = this.place(m, this.randomSpot(rnd), 0.03); this.track(m, wp);
+      m.scale.set(s, 1, s); m.userData.bake = true; const wp = this.place(m, this.randomSpot(rnd), 0.03); this.track(m, wp);
       if (i < (decor.flowers ?? 0)) { // a lotus: two rings of splayed petals around a gold heart
         const pm = this.lambert(0xffa8d8); pm.emissive.setHex(0x3a1028);
-        const f = new THREE.Mesh(lotusGeo(), pm); f.position.copy(m.position); f.quaternion.copy(m.quaternion); f.translateY(0.08); f.rotateY(rnd() * 6.28); this.group.add(f); this.track(f, wp);
-        const heart = new THREE.Mesh(heartGeo, new THREE.MeshBasicMaterial({ color: 0xffd86b })); heart.position.y = 0.22; f.add(heart); glow(heart, false);
+        const f = new THREE.Mesh(lotusGeo(), pm); f.position.copy(m.position); f.quaternion.copy(m.quaternion); f.translateY(0.08); f.rotateY(rnd() * 6.28); f.userData.bake = true; this.group.add(f); this.track(f, wp);
+        const heart = new THREE.Mesh(heartGeo, new THREE.MeshBasicMaterial({ color: 0xffd86b })); heart.position.y = 0.22; heart.userData.bake = true; f.add(heart); glow(heart, false);
       }
     }
     const stemGeo = new THREE.CylinderGeometry(0.22, 0.3, 1.0, 8), capGeo = new THREE.SphereGeometry(0.85, 12, 6, 0, Math.PI * 2, 0, Math.PI / 2);
     const caps = [0xff7a5a, 0xf0a0ff, 0xffd060, 0x7ae0ff];
     for (let i = 0; i < (decor.mushrooms ?? 0); i++) {
       const g = new THREE.Group(); const sc = 0.7 + rnd() * 0.9;
-      const st = new THREE.Mesh(stemGeo, this.lambert(0xf3ead2)); st.position.y = 0.5; g.add(st);
-      const cm = this.lambert(caps[Math.floor(rnd() * caps.length)]); cm.emissive.copy(cm.color).multiplyScalar(0.22);
-      const cap = new THREE.Mesh(capGeo, cm); cap.position.y = 0.95; g.add(cap);
-      if (rnd() < 0.6) { const dots = new THREE.Mesh(dotGeo, new THREE.MeshBasicMaterial({ color: 0xfff6d8 })); dots.position.y = 0.95; g.add(dots); glow(dots, false); }
+      const st = new THREE.Mesh(stemGeo, this.lambert(0xf3ead2)); st.position.y = 0.5; st.userData.bake = true; g.add(st);
+      const cm = this.lambert(caps[Math.floor(rnd() * caps.length)]); cm.emissive.copy(cm.color).multiplyScalar(0.22); cm.userData.emiK = 0.22;
+      const cap = new THREE.Mesh(capGeo, cm); cap.position.y = 0.95; cap.userData.bake = true; g.add(cap);
+      if (rnd() < 0.6) { const dots = new THREE.Mesh(dotGeo, new THREE.MeshBasicMaterial({ color: 0xfff6d8 })); dots.position.y = 0.95; dots.userData.bake = true; g.add(dots); glow(dots, false); }
       g.scale.setScalar(sc); const wp = this.place(g, this.randomSpot(rnd), -0.05);
       this.track(st, wp); this.track(cap, wp);
     }
     const rockGeo = new THREE.ConeGeometry(0.55, 1.5, 5), tipGeo = new THREE.OctahedronGeometry(0.22);
     for (let i = 0; i < (decor.rocks ?? 0); i++) {
       const g = new THREE.Group(); const sc = 0.6 + rnd() * 1.0;
-      const rk = new THREE.Mesh(rockGeo, this.lambert(0x2a1d1a)); rk.position.y = 0.6; rk.rotation.z = (rnd() - 0.5) * 0.4; g.add(rk);
-      const tip = new THREE.Mesh(tipGeo, new THREE.MeshBasicMaterial({ color: rnd() > 0.5 ? 0xff7a1a : 0xffc23a })); tip.position.y = 1.45; g.add(tip); glow(tip, false);
+      const rk = new THREE.Mesh(rockGeo, this.lambert(0x2a1d1a)); rk.position.y = 0.6; rk.rotation.z = (rnd() - 0.5) * 0.4; rk.userData.bake = true; g.add(rk);
+      const tip = new THREE.Mesh(tipGeo, new THREE.MeshBasicMaterial({ color: rnd() > 0.5 ? 0xff7a1a : 0xffc23a })); tip.position.y = 1.45; tip.userData.bake = true; g.add(tip); glow(tip, false);
       g.scale.setScalar(sc); const wp = this.place(g, this.randomSpot(rnd), -0.1); this.track(rk, wp);
     }
     void theme;
+  }
+
+  /** Static decorations (pads, lotus, mushrooms, rocks) collapse into one InstancedMesh per geometry+material kind:
+   *  per-object colours become instance colours, glow layers are kept. Hacked planets keep separate meshes because
+   *  the restore wave recolours each one. Sporegrove: ~150 decoration draw calls down to ~8. */
+  private bake() {
+    this.group.updateMatrixWorld(true);
+    const inv = new THREE.Matrix4().copy(this.group.matrixWorld).invert();
+    const bins = new Map<string, THREE.Mesh[]>();
+    this.group.traverse(o => { const m = o as THREE.Mesh; if (!m.isMesh || m === this.mesh || !m.userData.bake) return;
+      const mt = m.material as THREE.MeshLambertMaterial; const emi = mt.emissive ? (mt.userData.emiK ? 'k' + mt.userData.emiK : mt.emissive.getHex()) : 'b';
+      const key = `${m.geometry.uuid}|${mt.type}|${emi}|${m.layers.mask}`; (bins.get(key) ?? bins.set(key, []).get(key)!).push(m); });
+    const m4 = new THREE.Matrix4(), c = new THREE.Color();
+    for (const list of bins.values()) {
+      const src = list[0], sm = src.material as THREE.MeshLambertMaterial;
+      const mat = sm.clone(); mat.color.setHex(0xffffff);
+      const k = sm.userData.emiK as number | undefined;
+      if (k) { mat.emissive.setHex(0); mat.onBeforeCompile = sh => { sh.fragmentShader = sh.fragmentShader.replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>\n#ifdef USE_INSTANCING_COLOR\n totalEmissiveRadiance += vColor * ${k.toFixed(3)};\n#endif`); }; mat.customProgramCacheKey = () => 'emiK' + k; }
+      const im = new THREE.InstancedMesh(src.geometry, mat, list.length); im.layers.mask = src.layers.mask; im.raycast = () => {};
+      list.forEach((m, i) => { im.setMatrixAt(i, m4.multiplyMatrices(inv, m.matrixWorld)); im.setColorAt(i, c.copy((m.material as THREE.MeshBasicMaterial).color)); });
+      im.computeBoundingSphere(); this.group.add(im);
+      for (const m of list) { (m.material as THREE.Material).dispose(); m.removeFromParent(); }
+    }
+    // drop the now-empty helper groups
+    for (const ch of [...this.group.children]) if ((ch as THREE.Group).isGroup && ch !== this.flora && ch.children.length === 0) ch.removeFromParent();
   }
 
   /** instanced ground cover: grass tufts, reeds, pebbles, glow-mushrooms, basalt and ember crystals (one draw call per kind) */
@@ -231,9 +268,14 @@ function makeHackMaterial(shadow: THREE.Color) {
   });
 }
 
+/** CanvasRenderingContext2D.roundRect is missing before Safari 16 / iOS 16: draw the path by hand there */
+function rrect(g: CanvasRenderingContext2D, x: number, y: number, w: number, h: number, r: number) {
+  if (typeof (g as any).roundRect === 'function') { (g as any).roundRect(x, y, w, h, r); return; }
+  g.moveTo(x + r, y); g.arcTo(x + w, y, x + w, y + h, r); g.arcTo(x + w, y + h, x, y + h, r); g.arcTo(x, y + h, x, y, r); g.arcTo(x, y, x + w, y, r); g.closePath();
+}
 export function makeLabel(text: string, color = '#ffffff', scale = 4, sub?: string): THREE.Sprite {
   const c = document.createElement('canvas'); c.width = 512; c.height = 128; const g = c.getContext('2d')!;
-  g.fillStyle = 'rgba(5,10,25,.7)'; g.beginPath(); g.roundRect(4, 4, 504, 120, 18); g.fill();
+  g.fillStyle = 'rgba(5,10,25,.7)'; g.beginPath(); rrect(g, 4, 4, 504, 120, 18); g.fill();
   g.fillStyle = color; g.font = 'bold 40px system-ui,sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle';
   g.fillText(text, 256, sub ? 46 : 64);
   if (sub) { g.fillStyle = '#9fb4cc'; g.font = '28px system-ui,sans-serif'; g.fillText(sub, 256, 92); }
@@ -241,7 +283,8 @@ export function makeLabel(text: string, color = '#ffffff', scale = 4, sub?: stri
   const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: t, transparent: true, depthWrite: false, toneMapped: false })); s.scale.set(scale, scale / 4, 1); return s;
 }
 
-// ---------- shared decoration geometry ----------
+// ---------- shared decoration geometry (built once, kept across world switches) ----------
+function memo(f: () => THREE.BufferGeometry) { let g: THREE.BufferGeometry | null = null; return () => { if (!g) { g = f(); g.userData.keep = true; } return g; }; }
 const heartGeo = new THREE.SphereGeometry(0.13, 8, 6);
 const dotGeo = (() => { const parts: THREE.BufferGeometry[] = []; for (let i = 0; i < 6; i++) { const a = i / 6 * Math.PI * 2, r = 0.45 + (i % 2) * 0.2; const g = new THREE.SphereGeometry(0.07, 5, 4); g.translate(Math.cos(a) * r, Math.sqrt(Math.max(0, 0.72 - r * r)), Math.sin(a) * r); parts.push(g); } return mergeGeometries(parts)!; })();
 let _lotus: THREE.BufferGeometry | null = null;
@@ -249,11 +292,12 @@ function lotusGeo() {
   if (_lotus) return _lotus; const parts: THREE.BufferGeometry[] = [];
   for (const [n, r, tilt, h, off] of [[7, 0.2, 1.05, 0.5, 0], [6, 0.1, 0.55, 0.42, 0.45]] as [number, number, number, number, number][])
     for (let i = 0; i < n; i++) { const g = new THREE.ConeGeometry(0.13, h, 4); g.translate(0, h / 2, 0); g.scale(1, 1, 0.45); g.rotateX(tilt); g.rotateY(i / n * Math.PI * 2 + off); g.translate(Math.sin(i / n * Math.PI * 2 + off) * r, 0.05, Math.cos(i / n * Math.PI * 2 + off) * r); parts.push(g.toNonIndexed()); }
-  return (_lotus = mergeGeometries(parts)!);
+  _lotus = mergeGeometries(parts)!; _lotus.userData.keep = true; return _lotus;
 }
-function tuftGeo() { const parts: THREE.BufferGeometry[] = []; for (let i = 0; i < 4; i++) { const h = 0.45 + i * 0.09; const g = new THREE.ConeGeometry(0.06, h, 3); g.translate(0, h / 2, 0); g.rotateZ((i - 1.5) * 0.28); g.rotateY(i * 1.7); g.translate((i - 1.5) * 0.05, 0, (i % 2) * 0.06); parts.push(g.toNonIndexed()); } return mergeGeometries(parts)!; }
-function reedGeo() { const a = new THREE.CylinderGeometry(0.025, 0.035, 1.5, 4); a.translate(0, 0.75, 0); const b = new THREE.CylinderGeometry(0.07, 0.07, 0.32, 5); b.translate(0, 1.42, 0); const c = a.clone(); c.rotateZ(0.18); c.translate(0.14, 0, 0.05); return mergeGeometries([a.toNonIndexed(), b.toNonIndexed(), c.toNonIndexed()])!; }
+const tuftGeo = memo(function () { const parts: THREE.BufferGeometry[] = []; for (let i = 0; i < 4; i++) { const h = 0.45 + i * 0.09; const g = new THREE.ConeGeometry(0.06, h, 3); g.translate(0, h / 2, 0); g.rotateZ((i - 1.5) * 0.28); g.rotateY(i * 1.7); g.translate((i - 1.5) * 0.05, 0, (i % 2) * 0.06); parts.push(g.toNonIndexed()); } return mergeGeometries(parts)!; });
+const reedGeo = memo(function () { const a = new THREE.CylinderGeometry(0.025, 0.035, 1.5, 4); a.translate(0, 0.75, 0); const b = new THREE.CylinderGeometry(0.07, 0.07, 0.32, 5); b.translate(0, 1.42, 0); const c = a.clone(); c.rotateZ(0.18); c.translate(0.14, 0, 0.05); return mergeGeometries([a.toNonIndexed(), b.toNonIndexed(), c.toNonIndexed()])!; });
 const pebbleGeo = new THREE.DodecahedronGeometry(0.22); pebbleGeo.scale(1, 0.6, 1);
-function glowShroomGeo() { const st = new THREE.CylinderGeometry(0.04, 0.06, 0.3, 5); st.translate(0, 0.15, 0); const cap = new THREE.SphereGeometry(0.16, 7, 4, 0, Math.PI * 2, 0, Math.PI / 2); cap.translate(0, 0.28, 0); return mergeGeometries([st.toNonIndexed(), cap.toNonIndexed()])!; }
+const glowShroomGeo = memo(function () { const st = new THREE.CylinderGeometry(0.04, 0.06, 0.3, 5); st.translate(0, 0.15, 0); const cap = new THREE.SphereGeometry(0.16, 7, 4, 0, Math.PI * 2, 0, Math.PI / 2); cap.translate(0, 0.28, 0); return mergeGeometries([st.toNonIndexed(), cap.toNonIndexed()])!; });
 const basaltGeo = new THREE.CylinderGeometry(0.28, 0.34, 0.9, 6); basaltGeo.translate(0, 0.35, 0);
 const crystalGeo = new THREE.OctahedronGeometry(0.16); crystalGeo.scale(0.7, 1.6, 0.7); crystalGeo.translate(0, 0.2, 0);
+[heartGeo, dotGeo, pebbleGeo, basaltGeo, crystalGeo].forEach(g => { g.userData.keep = true; });

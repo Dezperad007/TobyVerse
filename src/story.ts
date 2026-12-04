@@ -81,7 +81,7 @@ export const JOURNAL: Entry[] = [
     body: 'OG is a Keeper trait on the deeds. Deed #3 is Emberreach, Rootbound, with the Keeper OG. Its glossy blue, round, cat-eared look follows the deed art. It speaks only a few words. Its pulse breaks bolts.',
     sources: [{ label: 'Lore Land Deed #3 metadata', url: 'https://tobyworld.app/twpot/' }, { label: 'voice + perk: original' }] },
   { id: 'coop', title: 'Keeper co-op', kind: 'fiction',
-    body: 'A second player can steer the active Keeper. On a keyboard: arrow keys to fly, Enter to pulse. With a mouse or a touch screen: click or tap where the Keeper should go, and it pulses when it arrives. A pulse stuns glitches, interrupts boss attacks, defuses spore marks, and pops fake Shadowers. Keepers collect spores but can never land the final hit. That stays with Sensei. Solo, the Keeper helps on its own.',
+    body: 'A second player can steer the active Keeper. Turn co-op on or off with O or the 2P button. On a keyboard: arrow keys to fly, Enter to pulse. With a mouse or a touch screen: click or tap where the Keeper should go, and it pulses when it arrives. A pulse stuns glitches, interrupts boss attacks, defuses spore marks, and pops fake Shadowers. Keepers collect spores but can never land the final hit. That stays with Sensei. Solo, the Keeper helps on its own.',
     sources: [{ label: 'original game design' }] },
   { id: 'beyond', title: 'Past the Gates', kind: 'fiction',
     body: 'Beyond the three Gates is a pale threshold, and over it the Shadow Veil, a whole planet Shadower wrote in noise. The fourth rune sleeps on it.',
@@ -163,7 +163,7 @@ export const SCRIPTS: Record<string, Line[]> = {
     { who: 'sensei', text: 'A Keeper. You were here the whole time.' },
     { who: 'satoby', text: 'satoby real.', src: 'quote · @toadgod1017 (archived post 1856999790720295362)' },
     { who: 'satoby', text: 'I gather what the pond gives. Spores, light, the small things. Let me help.' },
-    { who: 'narrator', text: 'SATOBY joins as your Keeper. Solo, it follows and helps on its own. Co-op: press P (or 2P) — a second player flies it with the arrow keys + Enter, or by clicking / tapping where it should go. Satoby pulls in nearby spores.' },
+    { who: 'narrator', text: 'SATOBY joins as your Keeper. Solo, it follows and helps on its own. Co-op: press O (or 2P) — a second player flies it with the arrow keys + Enter, or by clicking / tapping where it should go. Satoby pulls in nearby spores.' },
   ],
   sporeBossIntro: [
     { who: 'sat0', text: 'large shadow signal on the ring. a sentinel. shield, spore bombs.' },

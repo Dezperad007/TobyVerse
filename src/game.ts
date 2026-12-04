@@ -9,7 +9,8 @@ import { save, persist, totalSpores, unlock } from './save';
 import { play, tickDialogue, advance, skipAll, dlgActive, dlgState, openJournal, closeJournal, journalOpen, journalBadge } from './dialogue';
 import { say, transmit, tickHud, layoutHud, clearMessages, initHud } from './hud';
 import { SCRIPTS, TX, TX_SRC, sat0Hint, COMPANION, JOURNAL } from './story';
-import { sfx, toggleMute, isMuted, unlockAudio } from './audio';
+import { sfx, toggleMute, isMuted, initAudioLifecycle, audioState, audioError } from './audio';
+import { IS_IOS, IS_STANDALONE, guardContextLoss, onViewportChange } from './platform';
 import { Gfx, GQ, glow, glowBright, atmosphere, fadeAtmosphere, blobShadow, placeBlob, outline, fireflies, lookOf, TABOSHI_L, type Quality } from './gfx';
 
 const V = THREE.Vector3;
@@ -45,14 +46,15 @@ function spiralTex(fg: string, bg: string) {
 export function startGame(canvas: HTMLCanvasElement) {
   initInput();
   const $ = (id: string) => document.getElementById(id)!;
-  const renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
-  renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+  const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
+  renderer.setPixelRatio(Math.min(devicePixelRatio, 2)); // replaced by Gfx (quality + pixel budget)
+  guardContextLoss(canvas, () => renderer.setAnimationLoop(null));
   const scene = new THREE.Scene();
   scene.background = new THREE.Color(0x0a0818); scene.fog = new THREE.Fog(0x0a0818, 95, 290);
   const camera = new THREE.PerspectiveCamera(62, 1, 0.1, 800);
   let gfx: Gfx | null = null;
   const resize = () => { renderer.setSize(innerWidth, innerHeight, false); camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); gfx?.resize(); };
-  addEventListener('resize', resize); resize();
+  addEventListener('resize', resize); onViewportChange(resize); resize();
   gfx = new Gfx(renderer, scene, camera, ((save as any).quality as Quality) ?? 'auto'); resize();
   const G$ = gfx;
   { const n = 700, a = new Float32Array(n * 3);
@@ -62,7 +64,7 @@ export function startGame(canvas: HTMLCanvasElement) {
 
   const glowTex = (() => { const c = document.createElement('canvas'); c.width = c.height = 64; const g = c.getContext('2d')!;
     const gr = g.createRadialGradient(32, 32, 0, 32, 32, 32); gr.addColorStop(0, 'rgba(255,255,255,1)'); gr.addColorStop(0.4, 'rgba(255,255,255,.35)'); gr.addColorStop(1, 'rgba(255,255,255,0)');
-    g.fillStyle = gr; g.fillRect(0, 0, 64, 64); return new THREE.CanvasTexture(c); })();
+    g.fillStyle = gr; g.fillRect(0, 0, 64, 64); const t = new THREE.CanvasTexture(c); t.userData.keep = true; return t; })();
 
   // ---------- Sensei (model unchanged) ----------
   const rig = buildSensei(); const senseiRoot = new THREE.Group(); senseiRoot.add(rig.root); rig.root.scale.setScalar(SCALE); scene.add(senseiRoot);
@@ -106,7 +108,10 @@ export function startGame(canvas: HTMLCanvasElement) {
     return { i: bi, d: bd };
   }
   function disposeGroup(g: THREE.Object3D) {
-    g.traverse(o => { const m = o as THREE.Mesh; m.geometry?.dispose(); const mt = m.material as THREE.Material | THREE.Material[] | undefined; if (Array.isArray(mt)) mt.forEach(x => x.dispose()); else mt?.dispose(); });
+    // geometry, materials AND their textures (label canvases leaked one GPU texture per label per world switch);
+    // shared module-level geometry / textures are tagged userData.keep and survive
+    const freeMat = (x: THREE.Material) => { for (const k of ['map', 'alphaMap', 'emissiveMap']) { const t = (x as any)[k] as THREE.Texture | null; if (t && !t.userData.keep) t.dispose(); } x.dispose(); };
+    g.traverse(o => { const m = o as THREE.Mesh; if (m.geometry && !m.geometry.userData.keep) m.geometry.dispose(); const mt = m.material as THREE.Material | THREE.Material[] | undefined; if (Array.isArray(mt)) mt.forEach(freeMat); else if (mt) freeMat(mt); });
   }
   const at = (o: THREE.Object3D, x: number, y: number, z: number) => { o.position.set(x, y, z); return o; };
   const faceToward = (o: THREE.Object3D, n: THREE.Vector3, target: THREE.Vector3) => {
@@ -212,7 +217,7 @@ export function startGame(canvas: HTMLCanvasElement) {
       const lab = at(lbl(done ? 'NODE RESTORED' : mode === 'patience' ? 'FORGE LOCK' : 'HACK NODE', done ? '#66ffb0' : '#ff5be0', 3.6, sub), 0, 4.4, 0); g.add(lab); g.userData.lab = lab; g.userData.spiral = spiral;
       let cage: THREE.Mesh | null = null;
       if (nd.firewall && !done) { cage = new THREE.Mesh(new THREE.CylinderGeometry(1.6, 1.6, 3.6, 6, 3, true), new THREE.MeshBasicMaterial({ color: 0xff3048, wireframe: true })); cage.position.y = 1.8; g.add(cage); }
-      if (mode === 'patience' && !done) { const pr = new THREE.Mesh(new THREE.RingGeometry(2.4, 2.9, 40), new THREE.MeshBasicMaterial({ color: 0xffd86b, transparent: true, opacity: 0.25, side: THREE.DoubleSide })); pr.rotation.x = -Math.PI / 2; pr.position.y = 0.06; g.add(pr); g.userData.pring = pr; }
+      if (mode === 'patience' && !done) { const pr = new THREE.Mesh(new THREE.RingGeometry(2.4, 2.9, 40), new THREE.MeshBasicMaterial({ color: 0xffd86b, transparent: true, opacity: 0.25, side: THREE.DoubleSide, forceSinglePass: true })); pr.rotation.x = -Math.PI / 2; pr.position.y = 0.06; g.add(pr); g.userData.pring = pr; }
       nodes.push({ g, planet: nd.planet, p: p.clone(), hits: done ? nd.hits : 0, need: nd.hits, lastHit: -1, ring, mat, done, planetId: nd.planetId, flash: 0, firewall: !!nd.firewall, fwT: 0, mode, still: 0, stillNeed: nd.still ?? 2.5, cage });
     });
 
@@ -280,7 +285,7 @@ export function startGame(canvas: HTMLCanvasElement) {
     const group = new THREE.Group(); group.position.copy(p).addScaledVector(n, 1.9); faceToward(group, n, portalFace);
     const col = locked ? 0x555a66 : pd.color;
     const ring = new THREE.Mesh(new THREE.TorusGeometry(1.5, 0.14, 10, 36), new THREE.MeshBasicMaterial({ color: col })); group.add(ring);
-    const disc = new THREE.Mesh(new THREE.CircleGeometry(1.4, 28), new THREE.MeshBasicMaterial({ color: col, transparent: true, opacity: locked ? 0.12 : 0.4, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, depthWrite: false })); group.add(disc);
+    const disc = new THREE.Mesh(new THREE.CircleGeometry(1.4, 28), new THREE.MeshBasicMaterial({ color: col, transparent: true, opacity: locked ? 0.12 : 0.4, side: THREE.DoubleSide, forceSinglePass: true, blending: THREE.AdditiveBlending, depthWrite: false })); group.add(disc);
     for (const sx of [-1, 1]) { const pil = new THREE.Mesh(new THREE.BoxGeometry(0.3, 1.9, 0.3), new THREE.MeshLambertMaterial({ color: 0x8892a4, flatShading: true })); pil.position.set(sx * 1.5, -0.9, 0); group.add(pil); }
     group.add(at(lbl(pd.label, locked ? "#9aa4b4" : "#ffffff", 4, locked ?? pd.sub ?? 'Walk in to travel'), 0, 2.9, 0));
     if (!locked) { glow(ring, false); glow(disc, false); }
@@ -304,7 +309,7 @@ export function startGame(canvas: HTMLCanvasElement) {
       const stone = new THREE.MeshLambertMaterial({ color: 0x7c8598, flatShading: true });
       for (const sx of [-1, 1]) { const pil = new THREE.Mesh(new THREE.BoxGeometry(0.6, 3.2, 0.6), stone); pil.position.set(sx * 1.4, 1.6, 0); g.add(pil); }
       const lin = new THREE.Mesh(new THREE.BoxGeometry(3.6, 0.6, 0.7), stone); lin.position.y = 3.4; g.add(lin);
-      const glow = new THREE.Mesh(new THREE.PlaneGeometry(2.2, 3), new THREE.MeshBasicMaterial({ color: on ? 0x4fb4fe : 0x1a2230, transparent: true, opacity: on ? 0.55 : 0.5, side: THREE.DoubleSide, blending: on ? THREE.AdditiveBlending : THREE.NormalBlending, depthWrite: false })); glow.position.y = 1.6; g.add(glow); if (on) glow.layers.enable(1);
+      const glow = new THREE.Mesh(new THREE.PlaneGeometry(2.2, 3), new THREE.MeshBasicMaterial({ color: on ? 0x4fb4fe : 0x1a2230, transparent: true, opacity: on ? 0.55 : 0.5, side: THREE.DoubleSide, forceSinglePass: true, blending: on ? THREE.AdditiveBlending : THREE.NormalBlending, depthWrite: false })); glow.position.y = 1.6; g.add(glow); if (on) glow.layers.enable(1);
       g.add(at(lbl(`GATE ${i + 1} · ${gt.short}`, on ? '#7fd0ff' : '#8a93a6', 3.6, on ? 'UNLOCKED' : 'sealed'), 0, 4.6, 0));
       const dirs = HUB.gates;
       const { n } = place(g, { dir: dirs[i] }); faceToward(g, n, faceTarget);
@@ -395,7 +400,7 @@ export function startGame(canvas: HTMLCanvasElement) {
     if (barrierG) { wg.remove(barrierG); disposeGroup(barrierG); barrierG = null; }
     if (!p) return;
     const n = new V(); nearest(p, n); const g = new THREE.Group(); g.position.copy(p); orient(g, n);
-    const dome = new THREE.Mesh(new THREE.SphereGeometry(3.0, 20, 10, 0, Math.PI * 2, 0, Math.PI / 2), new THREE.MeshBasicMaterial({ color: 0xffd86b, transparent: true, opacity: 0.16, side: THREE.DoubleSide, depthWrite: false })); g.add(dome);
+    const dome = new THREE.Mesh(new THREE.SphereGeometry(3.0, 20, 10, 0, Math.PI * 2, 0, Math.PI / 2), new THREE.MeshBasicMaterial({ color: 0xffd86b, transparent: true, opacity: 0.16, side: THREE.DoubleSide, forceSinglePass: true, depthWrite: false })); g.add(dome);
     (['satoby', 'hush', 'og'] as KeeperKind[]).forEach((k, i) => { const r = buildKeeper(k); const a = i / 3 * Math.PI * 2; r.g.position.set(Math.cos(a) * 3.1, 1.2, Math.sin(a) * 3.1); r.g.rotation.y = -a + Math.PI / 2 * 3; r.g.userData.k = k; g.add(r.g); });
     wg.add(g); barrierG = g; sfx('learn');
   }
@@ -423,7 +428,7 @@ export function startGame(canvas: HTMLCanvasElement) {
     if (!save.keepers.includes(k)) save.keepers.push(k);
     save.keeper = k; persist(); learn(KEEPER_J[k], 'coop');
     if (keeper.rig) wg.remove(keeper.rig.g); spawnKeeper(); updateKeeperUi(); sfx('learn');
-    say(`${KEEPER_INFO[k].name} joined! ` + (first ? 'P = co-op for a 2nd player · C = switch Keeper' : 'C = switch Keeper'), 6000);
+    say(`${KEEPER_INFO[k].name} joined! ` + (first ? 'O = co-op for a 2nd player · C = switch Keeper' : 'C = switch Keeper'), 6000);
   }
   function toggleCoop() {
     if (!save.keepers.length) { say('No Keeper yet. Beat the Pond’s mini-boss.', 2500); return; }
@@ -609,7 +614,7 @@ export function startGame(canvas: HTMLCanvasElement) {
   }
   function showCredits() {
     creditsOn = true; document.body.classList.add('dlg','credits');
-    $('credRoll').innerHTML = `<h1>TobyVerse</h1><p>Sensei and the Spiral</p><p class="q">“when all four glow, TOBYWORLD ascends from pond to continent.”</p>
+    $('credRoll').innerHTML = `<h1>TobyVerse</h1><p>The Quantum Spiral</p><p class="q">“when all four glow, TOBYWORLD ascends from pond to continent.”</p>
       <h2>Starring</h2><p>Sensei, a quiet bushido toad</p><p>sat0 🌀, the spiral relay</p><p>Shadower, the hacker who wanted a toll on every gate</p>
       <h2>The Keepers</h2><p>Satoby · Hush · OG</p>
       <h2>Bosses</h2><p>Ripple Warden · Mycelium Sentinel · Forge Warden · Shadower ×2</p>
@@ -686,10 +691,14 @@ export function startGame(canvas: HTMLCanvasElement) {
   }
 
   // ---------- simulation ----------
+  // per-frame and allocation-free: glitches walk great circles (or the torus ring) analytically
+  const gpTmp = new V(), gsP = new V(), gsN = new V(), gsD = new V(), gsOut = { p: gsP, n: gsN };
   const glitchSpot = (e: Glitch) => {
     const pl = planets[e.planet];
-    const s: Spot = e.path === 'ring' ? { a: e.th, b: Math.PI / 2 } : { dir: (() => { const v = new V().copy(e.a).multiplyScalar(Math.cos(e.th)).addScaledVector(e.b, Math.sin(e.th)); return [v.x, v.y, v.z] as [number, number, number]; })() };
-    return pl.spot(s);
+    if (e.path === 'ring' && pl.def.shape === 'torus') pl.torusAt(e.th, Math.PI / 2, gsP, gsN);
+    else if (e.path === 'ring') { const sp = pl.spot({ a: e.th, b: Math.PI / 2 }); gsP.copy(sp.p); gsN.copy(sp.n); }
+    else { gsD.copy(e.a).multiplyScalar(Math.cos(e.th)).addScaledVector(e.b, Math.sin(e.th)).normalize(); pl.surfaceAt(gsD, gsP, gsN); }
+    return gsOut;
   };
   const burst = (e: Glitch) => { e.alive = false; e.t = 0; };
   const mushNeeds = (id: string) => planets.find(p => p.def.id === id)?.restored ?? true;
@@ -814,7 +823,7 @@ export function startGame(canvas: HTMLCanvasElement) {
       e.stun = Math.max(0, e.stun - dt); e.shieldT = Math.max(0, e.shieldT - dt); const shielded = e.shield && e.shieldT <= 0;
       if (e.shieldMesh) { e.shieldMesh.visible = shielded || (e.shieldT < 1.5 && e.shieldT > 0 && Math.sin(time * 30) > 0); e.shieldMesh.rotation.y += dt * 2; e.shieldMesh.rotation.x += dt * 1.3; }
       if (e.stun <= 0) e.th += e.sp * dt; e.flash = Math.max(0, e.flash - dt);
-      const sp = glitchSpot(e); const gp = sp.p.clone().addScaledVector(sp.n, 0.8); e.g.position.copy(gp); orient(e.g, sp.n);
+      const sp = glitchSpot(e); const gp = gpTmp.copy(sp.p).addScaledVector(sp.n, 0.8); e.g.position.copy(gp); orient(e.g, sp.n);
       e.shards.forEach((s, i) => { s.position.copy(s.userData.o).multiplyScalar(1 + Math.sin(time * 18 + i) * 0.25); s.visible = e.flash > 0 ? Math.sin(time * 80) > 0 : Math.sin(time * 40 + i * 3) > -0.8; });
       const d = gp.distanceTo(tPos);
       if (e.stun > 0) e.shards.forEach(s => ((s.material as THREE.MeshBasicMaterial).color.offsetHSL(0, 0, 0)));
@@ -998,8 +1007,7 @@ export function startGame(canvas: HTMLCanvasElement) {
   $('dlgSkip').addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); skipAll(); });
   $('bLog').addEventListener('click', () => { if (journalOpen()) closeJournal(); else if (!dlgActive()) openJournal(); });
   $('jClose').addEventListener('click', closeJournal);
-  const onAny = () => unlockAudio();
-  addEventListener('pointerdown', onAny); addEventListener('keydown', onAny);
+  initAudioLifecycle();
   addEventListener('keydown', e => {
     if (creditsOn) { if (e.code === 'Escape' || e.code === 'Enter') closeCredits(); return; }
     if (dlgActive()) { if (e.code === 'Enter' || e.code === 'Space' || e.code === 'KeyZ') advance(); if (e.code === 'Escape') skipAll(); return; }
@@ -1007,7 +1015,7 @@ export function startGame(canvas: HTMLCanvasElement) {
     if (e.code === 'KeyL') { openJournal(); return; }
     if (e.code === 'KeyM') { toggleMute(); updateHud(); }
     if (e.code === 'KeyG') $('bGfx').click();
-    if (e.code === 'KeyH' && world.id !== 'hub') go('hub');
+    if ((e.code === 'KeyP' || e.code === 'KeyH') && world.id !== 'hub') go('hub'); // P = back to the Pond-side hub garden (H kept as alias)
   });
   $('bMute').addEventListener('click', () => { toggleMute(); updateHud(); });
   const gfxLabel = () => { const st = GQ.setting; $('bGfx').textContent = st === 'auto' ? `GFX AUTO·${GQ.level === 'high' ? 'HI' : 'LO'}` : `GFX ${st === 'high' ? 'HIGH' : 'LOW'}`; };
@@ -1030,9 +1038,12 @@ export function startGame(canvas: HTMLCanvasElement) {
     get boss() { return boss; }, bossState: () => boss ? boss.state() : null, get leaves() { return leaves; }, set leaves(v: number) { leaves = v; }, get inv() { return inv; },
     keeper, p2, fogs, keeperPulse: () => keeperPulse(), toggleCoop, cycleKeeper, unlockKeeper, get credits() { return creditsOn; }, closeCredits, startFight: () => startFight(),
     comp, toggleRide: () => toggleRide(), seedStage: () => seedStage(), previewPlot: (n?: number) => refreshPlot(n), overview: (on: boolean, dist?: number) => { overviewOn = on; ovDist = dist ?? null; camInit = false; }, shotCam: (from: number[] | null, to?: number[], upv?: number[]) => { shotCam = from ? { from: new V(...from), to: new V(...to!), up: new V(...(upv ?? [0, 1, 0])) } : null; camInit = false; },
-    say, transmit, layoutHud, clearMessages, play, gfx: G$, rig, renderer, setQuality: (q: Quality) => setQuality(q), ride,
+    say, transmit, layoutHud, clearMessages, play, gfx: G$, rig, renderer, audioState, audioError, setQuality: (q: Quality) => setQuality(q), ride,
     lookAt: (x: number, y: number, z: number) => { camFwd.set(x, y, z).sub(player.p); camFwd.addScaledVector(up, -camFwd.dot(up)).normalize(); player.face.copy(camFwd); camInit = false; },
   };
   const clock = new THREE.Clock();
-  renderer.setAnimationLoop(() => { const dt = Math.min(clock.getDelta(), 1 / 30); step(dt); fadeAtms(); G$.frame(dt); G$.render(); });
+  // one-time iOS tip (Safari tab only): sound follows the silent switch; Home Screen gives full screen (no Fullscreen API on iPhone)
+  let iosTip = IS_IOS && !IS_STANDALONE && !save.flags.iosTip;
+  const tips = () => { if (iosTip && time > 6 && !isPaused() && !loading) { iosTip = false; flag('iosTip'); say('iPhone tip: sound follows the silent switch · Share ▸ Add to Home Screen plays full screen', 7000); } };
+  renderer.setAnimationLoop(() => { const dt = Math.min(clock.getDelta(), 1 / 30); step(dt); fadeAtms(); G$.frame(dt); G$.render(); tips(); });
 }

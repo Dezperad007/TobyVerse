@@ -17,7 +17,7 @@ export function initInput() {
     if (e.code === 'ShiftLeft' || e.code === 'ShiftRight' || e.code === 'KeyJ') input.spin = true;
     if (e.code === 'KeyF' || e.code === 'KeyK') input.decode = true;
     if (e.code === 'KeyR') input.ride = true;
-    if (e.code === 'KeyP') p2.toggle = true;
+    if (e.code === 'KeyO') p2.toggle = true; // O = Keeper co-op (P is the hub key)
     if (e.code === 'KeyC') p2.cycle = true;
     if (coop() && (e.code === 'Enter' || e.code === 'NumpadEnter' || e.code === 'Numpad0' || e.code === 'Slash')) p2.act = true;
   });
@@ -35,10 +35,11 @@ export function initInput() {
     tx = dx / R; ty = -dy / R;
   };
   let tx = 0, ty = 0;
-  stick.addEventListener('pointerdown', e => { sid = e.pointerId; stick.setPointerCapture(sid); setStick(e); });
+  stick.addEventListener('pointerdown', e => { sid = e.pointerId; try { stick.setPointerCapture(sid); } catch { /* pointer already gone (iOS edge swipe) */ } setStick(e); });
   stick.addEventListener('pointermove', e => { if (e.pointerId === sid) setStick(e); });
   const end = (e: PointerEvent) => { if (e.pointerId === sid) { sid = -1; tx = ty = 0; knob.style.transform = ''; } };
-  stick.addEventListener('pointerup', end); stick.addEventListener('pointercancel', end);
+  stick.addEventListener('pointerup', end); stick.addEventListener('pointercancel', end); stick.addEventListener('lostpointercapture', end);
+  const release = () => { sid = -1; tx = ty = 0; knob.style.transform = ''; }; addEventListener('blur', release); document.addEventListener('visibilitychange', () => { if (document.hidden) release(); });
   (input as any)._touch = () => [tx, ty];
 
   const press = (id: string, k: 'jump' | 'spin' | 'decode' | 'ride') => document.getElementById(id)!.addEventListener('pointerdown', e => { e.preventDefault(); input[k] = true; });

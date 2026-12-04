@@ -1,4 +1,4 @@
-# TobyVerse — Sensei and the Spiral
+# TobyVerse — The Quantum Spiral
 
 Original Three.js planet-hopping platformer set in Tobyworld. You play as **Sensei**. Fan-made, unofficial; Shadower's lines are original fiction.
 
@@ -11,11 +11,18 @@ Original Three.js planet-hopping platformer set in Tobyworld. You play as **Sens
 Worlds are plain data in `src/worlds.ts` (planets, collectibles, pads, enemies, hack nodes, portals). Planet shapes/gravity: `src/planets.ts` (signed-distance functions). Progress is saved in `localStorage` (`tobyverse.save.v2`).
 
 ## Controls
-Keyboard: WASD/arrows move, Space jump, Shift or J spin, Q/E or drag = camera, H = back to hub, M = mute, G = graphics quality (auto/high/low), Enter = dismiss cards.
+Keyboard: WASD/arrows move, Space jump, Shift or J spin, Q/E or drag = camera, P (or H) = back to hub, O = Keeper co-op on/off, C = switch Keeper, M = mute, G = graphics quality (auto/high/low), Enter = dismiss cards.
 Touch: left stick, JUMP / SPIN buttons, drag to look, HUB and SFX buttons top-right.
 
 ## Graphics
 `src/gfx.ts`: per-world shader sky (gradient, nebula, stars, parallax dust), hemisphere + sun + rim lights, neutral tone mapping, selective quarter-res bloom (high only), fresnel atmospheres, themed planet shaders (water shimmer, spore veins, lava cracks), instanced foliage, pooled particles, fireflies, blob shadows, Sensei outline. Quality auto/high/low is saved; auto drops to low below ~40 fps. Hasu uses the Taboshi green palette (#2D8B36 base).
+
+## Performance + mobile notes
+- Bloom targets share programs with the main pass (no per-frame shader re-resolve); lights are on every layer for the same reason.
+- Static planet decorations are baked into one InstancedMesh per kind; shared geometry / textures are tagged `userData.keep`; world switches free label textures (no GPU texture growth across switches).
+- Pixel ratio: high ≤2 (phones ≤1.5), low 1, plus a 2.4 MP / 1.2 MP pixel budget. Auto quality on iPhone starts low on SE / 6s–8 Plus class screens (Safari reports neither memory nor real core count).
+- iOS: needs WebGL 2 (iOS 15+, three.js r170 has no WebGL 1 path) — otherwise a plain notice is shown. Audio unlocks on the first tap and resumes after backgrounding; it follows the silent switch. No Fullscreen API on iPhone: Share ▸ Add to Home Screen runs it full screen (apple-mobile-web-app-capable + icons). Safe-area insets keep the HUD and touch controls clear of the notch and home bar; lost GPU contexts show a Resume card.
+- Tests: `/workspace/tobyverse-shots/pw/mobile-compat.mjs` (WebKit iPhone 13 / SE, Chromium iPhone 13 / Pixel 7, private mode, no WebGL 2, context loss) and `perf-profile.mjs`.
 
 ## Model viewer
 `/?view=sensei` (add `&focus=head`, `&yaw=60`, `&idle=1`).

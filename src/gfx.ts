@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { IS_IOS } from './platform';
 // TobyVerse graphics layer: quality, sky domes, selective bloom, atmospheres, planet shading, particles,
 // blob shadows, outlines and hub ambience. Everything here is visual only (no gameplay state).
 
@@ -90,9 +91,9 @@ export function atmosphere(radius: number, color: number, strength = 1): THREE.M
 }
 
 // ---------------- blob shadow ----------------
-let blobTex: THREE.Texture | null = null;
+let blobTex: THREE.Texture | null = null; // shared; tagged keep
 export function blobShadow(size = 1.6): THREE.Mesh {
-  if (!blobTex) { const c = document.createElement('canvas'); c.width = c.height = 64; const g = c.getContext('2d')!; const gr = g.createRadialGradient(32, 32, 2, 32, 32, 31); gr.addColorStop(0, 'rgba(0,0,0,.75)'); gr.addColorStop(0.55, 'rgba(0,0,0,.4)'); gr.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = gr; g.fillRect(0, 0, 64, 64); blobTex = new THREE.CanvasTexture(c); }
+  if (!blobTex) { const c = document.createElement('canvas'); c.width = c.height = 64; const g = c.getContext('2d')!; const gr = g.createRadialGradient(32, 32, 2, 32, 32, 31); gr.addColorStop(0, 'rgba(0,0,0,.75)'); gr.addColorStop(0.55, 'rgba(0,0,0,.4)'); gr.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = gr; g.fillRect(0, 0, 64, 64); blobTex = new THREE.CanvasTexture(c); blobTex.userData.keep = true; }
   const m = new THREE.Mesh(new THREE.PlaneGeometry(size, size), new THREE.MeshBasicMaterial({ map: blobTex, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2, toneMapped: false }));
   m.geometry.rotateX(-Math.PI / 2); m.raycast = () => {}; m.renderOrder = 1; return m;
 }
@@ -139,15 +140,15 @@ export class Particles {
     this.alp.fill(0);
   }
   emit(e: Emit) {
-    const c = e.color instanceof THREE.Color ? e.color : new THREE.Color(e.color);
+    const c = e.color instanceof THREE.Color ? e.color : _ec.set(e.color);
     const n = e.n ?? Yv, sp = e.speed ?? 3, spread = e.spread ?? 1, life = e.life ?? 0.7, size = e.size ?? 0.35, g = e.grav ?? 0, dr = e.drag ?? 2;
-    const count = Math.max(1, Math.round(e.count * (GQ.level === 'high' ? 1 : 0.5)));
-    const t = new V(), b = new V(), d = new V();
-    t.crossVectors(n, Math.abs(n.y) < 0.9 ? Yv : new V(1, 0, 0)).normalize(); b.crossVectors(n, t);
+    const count = Math.max(1, Math.round(e.count * (GQ.level === 'high' ? 1 : 0.5))); this.points.visible = true;
+    const t = _et, b = _eb, d = _ed;
+    t.crossVectors(n, Math.abs(n.y) < 0.9 ? Yv : Xv).normalize(); b.crossVectors(n, t);
     for (let k = 0; k < count; k++) {
       const i = this.next; this.next = (this.next + 1) % this.N;
       if (e.ring) { const a = Math.random() * Math.PI * 2; d.copy(t).multiplyScalar(Math.cos(a)).addScaledVector(b, Math.sin(a)).addScaledVector(n, (Math.random() - 0.3) * spread * 0.4); }
-      else if (e.dir) { d.copy(e.dir).add(new V().randomDirection().multiplyScalar(spread * 0.5)); }
+      else if (e.dir) { d.copy(e.dir).add(_er.randomDirection().multiplyScalar(spread * 0.5)); }
       else { d.randomDirection(); if (d.dot(n) < 0) d.addScaledVector(n, -2 * d.dot(n)); d.lerp(n, 1 - spread).normalize(); }
       const s = sp * (0.55 + Math.random() * 0.6);
       const j = e.jitter ?? 0.15;
@@ -168,12 +169,16 @@ export class Particles {
       this.alp[i] = k < 0.3 ? k / 0.3 : 1; this.siz[i] = this.s0[i] * (0.4 + 0.6 * Math.sqrt(k));
       if (this.life[i] <= 0) this.alp[i] = 0;
     }
-    this.live = live;
-    for (const nm of ['position', 'color', 'size', 'alpha']) (this.geo.attributes[nm] as THREE.BufferAttribute).needsUpdate = true;
+    // idle pool: no upload and no draw call (the last frame of a burst still uploads its zeroed alphas)
+    const was = this.live; this.live = live; this.points.visible = live > 0 || was > 0;
+    if (live === 0 && was === 0) return;
+    for (const nm of ATTRS) (this.geo.attributes[nm] as THREE.BufferAttribute).needsUpdate = true;
   }
   clear() { this.life.fill(0); this.alp.fill(0); }
 }
 
+const _ec = new THREE.Color(), _et = new V(), _eb = new V(), _ed = new V(), _er = new V(), Xv = new V(1, 0, 0);
+const ATTRS = ['position', 'color', 'size', 'alpha'];
 // ---------------- fireflies (GPU-animated) ----------------
 export function fireflies(center: THREE.Vector3, r0: number, r1: number, n: number, color: number): THREE.Points {
   const pos = new Float32Array(n * 3), ph = new Float32Array(n);
@@ -205,6 +210,9 @@ export class Gfx {
     this.hemi = new THREE.HemisphereLight(0xbfe9ff, 0x2a2050, 1.1); scene.add(this.hemi);
     this.sun = new THREE.DirectionalLight(0xfff2d0, 2.0); this.sun.position.set(30, 50, 20); scene.add(this.sun);
     this.rimL = new THREE.DirectionalLight(0x8fd8ff, 0.9); this.rimL.position.set(-40, 10, -35); scene.add(this.rimL);
+    // lights live on every layer so the bloom / occlusion passes see the same light state as the main pass
+    // (otherwise every lit material in the glow layer flips programs twice per frame)
+    for (const l of [this.hemi, this.sun, this.rimL]) l.layers.enableAll();
     // sky dome (follows the camera)
     this.skyMat = new THREE.ShaderMaterial({
       uniforms: { uTop: { value: new THREE.Color() }, uMid: { value: new THREE.Color() }, uBot: { value: new THREE.Color() }, uA: { value: new THREE.Color() }, uB: { value: new THREE.Color() }, uStar: { value: 1 }, uTime: shared.uTime, uHi: { value: 1 } },
@@ -230,7 +238,12 @@ export class Gfx {
       this.near = new THREE.Points(g, new THREE.PointsMaterial({ color: 0xcfe6ff, size: 1.6, sizeAttenuation: false, fog: false, transparent: true, opacity: 0.55, toneMapped: false })); scene.add(this.near); }
     this.fx = new Particles(GQ.level === 'high' ? 1400 : 700); scene.add(this.fx.points);
     // bloom pipeline
-    const mkRT = (depth: boolean) => new THREE.WebGLRenderTarget(4, 4, { type: THREE.HalfFloatType, depthBuffer: depth, magFilter: THREE.LinearFilter, minFilter: THREE.LinearFilter });
+    // The bloom targets are flagged like XR targets so the glowing materials compile to the SAME program (sRGB output +
+    // tone mapping) as the main pass; otherwise three.js re-resolves every bloom material's program twice per frame.
+    // half-float targets need EXT_color_buffer_half_float / _float (missing on some older iOS / Android GPUs) → 8-bit fallback
+    const ext = renderer.extensions; const rtType = ext.has('EXT_color_buffer_half_float') || ext.has('EXT_color_buffer_float') ? THREE.HalfFloatType : THREE.UnsignedByteType;
+    const mkRT = (depth: boolean) => { const rt = new THREE.WebGLRenderTarget(4, 4, { type: rtType, depthBuffer: depth, magFilter: THREE.LinearFilter, minFilter: THREE.LinearFilter });
+      (rt as any).isXRRenderTarget = true; rt.texture.colorSpace = THREE.SRGBColorSpace; return rt; };
     this.rt1 = mkRT(true); this.rt1b = mkRT(false); this.rt2 = mkRT(false); this.rt2b = mkRT(false);
     this.blurM = new THREE.ShaderMaterial({ uniforms: { tMap: { value: null }, uDir: { value: new THREE.Vector2() } }, depthTest: false, depthWrite: false, toneMapped: false,
       vertexShader: `varying vec2 vUv; void main(){ vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }`,
@@ -239,21 +252,33 @@ export class Gfx {
         s += (texture2D(tMap, vUv + uDir * 3.231).rgb + texture2D(tMap, vUv - uDir * 3.231).rgb) * 0.070; gl_FragColor = vec4(s, 1.0); }` });
     this.compM = new THREE.ShaderMaterial({ uniforms: { tA: { value: null }, tB: { value: null }, uK: { value: 1.0 } }, depthTest: false, depthWrite: false, transparent: true, blending: THREE.AdditiveBlending, toneMapped: false,
       vertexShader: `varying vec2 vUv; void main(){ vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }`,
-      fragmentShader: `uniform sampler2D tA, tB; uniform float uK; varying vec2 vUv; void main(){ vec3 c = texture2D(tA, vUv).rgb * 0.6 + texture2D(tB, vUv).rgb * 0.9; c = c / (1.0 + c * 0.5); gl_FragColor = vec4(c * uK, 1.0);\n#include <colorspace_fragment>\n }` });
+      fragmentShader: `uniform sampler2D tA, tB; uniform float uK; varying vec2 vUv; void main(){ vec3 c = pow(max(texture2D(tA, vUv).rgb, 0.0), vec3(2.2)) * 0.6 + pow(max(texture2D(tB, vUv).rgb, 0.0), vec3(2.2)) * 0.9; c = c / (1.0 + c * 0.5); gl_FragColor = vec4(c * uK, 1.0);\n#include <colorspace_fragment>\n }` });
     this.quad = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), this.blurM); this.quad.frustumCulled = false; this.qScene.add(this.quad);
     this.applyLevel();
   }
+  /** starting level for Auto (FPS monitoring can still step it down). iOS reports neither memory nor a real core
+   *  count (Safari always says 4 cores, the GPU string is just "Apple GPU"), so iPhones are judged by screen size:
+   *  ≤736 pt long side = iPhone SE / 6s–8 Plus class (A9–A11, 2–3 GB RAM) → low; notch / Dynamic Island iPhones → high. */
   static guess(): 'high' | 'low' {
     const coarse = matchMedia?.('(pointer: coarse)').matches; const mem = (navigator as any).deviceMemory ?? 8; const cores = navigator.hardwareConcurrency ?? 8;
+    if (IS_IOS) { const long = Math.max(screen.width, screen.height); return /iPhone|iPod/.test(navigator.userAgent) && long <= 736 ? 'low' : 'high'; }
     return coarse && (mem <= 4 || cores <= 4) ? 'low' : 'high';
   }
   setSetting(s: Quality) { GQ.setting = s; const lv = s === 'auto' ? GQ.level : s; this.slow = 0; if (lv !== GQ.level) { GQ.level = lv; this.applyLevel(); } }
   applyLevel() {
-    const hi = GQ.level === 'high'; const mobile = matchMedia?.('(pointer: coarse)').matches;
-    this.renderer.setPixelRatio(hi ? Math.min(devicePixelRatio, mobile ? 1.5 : 2) : Math.min(devicePixelRatio, 1));
+    const hi = GQ.level === 'high';
     this.skyMat.uniforms.uHi.value = hi ? 1 : 0; this.resize(); this.onLevel?.(GQ.level);
   }
+  /** pixel ratio: capped per quality (phones 1.5 on high, iPhone DPR 3 never renders at 3) and by a pixel budget,
+   *  so big / high-DPR screens don't shade more than ~2.4 MP (high) or ~1.2 MP (low) */
+  static dpr(hi: boolean) {
+    const mobile = matchMedia?.('(pointer: coarse)').matches, d = window.devicePixelRatio || 1;
+    const base = hi ? Math.min(d, mobile ? 1.5 : 2) : Math.min(d, 1);
+    const css = Math.max(1, innerWidth * innerHeight), cap = Math.sqrt((hi ? 2.4e6 : 1.2e6) / css);
+    return Math.max(Math.min(1, d), Math.min(base, cap));
+  }
   resize() {
+    const want = Gfx.dpr(GQ.level === 'high'); if (Math.abs(this.renderer.getPixelRatio() - want) > 1e-3) this.renderer.setPixelRatio(want);
     const s = new THREE.Vector2(); this.renderer.getDrawingBufferSize(s);
     const w1 = Math.max(4, Math.round(s.x / 4)), h1 = Math.max(4, Math.round(s.y / 4));
     this.rt1.setSize(w1, h1); this.rt1b.setSize(w1, h1); this.rt2.setSize(Math.max(2, w1 >> 1), Math.max(2, h1 >> 1)); this.rt2b.setSize(Math.max(2, w1 >> 1), Math.max(2, h1 >> 1));

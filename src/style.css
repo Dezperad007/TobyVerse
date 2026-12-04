@@ -172,3 +172,47 @@ body.compact #brand{display:none}
 #titleCard .sub{margin-top:8px;font:600 clamp(13px,2vw,18px)/1.2 system-ui,sans-serif;letter-spacing:3px;color:#9fd8ff;text-transform:uppercase}
 @keyframes tvIn{0%{opacity:0;transform:translate(-50%,-46%) scale(.96)}18%{opacity:1;transform:translate(-50%,-50%) scale(1)}70%{opacity:1}100%{opacity:0;visibility:hidden}}
 body.dlg #titleCard, body.journal #titleCard, body.bossui #titleCard{display:none}
+
+/* ---- mobile / iOS compatibility ----
+   - safe areas (notch, Dynamic Island, home bar) with viewport-fit=cover: HUD, touch controls, dialogue, credits
+   - dynamic viewport units (iOS toolbar) with vh fallbacks
+   - no callouts / tap flashes / rubber-band scrolling */
+html,body{height:100%;height:100dvh;overscroll-behavior:none;-webkit-touch-callout:none;-webkit-tap-highlight-color:transparent;-webkit-text-size-adjust:100%;text-size-adjust:100%}
+body{position:fixed;inset:0;width:100%}
+button{-webkit-tap-highlight-color:transparent;-webkit-touch-callout:none;-webkit-user-select:none;user-select:none;touch-action:manipulation}
+#btns button,#stick{touch-action:none}
+#chrome{inset:env(safe-area-inset-top,0px) env(safe-area-inset-right,0px) 0 env(safe-area-inset-left,0px)}
+#touch{inset:env(safe-area-inset-top,0px) env(safe-area-inset-right,0px) env(safe-area-inset-bottom,0px) env(safe-area-inset-left,0px)}
+#dlg{padding-left:calc(12px + env(safe-area-inset-left,0px));padding-right:calc(12px + env(safe-area-inset-right,0px))}
+#journal{padding:calc(12px + env(safe-area-inset-top,0px)) calc(12px + env(safe-area-inset-right,0px)) calc(12px + env(safe-area-inset-bottom,0px)) calc(12px + env(safe-area-inset-left,0px))}
+#jBox{max-height:88vh;max-height:88dvh;-webkit-overflow-scrolling:touch;overscroll-behavior:contain}
+body.touch.short #topCenter{max-height:38vh;max-height:38dvh}
+#credClose{right:calc(16px + env(safe-area-inset-right,0px));bottom:calc(16px + env(safe-area-inset-bottom,0px))}
+#credRoll{padding-left:env(safe-area-inset-left,0px);padding-right:env(safe-area-inset-right,0px)}
+/* plain HTML notice (WebGL 2 missing / context lost) */
+#notice{display:none;position:fixed;inset:0;z-index:50;background:#05070ef0;align-items:center;justify-content:center;padding:20px;font:500 15px/1.5 system-ui,sans-serif;color:#e8ecf4;text-align:center}
+#notice.show{display:flex}
+#notice .nb{max-width:420px;background:#0b1020;border:2px solid #36d654;border-radius:14px;padding:18px 20px}
+#notice b{display:block;font-size:19px;margin-bottom:6px;color:#bfe8c3}
+#notice button{margin-top:12px;background:#2d8b36;color:#fff;border:0;border-radius:10px;padding:10px 18px;font:700 15px system-ui}
+/* keyboard hints on the HUD buttons (hidden on touch screens) */
+#bHub::after,#b2P::after{font-size:.78em;font-weight:600;opacity:.6;margin-left:4px}
+#bHub::after{content:'P'}#b2P::after{content:'O'}
+body.touch #bHub::after,body.touch #b2P::after,body.compact #bHub::after,body.compact #b2P::after{content:none}
+/* portrait phones (≤520 px wide): compact touch cluster so the stick and buttons never collide */
+@media (max-width:520px){
+  #stick{width:96px;height:96px;left:12px;bottom:16px}
+  #knob{left:24px;top:24px;width:48px;height:48px}
+  #btns{right:10px;bottom:16px;gap:8px;display:grid;grid-template-columns:auto auto;grid-template-rows:auto auto;align-items:end}
+  #btns button{width:58px;height:58px;font-size:12px;margin:0!important}
+  #btns #bDecode,#btns #bRide{width:50px;height:50px}
+}
+/* portrait phones: buttons get their own full-width row, the HUD text sits under them */
+@media (max-width:520px){
+  #chrome{grid-template-columns:minmax(0,1fr);grid-template-rows:auto auto auto 1fr;gap:4px;padding:6px 8px 0}
+  #hudbtns{grid-column:1;grid-row:1;justify-self:stretch;justify-content:flex-start;gap:6px}
+  #hudbtns button{padding:6px 9px;font-size:11px}
+  #hud{grid-column:1;grid-row:2}
+  #topCenter{grid-column:1;grid-row:3}
+}
+@media (max-width:520px){#allSpores,#gates{display:none}#heroName{font-size:17px;margin-bottom:2px}#worldName{font-size:12px}#abil,#keeperHud,#compHud{font-size:11px;margin-top:2px}}
