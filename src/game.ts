@@ -730,7 +730,7 @@ export function startGame(canvas: HTMLCanvasElement) {
 
     // moving bodies (M1b): advance on their own clock and carry whoever stands on them
     if (planets.some(pl => pl.moving)) { motionT += dt; const on = player.grounded ? planets[player.planet] : undefined;
-      for (const pl of planets) if (pl.moving) pl.move(motionT, dt);
+      for (let i = 0; i < planets.length; i++) if (planets[i].moving) { planets[i].move(motionT, dt); carryAttached(planets[i], i); }
       if (on?.moving) { on.carry(player.p); player.face.applyQuaternion(on.dq); camFwd.applyQuaternion(on.dq); up.applyQuaternion(on.dq); } }
     const ni = nearest(player.p, up); player.planet = ni.i;
     // launch-pad flights fall toward the pad's target planet (like a launch star), until touchdown
@@ -979,6 +979,15 @@ export function startGame(canvas: HTMLCanvasElement) {
   const titleEl = document.getElementById('titleCard')?.cloneNode(true) as HTMLElement | undefined; // template for an Act-unlock replay
   const skipTitle = () => { if (titleOn) endTitle(true); };
   addEventListener('keydown', skipTitle, true); addEventListener('pointerdown', skipTitle, true); addEventListener('touchstart', skipTitle, { capture: true, passive: true });
+  /** props on a moving body ride along: spores, pads, hazards, nodes and portals keep their place on its surface */
+  function carryAttached(pl: Planet, i: number) {
+    const rot = (o: THREE.Object3D) => { pl.carry(o.position); o.quaternion.premultiply(pl.dq); };
+    for (const o of orbs) if (o.planet === i) { pl.carry(o.p); rot(o.m); }
+    for (const d of pads) if (d.planet === i) { pl.carry(d.p); d.n.applyQuaternion(pl.dq); rot(d.m); }
+    for (const h of hazards) if (h.planet === i) { pl.carry(h.p); h.n.applyQuaternion(pl.dq); rot(h.m); }
+    for (const nd of nodes) if (nd.planet === i) { pl.carry(nd.p); rot(nd.g); }
+    for (const pt of portals) if (pt.def.planet === i) { pl.carry(pt.center); rot(pt.group); }
+  }
   /** open worlds resume at the last checkpoint (autosaved while walking) */
   function resumeAt(): { p: THREE.Vector3; n: THREE.Vector3 } | null {
     const cp = world.open ? save.checkpoint[world.id] : undefined; const pl = cp && planets[cp.planet];
