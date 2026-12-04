@@ -343,6 +343,7 @@ export function startGame(canvas: HTMLCanvasElement) {
     if (camFwd.lengthSq() < 1e-4) camFwd.set(0, 0, -1).addScaledVector(sp.n, sp.n.z); camFwd.normalize(); player.face.copy(camFwd);
     camInit = false; portalCd = 1.6;
     spawnKeeper(); spawnComp(); updateHud(); updateKeeperUi();
+    buildLod();
     (window as any).__world = world.id;
     if (world.stillField) { bubble = new THREE.Mesh(new THREE.SphereGeometry(1, 20, 14), new THREE.MeshBasicMaterial({ color: 0x9affd8, transparent: true, opacity: 0, side: THREE.BackSide, depthWrite: false, blending: THREE.AdditiveBlending })); bubble.visible = false; wg.add(bubble); }
     if (world.sundial) G$.dayPhase(sunPhase);
@@ -1123,6 +1124,7 @@ export function startGame(canvas: HTMLCanvasElement) {
     if (sat0) { const aw = !!save.gates.pond; sat0.core.rotation.y += dt * (aw ? 0.6 : 0.05); sat0.rings[0].rotation.z += dt * (aw ? 1.2 : 0); sat0.rings[1].rotation.z -= dt * (aw ? 0.8 : 0); sat0.sats.rotation.y += dt * (aw ? 0.9 : 0); sat0.core.position.y = sat0.face.position.y = 3.3 + Math.sin(time * 1.7) * (aw ? 0.18 : 0.04); }
     cameraUpdate(dt); updateShadows();
     for (const pl of planets) if (pl.terrain) pl.stream(camera.position); // macro planets stream chunks for this view
+    lodTick(dt);
     missions?.tick(); checkpoint(dt); titleTick();
   }
   function fadeAtms() { for (const pl of planets) { const a = pl.group.userData.atm as THREE.Mesh | undefined; if (a) fadeAtmosphere(a, camera.position); } }
@@ -1439,6 +1441,29 @@ export function startGame(canvas: HTMLCanvasElement) {
       (sil.userData.body.material as THREE.MeshBasicMaterial).opacity = k; (sil.userData.halo.material as THREE.SpriteMaterial).opacity = 0.5 * k; if (k <= 0) sil.visible = false; }
   }
   /** M6: the Jade Chest opens for Rune IV, nine grains and 240 spores. Spin beside it */
+  /* M8: Low-quality detail LOD for the open worlds. Small meshes far from the camera get layer mask 0 (not drawn by any pass);
+     their .visible flags are never touched, so gameplay show/hide keeps working. Orbs, pads, portals and the player's party stay. */
+  let lodSet: { o: THREE.Object3D; r: number; mask: number; off: boolean; c?: THREE.Vector3 }[] = [], lodT = 0;
+  const LOD_D = 42, LOD_R = 1.3;
+  function buildLod() {
+    lodSet = []; lodT = 0; if (!world.open || world.act !== 4 || planets.some(pl => pl.moving)) return; /* the Act IV open worlds (static bodies) */
+    const keep = new Set<THREE.Object3D>(); const add = (o?: THREE.Object3D | null) => o?.traverse(x => keep.add(x));
+    for (const o of orbs) add(o.m); for (const pd of pads) add(pd.m); for (const pt of portals) add(pt.group);
+    wg.updateMatrixWorld(true); const sc = new V();
+    wg.traverse(x => { const m = x as THREE.Mesh; if (keep.has(x) || !(m.isMesh || (x as THREE.Sprite).isSprite || (x as THREE.Points).isPoints)) return;
+      if (planets.some(pl => pl.mesh === x)) return;
+      let r = 0; if ((x as THREE.Sprite).isSprite) r = Math.max(x.scale.x, x.scale.y) * 0.5;
+      else { const gm = m.geometry; if (!gm) return; if ((m as THREE.InstancedMesh).isInstancedMesh) { (m as THREE.InstancedMesh).computeBoundingSphere(); r = (m as THREE.InstancedMesh).boundingSphere?.radius ?? 99; } else { if (!gm.boundingSphere) gm.computeBoundingSphere(); r = gm.boundingSphere?.radius ?? 99; }
+        x.matrixWorld.decompose(new V(), new THREE.Quaternion(), sc); r *= Math.max(sc.x, sc.y, sc.z); }
+      const inst = !!(m as THREE.InstancedMesh).isInstancedMesh; if (inst && r < 14) { const c = (m as THREE.InstancedMesh).boundingSphere!.center.clone().applyMatrix4(x.matrixWorld); lodSet.push({ o: x, r, mask: x.layers.mask, off: false, c }); }
+      else if (!inst && r < LOD_R) lodSet.push({ o: x, r, mask: x.layers.mask, off: false }); });
+  }
+  function lodTick(dt: number) {
+    if ((lodT -= dt) > 0 || !lodSet.length) return; lodT = 0.2; const low = GQ.level === 'low'; const cp = camera.position;
+    for (const e of lodSet) { const w = e.o.matrixWorld.elements; const dx = (e.c ? e.c.x : w[12]) - cp.x, dy = (e.c ? e.c.y : w[13]) - cp.y, dz = (e.c ? e.c.z : w[14]) - cp.z; /* instanced decor: its static centre (open-world bodies here do not move) */
+      const off = low && dx * dx + dy * dy + dz * dz > (e.c ? LOD_D + e.r : LOD_D + e.r * 20) ** 2;
+      if (off !== e.off) { e.off = off; if (off) { e.mask = e.o.layers.mask; e.o.layers.mask = 0; } else e.o.layers.mask = e.mask | e.o.layers.mask; } }
+  }
   function chestTick(pr: Prop | undefined, n: number) {
     if (!pr || chestBusy || n < GRAIN_WORLDS.length || !rune4() || pr.g.position.distanceTo(player.p) > 3.2) return;
     const ready = totalSpores() >= CHEST_SPORES;
@@ -1610,7 +1635,7 @@ export function startGame(canvas: HTMLCanvasElement) {
     comp, toggleRide: () => toggleRide(), seedStage: () => seedStage(), previewPlot: (n?: number) => refreshPlot(n), overview: (on: boolean, dist?: number) => { overviewOn = on; ovDist = dist ?? null; camInit = false; }, shotCam: (from: number[] | null, to?: number[], upv?: number[]) => { shotCam = from ? { from: new V(...from), to: new V(...to!), up: new V(...(upv ?? [0, 1, 0])) } : null; camInit = false; },
     get m4() { return { anchors, cams, sunPhase, slowF, alarmT, camBlind, motionT, bubble: !!bubble?.visible }; }, /* M4 test hook */
     get m5() { return { era, echoes: echoes.length, strings: strings.length, grains: grainCount(), rhythmN, segs: fields.segs.length }; }, setEra: (k: number) => setEra(k, false), /* M5 test hook */
-    get missions() { return missions; }, get props() { return props; }, currentPts: (i: number) => world.currents?.[i]?.pts ?? null, get m7() { return { daily: dailyG ? { isle: dailyG.userData.isle, claimed: dailyClaimed(), info: dailyInfo, pos: dailyG.position.toArray() } : null, crown: !!crown, crownParent: crown?.parent === rig.root, signs: signCount(save.flags), plates: PLATES.filter((_, j) => save.flags[PLATE_FLAG(j)]).length, spores: totalSpores() }; }, get m6() { return { tenthOpen: tenthOpen(), placed: placed(), act4All: act4All(), elder: elder(), rune4: rune4(), epi, chestBusy, sil: sil ? { yaw: silYaw, walk: silWalk, visible: sil.visible, pos: sil.position.toArray() } : null }; }, musicState, playTitle, get titleOn() { return titleOn; }, say, transmit, layoutHud, clearMessages, play, gfx: G$, rig, renderer, audioState, audioError, setQuality: (q: Quality) => setQuality(q), ride,
+    get missions() { return missions; }, get props() { return props; }, get lod() { return { n: lodSet.length, off: lodSet.filter(e => e.off).length, open: !!world.open }; }, currentPts: (i: number) => world.currents?.[i]?.pts ?? null, get m7() { return { daily: dailyG ? { isle: dailyG.userData.isle, claimed: dailyClaimed(), info: dailyInfo, pos: dailyG.position.toArray() } : null, crown: !!crown, crownParent: crown?.parent === rig.root, signs: signCount(save.flags), plates: PLATES.filter((_, j) => save.flags[PLATE_FLAG(j)]).length, spores: totalSpores() }; }, get m6() { return { tenthOpen: tenthOpen(), placed: placed(), act4All: act4All(), elder: elder(), rune4: rune4(), epi, chestBusy, sil: sil ? { yaw: silYaw, walk: silWalk, visible: sil.visible, pos: sil.position.toArray() } : null }; }, musicState, playTitle, get titleOn() { return titleOn; }, say, transmit, layoutHud, clearMessages, play, gfx: G$, rig, renderer, audioState, audioError, setQuality: (q: Quality) => setQuality(q), ride,
     lookAt: (x: number, y: number, z: number) => { camFwd.set(x, y, z).sub(player.p); camFwd.addScaledVector(up, -camFwd.dot(up)).normalize(); player.face.copy(camFwd); camInit = false; },
   };
   const clock = new THREE.Clock();
