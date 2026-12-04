@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
-import { planetMaterial, glow, GQ, OCC, sway } from './gfx';
+import { planetMaterial, glow, GQ, OCC, sway, toon } from './gfx';
 
 const V = THREE.Vector3;
 export type Shape = 'sphere' | 'cube' | 'torus' | 'cylinder';
@@ -24,7 +24,7 @@ export class Planet {
   c: THREE.Vector3; group = new THREE.Group();
   restored: boolean; restoreT = 0; restoring = false; nodePos = new V();
   mat: THREE.ShaderMaterial | null = null; mesh!: THREE.Mesh; flora = new THREE.Group();
-  decor: { mat: THREE.MeshLambertMaterial; tr: THREE.Color; pos: THREE.Vector3 }[] = [];
+  decor: { mat: THREE.MeshToonMaterial; tr: THREE.Color; pos: THREE.Vector3 }[] = [];
   readonly shadowC = new THREE.Color(0x1d1030);
   constructor(public def: PlanetDef, restored: boolean) {
     this.c = new V(...def.pos); this.restored = restored || !def.hacked; this.restoreT = this.restored ? 1 : 0;
@@ -102,12 +102,17 @@ export class Planet {
     if (geo.index) geo = geo.toNonIndexed();
     const pos = geo.attributes.position, col = new Float32Array(pos.count * 3), rnd = hashRnd(def.id), cc = new THREE.Color();
     const base = new THREE.Color(def.color), warm = base.clone().offsetHSL(0.03, 0.05, 0.06), cool = base.clone().offsetHSL(-0.04, -0.05, -0.08), q = new V();
-    for (let i = 0; i < pos.count; i += 3) {
-      q.set(pos.getX(i) + pos.getX(i + 1) + pos.getX(i + 2), pos.getY(i) + pos.getY(i + 1) + pos.getY(i + 2), pos.getZ(i) + pos.getZ(i + 1) + pos.getZ(i + 2)).multiplyScalar(1 / 3);
-      // low-frequency patches (warm / cool) + per-face jitter: reads as terrain instead of noise
+    // smooth per-vertex colour (shared vertices get the same colour, so the soft-toon shading stays smooth):
+    // low-frequency warm / cool patches + a gentle position-hashed jitter
+    const jit = (x: number, y: number, z: number) => { const h = Math.sin(Math.round(x * 2) * 12.9898 + Math.round(y * 2) * 78.233 + Math.round(z * 2) * 37.719) * 43758.5453; return h - Math.floor(h); };
+    for (let i = 0; i < pos.count; i += 3) { rnd(); rnd(); } // keep the decor RNG stream (and so every world layout) identical
+    for (let i = 0; i < pos.count; i++) {
+      q.set(pos.getX(i), pos.getY(i), pos.getZ(i));
       const patch = 0.5 + 0.5 * Math.sin(q.x * 0.21 + Math.sin(q.z * 0.17) * 2.1) * Math.cos(q.y * 0.19 + q.z * 0.07);
-      cc.copy(cool).lerp(warm, patch).offsetHSL((rnd() - 0.5) * 0.025, 0, (rnd() - 0.5) * 0.09);
-      for (let k = 0; k < 3; k++) col.set([cc.r, cc.g, cc.b], (i + k) * 3);
+      const n2 = 0.5 + 0.5 * Math.sin(q.x * 0.53 + q.y * 0.31) * Math.sin(q.z * 0.47 - q.y * 0.23);
+      const j = jit(q.x, q.y, q.z);
+      cc.copy(cool).lerp(warm, THREE.MathUtils.smoothstep(patch, 0.2, 0.8)).offsetHSL((j - 0.5) * 0.02, 0, (n2 - 0.5) * 0.06 + (j - 0.5) * 0.03);
+      col.set([cc.r, cc.g, cc.b], i * 3);
     }
     geo.setAttribute('color', new THREE.BufferAttribute(col, 3));
     let m: THREE.Material;
@@ -123,12 +128,11 @@ export class Planet {
     const { p, n } = this.spot(s); o.position.copy(p).addScaledVector(n, lift).sub(this.c);
     o.quaternion.setFromUnitVectors(Y, n); this.group.add(o); return p;
   }
-  private lambert(hex: number, flat = true) {
-    const mat = new THREE.MeshLambertMaterial({ color: hex, flatShading: flat });
-    return mat;
+  private lambert(hex: number, flat = false) {
+    return toon(hex, flat);
   }
   private track(mesh: THREE.Mesh, world: THREE.Vector3) {
-    if (this.def.hacked) this.decor.push({ mat: mesh.material as THREE.MeshLambertMaterial, tr: (mesh.material as THREE.MeshLambertMaterial).color.clone(), pos: world.clone() });
+    if (this.def.hacked) this.decor.push({ mat: mesh.material as THREE.MeshToonMaterial, tr: (mesh.material as THREE.MeshToonMaterial).color.clone(), pos: world.clone() });
   }
   private decorate(rnd: () => number) {
     const { decor, theme } = this.def; if (!decor) return;
@@ -157,7 +161,7 @@ export class Planet {
     const rockGeo = new THREE.ConeGeometry(0.55, 1.5, 5), tipGeo = new THREE.OctahedronGeometry(0.22);
     for (let i = 0; i < (decor.rocks ?? 0); i++) {
       const g = new THREE.Group(); const sc = 0.6 + rnd() * 1.0;
-      const rk = new THREE.Mesh(rockGeo, this.lambert(0x2a1d1a)); rk.position.y = 0.6; rk.rotation.z = (rnd() - 0.5) * 0.4; rk.userData.bake = true; g.add(rk);
+      const rk = new THREE.Mesh(rockGeo, this.lambert(0x2a1d1a, true)); rk.position.y = 0.6; rk.rotation.z = (rnd() - 0.5) * 0.4; rk.userData.bake = true; g.add(rk);
       const tip = new THREE.Mesh(tipGeo, new THREE.MeshBasicMaterial({ color: rnd() > 0.5 ? 0xff7a1a : 0xffc23a })); tip.position.y = 1.45; tip.userData.bake = true; g.add(tip); glow(tip, false);
       g.scale.setScalar(sc); const wp = this.place(g, this.randomSpot(rnd), -0.1); this.track(rk, wp);
     }
@@ -172,11 +176,11 @@ export class Planet {
     const inv = new THREE.Matrix4().copy(this.group.matrixWorld).invert();
     const bins = new Map<string, THREE.Mesh[]>();
     this.group.traverse(o => { const m = o as THREE.Mesh; if (!m.isMesh || m === this.mesh || !m.userData.bake) return;
-      const mt = m.material as THREE.MeshLambertMaterial; const emi = mt.emissive ? (mt.userData.emiK ? 'k' + mt.userData.emiK : mt.emissive.getHex()) : 'b';
+      const mt = m.material as THREE.MeshToonMaterial; const emi = mt.emissive ? (mt.userData.emiK ? 'k' + mt.userData.emiK : mt.emissive.getHex()) : 'b';
       const key = `${m.geometry.uuid}|${mt.type}|${emi}|${m.layers.mask}`; (bins.get(key) ?? bins.set(key, []).get(key)!).push(m); });
     const m4 = new THREE.Matrix4(), c = new THREE.Color();
     for (const list of bins.values()) {
-      const src = list[0], sm = src.material as THREE.MeshLambertMaterial;
+      const src = list[0], sm = src.material as THREE.MeshToonMaterial;
       const mat = sm.clone(); mat.color.setHex(0xffffff);
       const k = sm.userData.emiK as number | undefined;
       if (k) { mat.emissive.setHex(0); mat.onBeforeCompile = sh => { sh.fragmentShader = sh.fragmentShader.replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>\n#ifdef USE_INSTANCING_COLOR\n totalEmissiveRadiance += vColor * ${k.toFixed(3)};\n#endif`); }; mat.customProgramCacheKey = () => 'emiK' + k; }
@@ -206,16 +210,16 @@ export class Planet {
       }
       im.computeBoundingSphere(); if (bright) glow(im, false); this.flora.add(im);
     };
-    const lam = (hex: number, emi = 0) => { const m = new THREE.MeshLambertMaterial({ color: hex, flatShading: true }); if (emi) m.emissive.setHex(hex).multiplyScalar(emi); return m; };
+    const lam = (hex: number, emi = 0, flat = false) => { const m = toon(hex, flat); if (emi) m.emissive.setHex(hex).multiplyScalar(emi); return m; };
     if (d.theme === 'hub' || d.theme === 'pond') {
       add(tuftGeo(), sway(lam(0xffffff), 0.2, 0.4, 0.55), k(5), -0.05, 0.7, 1.3, d.theme === 'hub' ? [0x5fbf7a, 0x3f9a5a, 0x7fd08a] : [0x4aa86a, 0x6fc07a, 0x3a8a5a]);
-      add(pebbleGeo, lam(0xffffff), k(1.4), -0.08, 0.5, 1.1, [0x8892a4, 0x9aa4b4, 0x6a7384]);
+      add(pebbleGeo, lam(0xffffff, 0, true), k(1.4), -0.08, 0.5, 1.1, [0x8892a4, 0x9aa4b4, 0x6a7384]);
       if (d.theme === 'pond') add(reedGeo(), sway(lam(0xffffff), 0.09, 0.5, 0.45), k(1.2), -0.05, 0.8, 1.2, [0x6a8a4a, 0x7a9a5a]);
     } else if (d.theme === 'spore') {
       add(tuftGeo(), sway(lam(0xffffff), 0.2, 0.4, 0.55), k(3), -0.05, 0.6, 1.1, [0x7a5ad0, 0x5a8ad0, 0x9a6ad8]);
       add(glowShroomGeo(), sway(new THREE.MeshBasicMaterial({ color: 0xffffff }), 0.3, 0.2, 0.3), k(2.2), -0.04, 0.6, 1.2, [0x5ff0e0, 0xff8ad8, 0xb6a0ff, 0x8affb0], true);
     } else if (d.theme === 'ember') {
-      add(basaltGeo, lam(0xffffff), k(2.4), -0.2, 0.5, 1.3, [0x2a1a16, 0x3a2420, 0x1e1412]);
+      add(basaltGeo, lam(0xffffff, 0, true), k(2.4), -0.2, 0.5, 1.3, [0x2a1a16, 0x3a2420, 0x1e1412]);
       add(crystalGeo, new THREE.MeshBasicMaterial({ color: 0xffffff }), k(1.2), 0.05, 0.6, 1.2, [0xff7a1a, 0xffb03a, 0xff4a1a], true);
     }
   }

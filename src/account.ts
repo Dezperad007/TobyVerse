@@ -59,7 +59,8 @@ const cloudUi = {
   choose: (c: Summary, d: Summary) => openChoose(c, d),
   toast: (m: string, ms?: number) => toast(m, ms),
 };
-const sum = (x: Summary) => `<b>${x.spores}</b> spores · <b>${x.gates}</b> of ${GATES.length} Gates · <b>${x.keepers}</b> Keepers`;
+const pl = (n: number, one: string, many: string) => (n === 1 ? one : many);
+const sum = (x: Summary) => `<b>${x.spores}</b> ${pl(x.spores, 'spore', 'spores')} · <b>${x.gates}</b> of ${GATES.length} Gates · <b>${x.keepers}</b> ${pl(x.keepers, 'Keeper', 'Keepers')}`;
 function openChoose(c: Summary, d: Summary): Promise<'cloud' | 'device'> {
   choosing = true;
   showPanel(`<div id="acctTop"><b>Two saves found</b></div>
@@ -122,7 +123,7 @@ function openCarry(p: Profile) {
   const gates = GATES.filter(g => save.gates[g.world]).length;
   showPanel(`<div id="acctTop"><b>Bring your progress?</b></div>
     <p class="aq">This account has no saved journey yet. Carry this device's progress over to it?</p>
-    <ul class="asum"><li><b>${totalSpores()}</b> Lotus Spores</li><li><b>${gates}</b> of ${GATES.length} Gates</li><li><b>${save.keepers.length}</b> Keepers met</li></ul>
+    <ul class="asum"><li><b>${totalSpores()}</b> Lotus ${pl(totalSpores(), 'Spore', 'Spores')}</li><li><b>${gates}</b> of ${GATES.length} Gates</li><li><b>${save.keepers.length}</b> ${pl(save.keepers.length, 'Keeper', 'Keepers')} met</li></ul>
     <div class="arow"><button id="aCarry" class="pri">CARRY IT OVER</button><button id="aFresh">START FRESH</button></div>
     <p class="anote">Either way, the guest progress stays on this device too.</p>`);
   $('aCarry').addEventListener('click', () => { persist(); writeSlot(p.id, readSlot(null) ?? save); reloadInto(p.id, `Progress carried over, ${p.name}.`); });
@@ -143,7 +144,7 @@ function progressHtml() {
   const visited = Object.values(WORLDS).filter(w => w.id !== 'hub' && !w.soon && (save.flags['enter:' + w.id] || save.spores[w.id]?.length || save.gates[w.id])).length;
   const worlds = Object.values(WORLDS).filter(w => w.id !== 'hub' && !w.soon).length;
   const gates = GATES.filter(g => save.gates[g.world]).length;
-  return `<ul class="asum"><li><b>${totalSpores()}</b> Lotus Spores</li><li><b>${gates}</b> of ${GATES.length} Gates</li><li><b>${visited}</b> of ${worlds} worlds visited</li><li><b>${save.keepers.length}</b> Keepers met</li></ul>`;
+  return `<ul class="asum"><li><b>${totalSpores()}</b> Lotus ${pl(totalSpores(), 'Spore', 'Spores')}</li><li><b>${gates}</b> of ${GATES.length} Gates</li><li><b>${visited}</b> of ${worlds} ${pl(worlds, 'world', 'worlds')} visited</li><li><b>${save.keepers.length}</b> ${pl(save.keepers.length, 'Keeper', 'Keepers')} met</li></ul>`;
 }
 function renderPanel() {
   if (choosing) return;   // never replace the save choice with the profile

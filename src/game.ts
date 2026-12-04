@@ -12,7 +12,7 @@ import { say, transmit, tickHud, layoutHud, clearMessages, initHud } from './hud
 import { SCRIPTS, TX, TX_SRC, sat0Hint, COMPANION, JOURNAL } from './story';
 import { sfx, toggleMute, isMuted, initAudioLifecycle, audioState, audioError } from './audio';
 import { IS_IOS, IS_STANDALONE, guardContextLoss, onViewportChange } from './platform';
-import { Gfx, GQ, glow, glowBright, atmosphere, fadeAtmosphere, blobShadow, placeBlob, outline, rimLight, glitchSkin, fireflies, lookOf, TABOSHI_L, type Quality } from './gfx';
+import { Gfx, GQ, toon, glow, glowBright, atmosphere, fadeAtmosphere, blobShadow, placeBlob, outline, rimLight, glitchSkin, fireflies, lookOf, TABOSHI_L, type Quality } from './gfx';
 
 const V = THREE.Vector3;
 const Yv = new V(0, 1, 0);
@@ -76,6 +76,8 @@ export function startGame(canvas: HTMLCanvasElement) {
   outline(rig.root, 0.085, 0x0b0d18); rimLight(rig.root, 0.12, 4.0);
   const shSensei = blobShadow(1.7), shComp = blobShadow(1.6), shKeeper = blobShadow(1.1); scene.add(shSensei, shComp, shKeeper);
   const ride = { lean: 0, brace: 0, prevFace: new V(0, 0, -1), sway: 0, airT: 0, vnPrev: 0 };
+  /** squash & stretch spring (x > 0 stretches along up) + a small landing camera kick; whole-body scale only, the models are untouched */
+  const sq = { x: 0, v: 0, kick: 0 };
 
   const player = { p: new V(), v: new V(), face: new V(0, 0, -1), grounded: false, planet: 0, spin: 0, spinId: 0, spinCd: 0, stun: 0, padCd: 0, jumpBuf: 0, coyote: 0, anim: 0, spinAngle: 0, decodeCd: 0, decodes: 0, burns: 0, flyTo: -1, flyT: 0, upv: null as THREE.Vector3 | null, hurts: 0, resets: 0 };
 
@@ -162,8 +164,8 @@ export function startGame(canvas: HTMLCanvasElement) {
       const pos = p.clone().addScaledVector(n, alt); grp.position.copy(pos); grp.visible = !got && !locked; wg.add(grp);
       if (od.kind === 'seed' && !got) { // the Seed Vessel: a small stone bowl at the water's edge
         const v = new THREE.Group(); v.position.copy(p); orient(v, n);
-        const bowl = new THREE.Mesh(new THREE.CylinderGeometry(0.55, 0.32, 0.45, 8, 1, true), new THREE.MeshLambertMaterial({ color: 0x8892a4, flatShading: true, side: THREE.DoubleSide })); bowl.position.y = 0.6; v.add(bowl);
-        const foot = new THREE.Mesh(new THREE.CylinderGeometry(0.25, 0.35, 0.4, 6), new THREE.MeshLambertMaterial({ color: 0x6a7384, flatShading: true })); foot.position.y = 0.2; v.add(foot);
+        const bowl = new THREE.Mesh(new THREE.CylinderGeometry(0.55, 0.32, 0.45, 8, 1, true), toon(0x8892a4, false, { side: THREE.DoubleSide })); bowl.position.y = 0.6; v.add(bowl);
+        const foot = new THREE.Mesh(new THREE.CylinderGeometry(0.25, 0.35, 0.4, 6), toon(0x6a7384)); foot.position.y = 0.2; v.add(foot);
         v.add(at(lbl('Seed Vessel', '#8fe6c0', 2.6, 'something small inside'), 0, 2.4, 0)); wg.add(v); grp.userData.vessel = v;
       }
       if (alt > 3 && !got) { // sky spore: a faint jade thread down to the ground hints "reach up"
@@ -288,7 +290,7 @@ export function startGame(canvas: HTMLCanvasElement) {
     const col = locked ? 0x555a66 : pd.color;
     const ring = new THREE.Mesh(new THREE.TorusGeometry(1.5, 0.14, 10, 36), new THREE.MeshBasicMaterial({ color: col })); group.add(ring);
     const disc = new THREE.Mesh(new THREE.CircleGeometry(1.4, 28), new THREE.MeshBasicMaterial({ color: col, transparent: true, opacity: locked ? 0.12 : 0.4, side: THREE.DoubleSide, forceSinglePass: true, blending: THREE.AdditiveBlending, depthWrite: false })); group.add(disc);
-    for (const sx of [-1, 1]) { const pil = new THREE.Mesh(new THREE.BoxGeometry(0.3, 1.9, 0.3), new THREE.MeshLambertMaterial({ color: 0x8892a4, flatShading: true })); pil.position.set(sx * 1.5, -0.9, 0); group.add(pil); }
+    for (const sx of [-1, 1]) { const pil = new THREE.Mesh(new THREE.BoxGeometry(0.3, 1.9, 0.3), toon(0x8892a4, true)); pil.position.set(sx * 1.5, -0.9, 0); group.add(pil); }
     group.add(at(lbl(pd.label, locked ? "#9aa4b4" : "#ffffff", 4, locked ?? pd.sub ?? 'Walk in to travel'), 0, 2.9, 0));
     if (!locked) { glow(ring, false); glow(disc, false); }
     wg.add(group); portals.push({ def: pd, group, center: group.position.clone(), locked, disc });
@@ -298,17 +300,17 @@ export function startGame(canvas: HTMLCanvasElement) {
     const pl = planets[0]; const place = (o: THREE.Object3D, s: Spot, lift = 0) => { const { p, n } = pl.spot(s); o.position.copy(p).addScaledVector(n, lift); orient(o, n); wg.add(o); return { p, n }; };
     // observatory
     const obs = new THREE.Group();
-    const base = new THREE.Mesh(new THREE.CylinderGeometry(2.4, 2.7, 1.4, 16), new THREE.MeshLambertMaterial({ color: 0xcfd8e6, flatShading: true })); base.position.y = 0.7; obs.add(base);
-    const dome = new THREE.Mesh(new THREE.SphereGeometry(2.3, 16, 8, 0, Math.PI * 2, 0, Math.PI / 2), new THREE.MeshLambertMaterial({ color: 0x9fd8ff, flatShading: true })); dome.position.y = 1.4; obs.add(dome);
+    const base = new THREE.Mesh(new THREE.CylinderGeometry(2.4, 2.7, 1.4, 16), toon(0xcfd8e6)); base.position.y = 0.7; obs.add(base);
+    const dome = new THREE.Mesh(new THREE.SphereGeometry(2.3, 16, 8, 0, Math.PI * 2, 0, Math.PI / 2), toon(0x9fd8ff)); dome.position.y = 1.4; obs.add(dome);
     const slit = new THREE.Mesh(new THREE.BoxGeometry(0.6, 1.6, 2.6), new THREE.MeshBasicMaterial({ color: 0x06142a })); slit.position.set(0, 2.5, 1.2); slit.rotation.x = -0.5; obs.add(slit);
-    const scope = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.3, 3, 8), new THREE.MeshLambertMaterial({ color: 0xffd86b })); scope.position.set(0, 3.2, 1.2); scope.rotation.x = 1.0; obs.add(scope);
+    const scope = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.3, 3, 8), toon(0xffd86b)); scope.position.set(0, 3.2, 1.2); scope.rotation.x = 1.0; obs.add(scope);
     { const { n } = place(obs, { dir: HUB.obs }); faceToward(obs, n, faceTarget); }
     // mirror pond
     const mirror = new THREE.Mesh(new THREE.CircleGeometry(3.2, 32), new THREE.MeshBasicMaterial({ color: 0x8fd8ff })); mirror.rotation.x = -Math.PI / 2; const mg = new THREE.Group(); mg.add(mirror); mirror.position.y = 0.06; place(mg, { dir: [-0.85, 0.3, -0.6] });
     // gate monuments (lit when the world's key is collected)
     GATES.slice(0, 3).forEach((gt, i) => {
       const on = !!save.gates[gt.world]; const g = new THREE.Group();
-      const stone = new THREE.MeshLambertMaterial({ color: 0x7c8598, flatShading: true });
+      const stone = toon(0x7c8598, true);
       for (const sx of [-1, 1]) { const pil = new THREE.Mesh(new THREE.BoxGeometry(0.6, 3.2, 0.6), stone); pil.position.set(sx * 1.4, 1.6, 0); g.add(pil); }
       const lin = new THREE.Mesh(new THREE.BoxGeometry(3.6, 0.6, 0.7), stone); lin.position.y = 3.4; g.add(lin);
       const glow = new THREE.Mesh(new THREE.PlaneGeometry(2.2, 3), new THREE.MeshBasicMaterial({ color: on ? 0x4fb4fe : 0x1a2230, transparent: true, opacity: on ? 0.55 : 0.5, side: THREE.DoubleSide, forceSinglePass: true, blending: on ? THREE.AdditiveBlending : THREE.NormalBlending, depthWrite: false })); glow.position.y = 1.6; g.add(glow); if (on) glow.layers.enable(1);
@@ -322,7 +324,7 @@ export function startGame(canvas: HTMLCanvasElement) {
     // sat0's spiral relay
     {
       const g = new THREE.Group(); const awake = !!save.gates.pond;
-      const stone = new THREE.MeshLambertMaterial({ color: 0x8892a4, flatShading: true });
+      const stone = toon(0x8892a4, true);
       const ped = new THREE.Mesh(new THREE.CylinderGeometry(1.3, 1.7, 0.8, 6), stone); ped.position.y = 0.4; g.add(ped);
       const col = new THREE.Mesh(new THREE.CylinderGeometry(0.25, 0.4, 1.6, 6), stone); col.position.y = 1.5; g.add(col);
       const core = new THREE.Mesh(new THREE.IcosahedronGeometry(0.9, 1), new THREE.MeshBasicMaterial({ color: awake ? 0xf4f8ff : 0x555a66 })); core.position.y = 3.3; g.add(core);
@@ -553,9 +555,9 @@ export function startGame(canvas: HTMLCanvasElement) {
     plotLabel.position.y = 3.6; plotG.add(plotLabel);
   }
   function buildPlot(faceTarget: THREE.Vector3) {
-    const g = new THREE.Group(); const stone = new THREE.MeshLambertMaterial({ color: 0x8892a4, flatShading: true });
+    const g = new THREE.Group(); const stone = toon(0x8892a4, true);
     for (let i = 0; i < 9; i++) { const a = i / 9 * Math.PI * 2; const st = new THREE.Mesh(new THREE.DodecahedronGeometry(0.32), stone); st.position.set(Math.cos(a) * 1.25, 0.18, Math.sin(a) * 1.25); g.add(st); }
-    const soil = new THREE.Mesh(new THREE.CylinderGeometry(1.1, 1.15, 0.3, 14), new THREE.MeshLambertMaterial({ color: 0x3a3028, flatShading: true })); soil.position.y = 0.15; g.add(soil);
+    const soil = new THREE.Mesh(new THREE.CylinderGeometry(1.1, 1.15, 0.3, 14), toon(0x3a3028, true)); soil.position.y = 0.15; g.add(soil);
     for (const sx of [-1, 1]) { const leaf = new THREE.Mesh(new THREE.SphereGeometry(0.35, 8, 5), new THREE.MeshBasicMaterial({ color: 0xb2e9b4 })); leaf.scale.set(1.3, 0.2, 0.7); leaf.position.set(sx * 1.7, 0.1, 0.6); g.add(leaf); } // Taboshi leaves bound to the plot
     const { p, n } = plotSpot(); g.position.copy(p); orient(g, n); faceToward(g, n, faceTarget); wg.add(g); plotG = g; plotStage = -1; plotLabel = null; refreshPlot();
   }
@@ -750,7 +752,7 @@ export function startGame(canvas: HTMLCanvasElement) {
     player.face.addScaledVector(up, -player.face.dot(up)); if (player.face.lengthSq() < 1e-4) player.face.copy(camFwd); player.face.normalize();
 
     let jumped = false;
-    if (player.jumpBuf > 0 && player.coyote > 0 && player.stun <= 0) { vn = JUMP; player.grounded = false; player.coyote = 0; player.jumpBuf = 0; jumped = true; sfx('jump'); G$.fx.emit({ p: player.p, n: up, count: 10, color: 0x9aa6b8, speed: 2.2, ring: true, life: 0.5, size: 0.4, drag: 4 }); }
+    if (player.jumpBuf > 0 && player.coyote > 0 && player.stun <= 0) { vn = JUMP; player.grounded = false; player.coyote = 0; player.jumpBuf = 0; jumped = true; sq.v += 3.2; sfx('jump'); G$.fx.emit({ p: player.p, n: up, count: 10, color: 0x9aa6b8, speed: 2.2, ring: true, life: 0.5, size: 0.4, drag: 4 }); }
     else if (jumpEdge && comp.mounted && !player.grounded && player.coyote <= 0 && !comp.fluttered && player.stun <= 0 && player.flyTo < 0) {
       // Lotus Flutter: once per airtime, a second lift, then a short low-gravity glide
       vn = Math.max(vn, FLUT_V); comp.fluttered = true; comp.flutT = FLUT_T; player.jumpBuf = 0; comp.flutters++; sfx('launch');
@@ -769,7 +771,7 @@ export function startGame(canvas: HTMLCanvasElement) {
     else if (wasGrounded && !jumped && vnow < 4 && n2.d < 0.35) { player.p.addScaledVector(up, -n2.d); player.v.addScaledVector(up, -vnow); player.grounded = true; } // stick to convex edges
     else player.grounded = n2.d < 0.06 && vnow <= 0.01;
     if (player.grounded) { comp.fluttered = false; comp.flutT = 0; }
-    if (player.grounded && !wasGrounded) { const hard = ride.vnPrev < -7 || ride.airT > 0.45; if (hard) { G$.fx.emit({ p: player.p, n: up, count: comp.mounted ? 16 : 12, color: 0xa8b4c6, speed: 3, ring: true, life: 0.55, size: 0.45, drag: 4.5 }); if (comp.mounted) ride.brace = 1; } }
+    if (player.grounded && !wasGrounded) { const hard = ride.vnPrev < -7 || ride.airT > 0.45; if (ride.airT > 0.12) { const imp = Math.min(1, Math.max(0.25, -ride.vnPrev / 14)); sq.v -= 3.6 * imp; if (hard) sq.kick = Math.max(sq.kick, 0.16 * imp); } if (hard) { G$.fx.emit({ p: player.p, n: up, count: comp.mounted ? 16 : 12, color: 0xa8b4c6, speed: 3, ring: true, life: 0.55, size: 0.45, drag: 4.5 }); if (comp.mounted) ride.brace = 1; } }
     ride.airT = player.grounded ? 0 : ride.airT + dt; ride.vnPrev = player.v.dot(up);
 
     // pads (launch / bounce)
@@ -928,6 +930,9 @@ export function startGame(canvas: HTMLCanvasElement) {
     ride.brace = Math.max(0, ride.brace - dt * 3.5);
     if (comp.mounted && comp.rig) poseRide(speed, turn, dt); else poseRun(speed);
     updateComp(dt, speed);
+    { const h = Math.min(dt, 1 / 30); sq.v += (-170 * sq.x - 13 * sq.v) * h; sq.x = THREE.MathUtils.clamp(sq.x + sq.v * h, -0.26, 0.22); sq.kick = Math.max(0, sq.kick - dt * 0.9);
+      const sy = 1 + sq.x, sxz = 1 / Math.sqrt(Math.max(0.5, sy)); senseiRoot.scale.set(sxz, sy, sxz);
+      if (comp.rig) { const g = comp.rig.g; if (comp.mounted) g.scale.set(sxz, sy, sxz); else if (g.scale.y !== 1) g.scale.set(1, 1, 1); } }
 
     orbs.forEach((o, i) => { if (!o.got) { o.m.rotation.y = time * 2 + i; o.m.scale.setScalar(1 + Math.sin(time * 3 + i) * 0.1); } });
     pads.forEach((pd, i) => { pd.m.scale.y = 1 + Math.sin(time * 4 + i) * 0.15; });
@@ -1000,7 +1005,7 @@ export function startGame(canvas: HTMLCanvasElement) {
     const wantPos = t3.copy(focus).addScaledVector(camUp, 4.0).addScaledVector(cf, -7.2);
     if (!camInit) { camPos.copy(wantPos); camFocus.copy(focus); camInit = true; } else { camPos.lerp(wantPos, 1 - Math.exp(-9 * dt)); camFocus.lerp(focus, 1 - Math.exp(-16 * dt)); }
     const fovT = player.flyTo >= 0 ? 70 : 62; if (Math.abs(camera.fov - fovT) > 0.01) { camera.fov += (fovT - camera.fov) * (1 - Math.exp(-3 * dt)); camera.updateProjectionMatrix(); }
-    camera.position.copy(camPos); camera.up.copy(camUp); camera.lookAt(camFocus);
+    camera.position.copy(camPos); if (sq.kick > 0) camera.position.addScaledVector(camUp, -Math.sin(sq.kick * 18) * sq.kick); camera.up.copy(camUp); camera.lookAt(camFocus);
   }
 
   // ---------- UI wiring ----------

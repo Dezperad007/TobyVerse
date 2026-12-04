@@ -13,6 +13,18 @@ const V = THREE.Vector3;
 /** Taboshi green, sampled from the official TABOSHI leaf token art (most common leaf-face pixel). See the plan Page. */
 export const TABOSHI = 0x2d8b36, TABOSHI_L = 0x36d654, TABOSHI_D = 0x1b5e22, TABOSHI_DEEP = 0x045304, TABOSHI_PALE = 0xbfe8c3;
 
+// ---------------- soft toon shading (Galaxy-style: broad lit face, a soft mid band, a lifted shadow) ----------------
+let rampTex: THREE.DataTexture | null = null;
+/** shared 3-band soft toon ramp (indexed by half-Lambert); shadows never go black so colours stay readable */
+export function ramp(): THREE.DataTexture {
+  if (rampTex) return rampTex; const N = 64, d = new Uint8Array(N * 4);
+  const ss = (a: number, b: number, x: number) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
+  for (let i = 0; i < N; i++) { const x = i / (N - 1); const v = 0.30 + 0.36 * ss(0.44, 0.54, x) + 0.34 * ss(0.70, 0.80, x); d.fill(Math.round(v * 255), i * 4, i * 4 + 3); d[i * 4 + 3] = 255; }
+  rampTex = new THREE.DataTexture(d, N, 1, THREE.RGBAFormat); rampTex.magFilter = rampTex.minFilter = THREE.LinearFilter; rampTex.generateMipmaps = false; rampTex.needsUpdate = true; rampTex.userData.keep = true; return rampTex;
+}
+/** soft-toon lit material (replaces flat Lambert on props, decor and foliage) */
+export function toon(hex: number, flat = false, extra: THREE.MeshToonMaterialParameters = {}) { const m = new THREE.MeshToonMaterial({ color: hex, gradientMap: ramp(), ...extra }); (m as any).flatShading = flat; return m; }
+
 export function glow(o: THREE.Object3D, deep = true) { if (deep) o.traverse(c => c.layers.enable(BLOOM)); else o.layers.enable(BLOOM); return o; }
 export function glowBright(o: THREE.Object3D, min = 0.35) {
   o.traverse(c => { const m = (c as THREE.Mesh).material as THREE.MeshBasicMaterial | undefined; if (!m || Array.isArray(m) || !m.color) return; const col = m.color; if (Math.max(col.r, col.g, col.b) >= min && (col.r + col.g + col.b) > min * 1.4) c.layers.enable(BLOOM); });
@@ -36,6 +48,16 @@ const LOOKS: Record<string, Look> = {
   rift:       { top: 0x24063a, mid: 0x12041c, bot: 0x061a24, nebA: 0xff2bd6, nebB: 0x2bf0ff, stars: 0.8, atm: 0xff5be0, rim: 0xff7be8, sun: 0xffe0f6, hemiSky: 0xffc8f0, hemiGround: 0x1a0828, fog: 0x14051f },
   beyond:     { top: 0x2a1a06, mid: 0x120a1c, bot: 0x0a1030, nebA: 0xffc24a, nebB: 0x6a5aff, stars: 1.2, atm: 0xffd86b, rim: 0xffe09a, sun: 0xfff4d8, hemiSky: 0xfff0c8, hemiGround: 0x241838, fog: 0x140c1e },
 };
+/** distant sky planets drawn analytically in the sky shader: [direction, angular radius, light / dark colour, ring] + a small moon */
+interface SkyP { d: [number, number, number]; r: number; a: number; b: number; ring: number; m: [number, number, number]; mr: number; mc: number }
+const SKYP: Record<string, SkyP> = {
+  hub:        { d: [-0.6, 0.35, -0.72], r: 0.16, a: 0xf2c48a, b: 0xc0703a, ring: 1, m: [0.75, 0.15, -0.6], mr: 0.045, mc: 0xbfd8ff },
+  pond:       { d: [-0.7, 0.25, 0.65], r: 0.13, a: 0x7fe8d8, b: 0x3a7aa8, ring: 0, m: [0.2, 0.3, -0.93], mr: 0.05, mc: 0xffe0b0 },
+  sporegrove: { d: [0.65, 0.3, -0.7], r: 0.15, a: 0xd09aff, b: 0x6a3ab0, ring: 1, m: [-0.6, 0.5, 0.6], mr: 0.04, mc: 0x9ff0d0 },
+  emberreach: { d: [-0.5, 0.2, -0.85], r: 0.18, a: 0xff9a4a, b: 0x8a2a10, ring: 0, m: [0.8, 0.35, -0.45], mr: 0.05, mc: 0xffd0a0 },
+  rift:       { d: [0.3, 0.25, -0.92], r: 0.14, a: 0xff7be8, b: 0x3ad0ff, ring: 1, m: [-0.8, 0.4, 0.4], mr: 0.04, mc: 0xffffff },
+  beyond:     { d: [-0.45, 0.45, -0.77], r: 0.2, a: 0xffe09a, b: 0xb07a3a, ring: 1, m: [0.85, 0.25, 0.45], mr: 0.06, mc: 0xc8c0ff },
+};
 export const lookOf = (id: string) => LOOKS[id] ?? LOOKS.pond;
 /** per-world colour grade: multiply tint, additive shadow lift, god-ray colour / strength, distant-silhouette colours */
 interface Grade { tint: [number, number, number]; lift: [number, number, number]; ray: number; rayK: number; sil: number; silGlow: number }
@@ -54,17 +76,17 @@ export type Theme = 'hub' | 'pond' | 'spore' | 'ember';
 const THEME_ID: Record<Theme, number> = { hub: 0, pond: 1, spore: 2, ember: 3 };
 const TH_SHIMMER = '0.45';
 export const rimColor = { value: new THREE.Color(0x8fd8ff) };
-export function planetMaterial(theme: Theme): THREE.MeshLambertMaterial {
-  const m = new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true });
+export function planetMaterial(theme: Theme): THREE.MeshToonMaterial {
+  // smooth-shaded soft toon (Galaxy look) with the per-theme emissive effects, a lit-side band rim and water glints
+  const m = new THREE.MeshToonMaterial({ vertexColors: true, gradientMap: ramp() });
   const hi = GQ.level === 'high' ? 1 : 0;
   m.onBeforeCompile = (sh) => {
     sh.uniforms.uTime = shared.uTime; sh.uniforms.uRim = rimColor;
     sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vWP;')
       .replace('#include <project_vertex>', '#include <project_vertex>\nvWP = (modelMatrix * vec4(transformed, 1.0)).xyz;');
-    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', `#include <common>\nvarying vec3 vWP; uniform float uTime; uniform vec3 uRim;\n${NOISE}`)
+    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', `#include <common>\n#define TH ${THEME_ID[theme]}\nvarying vec3 vWP; uniform float uTime; uniform vec3 uRim;\n${NOISE}`)
       .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
       {
-        const int TH = ${THEME_ID[theme]};
         vec3 w = vWP;
         if (TH == 0 || TH == 1) { // water shimmer on the pond / garden
           float c = abs(sin(dot(w.xz, vec2(1.1, 0.7)) + uTime * 1.3) * sin(dot(w.yz, vec2(0.8, 1.3)) - uTime * 1.0) * sin(dot(w.xy, vec2(0.6, -0.9)) + uTime * 0.7));
@@ -92,9 +114,30 @@ export function planetMaterial(theme: Theme): THREE.MeshLambertMaterial {
           totalEmissiveRadiance += hot * crack * breathe * 1.0 + vec3(0.25, 0.05, 0.0) * smoothstep(0.55, 0.9, n) * 0.25;
         }
       }`)
-      .replace('#include <opaque_fragment>', `{ float fr = pow(1.0 - clamp(abs(dot(normal, normalize(vViewPosition))), 0.0, 1.0), 4.0); outgoingLight += uRim * fr * 0.16; }\n#include <opaque_fragment>`);
+      .replace('#include <opaque_fragment>', `{
+        vec3 vv = normalize(vViewPosition); float fr = 1.0 - clamp(abs(dot(normal, vv)), 0.0, 1.0);
+        float lit = 0.5;
+        #if NUM_DIR_LIGHTS > 0
+        vec3 Ld = directionalLights[0].direction; lit = clamp(dot(normal, Ld) * 0.5 + 0.5, 0.0, 1.0);
+        #else
+        vec3 Ld = vec3(0.0, 1.0, 0.0);
+        #endif
+        // crisp cartoon rim: a band at the silhouette, brighter on the sun side
+        outgoingLight += uRim * smoothstep(0.55, 0.95, fr) * (0.16 + 0.30 * lit);
+        #if TH <= 1
+        { // water: noise-broken sun glints + a broad sheen on the bluer low-lying colours
+          float wet = smoothstep(0.05, 0.25, vColor.b - vColor.r);
+          vec3 q = vWP * 2.6 + vec3(uTime * 0.6, 0.0, -uTime * 0.45);
+          ${hi ? 'vec3 n2 = normalize(normal + (vec3(gn(q), gn(q + 5.2), gn(q + 9.7)) - 0.5) * 0.55);' : 'float n0 = gn(q); vec3 n2 = normalize(normal + vec3(n0 - 0.5, 0.5 * sin(q.z * 1.3 + n0 * 4.0), 0.5 * cos(q.x * 1.1 - n0 * 3.0)) * 0.4);'}
+          vec3 H = normalize(Ld + vv); float g = pow(max(dot(n2, H), 0.0), 140.0);
+          float glint = smoothstep(0.35, 0.75, g) * ${hi ? 'smoothstep(0.35, 0.7, gn(q * 1.7 + 4.0))' : '0.7'};
+          float sheen = pow(max(dot(normal, H), 0.0), 12.0);
+          outgoingLight += (vec3(1.0, 0.98, 0.9) * glint * ${hi ? '0.55' : '0.45'} + vec3(0.5, 0.8, 0.95) * sheen * 0.08) * wet;
+        }
+        #endif
+      }\n#include <opaque_fragment>`);
   };
-  m.customProgramCacheKey = () => 'planet' + theme + hi;
+  m.customProgramCacheKey = () => 'planet2' + theme + hi;
   return m;
 }
 
@@ -140,76 +183,92 @@ export function outline(root: THREE.Object3D, width: number, color = 0x0b0d18, s
 
 // ---------------- particles ----------------
 export interface Emit { p: THREE.Vector3; n?: THREE.Vector3; count: number; color: number | THREE.Color; speed?: number; spread?: number; life?: number; size?: number; grav?: number; drag?: number; ring?: boolean; dir?: THREE.Vector3; jitter?: number }
+/** GPU particles: motion is analytic in the vertex shader (drag + gravity closed form), so the CPU only writes the
+ *  slots an emit touches (partial buffer uploads) and nothing at all while bursts fly. Same emit() API as before. */
 export class Particles {
-  N: number; pos: Float32Array; col: Float32Array; siz: Float32Array; alp: Float32Array; vel: Float32Array; life: Float32Array; max: Float32Array; gv: Float32Array; drag: Float32Array; s0: Float32Array;
-  geo = new THREE.BufferGeometry(); points: THREE.Points; next = 0; live = 0;
+  N: number; private p0: Float32Array; private v0: Float32Array; private g0: Float32Array; private tl: Float32Array; private col: Float32Array;
+  geo = new THREE.BufferGeometry(); points: THREE.Points; next = 0; live = 0; private t = 0; private dead = 0; private dirty: [number, number][] = [];
+  private uT = { value: 0 };
   constructor(N: number) {
     this.N = N; const f = (k: number) => new Float32Array(N * k);
-    this.pos = f(3); this.col = f(3); this.siz = f(1); this.alp = f(1); this.vel = f(3); this.life = f(1); this.max = f(1); this.gv = f(3); this.drag = f(1); this.s0 = f(1);
-    this.geo.setAttribute('position', new THREE.BufferAttribute(this.pos, 3).setUsage(THREE.DynamicDrawUsage));
-    this.geo.setAttribute('color', new THREE.BufferAttribute(this.col, 3).setUsage(THREE.DynamicDrawUsage));
-    this.geo.setAttribute('size', new THREE.BufferAttribute(this.siz, 1).setUsage(THREE.DynamicDrawUsage));
-    this.geo.setAttribute('alpha', new THREE.BufferAttribute(this.alp, 1).setUsage(THREE.DynamicDrawUsage));
+    this.p0 = f(3); this.v0 = f(3); this.g0 = f(3); this.tl = f(4); this.col = f(3);
+    for (let i = 0; i < N; i++) this.tl[i * 4] = -1e6; // never born
+    const at = (a: Float32Array, k: number) => new THREE.BufferAttribute(a, k).setUsage(THREE.DynamicDrawUsage);
+    this.geo.setAttribute('position', at(this.p0, 3)); this.geo.setAttribute('aV', at(this.v0, 3)); this.geo.setAttribute('aG', at(this.g0, 3));
+    this.geo.setAttribute('aT', at(this.tl, 4)); this.geo.setAttribute('color', at(this.col, 3));
     this.geo.boundingSphere = new THREE.Sphere(new V(), 1e5);
     const mat = new THREE.ShaderMaterial({
-      uniforms: { uScale: { value: 400 } }, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false,
-      vertexShader: `attribute float size; attribute float alpha; attribute vec3 color; varying vec3 vC; varying float vA; uniform float uScale;
-        void main(){ vC = color; vA = alpha; vec4 mv = modelViewMatrix * vec4(position, 1.0); gl_PointSize = size * uScale / max(0.5, -mv.z); gl_Position = projectionMatrix * mv; }`,
-      fragmentShader: `varying vec3 vC; varying float vA; void main(){ vec2 d = gl_PointCoord - 0.5; float r = length(d); if (r > 0.5) discard; float a = smoothstep(0.5, 0.0, r); a *= a; gl_FragColor = vec4(vC * a * vA, a * vA);\n#include <colorspace_fragment>\n }`,
+      uniforms: { uScale: { value: 400 }, uT: this.uT }, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false,
+      vertexShader: `attribute vec3 aV; attribute vec3 aG; attribute vec4 aT; attribute vec3 color; varying vec3 vC; varying float vA; uniform float uScale, uT;
+        void main(){ float age = uT - aT.x, life = aT.y; vC = color;
+          if (age < 0.0 || age >= life) { vA = 0.0; gl_PointSize = 0.0; gl_Position = vec4(2.0, 2.0, 2.0, 1.0); return; }
+          float d = aT.w; vec3 p;
+          if (d < 1e-3) p = position + aV * age + 0.5 * aG * age * age;
+          else { float f = (1.0 - exp(-d * age)) / d; p = position + aV * f + aG * ((age - f) / d); }
+          float k = 1.0 - age / life; vA = k < 0.3 ? k / 0.3 : 1.0;
+          vec4 mv = modelViewMatrix * vec4(p, 1.0); gl_PointSize = aT.z * (0.4 + 0.6 * sqrt(k)) * uScale / max(0.5, -mv.z); gl_Position = projectionMatrix * mv; }`,
+      fragmentShader: `varying vec3 vC; varying float vA; void main(){ vec2 d = gl_PointCoord - 0.5; float r = length(d); if (r > 0.5 || vA <= 0.0) discard; float a = smoothstep(0.5, 0.0, r); a *= a; gl_FragColor = vec4(vC * a * vA, a * vA);\n#include <colorspace_fragment>\n }`,
     });
-    this.points = new THREE.Points(this.geo, mat); this.points.frustumCulled = false; this.points.renderOrder = 5;
-    this.alp.fill(0);
+    this.points = new THREE.Points(this.geo, mat); this.points.frustumCulled = false; this.points.renderOrder = 5; this.points.visible = false;
   }
   emit(e: Emit) {
     const c = e.color instanceof THREE.Color ? e.color : _ec.set(e.color);
     const n = e.n ?? Yv, sp = e.speed ?? 3, spread = e.spread ?? 1, life = e.life ?? 0.7, size = e.size ?? 0.35, g = e.grav ?? 0, dr = e.drag ?? 2;
-    const count = Math.max(1, Math.round(e.count * (GQ.level === 'high' ? 1 : 0.5))); this.points.visible = true;
+    const count = Math.min(this.N, Math.max(1, Math.round(e.count * (GQ.level === 'high' ? 1 : 0.5)))); this.points.visible = true;
     const t = _et, b = _eb, d = _ed;
     t.crossVectors(n, Math.abs(n.y) < 0.9 ? Yv : Xv).normalize(); b.crossVectors(n, t);
+    const first = this.next;
     for (let k = 0; k < count; k++) {
       const i = this.next; this.next = (this.next + 1) % this.N;
       if (e.ring) { const a = Math.random() * Math.PI * 2; d.copy(t).multiplyScalar(Math.cos(a)).addScaledVector(b, Math.sin(a)).addScaledVector(n, (Math.random() - 0.3) * spread * 0.4); }
       else if (e.dir) { d.copy(e.dir).add(_er.randomDirection().multiplyScalar(spread * 0.5)); }
       else { d.randomDirection(); if (d.dot(n) < 0) d.addScaledVector(n, -2 * d.dot(n)); d.lerp(n, 1 - spread).normalize(); }
-      const s = sp * (0.55 + Math.random() * 0.6);
-      const j = e.jitter ?? 0.15;
-      this.pos[i * 3] = e.p.x + (Math.random() - 0.5) * j; this.pos[i * 3 + 1] = e.p.y + (Math.random() - 0.5) * j; this.pos[i * 3 + 2] = e.p.z + (Math.random() - 0.5) * j;
-      this.vel[i * 3] = d.x * s; this.vel[i * 3 + 1] = d.y * s; this.vel[i * 3 + 2] = d.z * s;
-      this.gv[i * 3] = -n.x * g; this.gv[i * 3 + 1] = -n.y * g; this.gv[i * 3 + 2] = -n.z * g;
+      const s = sp * (0.55 + Math.random() * 0.6), j = e.jitter ?? 0.15;
+      this.p0[i * 3] = e.p.x + (Math.random() - 0.5) * j; this.p0[i * 3 + 1] = e.p.y + (Math.random() - 0.5) * j; this.p0[i * 3 + 2] = e.p.z + (Math.random() - 0.5) * j;
+      this.v0[i * 3] = d.x * s; this.v0[i * 3 + 1] = d.y * s; this.v0[i * 3 + 2] = d.z * s;
+      this.g0[i * 3] = -n.x * g; this.g0[i * 3 + 1] = -n.y * g; this.g0[i * 3 + 2] = -n.z * g;
       const hue = 0.92 + Math.random() * 0.16;
       this.col[i * 3] = Math.min(1, c.r * hue); this.col[i * 3 + 1] = Math.min(1, c.g * hue); this.col[i * 3 + 2] = Math.min(1, c.b * hue);
-      this.max[i] = this.life[i] = life * (0.7 + Math.random() * 0.6); this.s0[i] = size * (0.6 + Math.random() * 0.8); this.drag[i] = dr; this.alp[i] = 1; this.siz[i] = this.s0[i];
+      const L = life * (0.7 + Math.random() * 0.6);
+      this.tl[i * 4] = this.t; this.tl[i * 4 + 1] = L; this.tl[i * 4 + 2] = size * (0.6 + Math.random() * 0.8); this.tl[i * 4 + 3] = dr;
+      this.dead = Math.max(this.dead, this.t + L);
     }
+    if (first + count <= this.N) this.dirty.push([first, count]); else { this.dirty.push([first, this.N - first]); this.dirty.push([0, first + count - this.N]); }
   }
   update(dt: number) {
-    let live = 0;
-    for (let i = 0; i < this.N; i++) {
-      if (this.life[i] <= 0) { if (this.alp[i] !== 0) { this.alp[i] = 0; } continue; }
-      live++; this.life[i] -= dt; const k = Math.max(0, this.life[i] / this.max[i]); const dd = Math.exp(-this.drag[i] * dt);
-      for (let a = 0; a < 3; a++) { const j = i * 3 + a; this.vel[j] = this.vel[j] * dd + this.gv[j] * dt; this.pos[j] += this.vel[j] * dt; }
-      this.alp[i] = k < 0.3 ? k / 0.3 : 1; this.siz[i] = this.s0[i] * (0.4 + 0.6 * Math.sqrt(k));
-      if (this.life[i] <= 0) this.alp[i] = 0;
-    }
-    // idle pool: no upload and no draw call (the last frame of a burst still uploads its zeroed alphas)
-    const was = this.live; this.live = live; this.points.visible = live > 0 || was > 0;
-    if (live === 0 && was === 0) return;
-    for (const nm of ATTRS) (this.geo.attributes[nm] as THREE.BufferAttribute).needsUpdate = true;
+    this.t += dt; this.uT.value = this.t; const alive = this.t < this.dead; this.live = alive ? 1 : 0; this.points.visible = alive;
+    if (!this.dirty.length) return;
+    const A = this.geo.attributes, K: [string, number][] = [['position', 3], ['aV', 3], ['aG', 3], ['aT', 4], ['color', 3]];
+    for (const [nm, k] of K) { const at = A[nm] as THREE.BufferAttribute; at.clearUpdateRanges(); for (const [s0, c] of this.dirty) at.addUpdateRange(s0 * k, c * k); at.needsUpdate = true; }
+    this.dirty.length = 0;
   }
-  clear() { this.life.fill(0); this.alp.fill(0); }
+  clear() { this.dead = 0; for (let i = 0; i < this.N; i++) this.tl[i * 4] = -1e6; this.dirty = [[0, this.N]]; this.points.visible = false; }
 }
 
 const _ec = new THREE.Color(), _et = new V(), _eb = new V(), _ed = new V(), _er = new V(), Xv = new V(1, 0, 0);
-const ATTRS = ['position', 'color', 'size', 'alpha'];
-// ---------------- fireflies (GPU-animated) ----------------
-export function fireflies(center: THREE.Vector3, r0: number, r1: number, n: number, color: number): THREE.Points {
-  const pos = new Float32Array(n * 3), ph = new Float32Array(n);
-  for (let i = 0; i < n; i++) { const d = new V().randomDirection(); if (d.y < -0.2) d.y = -d.y; const r = r0 + Math.random() * (r1 - r0); pos.set([center.x + d.x * r, center.y + d.y * r, center.z + d.z * r], i * 3); ph[i] = Math.random() * 100; }
+// ---------------- fireflies + star bits (GPU-animated) ----------------
+const STARBITS = [0xffe14a, 0xff7ac8, 0x6fd3ff, 0x8cff7a, 0xc89aff, 0xffffff];
+/** drifting glow motes, a share of them drawn as multicolour twinkling 4-point star bits */
+export function fireflies(center: THREE.Vector3, r0: number, r1: number, n: number, color: number, bits = 0.4): THREE.Points {
+  const pos = new Float32Array(n * 3), ph = new Float32Array(n), col = new Float32Array(n * 3), kind = new Float32Array(n), c = new THREE.Color();
+  for (let i = 0; i < n; i++) { const d = new V().randomDirection(); if (d.y < -0.2) d.y = -d.y; const r = r0 + Math.random() * (r1 - r0); pos.set([center.x + d.x * r, center.y + d.y * r, center.z + d.z * r], i * 3); ph[i] = Math.random() * 100;
+    const star = Math.random() < bits; kind[i] = star ? 1 : 0; c.setHex(star ? STARBITS[Math.floor(Math.random() * STARBITS.length)] : color); col.set([c.r, c.g, c.b], i * 3); }
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); g.setAttribute('phase', new THREE.BufferAttribute(ph, 1));
+  g.setAttribute('color', new THREE.BufferAttribute(col, 3)); g.setAttribute('kind', new THREE.BufferAttribute(kind, 1));
   const m = new THREE.ShaderMaterial({
-    uniforms: { uTime: shared.uTime, uC: { value: new THREE.Color(color) } }, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false,
-    vertexShader: `attribute float phase; uniform float uTime; varying float vA; void main(){ vec3 p = position + vec3(sin(uTime*0.6+phase), sin(uTime*0.8+phase*1.3)*0.6, cos(uTime*0.5+phase*0.7)) * 0.9;
-      vec4 mv = modelViewMatrix * vec4(p,1.0); vA = pow(0.5+0.5*sin(uTime*2.3+phase*3.1), 4.0); gl_PointSize = (14.0 + 10.0*vA) * 40.0 / max(1.0, -mv.z); gl_Position = projectionMatrix * mv; }`,
-    fragmentShader: `uniform vec3 uC; varying float vA; void main(){ float r = length(gl_PointCoord-0.5); if (r>0.5) discard; float a = smoothstep(0.5,0.0,r); a*=a; gl_FragColor = vec4(uC*a*(0.25+vA), a);\n#include <colorspace_fragment>\n }`,
+    uniforms: { uTime: shared.uTime }, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false,
+    vertexShader: `attribute float phase; attribute float kind; attribute vec3 color; uniform float uTime; varying float vA; varying vec3 vC; varying float vK; varying float vR;
+      void main(){ vec3 p = position + vec3(sin(uTime*0.6+phase), sin(uTime*0.8+phase*1.3)*0.6, cos(uTime*0.5+phase*0.7)) * 0.9;
+      vC = color; vK = kind; vR = uTime * (0.6 + fract(phase) * 0.8) + phase;
+      vec4 mv = modelViewMatrix * vec4(p,1.0); vA = pow(0.5+0.5*sin(uTime*2.3+phase*3.1), 4.0);
+      gl_PointSize = (kind > 0.5 ? (26.0 + 12.0*vA) : (14.0 + 10.0*vA)) * 40.0 / max(1.0, -mv.z); gl_Position = projectionMatrix * mv; }`,
+    fragmentShader: `varying float vA; varying vec3 vC; varying float vK; varying float vR; void main(){ vec2 d = gl_PointCoord - 0.5; float r = length(d); if (r > 0.5) discard;
+      float a;
+      if (vK > 0.5) { float cs = cos(vR), sn = sin(vR); vec2 q = abs(mat2(cs, -sn, sn, cs) * d);
+        float arm = max(exp(-q.x * 26.0) * exp(-q.y * 5.0), exp(-q.y * 26.0) * exp(-q.x * 5.0)); a = clamp(arm * 1.2 + exp(-r * r * 90.0), 0.0, 1.0) * smoothstep(0.5, 0.3, r);
+        gl_FragColor = vec4(mix(vC, vec3(1.0), exp(-r * r * 160.0)) * a * (0.55 + 0.6 * vA), a); }
+      else { a = smoothstep(0.5,0.0,r); a*=a; gl_FragColor = vec4(vC*a*(0.25+vA), a); }
+      \n#include <colorspace_fragment>\n }`,
   });
   const p = new THREE.Points(g, m); p.frustumCulled = false; return p;
 }
@@ -373,7 +432,8 @@ export class Gfx {
   private rt1!: THREE.WebGLRenderTarget; private rt1b!: THREE.WebGLRenderTarget; private rt2!: THREE.WebGLRenderTarget; private rt2b!: THREE.WebGLRenderTarget;
   private quad: THREE.Mesh; private qScene = new THREE.Scene(); private qCam = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
   private blurM: THREE.ShaderMaterial; private compM: THREE.ShaderMaterial; private occM = new THREE.MeshBasicMaterial({ colorWrite: false });
-  private fpsT = 0; private fpsN = 0; private slow = 0; fps = 60; calls = 0; tris = 0; private clear = new THREE.Color(0x0a0818);
+  private fpsT = 0; private fpsN = 0; private slow = 0; private good = 0; private downs = 0; private ft: number[] = []; private lastT = 0; private winT = 0; p95 = 0; fps = 60;
+  private sceneRT: THREE.WebGLRenderTarget | null = null; private brightM!: THREE.ShaderMaterial; private finalM!: THREE.ShaderMaterial; post = false; calls = 0; tris = 0; private clear = new THREE.Color(0x0a0818);
   onLevel?: (l: 'high' | 'low') => void;
   rays: THREE.Mesh; private raysMat: THREE.ShaderMaterial; silhouette: THREE.Mesh | null = null;
   private gMul: THREE.ShaderMaterial; private gAdd: THREE.ShaderMaterial;
@@ -382,28 +442,64 @@ export class Gfx {
     renderer.info.autoReset = false;
     GQ.setting = setting; GQ.level = setting === 'low' ? 'low' : setting === 'high' ? 'high' : Gfx.guess();
     // lights: hemisphere fill + warm key + cool rim from behind
-    this.hemi = new THREE.HemisphereLight(0xbfe9ff, 0x2a2050, 1.1); scene.add(this.hemi);
-    this.sun = new THREE.DirectionalLight(0xfff2d0, 2.0); this.sun.position.set(30, 50, 20); scene.add(this.sun);
+    this.hemi = new THREE.HemisphereLight(0xbfe9ff, 0x2a2050, 0.85); scene.add(this.hemi);
+    this.sun = new THREE.DirectionalLight(0xfff2d0, 1.45); this.sun.position.set(30, 50, 20); scene.add(this.sun);
     this.rimL = new THREE.DirectionalLight(0x8fd8ff, 0.9); this.rimL.position.set(-40, 10, -35); scene.add(this.rimL);
     // lights live on every layer so the bloom / occlusion passes see the same light state as the main pass
     // (otherwise every lit material in the glow layer flips programs twice per frame)
     for (const l of [this.hemi, this.sun, this.rimL]) l.layers.enableAll();
     // sky dome (follows the camera)
     this.skyMat = new THREE.ShaderMaterial({
-      uniforms: { uTop: { value: new THREE.Color() }, uMid: { value: new THREE.Color() }, uBot: { value: new THREE.Color() }, uA: { value: new THREE.Color() }, uB: { value: new THREE.Color() }, uStar: { value: 1 }, uTime: shared.uTime, uHi: { value: 1 } },
+      uniforms: { uTop: { value: new THREE.Color() }, uMid: { value: new THREE.Color() }, uBot: { value: new THREE.Color() }, uA: { value: new THREE.Color() }, uB: { value: new THREE.Color() }, uStar: { value: 1 }, uTime: shared.uTime, uHi: { value: 1 },
+        uSun: { value: new V(30, 50, 20).normalize() }, uSunC: { value: new THREE.Color(0xfff0d6) },
+        uP1: { value: new THREE.Vector4(0, 1, 0, 0.1) }, uP1a: { value: new THREE.Color() }, uP1b: { value: new THREE.Color() }, uRing: { value: 0 },
+        uP2: { value: new THREE.Vector4(1, 0, 0, 0.04) }, uP2c: { value: new THREE.Color() } },
       side: THREE.BackSide, depthWrite: false, depthTest: false, fog: false, toneMapped: false,
       vertexShader: `varying vec3 vD; void main(){ vD = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.0); }`,
-      fragmentShader: `uniform vec3 uTop, uMid, uBot, uA, uB; uniform float uStar, uTime, uHi; varying vec3 vD; ${NOISE}
+      fragmentShader: `uniform vec3 uTop, uMid, uBot, uA, uB, uSun, uSunC, uP1a, uP1b, uP2c; uniform vec4 uP1, uP2; uniform float uStar, uTime, uHi, uRing; varying vec3 vD; ${NOISE}
         float fbm(vec3 p){ float s = 0.0, a = 0.5; for (int i = 0; i < 4; i++){ if (float(i) > 1.0 + 2.0*uHi) break; s += a * gn(p); p = p * 2.03 + 7.1; a *= 0.5; } return s; }
+        // analytic distant planet: toon-lit banded sphere, rim + halo, optional ring plane (sorted against the sphere)
+        void planet(inout vec3 col, vec3 d, vec4 P, vec3 ca, vec3 cb, float ring, float bands){
+          vec3 C = P.xyz; float b = dot(d, C); if (b < cos(min(P.w * 2.2, 1.4))) return; float R = sin(P.w);
+          float disc = b * b - (1.0 - R * R); float ang = acos(clamp(b, -1.0, 1.0)), edge = ang - P.w;
+          vec3 pc = col; float a = 0.0, ts = 1e9;
+          if (disc > 0.0) { ts = b - sqrt(disc); vec3 n = normalize(d * ts - C);
+            float l = dot(n, uSun); float t = smoothstep(-0.06, 0.06, l) * 0.62 + smoothstep(0.42, 0.54, l) * 0.38;
+            vec3 ax = normalize(vec3(0.25, 1.0, 0.15)); float lat = dot(n, ax);
+            float bd = bands > 0.5 ? 0.5 + 0.5 * sin(lat * 13.0 + gn(n * 3.0) * 3.0) : smoothstep(0.45, 0.7, gn(n * 4.0 + 2.0));
+            vec3 base = mix(ca, cb, bd * 0.75);
+            float fr = 1.0 - clamp(dot(n, -d), 0.0, 1.0);
+            pc = base * (0.16 + 0.88 * t) + mix(ca, vec3(1.0), 0.5) * smoothstep(0.55, 1.0, fr) * (0.18 + 0.55 * max(l, 0.0));
+            a = smoothstep(0.0, R * R * 0.04, disc); }
+          if (ring > 0.5 && uHi > 0.5) { vec3 N = normalize(vec3(0.25, 1.0, 0.15)); float dn = dot(d, N);
+            if (abs(dn) > 1e-4) { float tr = dot(C, N) / dn; if (tr > 0.0 && (tr < ts || a < 0.5)) { float rr = length(d * tr - C) / R;
+              float rb = 0.55 + 0.45 * sin(rr * 38.0) * sin(rr * 11.0 + 1.0); float ra = smoothstep(1.35, 1.45, rr) * smoothstep(2.3, 2.15, rr) * rb * 0.85;
+              pc = mix(pc, mix(cb, ca, 0.65) * 0.95, ra); a = max(a, ra); } } }
+          col = mix(col, pc, a) + mix(ca, vec3(1.0), 0.3) * exp(-max(edge, 0.0) / (P.w * 0.2)) * 0.3 * step(0.0, edge) * (1.0 - a);
+        }
         void main(){ vec3 d = normalize(vD); float h = d.y;
           vec3 col = mix(uBot, uMid, smoothstep(-0.7, 0.05, h)); col = mix(col, uTop, smoothstep(0.05, 0.95, h));
           float n = fbm(d * 2.3 + vec3(0.0, uTime * 0.004, 0.0)); float n2 = fbm(d * 3.7 + vec3(11.3, 2.0, -uTime * 0.003));
-          float band = smoothstep(0.7, 0.0, abs(dot(d, normalize(vec3(0.3, 0.55, -0.78)))));
-          col += uA * smoothstep(0.42, 0.85, n) * (0.35 + 0.65 * band) * 0.6 + uB * smoothstep(0.5, 0.92, n2) * 0.38;
-          col += uA * 0.06 * band;
+          float bx = abs(dot(d, normalize(vec3(0.3, 0.55, -0.78)))); float band = smoothstep(0.7, 0.0, bx), core = smoothstep(0.28, 0.0, bx);
+          col += uA * smoothstep(0.40, 0.85, n) * (0.35 + 0.65 * band) * 0.72 + uB * smoothstep(0.48, 0.92, n2) * 0.46;
+          // galactic band: a luminous core with dark dust lanes (dust lanes on High)
+          col += mix(uA, vec3(1.0, 0.95, 0.9), 0.35) * (0.06 * band + 0.16 * core * core);
+          if (uHi > 0.5) { float du = smoothstep(0.42, 0.68, fbm(d * 7.0 + 3.3)); col *= 1.0 - du * core * 0.55; }
+          // dense star field, denser inside the band
           vec3 sp = d * 150.0; vec3 c = floor(sp); float r = gh(c);
-          if (r > 1.0 - 0.012 * uStar) { vec3 o = vec3(gh(c+1.3), gh(c+2.7), gh(c+5.1)); float dd = length(fract(sp) - o * 0.6 - 0.2); float tw = 0.6 + 0.4 * sin(uTime * (1.5 + r * 7.0) + r * 60.0);
+          if (r > 1.0 - 0.012 * uStar * (1.0 + 2.2 * band)) { vec3 o = vec3(gh(c+1.3), gh(c+2.7), gh(c+5.1)); float dd = length(fract(sp) - o * 0.6 - 0.2); float tw = 0.6 + 0.4 * sin(uTime * (1.5 + r * 7.0) + r * 60.0);
             col += mix(vec3(1.0), mix(uA, uB, o.x) + 0.5, 0.35) * smoothstep(0.16, 0.0, dd) * tw * 1.3; }
+          // bright coloured stars with 4-point flares (High)
+          if (uHi > 0.5) { vec3 sp2 = d * 34.0; vec3 c2 = floor(sp2); float r2 = gh(c2 + 17.0);
+            if (r2 > 1.0 - 0.05 * uStar) { vec3 o2 = vec3(gh(c2+3.1), gh(c2+4.7), gh(c2+8.3)); vec3 q = fract(sp2) - (o2 * 0.5 + 0.25);
+              vec3 t1 = normalize(cross(d, vec3(0.0, 1.0, 0.0001))), t2 = cross(d, t1); float x = abs(dot(q, t1)), y = abs(dot(q, t2)), rr = length(vec2(x, y));
+              float tw = 0.65 + 0.35 * sin(uTime * (0.8 + r2 * 3.0) + r2 * 40.0);
+              float fl = (exp(-x * 90.0) * exp(-y * 9.0) + exp(-y * 90.0) * exp(-x * 9.0)) * 0.8 + exp(-rr * rr * 2200.0) * 1.6;
+              vec3 sc = mix(vec3(0.7, 0.85, 1.0), vec3(1.0, 0.85, 0.6), o2.y); col += mix(sc, uA + 0.4, 0.25) * fl * tw; } }
+          // sun corona
+          float sd = max(dot(d, uSun), 0.0); col += uSunC * (pow(sd, 900.0) * 1.4 + pow(sd, 60.0) * 0.22 + pow(sd, 8.0) * 0.05);
+          planet(col, d, uP1, uP1a, uP1b, uRing, 1.0);
+          planet(col, d, uP2, uP2c, uP2c * 0.55, 0.0, 0.0);
           gl_FragColor = vec4(col, 1.0);\n#include <colorspace_fragment>\n }`,
     });
     this.sky = new THREE.Mesh(new THREE.SphereGeometry(500, 32, 16), this.skyMat); this.sky.renderOrder = -10; this.sky.frustumCulled = false; this.sky.raycast = () => {}; scene.add(this.sky);
@@ -420,6 +516,33 @@ export class Gfx {
     const mkRT = (depth: boolean) => { const rt = new THREE.WebGLRenderTarget(4, 4, { type: rtType, depthBuffer: depth, magFilter: THREE.LinearFilter, minFilter: THREE.LinearFilter });
       (rt as any).isXRRenderTarget = true; rt.texture.colorSpace = THREE.SRGBColorSpace; return rt; };
     this.rt1 = mkRT(true); this.rt1b = mkRT(false); this.rt2 = mkRT(false); this.rt2b = mkRT(false);
+    // High post v2: the scene renders into a multisampled half-float target, then ONE final pass does bloom + grade
+    // phones keep the direct (canvas-MSAA) High path: a full-res half-float MSAA target is costly on mobile tile GPUs
+    if (rtType === THREE.HalfFloatType && !matchMedia?.('(pointer: coarse)').matches) {
+      const ms = Math.min(4, (renderer.capabilities as any).maxSamples ?? 0);
+      this.sceneRT = new THREE.WebGLRenderTarget(4, 4, { type: THREE.HalfFloatType, depthBuffer: true, samples: ms, magFilter: THREE.LinearFilter, minFilter: THREE.LinearFilter });
+      (this.sceneRT as any).isXRRenderTarget = true; this.sceneRT.texture.colorSpace = THREE.SRGBColorSpace; this.post = true;
+    }
+    const qvs = `varying vec2 vUv; void main(){ vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }`;
+    // soft glow from the brightest parts of the frame (on top of the selective bloom layer)
+    this.brightM = new THREE.ShaderMaterial({ uniforms: { tMap: { value: null }, uPx: { value: new THREE.Vector2() }, uTh: { value: 0.8 }, uK: { value: 0.5 } }, depthTest: false, depthWrite: false, transparent: true, blending: THREE.AdditiveBlending, toneMapped: false,
+      vertexShader: qvs, fragmentShader: `uniform sampler2D tMap; uniform vec2 uPx; uniform float uTh, uK; varying vec2 vUv;
+        vec3 bp(vec2 o){ vec3 c = texture2D(tMap, vUv + o * uPx).rgb; float l = max(c.r, max(c.g, c.b)); return c * smoothstep(uTh, 1.0, l); }
+        void main(){ vec3 s = (bp(vec2(-1.0, -1.0)) + bp(vec2(1.0, -1.0)) + bp(vec2(-1.0, 1.0)) + bp(vec2(1.0, 1.0))) * 0.25; gl_FragColor = vec4(s * uK, 1.0); }` });
+    this.finalM = new THREE.ShaderMaterial({ uniforms: { tScene: { value: null }, tA: { value: null }, tB: { value: null }, uTint: { value: new THREE.Color(1, 1, 1) }, uLift: { value: new THREE.Color(0, 0, 0) },
+        uVig: { value: 0.38 }, uGrain: { value: 0.06 }, uAsp: { value: 1.7 }, uTime: shared.uTime, uSat: { value: 1.0 }, uCon: { value: 0.05 } }, depthTest: false, depthWrite: false, toneMapped: false,
+      vertexShader: qvs, fragmentShader: `uniform sampler2D tScene, tA, tB; uniform vec3 uTint, uLift; uniform float uVig, uGrain, uAsp, uTime, uSat, uCon; varying vec2 vUv;
+        float h(vec2 p){ return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }
+        void main(){ vec3 s = clamp(texture2D(tScene, vUv).rgb, 0.0, 1.0); // display-encoded (tone mapped) scene
+          vec3 b = pow(max(texture2D(tA, vUv).rgb, 0.0), vec3(2.2)) * 0.6 + pow(max(texture2D(tB, vUv).rgb, 0.0), vec3(2.2)) * 0.9; b = b / (1.0 + b * 0.5);
+          b = pow(b, vec3(1.0 / 2.2));
+          vec3 o = s + b * (1.0 - s * 0.5); // between add and screen: glows bloom without blowing out
+          float l = dot(o, vec3(0.2126, 0.7152, 0.0722)); o = mix(vec3(l), o, uSat);
+          o = clamp(o, 0.0, 1.0); o = mix(o, o * o * (3.0 - 2.0 * o), uCon);
+          vec2 q = (vUv - 0.5) * vec2(uAsp, 1.0); float r = length(q) / (0.5 * sqrt(uAsp * uAsp + 1.0));
+          float vig = 1.0 - uVig * smoothstep(0.38, 1.05, r); float g = 1.0 + uGrain * (h(gl_FragCoord.xy + fract(uTime * 7.13) * 917.0) - 0.5);
+          o = o * uTint * vig * g + uLift * (0.6 + 0.4 * (1.0 - smoothstep(0.0, 0.85, length(vUv - 0.5))));
+          gl_FragColor = vec4(o, 1.0); }` });
     this.blurM = new THREE.ShaderMaterial({ uniforms: { tMap: { value: null }, uDir: { value: new THREE.Vector2() } }, depthTest: false, depthWrite: false, toneMapped: false,
       vertexShader: `varying vec2 vUv; void main(){ vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }`,
       fragmentShader: `uniform sampler2D tMap; uniform vec2 uDir; varying vec2 vUv; void main(){ vec3 s = texture2D(tMap, vUv).rgb * 0.227;
@@ -468,16 +591,19 @@ export class Gfx {
     const want = Gfx.dpr(GQ.level === 'high'); if (Math.abs(this.renderer.getPixelRatio() - want) > 1e-3) this.renderer.setPixelRatio(want);
     const s = new THREE.Vector2(); this.renderer.getDrawingBufferSize(s);
     const w1 = Math.max(4, Math.round(s.x / 4)), h1 = Math.max(4, Math.round(s.y / 4));
+    this.sceneRT?.setSize(s.x, s.y); this.brightM.uniforms.uPx.value.set(1 / s.x, 1 / s.y);
     this.rt1.setSize(w1, h1); this.rt1b.setSize(w1, h1); this.rt2.setSize(Math.max(2, w1 >> 1), Math.max(2, h1 >> 1)); this.rt2b.setSize(Math.max(2, w1 >> 1), Math.max(2, h1 >> 1));
     (this.fx.points.material as THREE.ShaderMaterial).uniforms.uScale.value = s.y * 0.6;
   }
   setWorld(id: string, sky: number) {
     const L = lookOf(id); const u = this.skyMat.uniforms;
+    { const P = SKYP[id] ?? SKYP.pond; const d = new V(...P.d).normalize(), m = new V(...P.m).normalize(); u.uP1.value.set(d.x, d.y, d.z, P.r); u.uP1a.value.setHex(P.a); u.uP1b.value.setHex(P.b); u.uRing.value = P.ring;
+      u.uP2.value.set(m.x, m.y, m.z, P.mr); u.uP2c.value.setHex(P.mc); u.uSunC.value.setHex(L.sun); }
     u.uTop.value.setHex(L.top); u.uMid.value.setHex(L.mid); u.uBot.value.setHex(L.bot); u.uA.value.setHex(L.nebA); u.uB.value.setHex(L.nebB); u.uStar.value = L.stars;
     this.hemi.color.setHex(L.hemiSky); this.hemi.groundColor.setHex(L.hemiGround); this.sun.color.setHex(L.sun); this.rimL.color.setHex(L.rim); rimColor.value.setHex(L.rim); heroRim.value.setHex(L.rim);
     this.clear.setHex(sky); this.scene.background = null; if (this.scene.fog) (this.scene.fog as THREE.Fog).color.setHex(L.fog);
     this.fx.clear();
-    const Gd = gradeOf(id); this.gMul.uniforms.uTint.value.setRGB(...Gd.tint); this.gAdd.uniforms.uLift.value.setRGB(...Gd.lift);
+    const Gd = gradeOf(id); this.gMul.uniforms.uTint.value.setRGB(...Gd.tint); this.gAdd.uniforms.uLift.value.setRGB(...Gd.lift); this.finalM.uniforms.uTint.value.setRGB(...Gd.tint); this.finalM.uniforms.uLift.value.setRGB(...Gd.lift);
     this.raysMat.uniforms.uC.value.setHex(Gd.ray); this.raysMat.uniforms.uK.value = Gd.rayK;
     if (this.silhouette) { this.silhouette.removeFromParent(); this.silhouette.geometry.dispose(); (this.silhouette.material as THREE.Material).dispose(); this.silhouette = null; }
     this.silhouette = skyline(id, Gd.sil, Gd.silGlow, L.mid); if (this.silhouette) this.scene.add(this.silhouette);
@@ -485,14 +611,26 @@ export class Gfx {
   frame(dt: number) {
     shared.uTime.value += dt; this.fx.update(dt);
     this.sky.position.copy(this.camera.position); this.rays.position.copy(this.camera.position); if (this.silhouette) this.silhouette.position.copy(this.camera.position); this.near.position.copy(this.camera.position).multiplyScalar(0.85);
-    // FPS-based auto quality (only ever steps down within a session)
+    // Auto quality: p95 frame time over 3 s windows with hysteresis. Steps down after two slow windows (p95 > 25 ms,
+    // i.e. under ~40 fps); desktops may step back up once after three fast windows (p95 < 14 ms). Phones only step down.
+    const now = performance.now(), fdt = this.lastT ? now - this.lastT : 16.7; this.lastT = now;
+    if (fdt < 250) { this.ft.push(fdt); this.winT += fdt; } // ignore tab-switch gaps
     this.fpsT += dt; this.fpsN++;
-    if (this.fpsT >= 2) { this.fps = this.fpsN / this.fpsT; this.fpsT = 0; this.fpsN = 0;
-      if (GQ.setting === 'auto' && GQ.level === 'high') { this.slow = this.fps < 40 ? this.slow + 1 : 0; if (this.slow >= 2 && !(window as any).__noAutoQ) { GQ.level = 'low'; this.applyLevel(); } } }
+    if (this.fpsT >= 2) { this.fps = this.fpsN / this.fpsT; this.fpsT = 0; this.fpsN = 0; }
+    if (this.winT >= 3000) {
+      const a = this.ft.sort((x, y) => x - y); this.p95 = a[Math.min(a.length - 1, Math.floor(a.length * 0.95))] ?? 0; this.ft = []; this.winT = 0;
+      if (GQ.setting === 'auto' && !(window as any).__noAutoQ) {
+        if (GQ.level === 'high') { this.good = 0; this.slow = this.p95 > 25 ? this.slow + 1 : 0; if (this.slow >= 2) { this.slow = 0; this.downs++; GQ.level = 'low'; this.applyLevel(); } }
+        else { const desk = !matchMedia?.('(pointer: coarse)').matches; this.good = this.p95 < 14 ? this.good + 1 : 0;
+          if (desk && this.downs < 2 && this.good >= 3) { this.good = 0; GQ.level = 'high'; this.applyLevel(); } }
+      }
+    }
   }
   render() {
     const r = this.renderer; r.info.reset();
-    r.setClearColor(this.clear, 1); r.render(this.scene, this.camera);
+    const post = this.post && GQ.level === 'high' && this.sceneRT;
+    if (post) { r.setRenderTarget(this.sceneRT); r.setClearColor(this.clear, 1); r.clear(true, true, true); r.render(this.scene, this.camera); }
+    else { r.setClearColor(this.clear, 1); r.render(this.scene, this.camera); }
     this.calls = r.info.render.calls; this.tris = r.info.render.triangles;
     if (GQ.level !== 'high') { this.grade(false); this.calls = r.info.render.calls; return; }
     const cam = this.camera, mask = cam.layers.mask, fog = this.scene.fog;
@@ -500,10 +638,13 @@ export class Gfx {
     const ac = r.autoClear; r.autoClear = false;
     cam.layers.set(OCC); this.scene.overrideMaterial = this.occM; r.render(this.scene, cam); this.scene.overrideMaterial = null;
     cam.layers.set(BLOOM); r.render(this.scene, cam); cam.layers.mask = mask; void fog;
+    if (post) { this.quad.material = this.brightM; this.brightM.uniforms.tMap.value = this.sceneRT!.texture; r.render(this.qScene, this.qCam); }
     const pass = (src: THREE.WebGLRenderTarget, dst: THREE.WebGLRenderTarget, dx: number, dy: number) => { this.quad.material = this.blurM; this.blurM.uniforms.tMap.value = src.texture; this.blurM.uniforms.uDir.value.set(dx / src.width, dy / src.height); r.setRenderTarget(dst); r.render(this.qScene, this.qCam); };
     pass(this.rt1, this.rt1b, 1, 0); pass(this.rt1b, this.rt1, 0, 1);
     pass(this.rt1, this.rt2, 1.5, 0); pass(this.rt2, this.rt2b, 0, 1.5);
     pass(this.rt2b, this.rt2, 2.5, 0); pass(this.rt2, this.rt2b, 0, 2.5);
+    if (post) { const f = this.finalM.uniforms; f.tScene.value = this.sceneRT!.texture; f.tA.value = this.rt1.texture; f.tB.value = this.rt2b.texture; f.uAsp.value = this.camera.aspect;
+      r.setRenderTarget(null); this.quad.material = this.finalM; r.render(this.qScene, this.qCam); r.autoClear = ac; this.calls = r.info.render.calls; return; }
     r.setRenderTarget(null); this.quad.material = this.compM; this.compM.uniforms.tA.value = this.rt1.texture; this.compM.uniforms.tB.value = this.rt2b.texture;
     r.render(this.qScene, this.qCam); r.autoClear = ac;
     this.grade(true);
