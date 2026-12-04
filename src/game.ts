@@ -331,6 +331,12 @@ export function startGame(canvas: HTMLCanvasElement) {
     else say('Move: WASD/Arrows or stick • Jump: Space • Spin: Shift/J' + (save.decode ? ' • Decode: F' : '') + ' • Camera: drag or Q/E • Hub: H', 6000);
   }
 
+  /** M4: portal labels have room for ~34 characters; long lock reasons get a short form there (the full text still shows when you walk in) */
+  const shortLock = (t: string) => { if (t.length <= 34) return t;
+    const m = t.match(/^Door (II|III|IV) is sealed/); if (m) return { II: 'Needs 3 Gates + 20 spores', III: 'Needs Rune II + 60 spores', IV: 'Needs Rune III + 110 spores' }[m[1]]!;
+    if (/^Door [IV]+ · /.test(t)) return t.replace(/^Door [IV]+ · /, '');
+    const st = t.match(/bring (\d+) (Act [IV]+) Gate Stones \((\d+)\/\d+\)/); if (st) return `Sealed · ${st[3]}/${st[1]} ${st[2]} Stones`;
+    return t.slice(0, 33) + '…'; };
   const portalFace = new V();
   function buildPortal(pd: PortalDef) {
     const target = WORLDS[pd.to]; let locked: string | null = null;
@@ -350,7 +356,7 @@ export function startGame(canvas: HTMLCanvasElement) {
     const ring = new THREE.Mesh(new THREE.TorusGeometry(1.5, 0.14, 10, 36), new THREE.MeshBasicMaterial({ color: col })); group.add(ring);
     const disc = new THREE.Mesh(new THREE.CircleGeometry(1.4, 28), new THREE.MeshBasicMaterial({ color: col, transparent: true, opacity: locked ? 0.12 : 0.4, side: THREE.DoubleSide, forceSinglePass: true, blending: THREE.AdditiveBlending, depthWrite: false })); group.add(disc);
     for (const sx of [-1, 1]) { const pil = new THREE.Mesh(new THREE.BoxGeometry(0.3, 1.9, 0.3), toon(0x8892a4, true)); pil.position.set(sx * 1.5, -0.9, 0); group.add(pil); }
-    group.add(at(lbl(pd.label, locked ? "#9aa4b4" : "#ffffff", 4, locked ?? (pd.doneFlag && save.flags[pd.doneFlag] ? pd.doneSub : pd.sub) ?? 'Walk in to travel'), 0, 2.9, 0));
+    group.add(at(lbl(pd.label, locked ? "#9aa4b4" : "#ffffff", 4, (locked && shortLock(locked)) ?? (pd.doneFlag && save.flags[pd.doneFlag] ? pd.doneSub : pd.sub) ?? 'Walk in to travel'), 0, 2.9, 0));
     if (!locked) { glow(ring, false); glow(disc, false); }
     wg.add(group); portals.push({ def: pd, group, center: group.position.clone(), locked, disc });
   }
@@ -368,7 +374,7 @@ export function startGame(canvas: HTMLCanvasElement) {
     const mirror = new THREE.Mesh(new THREE.CircleGeometry(3.2, 32), new THREE.MeshBasicMaterial({ color: 0x8fd8ff })); mirror.rotation.x = -Math.PI / 2; const mg = new THREE.Group(); mg.add(mirror); mirror.position.y = 0.06; place(mg, { dir: [-0.85, 0.3, -0.6] });
     if (rune3()) { /* M4: Rune III — the Pond ascends (derived from the five Act III Gates) */
       mirror.position.y = 3.4; const col = new THREE.Mesh(new THREE.CylinderGeometry(3.0, 3.2, 3.3, 28, 1, true), new THREE.MeshBasicMaterial({ color: 0x8fd8ff, transparent: true, opacity: 0.22, side: THREE.DoubleSide, depthWrite: false, blending: THREE.AdditiveBlending }));
-      col.position.y = 1.7; mg.add(glow(col, false)); mg.add(at(lbl('THE POND ASCENDS', '#bfe8ff', 3.6, 'Rune III'), 0, 6.2, 0)); mg.name = 'pondAscends'; }
+      col.position.y = 1.7; mg.add(glow(col, false)); mg.add(at(lbl('THE POND ASCENDS', '#bfe8ff', 3.6, 'Rune III'), 0, 8.8, 0)); /* above the Mirror Rift portal's own label */ mg.name = 'pondAscends'; }
     // gate monuments (lit when the world's key is collected)
     // Gate Stones: one standing stone per Act I world, lit when that world's key is home. They are markers, not doors
     // (M3: the old pillar-and-lintel monuments looked like a second portal for each world), so one shared label sits over the middle stone.
@@ -675,7 +681,7 @@ export function startGame(canvas: HTMLCanvasElement) {
   function compHudText() {
     if (!save.flags.hatched) { if (world.id === 'hub' && save.flags.seedPlanted) { const st = seedStage(); return `🌱 Seed · ${STAGE_NAME[st]} (stage ${Math.min(st, 4)}/4) · fed ${totalSpores()} spores`; } return save.flags.seedFound && !save.flags.seedPlanted ? '🌱 Carrying the Seed' : ''; }
     if (!comp.rig) return '';
-    if (comp.mounted) return fledge() ? `🪷 Riding ${COMPANION} (Fledgling) · Jump in mid-air: two flutters · hold Jump: glide · R: hop off` : `🪷 Riding ${COMPANION} · Jump in mid-air: Lotus Flutter${comp.fluttered ? ' (used, land to refresh)' : ''} · R: hop off`;
+    if (comp.mounted) return grown() ? `🪷 Riding ${COMPANION} (Grown) · two flutters · hold Jump: glide · R: hop off` : fledge() ? `🪷 Riding ${COMPANION} (Fledgling) · Jump in mid-air: two flutters · hold Jump: glide · R: hop off` : `🪷 Riding ${COMPANION} · Jump in mid-air: Lotus Flutter${comp.fluttered ? ' (used, land to refresh)' : ''} · R: hop off`;
     if (comp.flee > 0) return `${COMPANION} is spooked (${comp.flee.toFixed(1)}s)`;
     return comp.calling ? `${COMPANION} is hopping over…` : `${COMPANION} nearby · R / RIDE to ride`;
   }
