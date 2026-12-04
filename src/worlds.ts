@@ -365,3 +365,11 @@ export const WORLDS: Record<string, WorldDef> = {
 // M5 Jade Grains: appended to the end of each Land world's orb list (orb indices are save format: append only)
 for (const g of JADE_GRAINS) WORLDS[g.world].orbs.push(g.orb);
 applyAct7(WORLDS); /* M7 extras: appended last (append-only indices) */
+/* M8: the Sacred Pond Observatory. A new world (nothing renumbered) and one portal appended to the garden's list; it wakes with Rune I (derived) */
+WORLDS.observatory = {
+  id: 'observatory', name: 'The Observatory', subtitle: 'Sacred Pond observatory · the Orrery hall', sky: 0x040a18,
+  planets: [{ id: 'hall', name: 'Orrery Hall', shape: 'sphere', pos: [0, 0, 0], size: 9, theme: 'hub', color: 0x3a5a7a, decor: { flowers: 4 } }],
+  spawn: { planet: 0, spot: d(0, 1, 0.45), look: d(0.4, 0.85, -0.3) }, orbs: [], glitches: [], nodes: [], pads: [],
+  portals: [{ planet: 0, spot: d(0, -0.1, 1), to: 'hub', label: 'Still-Water Garden', color: 0x4fb4fe }],
+};
+WORLDS.hub.portals.push({ planet: 0, spot: d(-0.42, 0.5, 0.8), to: 'observatory', label: 'Observatory', color: 0x9fd8ff });

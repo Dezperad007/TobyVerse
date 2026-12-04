@@ -20,6 +20,7 @@ import { sfx, toggleMute, isMuted, initAudioLifecycle, audioState, audioError } 
 import { IS_IOS, IS_STANDALONE, guardContextLoss, onViewportChange } from './platform';
 import { Fields } from './fields';
 import { Missions, DEV_MISSIONS } from './missions';
+import { Observatory, OBS_ID, obsWakeSeen, markObsWake, orreryWorlds } from './observatory';
 import { musicWorld, musicIntensity, musicState } from './music';
 import { Gfx, GQ, dressRig, counterfeitShimmer, toon, glow, glowBright, atmosphere, fadeAtmosphere, blobShadow, placeBlob, outline, rimLight, glitchSkin, fireflies, lookOf, TABOSHI_L, type Quality } from './gfx';
 
@@ -111,7 +112,8 @@ export function startGame(canvas: HTMLCanvasElement) {
   const anchors: { p: THREE.Vector3; planet: number; g: THREE.Group }[] = [];
   const cams: { g: THREE.Group; head: THREE.Object3D; cone: THREE.Mesh; p: THREE.Vector3; n: THREE.Vector3; planet: number; ph: number }[] = [];
   let time = 0, portalCd = 0, loading = false, camInit = false, hubTotalLabel: THREE.Sprite | null = null, faceTargetHub = new V();
-  const isPaused = () => dlgActive() || journalOpen() || creditsOn || accountOpen() || !!missions?.open;
+  const isPaused = () => dlgActive() || journalOpen() || creditsOn || accountOpen() || !!missions?.open || !!obs?.open;
+  let obs: Observatory | null = null; let obsHubT = 0; /* M8: the Observatory (built on first visit; derived state only) */
   let missions: Missions | null = null; let cpT = 0; // mission engine + open-world checkpoint timer
   const lbl = (text: string, color?: string, scale?: number, sub?: string) => { const s = makeLabel(text, color, scale, sub); labels.push(s); return s; };
   const flag = (k: string) => { if (save.flags[k]) return false; save.flags[k] = true; persist(); return true; };
@@ -161,6 +163,8 @@ export function startGame(canvas: HTMLCanvasElement) {
   const tenthOpen = () => act4All() >= ACT4_ALL.length && placed() >= LANDS.length && elder() && totalSpores() >= TENTH_SPORES;
   const tenthMsg = () => `The Tenth Gate is shut. It opens for all six Act IV Gate Stones (${act4All()}/6), the nine Land Stones placed on the Continent (${placed()}/9), ${elder() ? 'Hasu’s veil (found)' : 'Hasu’s veil'} and ${TENTH_SPORES} Lotus Spores (${totalSpores()}).`;
   const rune4 = () => !!save.flags.rune4;
+  /* M8: Rune I (the Act I Gates), derived exactly as the HUD lights it; it wakes the Observatory */
+  const rune1 = () => GATES.filter(g => (g.act ?? 1) === 1).every(g => g.world === 'beyond' ? rune4() : !!save.gates[g.world]);
   let relockTold = false;
   /* M6 per-session state (never saved) */
   let relockAt = -1;
@@ -328,6 +332,7 @@ export function startGame(canvas: HTMLCanvasElement) {
     portalFace.copy(faceTarget); world.portals.forEach(buildPortal);
 
     if (world.id === "hub") { faceTargetHub.copy(faceTarget); buildHub(faceTarget); }
+    obsHubT = 0; if (world.id === OBS_ID) getObs().build(wg, planets[0], GQ.level !== 'high'); else obs?.close(true);
     sil = null; silWalk = -1; chestBusy = false; tenthT = 0; if (world.id === 'continent' && (!save.flags.epilogue || epi)) buildSil(); /* M6: the far silhouette (gone for good after the epilogue) */
 
     // spawn
@@ -370,7 +375,7 @@ export function startGame(canvas: HTMLCanvasElement) {
       else say('Still-Water Garden. Portals travel · Gates open with each world\u2019s rune · L opens the Journal.', 6000);
     } else if (world.enterScript && flag('enter:' + world.id)) { if (world.enterJournal) learn(...world.enterJournal); runScript(world.enterScript); }
     else if (world.boss && !bossBeaten(world) && world.keyHint) say(world.keyHint + ' Find it.', 6000);
-    else say('Move: WASD/Arrows or stick • Jump: Space • Spin: Shift/J' + (save.decode ? ' • Decode: F' : '') + ' • Camera: drag or Q/E • Hub: H', 6000);
+    else say('Move: WASD/Arrows or stick • Jump: Space • Spin: Shift/J' + (save.decode ? ' • Decode: F' : '') + ' • Camera: drag or Q/E • Hub: P', 6000);
   }
 
   /** M4: portal labels have room for ~34 characters; long lock reasons get a short form there (the full text still shows when you walk in) */
@@ -382,13 +387,11 @@ export function startGame(canvas: HTMLCanvasElement) {
     if (t.startsWith('The Tenth Gate is shut')) return `Shut · ${act4All()}/6 IV · ${placed()}/9 placed`;
     const st = t.match(/bring (\d+) (Act [IV]+) Gate Stones \((\d+)\/\d+\)/); if (st) return `Sealed · ${st[3]}/${st[1]} ${st[2]} Stones`;
     return t.slice(0, 33) + '…'; };
-  const portalFace = new V();
-  function buildPortal(pd: PortalDef) {
-    const target = WORLDS[pd.to]; let locked: string | null = null;
-    if (pd.showIf && !save.gates[pd.showIf]) return;
-    if (pd.hideIfFlag && save.flags[pd.hideIfFlag]) return;
-    if (pd.showIfFlag && !save.flags[pd.showIfFlag]) return;
-    if (target.tenth && !tenthOpen()) locked = world.id === 'hub' && pd.planet === 0 ? (save.gates.beyond ? 'Sealed again — the way past the Gates is now the Tenth Gate, on the Continent' : 'Sealed — the way past the Gates is the Tenth Gate, on the Continent') : tenthMsg(); /* M6 re-lock (derived) */
+  /** the lock line on a door to this world, or null when it is open (M8: shared by portals and the Observatory's Warp) */
+  function worldLock(target: WorldDef): string | null {
+    let locked: string | null = null;
+    if (target.id === OBS_ID && !rune1()) return 'Sealed · wakes with Rune I';
+    if (target.tenth && !tenthOpen()) locked = tenthMsg();
     else if (target.door && !doorOpen(target.door)) locked = doorMsg(target.door);
     else if (target.id === 'act4') locked = doorOpen(4) ? 'Door IV · Act IV is still being built' : doorMsg(4);
     else if (target.soon) locked = target.sealedMsg ?? 'Sealed';
@@ -396,6 +399,20 @@ export function startGame(canvas: HTMLCanvasElement) {
     else if (target.requires && !save.gates[target.requires]) locked = `Sealed — unlock ${GATES.find(g => g.world === target.requires)!.name}`;
     else if (target.needsDecode && !save.decode) locked = 'Sealed — talk to sat0 at the relay';
     else if (target.needsFlag && !save.flags[target.needsFlag.flag] && !(target.needsFlag.unlessGate && save.gates[target.needsFlag.unlessGate])) locked = target.needsFlag.msg;
+    return locked;
+  }
+  /** M8: a world the Observatory can see: a door to it is shown somewhere and open (derived, nothing stored) */
+  function worldKnown(id: string): boolean {
+    const t = WORLDS[id]; if (!t || t.dev || worldLock(t)) return false;
+    return Object.values(WORLDS).some(h => !h.dev && h.id !== OBS_ID && h.portals.some(pd => pd.to === id && !(pd.showIf && !save.gates[pd.showIf]) && !(pd.hideIfFlag && save.flags[pd.hideIfFlag]) && !(pd.showIfFlag && !save.flags[pd.showIfFlag])));
+  }
+  const portalFace = new V();
+  function buildPortal(pd: PortalDef) {
+    const target = WORLDS[pd.to]; let locked: string | null = null;
+    if (pd.showIf && !save.gates[pd.showIf]) return;
+    if (pd.hideIfFlag && save.flags[pd.hideIfFlag]) return;
+    if (pd.showIfFlag && !save.flags[pd.showIfFlag]) return;
+    locked = worldLock(target); if (target.tenth && !tenthOpen() && world.id === 'hub' && pd.planet === 0) locked = save.gates.beyond ? 'Sealed again — the way past the Gates is now the Tenth Gate, on the Continent' : 'Sealed — the way past the Gates is the Tenth Gate, on the Continent'; /* M6 re-lock (derived) */
     const { p, n } = planets[pd.planet].spot(pd.spot);
     const group = new THREE.Group(); group.position.copy(p).addScaledVector(n, 1.9); faceToward(group, n, portalFace);
     const col = locked ? 0x555a66 : pd.color;
@@ -840,7 +857,7 @@ export function startGame(canvas: HTMLCanvasElement) {
   function step(dt: number) {
     time += dt; pollAxes(); tickDialogue(dt); tickHud(dt);
     planets.forEach(pl => pl.update(dt, time));
-    updateWaves(dt); fadeLabels(); silTick(dt);
+    updateWaves(dt); fadeLabels(); silTick(dt); obsTick(dt);
     const hackedHere = planets[player.planet]?.hackedActive;
     $('glitchfx').classList.toggle('on', !!hackedHere);
     if (p2.toggle) { p2.toggle = false; if (!isPaused()) toggleCoop(); }
@@ -1443,6 +1460,24 @@ export function startGame(canvas: HTMLCanvasElement) {
       if (i >= 0) { const old = portals[i]; wg.remove(old.group); portals.splice(i, 1); buildPortal(old.def); } }
     if (world.id === 'continent' && tenthOpen() && !save.flags.tenthSeen && player.grounded && !epi) { tenthT += dt; if (tenthT > 1.5) { flag('tenthSeen'); learn('tenth'); runScript('tenthOpen'); } }
   }
+  /* M8: the Sacred Pond Observatory */
+  function getObs() {
+    return obs ??= new Observatory({
+      worlds: WORLDS, save: save as any, known: worldKnown, lock: id => WORLDS[id] ? worldLock(WORLDS[id]) : 'Sealed', bossBeaten: id => !!WORLDS[id] && bossBeaten(WORLDS[id]),
+      gateOpen: id => id === 'beyond' ? rune4() : !!save.gates[id], current: () => world.id, go: id => go(id), play: (l, cb) => play(l, cb), dlgActive,
+      cam: (f, t, u) => { shotCam = f ? { from: f.clone(), to: t!.clone(), up: (u ?? new V(0, 1, 0)).clone() } : null; if (!f) camInit = false; }, camera: () => camera,
+      player: () => player.p, stillT: () => stillT, say, sfx: k => sfx(k as any), label: (t, sub) => lbl(t, '#bfe8ff', 2.6, sub), glowTex,
+      get missions() { return missions?.defs ?? []; }, elder,
+      secrets: () => [...orreryWorlds(WORLDS).filter(w => w.boss).map(w => ({ kind: 'boss', on: bossBeaten(w) })), ...GRAIN_WORLDS.map(w => ({ kind: 'grain', on: !!save.flags['grain:' + w] })),
+        ...SIGNS.map((_, k) => ({ kind: 'sign', on: !!save.flags['sign' + k] })), ...PLATES.map((_, k) => ({ kind: 'plate', on: !!save.flags[PLATE_FLAG(k)] }))],
+    });
+  }
+  function obsTick(dt: number) {
+    if (world.id === OBS_ID && obs) obs.tick(dt, planets[0].c);
+    /* the wake scene plays once per device, the first time Sensei walks up to the observatory after Rune I (veterans included; the synced save is never written) */
+    if (world.id === 'hub' && !loading && !titleOn && !isPaused() && rune1() && !obsWakeSeen()) { obsHubT += dt; const op = planets[0]?.spot({ dir: HUB.obs }).p;
+      if (obsHubT > 1.5 && op && player.p.distanceTo(op) < 9) { markObsWake(); sfx('learn'); play(SCRIPTS.obsWake, () => say('The Observatory is open. Walk through its door.', 5000)); } }
+  }
   function buildSil() { sil = buildSilhouette(); sil.scale.setScalar(16); sil.position.set(...SILHOUETTE); silYaw = tenthOpen() ? Math.PI : 0; sil.rotation.y = silYaw; wg.add(sil); }
   /** the silhouette faces the ring; once the Gates are open it turns away; in the epilogue it steps into the dark (runs during dialogue too) */
   function silTick(dt: number) {
@@ -1617,7 +1652,7 @@ export function startGame(canvas: HTMLCanvasElement) {
     if (e.code === 'KeyL') { openJournal(); return; }
     if (e.code === 'KeyM') { toggleMute(); updateHud(); }
     if (e.code === 'KeyG') $('bGfx').click();
-    if ((e.code === 'KeyP' || e.code === 'KeyH') && world.id !== 'hub') go('hub'); // P = back to the Pond-side hub garden (H kept as alias)
+    if (e.code === 'KeyP' && world.id !== 'hub') go('hub'); // P = back to the Pond-side hub garden (M8: the H alias is gone; it was too easy to hit by accident)
   });
   $('bMute').addEventListener('click', () => { toggleMute(); updateHud(); });
   const gfxLabel = () => { const st = GQ.setting; $('bGfx').textContent = st === 'auto' ? `GFX AUTO·${GQ.level === 'high' ? 'HI' : 'LO'}` : `GFX ${st === 'high' ? 'HIGH' : 'LOW'}`; };
@@ -1646,7 +1681,7 @@ export function startGame(canvas: HTMLCanvasElement) {
     comp, toggleRide: () => toggleRide(), seedStage: () => seedStage(), previewPlot: (n?: number) => refreshPlot(n), overview: (on: boolean, dist?: number) => { overviewOn = on; ovDist = dist ?? null; camInit = false; }, shotCam: (from: number[] | null, to?: number[], upv?: number[]) => { shotCam = from ? { from: new V(...from), to: new V(...to!), up: new V(...(upv ?? [0, 1, 0])) } : null; camInit = false; },
     get m4() { return { anchors, cams, sunPhase, slowF, alarmT, camBlind, motionT, bubble: !!bubble?.visible }; }, /* M4 test hook */
     get m5() { return { era, echoes: echoes.length, strings: strings.length, grains: grainCount(), rhythmN, segs: fields.segs.length }; }, setEra: (k: number) => setEra(k, false), /* M5 test hook */
-    get missions() { return missions; }, get props() { return props; }, get heat() { return G$.heatLevel; }, get lod() { return { n: lodSet.length, off: lodSet.filter(e => e.off).length, open: !!world.open }; }, currentPts: (i: number) => world.currents?.[i]?.pts ?? null, get m7() { return { daily: dailyG ? { isle: dailyG.userData.isle, claimed: dailyClaimed(), info: dailyInfo, pos: dailyG.position.toArray() } : null, crown: !!crown, crownParent: crown?.parent === rig.root, signs: signCount(save.flags), plates: PLATES.filter((_, j) => save.flags[PLATE_FLAG(j)]).length, spores: totalSpores() }; }, get m6() { return { tenthOpen: tenthOpen(), placed: placed(), act4All: act4All(), elder: elder(), rune4: rune4(), epi, chestBusy, sil: sil ? { yaw: silYaw, walk: silWalk, visible: sil.visible, pos: sil.position.toArray() } : null }; }, musicState, playTitle, get titleOn() { return titleOn; }, say, transmit, layoutHud, clearMessages, play, gfx: G$, rig, renderer, audioState, audioError, setQuality: (q: Quality) => setQuality(q), ride,
+    get missions() { return missions; }, get props() { return props; }, get heat() { return G$.heatLevel; }, get obs() { return obs?.state ?? null; }, obsScope: () => getObs().openScope(), obsAlcove: () => getObs().openAlcove(), obsView: (id: string) => getObs().view(id), obsFar: () => getObs().farStar(), obsList: () => getObs().showList(), obsClose: () => obs?.close(), obsBossKeys: () => [...orreryWorlds(WORLDS).filter(w => w.boss).map(w => w.id === 'rift' ? 'riftDone' : bossKey(w.id)), ...GRAIN_WORLDS.map(w => 'grain:' + w), ...SIGNS.map((_, k) => 'sign' + k), ...PLATES.map((_, k) => PLATE_FLAG(k))], worldKnown, worldLock: (id: string) => WORLDS[id] ? worldLock(WORLDS[id]) : null, rune1, get lod() { return { n: lodSet.length, off: lodSet.filter(e => e.off).length, open: !!world.open }; }, currentPts: (i: number) => world.currents?.[i]?.pts ?? null, get m7() { return { daily: dailyG ? { isle: dailyG.userData.isle, claimed: dailyClaimed(), info: dailyInfo, pos: dailyG.position.toArray() } : null, crown: !!crown, crownParent: crown?.parent === rig.root, signs: signCount(save.flags), plates: PLATES.filter((_, j) => save.flags[PLATE_FLAG(j)]).length, spores: totalSpores() }; }, get m6() { return { tenthOpen: tenthOpen(), placed: placed(), act4All: act4All(), elder: elder(), rune4: rune4(), epi, chestBusy, sil: sil ? { yaw: silYaw, walk: silWalk, visible: sil.visible, pos: sil.position.toArray() } : null }; }, musicState, playTitle, get titleOn() { return titleOn; }, say, transmit, layoutHud, clearMessages, play, gfx: G$, rig, renderer, audioState, audioError, setQuality: (q: Quality) => setQuality(q), ride,
     lookAt: (x: number, y: number, z: number) => { camFwd.set(x, y, z).sub(player.p); camFwd.addScaledVector(up, -camFwd.dot(up)).normalize(); player.face.copy(camFwd); camInit = false; },
   };
   const clock = new THREE.Clock();

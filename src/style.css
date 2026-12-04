@@ -292,3 +292,17 @@ body.compact #missionHud{font-size:11px;margin-top:2px}
 #mbList article{border-top:1px solid rgba(255,255,255,.1);padding:8px 0}#mbList article.locked{color:#555d70}
 #mbList h3{margin:2px 0 4px;font-size:16px}#mbList p{margin:0 0 4px;font-size:14px;color:#cfd8e6}
 #mbList ul{margin:0 0 6px;padding-left:18px;font-size:12px;color:#8a93a6}#mbList li.ok{color:#8cffd0}#mbList li.ok::before{content:'✓ '}
+/* M8 Observatory panel (Telescope, Memory Alcove): same frame as the mission board; the lens view docks at the bottom so the view stays clear */
+#obs{display:none;position:fixed;inset:0;z-index:10;background:rgba(0,0,0,.6);align-items:center;justify-content:center;padding:12px;padding:calc(12px + env(safe-area-inset-top,0px)) calc(12px + env(safe-area-inset-right,0px)) calc(12px + env(safe-area-inset-bottom,0px)) calc(12px + env(safe-area-inset-left,0px))}
+#obs.show{display:flex}
+#obs.view{background:transparent;align-items:flex-end;pointer-events:none}
+#obsBox{width:min(640px,100%);max-height:84vh;max-height:84dvh;overflow:auto;touch-action:pan-y;overscroll-behavior:contain;pointer-events:auto}
+#obs.view #obsBox{max-height:40vh;max-height:40dvh}
+#obsTop{display:flex;align-items:center;gap:10px;flex-wrap:wrap}#obsSub{flex:1;min-width:120px}
+#obsList h4{margin:10px 0 4px;font:700 12px/1.2 var(--ui,inherit);letter-spacing:1px;color:#9fd8ff;text-transform:uppercase}
+.obsRow,.obsMem{display:flex;flex-wrap:wrap;gap:6px}
+#obsList button,#obsClose{background:#1b2540;color:#fff;border:1px solid #9fd8ff;border-radius:10px;padding:8px 11px;font:600 12.5px/1.1 var(--ui,inherit);cursor:pointer;pointer-events:auto}
+#obsList button i{font-style:normal;color:#ffd86b}
+#obsList button.dark,#obsList button:disabled{opacity:.45;cursor:default;border-color:#3a4a66}
+.obsCard p{margin:4px 0;font:400 14px/1.45 var(--ui,inherit);color:#d6e6ee}.obsCard b{color:#bfe8ff;margin-right:6px}
+body.obsui #touch{display:none!important}

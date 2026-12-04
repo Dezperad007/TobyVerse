@@ -26,7 +26,7 @@ html,body,button{font-family:var(--ui)}
 button{font-family:var(--ui)!important}
 
 /* ---- shared frame: rounded, beveled, glowing Taboshi green on soft glass, with a violet spiral accent line ---- */
-#msg,#tx,#boss,#dlgBox,#jBox,#mbBox,#acctBox,#notice .nb,#cardBox{background:var(--glass)!important;border:1.5px solid rgba(54,214,84,.85);border-radius:16px;box-shadow:var(--bevel);position:relative;color:var(--ink)}
+#msg,#tx,#boss,#dlgBox,#jBox,#mbBox,#obsBox,#acctBox,#notice .nb,#cardBox{background:var(--glass)!important;border:1.5px solid rgba(54,214,84,.85);border-radius:16px;box-shadow:var(--bevel);position:relative;color:var(--ink)}
 #msg,#tx,#boss,#dlgBox{overflow:hidden}
 #tx::before,#boss::before,#dlgBox::before{content:'';position:absolute;left:14px;right:14px;top:0;height:2px;border-radius:2px;pointer-events:none;
   background:linear-gradient(90deg,transparent,var(--tgl) 22%,var(--vio) 50%,var(--cy) 78%,transparent)}
@@ -131,14 +131,14 @@ button{font-family:var(--ui)!important}
 .w-sensei #dlgWho{color:#c8ffd4}.w-sensei{border-color:var(--tgl)!important}
 
 /* ---- journal + mission board ---- */
-#jBox,#mbBox{padding:14px 18px 16px}
+#jBox,#mbBox,#obsBox{padding:14px 18px 16px}
 #journal.show #jBox,#mboard.show #mbBox,#acct.show #acctBox{animation:tvRise .26s ease-out}
-#jTop,#mbTop{font:700 20px/1.2 var(--ui);letter-spacing:.6px;background:transparent!important}
+#jTop,#mbTop,#obsTop{font:700 20px/1.2 var(--ui);letter-spacing:.6px;background:transparent!important}
 #jTop{position:sticky;top:-14px;z-index:2;background:linear-gradient(180deg,rgba(10,30,24,.98),rgba(10,30,24,.92))!important;margin:0 -18px;padding:8px 18px}
 #jTop b,#mbTop b{display:inline-flex;align-items:center;gap:8px;color:#fff}
 #jTop b::before{content:'';width:20px;height:20px;background:var(--i-book) center/contain no-repeat}
 #mbTop b::before{content:'';width:20px;height:20px;background:var(--i-spore) center/contain no-repeat}
-#jCount,#mbTop span{font:600 12px var(--ui);color:#9fd8ff;opacity:.9}
+#jCount,#mbTop span,#obsSub{font:600 12px var(--ui);color:#9fd8ff;opacity:.9}
 #jClose,#mbClose,#mbTop button,#mbList button,#aClose,#acctBox button{font:700 12.5px/1 var(--ui)!important;letter-spacing:.6px;border-radius:11px!important;padding:8px 13px!important;color:var(--ink)!important;cursor:pointer;
   background:linear-gradient(180deg,rgba(54,214,84,.32),rgba(45,139,54,.2) 50%,rgba(4,83,3,.5))!important;border:1.5px solid rgba(54,214,84,.75)!important;box-shadow:inset 0 1px 0 rgba(220,255,225,.35),inset 0 -2px 0 rgba(4,40,10,.6)}
 #acctBox button.pri{background:linear-gradient(180deg,#8dffa6,var(--tgl) 50%,var(--tg))!important;color:#03250b!important;text-shadow:none;border-color:#bfffd0!important}

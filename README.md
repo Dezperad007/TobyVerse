@@ -11,7 +11,7 @@ Original Three.js planet-hopping platformer set in Tobyworld. You play as **Sens
 Worlds are plain data in `src/worlds.ts` (planets, collectibles, pads, enemies, hack nodes, portals). Planet shapes/gravity: `src/planets.ts` (signed-distance functions). Progress is saved in `localStorage` (`tobyverse.save.v2`).
 
 ## Controls
-Keyboard: WASD/arrows move, Space jump, Shift or J spin, Q/E or drag = camera, P (or H) = back to hub, O = Keeper co-op on/off, C = switch Keeper, M = mute, G = graphics quality (auto/high/low), Enter = dismiss cards.
+Keyboard: WASD/arrows move, Space jump, Shift or J spin, Q/E or drag = camera, P = back to hub, O = Keeper co-op on/off, C = switch Keeper, M = mute, G = graphics quality (auto/high/low), Enter = dismiss cards.
 Touch: left stick, JUMP / SPIN buttons, drag to look, HUB and SFX buttons top-right.
 
 ## Graphics

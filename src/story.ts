@@ -731,6 +731,13 @@ export const SCRIPTS: Record<string, Line[]> = {
     { who: 'shadower', text: 'Four lieutenants down. You think the gates are yours now? There is a toll on the Tenth.' },
     { who: 'sensei', text: 'Then we keep walking until we reach it.' },
   ],
+  /* M8: Rune I wakes the observatory in the Still-Water Garden */
+  obsWake: [
+    { who: 'narrator', text: 'Rune I hums. Across the garden, the observatory doors unseal with a soft click, and light runs up the dome.' },
+    { who: 'sat0', text: 'rune I confirmed. observatory waking. orrery online.' },
+    { who: 'sat0', text: 'every world you open will orbit inside. sit at the telescope to look. the alcove remembers.' },
+    { who: 'sensei', text: 'A hall full of worlds. I will come back between Gates.' },
+  ],
 };
 
 export const TX = {
