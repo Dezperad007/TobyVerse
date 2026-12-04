@@ -76,7 +76,7 @@ export const ACT6_WORLDS: Record<string, WorldDef> = {
       { planet: 0, spot: d(0.2, -1, 0.1), kind: 'launch', target: 16, flag: 'm:deeds:seal:8', flagMsg: 'Fog below. Shut all five counterfeit seams first.', label: 'Fog Isle', labelSub: 'the Keepers’ Trial' },
       { planet: 16, spot: d(0.3, 1, 0.2), kind: 'launch', target: 0 },
       { planet: 0, spot: d(-0.2, 1, -0.2), kind: 'launch', target: 15, flag: 'm:deeds:seal:9', flagMsg: 'The Mint is shut. Pass the Keepers’ Trial in the fog first.', label: 'The Mint', labelSub: 'after the Keepers’ Trial' },
-      { planet: 15, spot: d(0.25, -1, 0.15), kind: 'launch', target: 0, aim: d(0.3, 1, 0.2) },
+      { planet: 15, spot: d(0.9, -0.35, 0.3), kind: 'launch', target: 0, aim: d(-0.3, 1, -0.1), power: 16 },
     ],
     currents: [0, 1, 2, 3, 4, 5, 6, 7, 8].map(k => ribbon(landPos(k), 5.5, landPos((k + 1) % 9), 5.5, k % 2 ? 0xfff0c8 : 0xffd8a0)),
     glitches: [{ planet: 0, path: 'orbit', a: [0, 1, 0], b: [1, 0, 0], th: 0.4, sp: 0.35 }],
