@@ -1,4 +1,4 @@
-# Tobyverse (prototype, phase 2)
+# TobyVerse — Sensei and the Spiral
 
 Original Three.js planet-hopping platformer set in Tobyworld. You play as **Sensei**. Fan-made, unofficial; Shadower's lines are original fiction.
 
@@ -11,8 +11,11 @@ Original Three.js planet-hopping platformer set in Tobyworld. You play as **Sens
 Worlds are plain data in `src/worlds.ts` (planets, collectibles, pads, enemies, hack nodes, portals). Planet shapes/gravity: `src/planets.ts` (signed-distance functions). Progress is saved in `localStorage` (`tobyverse.save.v2`).
 
 ## Controls
-Keyboard: WASD/arrows move, Space jump, Shift or J spin, Q/E or drag = camera, H = back to hub, M = mute, Enter = dismiss cards.
+Keyboard: WASD/arrows move, Space jump, Shift or J spin, Q/E or drag = camera, H = back to hub, M = mute, G = graphics quality (auto/high/low), Enter = dismiss cards.
 Touch: left stick, JUMP / SPIN buttons, drag to look, HUB and SFX buttons top-right.
+
+## Graphics
+`src/gfx.ts`: per-world shader sky (gradient, nebula, stars, parallax dust), hemisphere + sun + rim lights, neutral tone mapping, selective quarter-res bloom (high only), fresnel atmospheres, themed planet shaders (water shimmer, spore veins, lava cracks), instanced foliage, pooled particles, fireflies, blob shadows, Sensei outline. Quality auto/high/low is saved; auto drops to low below ~40 fps. Hasu uses the Taboshi green palette (#2D8B36 base).
 
 ## Model viewer
 `/?view=sensei` (add `&focus=head`, `&yaw=60`, `&idle=1`).

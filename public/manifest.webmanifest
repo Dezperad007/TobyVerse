@@ -1,0 +1,10 @@
+{
+ "name": "TobyVerse — Sensei and the Spiral",
+ "short_name": "TobyVerse",
+ "start_url": "./",
+ "display": "fullscreen",
+ "orientation": "landscape",
+ "background_color": "#06142a",
+ "theme_color": "#000000",
+ "icons": []
+}

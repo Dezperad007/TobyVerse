@@ -1,5 +1,7 @@
 import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
+import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
+import { planetMaterial, glow, GQ, OCC } from './gfx';
 
 const V = THREE.Vector3;
 export type Shape = 'sphere' | 'cube' | 'torus' | 'cylinder';
@@ -21,7 +23,7 @@ const Y = new V(0, 1, 0);
 export class Planet {
   c: THREE.Vector3; group = new THREE.Group();
   restored: boolean; restoreT = 0; restoring = false; nodePos = new V();
-  mat: THREE.ShaderMaterial | null = null;
+  mat: THREE.ShaderMaterial | null = null; mesh!: THREE.Mesh; flora = new THREE.Group();
   decor: { mat: THREE.MeshLambertMaterial; tr: THREE.Color; pos: THREE.Vector3 }[] = [];
   readonly shadowC = new THREE.Color(0x1d1030);
   constructor(public def: PlanetDef, restored: boolean) {
@@ -87,16 +89,22 @@ export class Planet {
     else { geo = new THREE.TorusGeometry(def.size, def.tube ?? 3, 14, 40); geo.rotateX(Math.PI / 2); }
     if (geo.index) geo = geo.toNonIndexed();
     const pos = geo.attributes.position, col = new Float32Array(pos.count * 3), rnd = hashRnd(def.id), cc = new THREE.Color();
+    const base = new THREE.Color(def.color), warm = base.clone().offsetHSL(0.03, 0.05, 0.06), cool = base.clone().offsetHSL(-0.04, -0.05, -0.08), q = new V();
     for (let i = 0; i < pos.count; i += 3) {
-      cc.setHex(def.color).offsetHSL((rnd() - 0.5) * 0.03, 0, (rnd() - 0.5) * 0.07);
+      q.set(pos.getX(i) + pos.getX(i + 1) + pos.getX(i + 2), pos.getY(i) + pos.getY(i + 1) + pos.getY(i + 2), pos.getZ(i) + pos.getZ(i + 1) + pos.getZ(i + 2)).multiplyScalar(1 / 3);
+      // low-frequency patches (warm / cool) + per-face jitter: reads as terrain instead of noise
+      const patch = 0.5 + 0.5 * Math.sin(q.x * 0.21 + Math.sin(q.z * 0.17) * 2.1) * Math.cos(q.y * 0.19 + q.z * 0.07);
+      cc.copy(cool).lerp(warm, patch).offsetHSL((rnd() - 0.5) * 0.025, 0, (rnd() - 0.5) * 0.09);
       for (let k = 0; k < 3; k++) col.set([cc.r, cc.g, cc.b], (i + k) * 3);
     }
     geo.setAttribute('color', new THREE.BufferAttribute(col, 3));
     let m: THREE.Material;
     if (def.hacked && !this.restored) { this.mat = makeHackMaterial(this.shadowC); m = this.mat; }
-    else m = new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true });
-    this.group.add(new THREE.Mesh(geo, m));
+    else m = planetMaterial(def.theme);
+    this.mesh = new THREE.Mesh(geo, m); this.mesh.layers.enable(OCC);
+    this.group.add(this.mesh);
     this.decorate(rnd);
+    this.flora.visible = !this.hackedActive; this.group.add(this.flora); this.foliage(hashRnd(def.id + ':flora'));
   }
 
   private place(o: THREE.Object3D, s: Spot, lift: number) {
@@ -117,9 +125,10 @@ export class Planet {
       const s = 0.9 + rnd() * 1.4;
       const m = new THREE.Mesh(padGeo, this.lambert(new THREE.Color().setHSL(0.3 + rnd() * 0.06, 0.55, 0.32 + rnd() * 0.1).getHex()));
       m.scale.set(s, 1, s); const wp = this.place(m, this.randomSpot(rnd), 0.03); this.track(m, wp);
-      if (i < (decor.flowers ?? 0)) {
-        const f = new THREE.Mesh(new THREE.ConeGeometry(0.35, 0.6, 6), this.lambert(0xffa8d8));
-        f.position.copy(m.position); f.quaternion.copy(m.quaternion); f.translateY(0.35); this.group.add(f); this.track(f, wp);
+      if (i < (decor.flowers ?? 0)) { // a lotus: two rings of splayed petals around a gold heart
+        const pm = this.lambert(0xffa8d8); pm.emissive.setHex(0x3a1028);
+        const f = new THREE.Mesh(lotusGeo(), pm); f.position.copy(m.position); f.quaternion.copy(m.quaternion); f.translateY(0.08); f.rotateY(rnd() * 6.28); this.group.add(f); this.track(f, wp);
+        const heart = new THREE.Mesh(heartGeo, new THREE.MeshBasicMaterial({ color: 0xffd86b })); heart.position.y = 0.22; f.add(heart); glow(heart, false);
       }
     }
     const stemGeo = new THREE.CylinderGeometry(0.22, 0.3, 1.0, 8), capGeo = new THREE.SphereGeometry(0.85, 12, 6, 0, Math.PI * 2, 0, Math.PI / 2);
@@ -127,7 +136,9 @@ export class Planet {
     for (let i = 0; i < (decor.mushrooms ?? 0); i++) {
       const g = new THREE.Group(); const sc = 0.7 + rnd() * 0.9;
       const st = new THREE.Mesh(stemGeo, this.lambert(0xf3ead2)); st.position.y = 0.5; g.add(st);
-      const cap = new THREE.Mesh(capGeo, this.lambert(caps[Math.floor(rnd() * caps.length)])); cap.position.y = 0.95; g.add(cap);
+      const cm = this.lambert(caps[Math.floor(rnd() * caps.length)]); cm.emissive.copy(cm.color).multiplyScalar(0.22);
+      const cap = new THREE.Mesh(capGeo, cm); cap.position.y = 0.95; g.add(cap);
+      if (rnd() < 0.6) { const dots = new THREE.Mesh(dotGeo, new THREE.MeshBasicMaterial({ color: 0xfff6d8 })); dots.position.y = 0.95; g.add(dots); glow(dots, false); }
       g.scale.setScalar(sc); const wp = this.place(g, this.randomSpot(rnd), -0.05);
       this.track(st, wp); this.track(cap, wp);
     }
@@ -135,16 +146,46 @@ export class Planet {
     for (let i = 0; i < (decor.rocks ?? 0); i++) {
       const g = new THREE.Group(); const sc = 0.6 + rnd() * 1.0;
       const rk = new THREE.Mesh(rockGeo, this.lambert(0x2a1d1a)); rk.position.y = 0.6; rk.rotation.z = (rnd() - 0.5) * 0.4; g.add(rk);
-      const tip = new THREE.Mesh(tipGeo, new THREE.MeshBasicMaterial({ color: rnd() > 0.5 ? 0xff7a1a : 0xffc23a })); tip.position.y = 1.45; g.add(tip);
+      const tip = new THREE.Mesh(tipGeo, new THREE.MeshBasicMaterial({ color: rnd() > 0.5 ? 0xff7a1a : 0xffc23a })); tip.position.y = 1.45; g.add(tip); glow(tip, false);
       g.scale.setScalar(sc); const wp = this.place(g, this.randomSpot(rnd), -0.1); this.track(rk, wp);
     }
     void theme;
   }
 
+  /** instanced ground cover: grass tufts, reeds, pebbles, glow-mushrooms, basalt and ember crystals (one draw call per kind) */
+  private foliage(rnd: () => number) {
+    const d = this.def, hi = GQ.level === 'high';
+    const scale = d.shape === 'torus' ? d.size * (d.tube ?? 3) / 3 : d.shape === 'cube' ? d.size * 1.6 : d.size;
+    const k = (n: number) => Math.round(n * scale * (hi ? 1 : 0.5));
+    const q = new THREE.Quaternion(), qy = new THREE.Quaternion(), m4 = new THREE.Matrix4(), sv = new V(), pv = new V();
+    const add = (geo: THREE.BufferGeometry, mat: THREE.Material, n: number, lift: number, s0: number, s1: number, cols?: number[], bright = false) => {
+      if (n <= 0) return; const im = new THREE.InstancedMesh(geo, mat, n); im.raycast = () => {};
+      const c = new THREE.Color();
+      for (let i = 0; i < n; i++) {
+        const { p, n: nn } = this.spot(this.randomSpot(rnd)); q.setFromUnitVectors(Y, nn); qy.setFromAxisAngle(Y, rnd() * Math.PI * 2); q.multiply(qy);
+        const s = s0 + rnd() * (s1 - s0); pv.copy(p).addScaledVector(nn, lift).sub(this.c); m4.compose(pv, q, sv.set(s, s * (0.8 + rnd() * 0.5), s)); im.setMatrixAt(i, m4);
+        if (cols) { im.setColorAt(i, c.setHex(cols[Math.floor(rnd() * cols.length)]).offsetHSL(0, 0, (rnd() - 0.5) * 0.08)); }
+      }
+      im.computeBoundingSphere(); if (bright) glow(im, false); this.flora.add(im);
+    };
+    const lam = (hex: number, emi = 0) => { const m = new THREE.MeshLambertMaterial({ color: hex, flatShading: true }); if (emi) m.emissive.setHex(hex).multiplyScalar(emi); return m; };
+    if (d.theme === 'hub' || d.theme === 'pond') {
+      add(tuftGeo(), lam(0xffffff), k(5), -0.05, 0.7, 1.3, d.theme === 'hub' ? [0x5fbf7a, 0x3f9a5a, 0x7fd08a] : [0x4aa86a, 0x6fc07a, 0x3a8a5a]);
+      add(pebbleGeo, lam(0xffffff), k(1.4), -0.08, 0.5, 1.1, [0x8892a4, 0x9aa4b4, 0x6a7384]);
+      if (d.theme === 'pond') add(reedGeo(), lam(0xffffff), k(1.2), -0.05, 0.8, 1.2, [0x6a8a4a, 0x7a9a5a]);
+    } else if (d.theme === 'spore') {
+      add(tuftGeo(), lam(0xffffff), k(3), -0.05, 0.6, 1.1, [0x7a5ad0, 0x5a8ad0, 0x9a6ad8]);
+      add(glowShroomGeo(), new THREE.MeshBasicMaterial({ color: 0xffffff }), k(2.2), -0.04, 0.6, 1.2, [0x5ff0e0, 0xff8ad8, 0xb6a0ff, 0x8affb0], true);
+    } else if (d.theme === 'ember') {
+      add(basaltGeo, lam(0xffffff), k(2.4), -0.2, 0.5, 1.3, [0x2a1a16, 0x3a2420, 0x1e1412]);
+      add(crystalGeo, new THREE.MeshBasicMaterial({ color: 0xffffff }), k(1.2), 0.05, 0.6, 1.2, [0xff7a1a, 0xffb03a, 0xff4a1a], true);
+    }
+  }
   startRestore(nodeWorld: THREE.Vector3) { this.nodePos.copy(nodeWorld); this.restoring = true; if (this.mat) this.mat.uniforms.uNode.value.copy(nodeWorld); }
   update(dt: number, time: number) {
     if (this.mat) {
       if (this.restoring) { this.restoreT = Math.min(1, this.restoreT + dt / 2.6); if (this.restoreT >= 1) { this.restoring = false; this.restored = true; } }
+      if (this.restoreT > 0.6 && !this.flora.visible) this.flora.visible = true;
       this.mat.uniforms.uTime.value = time; this.mat.uniforms.uRestore.value = this.restoreT; this.mat.uniforms.uGlitch.value = 1 - this.restoreT;
     }
     if (this.decor.length) {
@@ -197,5 +238,22 @@ export function makeLabel(text: string, color = '#ffffff', scale = 4, sub?: stri
   g.fillText(text, 256, sub ? 46 : 64);
   if (sub) { g.fillStyle = '#9fb4cc'; g.font = '28px system-ui,sans-serif'; g.fillText(sub, 256, 92); }
   const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace;
-  const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: t, transparent: true, depthWrite: false })); s.scale.set(scale, scale / 4, 1); return s;
+  const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: t, transparent: true, depthWrite: false, toneMapped: false })); s.scale.set(scale, scale / 4, 1); return s;
 }
+
+// ---------- shared decoration geometry ----------
+const heartGeo = new THREE.SphereGeometry(0.13, 8, 6);
+const dotGeo = (() => { const parts: THREE.BufferGeometry[] = []; for (let i = 0; i < 6; i++) { const a = i / 6 * Math.PI * 2, r = 0.45 + (i % 2) * 0.2; const g = new THREE.SphereGeometry(0.07, 5, 4); g.translate(Math.cos(a) * r, Math.sqrt(Math.max(0, 0.72 - r * r)), Math.sin(a) * r); parts.push(g); } return mergeGeometries(parts)!; })();
+let _lotus: THREE.BufferGeometry | null = null;
+function lotusGeo() {
+  if (_lotus) return _lotus; const parts: THREE.BufferGeometry[] = [];
+  for (const [n, r, tilt, h, off] of [[7, 0.2, 1.05, 0.5, 0], [6, 0.1, 0.55, 0.42, 0.45]] as [number, number, number, number, number][])
+    for (let i = 0; i < n; i++) { const g = new THREE.ConeGeometry(0.13, h, 4); g.translate(0, h / 2, 0); g.scale(1, 1, 0.45); g.rotateX(tilt); g.rotateY(i / n * Math.PI * 2 + off); g.translate(Math.sin(i / n * Math.PI * 2 + off) * r, 0.05, Math.cos(i / n * Math.PI * 2 + off) * r); parts.push(g.toNonIndexed()); }
+  return (_lotus = mergeGeometries(parts)!);
+}
+function tuftGeo() { const parts: THREE.BufferGeometry[] = []; for (let i = 0; i < 4; i++) { const h = 0.45 + i * 0.09; const g = new THREE.ConeGeometry(0.06, h, 3); g.translate(0, h / 2, 0); g.rotateZ((i - 1.5) * 0.28); g.rotateY(i * 1.7); g.translate((i - 1.5) * 0.05, 0, (i % 2) * 0.06); parts.push(g.toNonIndexed()); } return mergeGeometries(parts)!; }
+function reedGeo() { const a = new THREE.CylinderGeometry(0.025, 0.035, 1.5, 4); a.translate(0, 0.75, 0); const b = new THREE.CylinderGeometry(0.07, 0.07, 0.32, 5); b.translate(0, 1.42, 0); const c = a.clone(); c.rotateZ(0.18); c.translate(0.14, 0, 0.05); return mergeGeometries([a.toNonIndexed(), b.toNonIndexed(), c.toNonIndexed()])!; }
+const pebbleGeo = new THREE.DodecahedronGeometry(0.22); pebbleGeo.scale(1, 0.6, 1);
+function glowShroomGeo() { const st = new THREE.CylinderGeometry(0.04, 0.06, 0.3, 5); st.translate(0, 0.15, 0); const cap = new THREE.SphereGeometry(0.16, 7, 4, 0, Math.PI * 2, 0, Math.PI / 2); cap.translate(0, 0.28, 0); return mergeGeometries([st.toNonIndexed(), cap.toNonIndexed()])!; }
+const basaltGeo = new THREE.CylinderGeometry(0.28, 0.34, 0.9, 6); basaltGeo.translate(0, 0.35, 0);
+const crystalGeo = new THREE.OctahedronGeometry(0.16); crystalGeo.scale(0.7, 1.6, 0.7); crystalGeo.translate(0, 0.2, 0);

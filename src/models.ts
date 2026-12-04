@@ -89,40 +89,59 @@ export function buildKeeper(kind: KeeperKind): Rig {
 }
 
 // ---------- Phase 5: the seed companion (original design; name is a placeholder — see COMPANION in story.ts) ----------
-const JADE = 0x5fbf9a, JADE_D = 0x2f8f6a, PALE = 0xd9f5e8;
-/** Flat grayscale egg-shaped hopper with crescent eyes, a jade lotus-petal saddle and a leaf crest. ~1.3 m tall. */
+// Colour: mostly Taboshi green (sampled from the TABOSHI leaf art; source noted on the plan Page), with light / dark
+// tones for shading and small accents. Unlit + not tone-mapped, so the dominant green shows as the exact hex.
+import { TABOSHI, TABOSHI_L, TABOSHI_D, TABOSHI_DEEP, TABOSHI_PALE } from './gfx';
+const T = (c: number, o: Partial<THREE.MeshBasicMaterialParameters> = {}) => new THREE.MeshBasicMaterial({ color: c, toneMapped: false, ...o });
+const CREAM = 0xf1f8e8, INK = 0x0e2412;
+/** paint a geometry with a vertical light→base→dark gradient (fake shading that keeps the base hex dominant) */
+function shade(g: THREE.BufferGeometry, light: number, base: number, dark: number, lo = 0.25, hi = 0.8) {
+  g.computeBoundingBox(); const bb = g.boundingBox!, pos = g.attributes.position, col = new Float32Array(pos.count * 3);
+  const L = new THREE.Color(light), B0 = new THREE.Color(base), D = new THREE.Color(dark), c = new THREE.Color();
+  for (let i = 0; i < pos.count; i++) { const t = (pos.getY(i) - bb.min.y) / Math.max(1e-6, bb.max.y - bb.min.y);
+    if (t < lo) c.copy(D).lerp(B0, t / lo); else if (t > hi) c.copy(B0).lerp(L, (t - hi) / (1 - hi)); else c.copy(B0); col.set([c.r, c.g, c.b], i * 3); }
+  g.setAttribute('color', new THREE.BufferAttribute(col, 3)); return g;
+}
+const SHADE = (light: number, base: number, dark: number) => new THREE.MeshBasicMaterial({ vertexColors: true, toneMapped: false, color: 0xffffff, userData: { base, light, dark } });
+/** Taboshi-green egg-shaped hopper with crescent eyes, a pale lotus-petal saddle and a bright leaf crest. ~1.3 m tall. */
 export function buildCompanion(): Rig {
   const g = new THREE.Group(), body = new THREE.Group(); g.add(body);
-  const gray = B(0x9a9a9a), dark = B(0x4a4a4a), light = B(0xcfcfcf), ink = B(0x161616);
-  const egg = mesh(new THREE.SphereGeometry(0.62, 18, 12), gray, 0, 0.78, 0); egg.scale.set(1, 1.12, 1.05); body.add(egg);
-  const belly = mesh(new THREE.SphereGeometry(0.5, 16, 10), light, 0, 0.66, 0.2); belly.scale.set(0.9, 1, 0.7); body.add(belly);
+  const dark = T(TABOSHI_D), ink = T(INK);
+  const egg = mesh(shade(new THREE.SphereGeometry(0.62, 22, 14), 0x4fae58, TABOSHI, TABOSHI_D, 0.3, 0.78), SHADE(0x4fae58, TABOSHI, TABOSHI_D), 0, 0.78, 0); egg.scale.set(1, 1.12, 1.05); body.add(egg);
+  const belly = mesh(shade(new THREE.SphereGeometry(0.5, 16, 10), 0xe2f6e0, TABOSHI_PALE, 0x8fcf96, 0.35, 0.8), SHADE(0xe2f6e0, TABOSHI_PALE, 0x8fcf96), 0, 0.66, 0.2); belly.scale.set(0.9, 1, 0.7); body.add(belly);
+  // leaf-vein accent down the back (the Taboshi leaf's bright midrib)
+  const vein = mesh(new THREE.TorusGeometry(0.66, 0.025, 4, 24, Math.PI * 0.9), T(TABOSHI_L), 0, 0.82, -0.02); vein.rotation.y = Math.PI / 2; vein.rotation.z = -Math.PI * 0.3; vein.scale.set(1, 1.1, 1.05); body.add(vein);
   // crescent eyes (smile-shaped arcs), low on the face like Sensei's
   const eyes: THREE.Object3D[] = [];
-  for (const sx of [-1, 1]) { const e = mesh(new THREE.TorusGeometry(0.11, 0.03, 4, 12, Math.PI), ink, sx * 0.22, 0.98, 0.6); e.rotation.z = Math.PI; body.add(e); eyes.push(e); }
+  for (const sx of [-1, 1]) { const e = mesh(new THREE.TorusGeometry(0.11, 0.032, 4, 12, Math.PI), ink, sx * 0.22, 0.98, 0.6); e.rotation.z = Math.PI; body.add(e); eyes.push(e); }
+  for (const sx of [-1, 1]) { const ch = mesh(new THREE.CircleGeometry(0.07, 10), T(0x9fe0a6, { transparent: true, opacity: 0.8 }), sx * 0.34, 0.86, 0.585); ch.rotation.y = sx * 0.5; body.add(ch); } // soft cheek light
   const mouth = mesh(new THREE.TorusGeometry(0.14, 0.022, 4, 12, Math.PI), ink, 0, 0.8, 0.64); mouth.rotation.z = Math.PI; body.add(mouth);
-  // jade lotus saddle: a ring of flat petals
+  // lotus saddle: pale petals edged in bright Taboshi
   const saddle = new THREE.Group(); saddle.position.y = 1.32; body.add(saddle);
-  for (let i = 0; i < 8; i++) { const a = i / 8 * Math.PI * 2; const p = mesh(new THREE.ConeGeometry(0.16, 0.5, 4), B(i % 2 ? JADE : JADE_D), Math.cos(a) * 0.32, 0.02, Math.sin(a) * 0.32); p.rotation.z = -Math.cos(a) * 1.1; p.rotation.x = Math.sin(a) * 1.1; saddle.add(p); }
-  saddle.add(mesh(new THREE.CylinderGeometry(0.34, 0.38, 0.08, 10), B(PALE)));
-  // leaf crest at the back
-  const crest = mesh(new THREE.SphereGeometry(0.22, 8, 6), B(JADE), 0, 1.38, -0.42); crest.scale.set(0.35, 1, 1.4); crest.rotation.x = -0.6; body.add(crest);
+  for (let i = 0; i < 8; i++) { const a = i / 8 * Math.PI * 2; const p = mesh(new THREE.ConeGeometry(0.16, 0.5, 4), T(i % 2 ? CREAM : TABOSHI_L), Math.cos(a) * 0.32, 0.02, Math.sin(a) * 0.32); p.rotation.z = -Math.cos(a) * 1.1; p.rotation.x = Math.sin(a) * 1.1; saddle.add(p); }
+  saddle.add(mesh(new THREE.CylinderGeometry(0.34, 0.38, 0.08, 12), T(CREAM)));
+  saddle.add(mesh(new THREE.TorusGeometry(0.36, 0.025, 4, 20), T(TABOSHI_D), 0, 0.04, 0)).rotation.x = Math.PI / 2;
+  // leaf crest at the back: a little Taboshi leaf
+  const crest = mesh(new THREE.SphereGeometry(0.22, 10, 6), T(TABOSHI_L), 0, 1.38, -0.42); crest.scale.set(0.35, 1, 1.4); crest.rotation.x = -0.6; body.add(crest);
+  const rib = mesh(new THREE.BoxGeometry(0.02, 0.04, 0.5), T(TABOSHI_DEEP), 0, 1.4, -0.42); rib.rotation.x = -0.6; body.add(rib);
   // short legs + feet
   const legs: THREE.Object3D[] = [];
-  for (const sx of [-1, 1]) { const l = new THREE.Group(); l.position.set(sx * 0.3, 0.3, 0.05); l.add(mesh(new THREE.CylinderGeometry(0.1, 0.12, 0.3, 6), dark, 0, -0.15, 0)); l.add(mesh(new THREE.BoxGeometry(0.26, 0.08, 0.36), dark, 0, -0.3, 0.06)); body.add(l); legs.push(l); }
-  const tail = mesh(new THREE.ConeGeometry(0.12, 0.35, 4), gray, 0, 0.55, -0.66); tail.rotation.x = -1.9; body.add(tail);
+  for (const sx of [-1, 1]) { const l = new THREE.Group(); l.position.set(sx * 0.3, 0.3, 0.05); l.add(mesh(new THREE.CylinderGeometry(0.1, 0.12, 0.3, 6), dark, 0, -0.15, 0)); l.add(mesh(new THREE.BoxGeometry(0.26, 0.08, 0.36), T(TABOSHI_DEEP), 0, -0.3, 0.06)); body.add(l); legs.push(l); }
+  const tail = mesh(new THREE.ConeGeometry(0.12, 0.35, 4), T(TABOSHI), 0, 0.55, -0.66); tail.rotation.x = -1.9; body.add(tail);
   return { g, parts: { body, egg, saddle, crest, legL: legs[0], legR: legs[1], eyeL: eyes[0], eyeR: eyes[1] } };
 }
-/** Tend-plot growth stage model. 1 seed · 2 sprout · 3 closed bud · 4 jade pod in a lotus · 5 opened (hatched). */
+/** Tend-plot growth stage model. 1 seed · 2 sprout · 3 closed bud · 4 Taboshi pod in a lotus · 5 opened (hatched). */
 export function buildSeedStage(stage: number): THREE.Group {
-  const g = new THREE.Group(); const jade = B(JADE), jd = B(JADE_D), pale = B(PALE), stem = B(0x3f7a52);
-  const seed = () => { const s = mesh(new THREE.SphereGeometry(0.28, 12, 8), jade); s.scale.set(0.8, 1.15, 0.8); return s; };
+  const g = new THREE.Group(); const jade = T(TABOSHI), jd = T(TABOSHI_D), lt = T(TABOSHI_L), pale = T(CREAM), stem = T(TABOSHI_DEEP);
+  const seed = () => { const s = mesh(shade(new THREE.SphereGeometry(0.28, 14, 10), 0x4fae58, TABOSHI, TABOSHI_D), SHADE(0x4fae58, TABOSHI, TABOSHI_D)); s.scale.set(0.8, 1.15, 0.8); return s; };
   if (stage <= 1) { const s = seed(); s.position.y = 0.32; g.add(s); return g; }
   if (stage === 2) { const s = seed(); s.position.y = 0.25; g.add(s); g.add(mesh(new THREE.CylinderGeometry(0.04, 0.05, 0.7, 5), stem, 0, 0.65, 0));
-    for (const sx of [-1, 1]) { const l = mesh(new THREE.SphereGeometry(0.2, 8, 5), jade, sx * 0.18, 0.98, 0); l.scale.set(1.3, 0.25, 0.7); l.rotation.z = sx * 0.4; g.add(l); } return g; }
+    for (const sx of [-1, 1]) { const l = mesh(new THREE.SphereGeometry(0.2, 8, 5), sx > 0 ? jade : lt, sx * 0.18, 0.98, 0); l.scale.set(1.3, 0.25, 0.7); l.rotation.z = sx * 0.4; g.add(l); } return g; }
   g.add(mesh(new THREE.CylinderGeometry(0.06, 0.08, 1.1, 6), stem, 0, 0.55, 0));
   const petals = (n: number, r: number, open: number, y: number, col: THREE.Material) => { for (let i = 0; i < n; i++) { const a = i / n * Math.PI * 2; const p = mesh(new THREE.ConeGeometry(0.2, 0.75, 4), col, Math.cos(a) * r, y, Math.sin(a) * r); p.rotation.z = -Math.cos(a) * open; p.rotation.x = Math.sin(a) * open; g.add(p); } };
   if (stage === 3) { petals(6, 0.12, 0.25, 1.45, jd); petals(6, 0.08, 0.1, 1.55, jade); return g; }
-  if (stage === 4) { petals(8, 0.4, 1.0, 1.35, jd); const pod = mesh(new THREE.SphereGeometry(0.45, 14, 10), jade, 0, 1.6, 0); pod.scale.y = 1.2; g.add(pod); g.add(mesh(new THREE.TorusGeometry(0.46, 0.03, 4, 20), pale, 0, 1.6, 0)); return g; }
+  if (stage === 4) { petals(8, 0.4, 1.0, 1.35, jd); const pod = mesh(shade(new THREE.SphereGeometry(0.45, 16, 12), 0x4fae58, TABOSHI, TABOSHI_D), SHADE(0x4fae58, TABOSHI, TABOSHI_D), 0, 1.6, 0); pod.scale.y = 1.2; g.add(pod);
+    const band = mesh(new THREE.TorusGeometry(0.46, 0.03, 4, 20), lt, 0, 1.6, 0); band.rotation.x = Math.PI / 2; g.add(band); band.layers.enable(1); g.add(mesh(new THREE.TorusGeometry(0.47, 0.015, 4, 20), pale, 0, 1.75, 0)).rotation.x = Math.PI / 2; return g; }
   petals(8, 0.5, 1.35, 1.25, jd); petals(8, 0.3, 0.9, 1.3, jade); // opened lotus, empty — Hasu hatched
   return g;
 }

@@ -163,3 +163,12 @@ body.journal #dlg,body.credits #dlg{display:none!important}
 #credClose{position:absolute;right:16px;bottom:16px;z-index:2;background:#151a28;color:#fff;border:1px solid #4fb4fe;border-radius:10px;padding:10px 16px;font:600 14px system-ui;cursor:pointer}
 @keyframes roll{from{transform:translateY(0)}to{transform:translateY(calc(-100% - 100vh))}}
 @media (max-width:700px){#credRoll h1{font-size:26px}}
+
+/* ---- TobyVerse title card + brand ---- */
+#brand{font-size:11px;font-weight:700;letter-spacing:1.5px;color:#8fe6c0;opacity:.75;margin-left:6px;vertical-align:middle}
+body.compact #brand{display:none}
+#titleCard{position:fixed;left:50%;top:38%;transform:translate(-50%,-50%);z-index:8;pointer-events:none;text-align:center;opacity:0;animation:tvIn 3.2s ease-out .15s 1 both}
+#titleCard .tv{font:800 clamp(40px,8vw,88px)/1 system-ui,sans-serif;letter-spacing:2px;color:#e8fff4;text-shadow:0 0 18px rgba(79,180,254,.75),0 0 42px rgba(54,214,84,.45),0 3px 0 #0b0d18}
+#titleCard .sub{margin-top:8px;font:600 clamp(13px,2vw,18px)/1.2 system-ui,sans-serif;letter-spacing:3px;color:#9fd8ff;text-transform:uppercase}
+@keyframes tvIn{0%{opacity:0;transform:translate(-50%,-46%) scale(.96)}18%{opacity:1;transform:translate(-50%,-50%) scale(1)}70%{opacity:1}100%{opacity:0;visibility:hidden}}
+body.dlg #titleCard, body.journal #titleCard, body.bossui #titleCard{display:none}

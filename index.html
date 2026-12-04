@@ -3,20 +3,27 @@
 <meta charset="utf-8"/>
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover"/>
 <meta name="theme-color" content="#000000"/>
-<title>Tobyverse — Sensei and the Spiral</title>
+<title>TobyVerse — Sensei and the Spiral</title>
+<meta name="application-name" content="TobyVerse"/>
+<meta name="apple-mobile-web-app-title" content="TobyVerse"/>
+<meta name="description" content="TobyVerse — Sensei and the Spiral. A planet-hopping 3D platformer in the Still-Water Garden."/>
+<meta property="og:title" content="TobyVerse — Sensei and the Spiral"/>
+<meta property="og:site_name" content="TobyVerse"/>
+<link rel="manifest" href="./manifest.webmanifest"/>
 <link rel="icon" href="data:,"/>
 <link rel="stylesheet" href="/src/style.css"/>
 </head><body>
 <canvas id="c"></canvas>
 <div id="chrome">
-  <div id="hud"><div id="heroName">Sensei</div><div id="worldName"></div><div id="spores">Lotus Spores <b id="count">0</b> / <span id="total">0</span></div><div id="allSpores">Total collected: <b id="grand">0</b></div><div id="gates"></div><div id="abil"></div><div id="keeperHud"></div><div id="compHud"></div></div>
+  <div id="hud"><div id="heroName">Sensei <span id="brand">TobyVerse</span></div><div id="worldName"></div><div id="spores">Lotus Spores <b id="count">0</b> / <span id="total">0</span></div><div id="allSpores">Total collected: <b id="grand">0</b></div><div id="gates"></div><div id="abil"></div><div id="keeperHud"></div><div id="compHud"></div></div>
   <div id="topCenter">
     <div id="boss"><div id="bossName"></div><div id="bossHp"></div><div id="bossTip"></div><div id="bossLeaves"></div></div>
     <div id="tx"><div id="txHead">🌀 sat0 // transmission</div><div id="txText"></div><div id="txSrc"></div></div>
     <div id="msg"></div>
   </div>
-  <div id="hudbtns"><button id="bLog" title="Journal (L)">LOG 0</button><button id="bHub" title="Return to hub (H)">HUB</button><button id="b2P" title="Keeper co-op for a 2nd player (P)" hidden>2P</button><button id="bKeeper" title="Switch Keeper (C)" hidden>KEEPER</button><button id="bMute" title="Mute (M)">SFX ON</button></div>
+  <div id="hudbtns"><button id="bLog" title="Journal (L)">LOG 0</button><button id="bHub" title="Return to hub (H)">HUB</button><button id="b2P" title="Keeper co-op for a 2nd player (P)" hidden>2P</button><button id="bKeeper" title="Switch Keeper (C)" hidden>KEEPER</button><button id="bMute" title="Mute (M)">SFX ON</button><button id="bGfx" title="Graphics quality (G)">GFX AUTO</button></div>
 </div>
+<div id="titleCard"><div class="tv">TobyVerse</div><div class="sub">Sensei and the Spiral</div></div>
 <div id="hurtfx"></div>
 <div id="credits"><div id="credRoll"></div><button id="credClose">Return to the garden ▸</button></div>
 <div id="glitchfx"></div><div id="fade"></div>

@@ -11,9 +11,10 @@ export interface Save {
   keepers: string[];                  // Keepers unlocked (satoby, hush, og)
   keeper: string;                     // active Keeper
   coop: boolean;                      // Player 2 steers the Keeper
+  quality?: 'auto' | 'high' | 'low';  // graphics quality setting
 }
 const KEY = 'tobyverse.save.v2';
-const blank = (): Save => ({ spores: {}, gates: {}, restored: {}, intro: {}, flags: {}, journal: [], seen: 0, decode: false, muted: false, keepers: [], keeper: '', coop: false });
+const blank = (): Save => ({ spores: {}, gates: {}, restored: {}, intro: {}, flags: {}, journal: [], seen: 0, decode: false, muted: false, keepers: [], keeper: '', coop: false, quality: 'auto' });
 function load(): Save {
   try { const s = JSON.parse(localStorage.getItem(KEY) || 'null'); if (s && typeof s === 'object') return { ...blank(), ...s }; } catch { /* ignore */ }
   return blank();
