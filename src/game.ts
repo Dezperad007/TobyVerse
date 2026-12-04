@@ -725,7 +725,7 @@ export function startGame(canvas: HTMLCanvasElement) {
       input.jump = input.spin = input.decode = false; p2.act = false; p2.tap = null;
       { const z = player.face, x = new V().crossVectors(up, z).normalize(); senseiRoot.position.copy(player.p); if (comp.mounted) senseiRoot.position.addScaledVector(up, RIDE_H); senseiRoot.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(x, up, new V().crossVectors(x, up).normalize())); }
       if (comp.rig) updateComp(0, 0); $('compHud').textContent = compHudText();
-      cameraUpdate(dt); updateShadows(); for (const pl of planets) if (pl.terrain) pl.stream(camera.position); return;
+      cameraUpdate(dt); updateShadows(); for (const pl of planets) if (pl.terrain) pl.stream(camera.position); titleTick(); return;
     }
 
     // moving bodies (M1b): advance on their own clock and carry whoever stands on them
@@ -955,9 +955,29 @@ export function startGame(canvas: HTMLCanvasElement) {
     if (sat0) { const aw = !!save.gates.pond; sat0.core.rotation.y += dt * (aw ? 0.6 : 0.05); sat0.rings[0].rotation.z += dt * (aw ? 1.2 : 0); sat0.rings[1].rotation.z -= dt * (aw ? 0.8 : 0); sat0.sats.rotation.y += dt * (aw ? 0.9 : 0); sat0.core.position.y = sat0.face.position.y = 3.3 + Math.sin(time * 1.7) * (aw ? 0.18 : 0.04); }
     cameraUpdate(dt); updateShadows();
     for (const pl of planets) if (pl.terrain) pl.stream(camera.position); // macro planets stream chunks for this view
-    missions?.tick(); checkpoint(dt);
+    missions?.tick(); checkpoint(dt); titleTick();
   }
   function fadeAtms() { for (const pl of planets) { const a = pl.group.userData.atm as THREE.Mesh | undefined; if (a) fadeAtmosphere(a, camera.position); } }
+  // ---------- title cutscene: first launch / new game only (flags.titleSeen), or playTitle() on an Act unlock ----------
+  // It is never replayed by world switches, respawns or hub returns; any key or tap skips it; it waits for dialogue to close.
+  let titleWant = !save.flags.titleSeen && !save.flags.prologue, titleOn = false; // returning players (past the prologue) already saw it
+  function playTitle() { titleWant = true; }
+  function titleTick() {
+    if (titleOn && (dlgActive() || journalOpen() || document.body.classList.contains('bossui'))) { endTitle(false); return; } // never restarts behind a dialogue
+    if (!titleWant || titleOn || dlgActive() || journalOpen()) return;
+    let el = document.getElementById('titleCard'); if (!el) { el = titleEl?.cloneNode(true) as HTMLElement | null; if (!el) { titleWant = false; return; } document.body.appendChild(el); }
+    titleWant = false; titleOn = true; save.flags.titleSeen = true; persist();
+    el.classList.remove('skip', 'out'); el.classList.add('show');
+    el.addEventListener('animationend', e => { if ((e as AnimationEvent).animationName === 'tvIn') endTitle(false); }, { once: false });
+  }
+  function endTitle(skipped: boolean) {
+    const el = document.getElementById('titleCard'); titleOn = false; if (!el) return;
+    if (!skipped) { el.remove(); return; }
+    el.classList.remove('show'); el.classList.add('skip'); requestAnimationFrame(() => el.classList.add('out')); setTimeout(() => el.remove(), 300);
+  }
+  const titleEl = document.getElementById('titleCard')?.cloneNode(true) as HTMLElement | undefined; // template for an Act-unlock replay
+  const skipTitle = () => { if (titleOn) endTitle(true); };
+  addEventListener('keydown', skipTitle, true); addEventListener('pointerdown', skipTitle, true); addEventListener('touchstart', skipTitle, { capture: true, passive: true });
   /** open worlds resume at the last checkpoint (autosaved while walking) */
   function resumeAt(): { p: THREE.Vector3; n: THREE.Vector3 } | null {
     const cp = world.open ? save.checkpoint[world.id] : undefined; const pl = cp && planets[cp.planet];
@@ -1079,7 +1099,7 @@ export function startGame(canvas: HTMLCanvasElement) {
     get boss() { return boss; }, bossState: () => boss ? boss.state() : null, get leaves() { return leaves; }, set leaves(v: number) { leaves = v; }, get inv() { return inv; },
     keeper, p2, fogs, keeperPulse: () => keeperPulse(), toggleCoop, cycleKeeper, unlockKeeper, get credits() { return creditsOn; }, closeCredits, startFight: () => startFight(),
     comp, toggleRide: () => toggleRide(), seedStage: () => seedStage(), previewPlot: (n?: number) => refreshPlot(n), overview: (on: boolean, dist?: number) => { overviewOn = on; ovDist = dist ?? null; camInit = false; }, shotCam: (from: number[] | null, to?: number[], upv?: number[]) => { shotCam = from ? { from: new V(...from), to: new V(...to!), up: new V(...(upv ?? [0, 1, 0])) } : null; camInit = false; },
-    get missions() { return missions; }, say, transmit, layoutHud, clearMessages, play, gfx: G$, rig, renderer, audioState, audioError, setQuality: (q: Quality) => setQuality(q), ride,
+    get missions() { return missions; }, playTitle, get titleOn() { return titleOn; }, say, transmit, layoutHud, clearMessages, play, gfx: G$, rig, renderer, audioState, audioError, setQuality: (q: Quality) => setQuality(q), ride,
     lookAt: (x: number, y: number, z: number) => { camFwd.set(x, y, z).sub(player.p); camFwd.addScaledVector(up, -camFwd.dot(up)).normalize(); player.face.copy(camFwd); camInit = false; },
   };
   const clock = new THREE.Clock();

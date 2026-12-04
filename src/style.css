@@ -167,7 +167,9 @@ body.journal #dlg,body.credits #dlg{display:none!important}
 /* ---- TobyVerse title card + brand ---- */
 #brand{font-size:12px;font-weight:700;letter-spacing:1.5px;color:#8fe6c0;opacity:.85;margin-left:0;vertical-align:middle}
 body.compact #brand{display:none}
-#titleCard{position:fixed;left:50%;top:38%;transform:translate(-50%,-50%);z-index:8;pointer-events:none;text-align:center;opacity:0;animation:tvIn 3.2s ease-out .15s 1 both}
+#titleCard{position:fixed;left:50%;top:38%;transform:translate(-50%,-50%);z-index:8;pointer-events:none;text-align:center;opacity:0;display:none}
+#titleCard.show{display:block;animation:tvIn 3.2s ease-out .15s 1 both}
+#titleCard.skip{display:block;opacity:1;animation:none;transition:opacity .25s ease-out}#titleCard.skip.out{opacity:0}
 #titleCard .tv{font:800 clamp(40px,8vw,88px)/1 system-ui,sans-serif;letter-spacing:2px;color:#e8fff4;text-shadow:0 0 18px rgba(79,180,254,.75),0 0 42px rgba(54,214,84,.45),0 3px 0 #0b0d18}
 #titleCard .sub{margin-top:8px;font:600 clamp(13px,2vw,18px)/1.2 system-ui,sans-serif;letter-spacing:3px;color:#9fd8ff;text-transform:uppercase}
 @keyframes tvIn{0%{opacity:0;transform:translate(-50%,-46%) scale(.96)}18%{opacity:1;transform:translate(-50%,-50%) scale(1)}70%{opacity:1}100%{opacity:0;visibility:hidden}}
