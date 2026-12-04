@@ -33,8 +33,8 @@ button{font-family:var(--ui)!important}
 #dlgBox::after,#boss::after{content:'';position:absolute;inset:0;pointer-events:none;border-radius:inherit;
   background:linear-gradient(105deg,transparent 40%,rgba(255,255,255,.07) 50%,transparent 60%);transform:translateX(-120%);animation:tvShimmer 7s ease-in-out 1.2s infinite}
 @keyframes tvShimmer{0%,72%{transform:translateX(-120%)}100%{transform:translateX(120%)}}
-@keyframes tvPop{0%{opacity:0;transform:translateY(-4px) scale(.94)}60%{opacity:1;transform:translateY(0) scale(1.02)}100%{transform:none}}
-@keyframes tvRise{0%{opacity:0;transform:translateY(10px) scale(.98)}100%{opacity:1;transform:none}}
+@keyframes tvPop{0%{opacity:.6;transform:translateY(-4px) scale(.94)}60%{opacity:1;transform:translateY(0) scale(1.02)}100%{opacity:1;transform:none}}
+@keyframes tvRise{0%{opacity:.6;transform:translateY(10px) scale(.98)}100%{opacity:1;transform:none}}
 @keyframes tvBump{0%{transform:scale(1)}35%{transform:scale(1.28)}100%{transform:scale(1)}}
 @keyframes tvNudge{0%,100%{transform:translateX(0)}50%{transform:translateX(3px)}}
 
