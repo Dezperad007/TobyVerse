@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { save, persist } from './save';
 import type { Spot } from './planets';
-import { LANTERNS, STONES, RACE } from './worlds';
+import { LANTERNS, STONES, RACE, SG_SHROOMS, SG_RACE, EM_BRAZIERS, EM_SPRINT, RIFT_STONES } from './worlds';
 // Mission engine (M1b): data-driven missions with ordered objectives, progress kept in save v3 (missions.prog),
 // a HUD line + compass for the tracked objective, a mission board, and autosave on every step forward.
 // The live game ships with no missions yet; Act I (M2) fills MISSIONS. Engine tests use the test-bed world.
@@ -30,6 +30,35 @@ export const MISSIONS: MissionDef[] = [
     { kind: 'reach', planet: 0, spot: dd(STONES[1]), r: 3, label: 'Find the middle stone' },
     { kind: 'reach', planet: 0, spot: dd(STONES[2]), r: 3, label: 'Find the high stone' },
     { kind: 'collect', orbs: [33], label: 'Take what the stones uncovered' }], reward: { flag: 'pondEcho' } },
+  // Sporegrove
+  { id: 'sg:updraft', world: 'sporegrove', title: 'Ride the Updraft', blurb: 'A column of glowing spores rises from the Hollow to a turning cap isle. Step into it and let it carry you up.', objectives: [
+    { kind: 'reach', planet: 5, spot: dd([0, 1, 0]), r: 6, label: 'Ride the updraft to the Cap Canopy' },
+    { kind: 'collect', orbs: [24, 25, 26], label: 'Gather the canopy spores' }], reward: { flag: 'sgUpdraft' } },
+  { id: 'sg:race', world: 'sporegrove', side: true, title: 'Spore Spiral Dash', blurb: 'Rings of light spiral down the Hollow. Run all six before they fade.', objectives: [
+    { kind: 'race', planet: 0, spots: SG_RACE.map(dd), alt: 1.5, time: 26, label: 'Run the rings' },
+    { kind: 'collect', orbs: [27], label: 'Take the prize spore' }], reward: { flag: 'sgRace' } },
+  { id: 'sg:chorus', world: 'sporegrove', side: true, title: 'Mushroom Chorus', blurb: 'Three tall toadstools hum different notes. Stand by each one until they all sing together.', objectives: [
+    { kind: 'reach', planet: 0, spot: dd(SG_SHROOMS[0]), r: 3, label: 'Wake the first toadstool' },
+    { kind: 'reach', planet: 0, spot: dd(SG_SHROOMS[1]), r: 3, label: 'Wake the second toadstool' },
+    { kind: 'reach', planet: 0, spot: dd(SG_SHROOMS[2]), r: 3, label: 'Wake the third toadstool' },
+    { kind: 'collect', orbs: [28], label: 'Take what the chorus grew' }], reward: { flag: 'sgChorus' } },
+  // Emberreach
+  { id: 'em:bellows', world: 'emberreach', title: 'Wake the Bellows', blurb: 'The old braziers around the shore went cold. Warm each one so the forge can breathe again.', objectives: [
+    { kind: 'reach', planet: 0, spot: dd(EM_BRAZIERS[0]), r: 3, label: 'Light the shore brazier' },
+    { kind: 'reach', planet: 0, spot: dd(EM_BRAZIERS[1]), r: 3, label: 'Light the cinder-side brazier' },
+    { kind: 'reach', planet: 0, spot: dd(EM_BRAZIERS[2]), r: 3, label: 'Light the deep brazier' },
+    { kind: 'collect', orbs: [25, 26], label: 'Gather the warmed spores' }], reward: { flag: 'emBellows' } },
+  { id: 'em:sprint', world: 'emberreach', side: true, title: 'Cinder Sprint', blurb: 'Rings hang over the cooling plates. Time your run between the hot pulses.', objectives: [
+    { kind: 'race', planet: 0, spots: EM_SPRINT.map(dd), alt: 1.5, time: 26, label: 'Run the rings' },
+    { kind: 'collect', orbs: [27], label: 'Take the prize spore' }], reward: { flag: 'emSprint' } },
+  { id: 'em:drifter', world: 'emberreach', side: true, title: 'The Slag Drifter', blurb: 'A cooled isle drifts low around the shore with spores stuck to it. Jump aboard as it passes.', objectives: [
+    { kind: 'collect', orbs: [22, 23, 24], label: 'Gather the drifter spores' }], reward: { flag: 'emDrifter' } },
+  // Mirror Rift
+  { id: 'rift:mirror', world: 'rift', side: true, title: 'Reflections', blurb: 'Three mirror stones stand behind the garden. Each shows the garden the right way round for a moment.', objectives: [
+    { kind: 'reach', planet: 0, spot: dd(RIFT_STONES[0]), r: 3, label: 'Look into the first stone' },
+    { kind: 'reach', planet: 0, spot: dd(RIFT_STONES[1]), r: 3, label: 'Look into the second stone' },
+    { kind: 'reach', planet: 0, spot: dd(RIFT_STONES[2]), r: 3, label: 'Look into the third stone' },
+    { kind: 'collect', orbs: [5], label: 'Take the true reflection' }], reward: { flag: 'riftMirror' } },
 ];
 /** engine test missions, only in the dev test bed (world 'lab') */
 export const DEV_MISSIONS: MissionDef[] = [
@@ -144,7 +173,7 @@ export class Missions {
     if (!this.open) return; $('mbWorld').textContent = `${this.here().filter(d => save.missions.done[d.id]).length} / ${this.here().length} done`;
     $('mbList').innerHTML = this.here().map(d => { const done = !!save.missions.done[d.id], ok = this.available(d), on = save.missions.active === d.id; const p = this.prog(d);
       const steps = d.objectives.map((o, i) => `<li class="${(p[i] ?? 0) >= this.need(o) ? 'ok' : ''}">${o.label}</li>`).join('');
-      return `<article class="${done ? 'done' : ok ? '' : 'locked'}"><h3><small class="mTag">${d.side ? 'Side' : 'Required'}</small> ${d.title}${done ? ' ✓' : on ? ' · tracking' : ''}</h3><p>${ok || done ? d.blurb : 'Finish the mission before this one first.'}</p><ul>${steps}</ul>${ok && !done && !on ? `<button data-m="${d.id}">TRACK</button>` : ''}</article>`; }).join('');
+      return `<article class="${done ? 'done' : ok ? '' : 'locked'}"><h3><small class="mTag${d.side ? ' side' : ''}">${d.side ? 'Side' : 'Required'}</small> ${d.title}${done ? ' ✓' : on ? ' · tracking' : ''}</h3><p>${ok || done ? d.blurb : 'Finish the mission before this one first.'}</p><ul>${steps}</ul>${ok && !done && !on ? `<button data-m="${d.id}">TRACK</button>` : ''}</article>`; }).join('');
     $('mbList').querySelectorAll('button[data-m]').forEach(b => (b as HTMLButtonElement).onclick = () => this.track((b as HTMLElement).dataset.m!));
   }
 }

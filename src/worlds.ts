@@ -27,7 +27,7 @@ export interface WorldDef {
   props?: PropDef[];
 }
 /** world props: lanterns and echo stones that light when a flag is set (mission step flags are m:<id>:<step>) */
-export interface PropDef { planet: number; spot: Spot; kind: 'lantern' | 'stone'; lit?: string }
+export interface PropDef { planet: number; spot: Spot; kind: 'lantern' | 'stone' | 'shroom' | 'brazier'; lit?: string }
 /** gravity zone: inside it, "down" is a fixed direction (sphere r, or box with half extents) */
 export interface ZoneDef { c: [number, number, number]; r?: number; half?: [number, number, number]; dir: [number, number, number] }
 /** current: a stream along a polyline that carries the player (speed m/s) and eases gravity (lift 0..1) */
@@ -48,6 +48,12 @@ const bloom = (planet: number, v: [number, number, number]): OrbDef => ({ planet
 const FLUTTER_GAP = 6.5;
 /** Act I open world: the Pond planet radius, and its landmark directions (shared with the missions) */
 export const POND_R = 52;
+export const SG_R = 24, EM_R = 24;
+export const SG_SHROOMS: [number, number, number][] = [[0.7, 0.55, 0.45], [-0.75, -0.3, 0.6], [0.1, -0.6, -0.8]];
+export const SG_RACE: [number, number, number][] = [[-0.2, 0.95, 0.3], [-0.45, 0.85, 0.3], [-0.68, 0.68, 0.28], [-0.85, 0.48, 0.22], [-0.95, 0.25, 0.18], [-1, 0.02, 0.12]];
+export const EM_BRAZIERS: [number, number, number][] = [[0.65, 0.2, 0.75], [-0.85, 0.35, -0.4], [0.35, -0.55, -0.75]];
+export const EM_SPRINT: [number, number, number][] = [[0.15, 0.6, 0.8], [0.35, 0.45, 0.82], [0.55, 0.28, 0.79], [0.72, 0.08, 0.69], [0.62, -0.15, 0.77], [0.4, -0.3, 0.87]];
+export const RIFT_STONES: [number, number, number][] = [[0.7, 0.5, -0.5], [-0.7, 0.5, -0.5], [0, 0.2, -1]];
 export const LANTERNS: [number, number, number][] = [[0.85, 0.45, -0.3], [-0.9, 0.2, -0.4], [0.2, -0.85, 0.5]];
 export const STONES: [number, number, number][] = [[-0.3, -0.6, 0.75], [0.55, -0.2, 0.8], [-0.75, -0.55, 0.35]];
 export const RACE: [number, number, number][] = [[0.2, 0.75, 0.63], [0.42, 0.62, 0.66], [0.62, 0.44, 0.65], [0.78, 0.26, 0.57], [0.9, 0.06, 0.43], [0.96, -0.16, 0.22]];
@@ -130,11 +136,13 @@ export const WORLDS: Record<string, WorldDef> = {
   sporegrove: {
     id: 'sporegrove', name: 'Sporegrove', subtitle: 'World 2 · mushroom galaxy', sky: 0x0b0a1e, keyName: 'Ancient Rune', requires: 'pond',
     planets: [
-      { id: 'hollow', name: 'Spore Hollow', shape: 'sphere', pos: [0, 0, 0], size: 16, theme: 'spore', color: 0x6b4fb0, decor: { mushrooms: 26 } },
-      { id: 'cube', name: 'Capstone Cube', shape: 'cube', pos: [40, 0, 0], size: 8, round: 3, theme: 'spore', color: 0x2f9d78, hacked: true, decor: { mushrooms: 12 } },
-      { id: 'ring', name: 'Mycelium Ring', shape: 'torus', pos: [40, 0, 44], size: 12, tube: 4.5, theme: 'spore', color: 0xc07a3c, decor: { mushrooms: 10 } },
-      { id: 'puff', name: 'Puffball', shape: 'sphere', pos: [-38, 0, 0], size: 6, theme: 'spore', color: 0x9a6bc8, decor: { mushrooms: 8 } },
-      { id: 'bloomS', name: 'Spore Spire Isle', shape: 'sphere', pos: along(0.3, 1, -0.5, 16 + FLUTTER_GAP + 3.5), size: 3.5, theme: 'spore', color: 0x5fbf9a, decor: { mushrooms: 3 } },
+      { id: 'hollow', name: 'Spore Hollow', shape: 'sphere', pos: [0, 0, 0], size: SG_R, theme: 'spore', color: 0x6b4fb0, decor: { mushrooms: 40 } }, /* M2: 16 -> 24 m; satellites moved out 8 m, same gaps */
+      { id: 'cube', name: 'Capstone Cube', shape: 'cube', pos: [48, 0, 0], size: 8, round: 3, theme: 'spore', color: 0x2f9d78, hacked: true, decor: { mushrooms: 12 } },
+      { id: 'ring', name: 'Mycelium Ring', shape: 'torus', pos: [48, 0, 44], size: 12, tube: 4.5, theme: 'spore', color: 0xc07a3c, decor: { mushrooms: 10 } },
+      { id: 'puff', name: 'Puffball', shape: 'sphere', pos: [-46, 0, 0], size: 6, theme: 'spore', color: 0x9a6bc8, decor: { mushrooms: 8 } },
+      { id: 'bloomS', name: 'Spore Spire Isle', shape: 'sphere', pos: along(0.3, 1, -0.5, SG_R + FLUTTER_GAP + 3.5), size: 3.5, theme: 'spore', color: 0x5fbf9a, decor: { mushrooms: 3 } },
+      // M2 set piece (appended): a slowly turning cap isle you reach on a spore updraft
+      { id: 'canopy', name: 'Cap Canopy', shape: 'sphere', pos: along(0, 0.6, 0.8, SG_R + 20), size: 5, theme: 'spore', color: 0xc07a3c, decor: { mushrooms: 6 }, motion: { spin: { axis: [0, 0.6, 0.8], rate: 0.25 } } },
     ],
     spawn: { planet: 0, spot: d(-0.3, 1, 0.5), look: d(1, 0, 0) },
     orbs: [
@@ -149,6 +157,12 @@ export const WORLDS: Record<string, WorldDef> = {
       sky(0, [-0.5, 0.8, 0.3]), sky(0, [0.6, 0.7, -0.1]),
       bloom(4, [1, 0.2, 0]), bloom(4, [-0.5, 0.2, 0.85]), bloom(4, [-0.5, 0.2, -0.85]),
       { planet: 4, spot: d(0.3, 1, -0.5), kind: 'lore', journal: 'sprouted', bloom: true },
+      // M2 Act I (appended, indices 24+): Cap Canopy 24-26, race prize 27, chorus prize 28, new banks 29-30, decode mystery 31
+      ...([[0, 1, 0], [0.8, 0.3, 0.4], [-0.8, 0.3, -0.4]] as [number, number, number][]).map(v => ({ planet: 5, spot: d(v[0], v[1], v[2]), kind: 'spore' as const })),
+      { planet: 0, spot: d(-0.95, -0.1, 0.3), kind: 'spore', needs: 'm:sg:race:0' },
+      { planet: 0, spot: d(0.4, -0.85, -0.35), kind: 'spore', needs: 'm:sg:chorus:2' },
+      { planet: 0, spot: d(0.9, 0.35, -0.25), kind: 'spore' }, { planet: 0, spot: d(-0.35, 0.4, -0.85), kind: 'spore' },
+      { planet: 0, spot: d(0.6, -0.2, -0.75), kind: 'spore', hidden: true },
     ],
     pads: [
       { planet: 0, spot: d(1, 0, 0), kind: 'launch', target: 1 },
@@ -159,10 +173,15 @@ export const WORLDS: Record<string, WorldDef> = {
       { planet: 0, spot: d(0.6, 0.6, 0.7), kind: 'bounce', power: 15 },
       { planet: 0, spot: d(-1, 0, 0.15), kind: 'launch', target: 3 }, { planet: 3, spot: d(1, 0.1, 0.2), kind: 'launch', target: 0 },
       { planet: 4, spot: d(0.6, 0.4, 0.6), kind: 'launch', target: 0, power: 14 },
+      { planet: 5, spot: d(0, 0.6, 0.8), kind: 'launch', target: 0 }, /* M2: off the Cap Canopy, back to the Hollow */
+    ],
+    currents: [{ pts: [along(0, 0.6, 0.8, SG_R + 0.4), along(0, 0.6, 0.8, SG_R + 7), along(0, 0.6, 0.8, SG_R + 13.6)], r: 2.8, speed: 11, lift: 0.95, color: 0xd8b0ff }],
+    props: [
+      ...SG_SHROOMS.map((v, i) => ({ planet: 0, spot: d(...v), kind: 'shroom' as const, lit: `m:sg:chorus:${i}` })),
     ],
     glitches: [
-      { planet: 0, path: 'orbit', a: [0, 0, 1], b: [1, 0, 0], th: 0, sp: 0.3 },
-      { planet: 0, path: 'orbit', a: [0, 1, 0], b: [-1, 0, 0], th: 2, sp: -0.26 },
+      { planet: 0, path: 'orbit', a: [0, 0, 1], b: [1, 0, 0], th: 0, sp: 0.2 },
+      { planet: 0, path: 'orbit', a: [0, 1, 0], b: [-1, 0, 0], th: 2, sp: -0.17 },
       { planet: 1, path: 'orbit', a: [0, 0, 1], b: [0, 1, 0], th: 1, sp: 0.45, hp: 2, shadow: true, shield: true },
       { planet: 1, path: 'orbit', a: [1, 0, 0], b: [0, 1, 0], th: 3, sp: -0.4, hp: 2, shadow: true, shield: true },
       { planet: 3, path: 'orbit', a: [0, 0, 1], b: [0, 1, 0], th: 0, sp: 0.5 },
@@ -177,11 +196,14 @@ export const WORLDS: Record<string, WorldDef> = {
     id: 'emberreach', name: 'Emberreach', subtitle: 'World 3 · the quiet forge', sky: 0x1a0805, keyName: 'Ember Rune', requires: 'sporegrove', needsDecode: true,
     needsFlag: { flag: 'riftDone', msg: 'Sealed — answer the Mirror Rift first', unlessGate: 'emberreach' },
     planets: [
-      { id: 'ash', name: 'Ash Shore', shape: 'sphere', pos: [0, 0, 0], size: 16, theme: 'ember', color: 0x5a3a33, decor: { rocks: 22 } },
-      { id: 'forge', name: 'Quiet Forge', shape: 'cylinder', pos: [0, 37, 0], size: 9, height: 7, round: 2.5, theme: 'ember', color: 0x9a5a32, hacked: true, decor: { rocks: 8 } },
-      { id: 'crown', name: 'Ember Crown', shape: 'sphere', pos: [30, 37, 0], size: 8, theme: 'ember', color: 0x7a3a2a, decor: { rocks: 6 } },
-      { id: 'cinder', name: 'Cinder Isle', shape: 'sphere', pos: [-38, 0, 0], size: 6, theme: 'ember', color: 0x6a4033, decor: { rocks: 6 } },
-      { id: 'bloomE', name: 'Kiln Isle', shape: 'sphere', pos: along(-0.6, 0.4, 0.7, 16 + FLUTTER_GAP + 3.5), size: 3.5, theme: 'ember', color: 0x5fbf9a, decor: { rocks: 2 } },
+      { id: 'ash', name: 'Ash Shore', shape: 'sphere', pos: [0, 0, 0], size: EM_R, theme: 'ember', color: 0x5a3a33, decor: { rocks: 34 } }, /* M2: 16 -> 24 m */
+      { id: 'forge', name: 'Quiet Forge', shape: 'cylinder', pos: [0, 45, 0], size: 9, height: 7, round: 2.5, theme: 'ember', color: 0x9a5a32, hacked: true, decor: { rocks: 8 } },
+      { id: 'crown', name: 'Ember Crown', shape: 'sphere', pos: [30, 45, 0], size: 8, theme: 'ember', color: 0x7a3a2a, decor: { rocks: 6 } },
+      { id: 'cinder', name: 'Cinder Isle', shape: 'sphere', pos: [-46, 0, 0], size: 6, theme: 'ember', color: 0x6a4033, decor: { rocks: 6 } },
+      { id: 'bloomE', name: 'Kiln Isle', shape: 'sphere', pos: along(-0.6, 0.4, 0.7, EM_R + FLUTTER_GAP + 3.5), size: 3.5, theme: 'ember', color: 0x5fbf9a, decor: { rocks: 2 } },
+      // M2 set piece (appended): a cooled slag isle drifting low around the shore, carrying spores
+      { id: 'drifter', name: 'Slag Drifter', shape: 'sphere', pos: [0, 0, 0], size: 3.4, theme: 'ember', color: 0x6a4a3a, decor: { rocks: 2 },
+        motion: { orbit: { c: [0, 0, 0], axis: [0.15, 1, -0.2], r: EM_R + 3.4 + 2.3, rate: -0.06, phase: 2.2 }, spin: { axis: [0, 1, 0], rate: -0.35 } } },
     ],
     spawn: { planet: 0, spot: d(0, 0.3, 1), look: d(0, 1, 0.3) },
     orbs: [
@@ -195,6 +217,12 @@ export const WORLDS: Record<string, WorldDef> = {
       sky(0, [0.6, 0.6, 0.6]), sky(0, [-0.3, 0.9, -0.3]),
       bloom(4, [0.9, 0.4, 0.2]), bloom(4, [-0.2, 0.4, 0.9]), bloom(4, [-0.6, 0.4, -0.6]),
       { planet: 4, spot: d(-0.6, 0.4, 0.7), kind: 'lore', journal: 'vessel', bloom: true },
+      // M2 Act I (appended, indices 22+): Slag Drifter 22-24, bellows prizes 25-26, sprint prize 27, new shore 28-29, decode mystery 30
+      ...([[0, 1, 0], [0.85, 0.4, 0], [-0.85, 0.4, 0]] as [number, number, number][]).map(v => ({ planet: 5, spot: d(v[0], v[1], v[2]), kind: 'spore' as const })),
+      { planet: 0, spot: d(-0.7, -0.6, 0.4), kind: 'spore', needs: 'm:em:bellows:2' }, { planet: 0, spot: d(0.75, -0.55, 0.35), kind: 'spore', needs: 'm:em:bellows:2' },
+      { planet: 0, spot: d(-0.2, 0.25, -0.95), kind: 'spore', needs: 'm:em:sprint:0' },
+      { planet: 0, spot: d(0.95, 0.1, -0.3), kind: 'spore' }, { planet: 0, spot: d(-0.95, -0.2, -0.25), kind: 'spore' },
+      { planet: 0, spot: d(0.05, -0.75, -0.65), kind: 'spore', hidden: true },
     ],
     pads: [
       { planet: 0, spot: d(-1, 0.1, 0.25), kind: 'launch', target: 3 }, { planet: 3, spot: d(1, 0.1, -0.1), kind: 'launch', target: 0 },
@@ -210,10 +238,12 @@ export const WORLDS: Record<string, WorldDef> = {
       ...[[0.5, 0.7, 0.5], [-0.3, 0.8, -0.5], [0.4, 0.1, -0.9], [0.1, -0.3, 0.95], [0.8, -0.5, 0.2], [-0.2, 0.2, 0.95]]
         .map(v => ({ planet: 2, spot: d(v[0], v[1], v[2]), r: 2.0, period: 3.4, phase: 0, boss: true })),
       { planet: 3, spot: d(0.2, 0.7, -0.6), r: 1.8, period: 3.6, phase: 1 }, { planet: 3, spot: d(-0.3, 0.2, 0.9), r: 1.8, period: 3.6, phase: 2.6 },
+      ...[[-0.75, 0.55, 0.35, 0.9], [0.2, 0.55, 0.8, 2.2], [-0.55, -0.25, 0.8, 3.0], [0.55, -0.75, -0.35, 1.5]].map(v => ({ planet: 0, spot: d(v[0], v[1], v[2]), r: 2.4, period: 4, phase: v[3] })), /* M2: more cooling plates on the bigger shore */
     ],
+    props: [...EM_BRAZIERS.map((v, i) => ({ planet: 0, spot: d(...v), kind: 'brazier' as const, lit: `m:em:bellows:${i}` }))],
     glitches: [
-      { planet: 0, path: 'orbit', a: [0, 0, 1], b: [1, 0, 0], th: 0.5, sp: 0.3 },
-      { planet: 0, path: 'orbit', a: [0, 1, 0], b: [-1, 0, 0], th: 2, sp: -0.24 },
+      { planet: 0, path: 'orbit', a: [0, 0, 1], b: [1, 0, 0], th: 0.5, sp: 0.2 },
+      { planet: 0, path: 'orbit', a: [0, 1, 0], b: [-1, 0, 0], th: 2, sp: -0.16 },
       { planet: 1, path: 'orbit', a: [1, 0, 0], b: [0, 0, 1], th: 0, sp: 0.4, hp: 2, shadow: true, shield: true },
       { planet: 1, path: 'orbit', a: [0, 1, 0], b: [0, 0, 1], th: 2, sp: -0.32, hp: 2, shadow: true, shield: true },
     ],
@@ -225,9 +255,16 @@ export const WORLDS: Record<string, WorldDef> = {
   },
   rift: {
     id: 'rift', name: 'Mirror Rift', subtitle: 'the garden, reflected wrong', sky: 0x12041c, requires: 'sporegrove', needsDecode: true,
-    planets: [{ id: 'mirror', name: 'Mirror Garden', shape: 'sphere', pos: [0, 0, 0], size: 15, theme: 'hub', color: 0x5a3a8a, hacked: true, decor: { pads: 16, flowers: 3 } }],
+    planets: [{ id: 'mirror', name: 'Mirror Garden', shape: 'sphere', pos: [0, 0, 0], size: 21, theme: 'hub', color: 0x5a3a8a, hacked: true, decor: { pads: 26, flowers: 5 } }], /* M2: 15 -> 21 m */
     spawn: { planet: 0, spot: d(0, 1, 0.35), look: d(0, 0.5, -1) },
-    orbs: [[0.8, 0.3, 0.5], [-0.8, 0.3, 0.5], [0, -0.4, 1]].map(v => ({ planet: 0, spot: d(v[0], v[1], v[2]), kind: 'spore' as const })),
+    orbs: [
+      ...[[0.8, 0.3, 0.5], [-0.8, 0.3, 0.5], [0, -0.4, 1]].map(v => ({ planet: 0, spot: d(v[0], v[1], v[2]), kind: 'spore' as const })),
+      // M2 (appended, 3+): mirrored banks 3-4, reflections prize 5, decode mystery 6
+      { planet: 0, spot: d(0.6, -0.7, -0.4), kind: 'spore' }, { planet: 0, spot: d(-0.6, -0.7, -0.4), kind: 'spore' },
+      { planet: 0, spot: d(0, -1, 0), kind: 'spore', needs: 'm:rift:mirror:2' },
+      { planet: 0, spot: d(0.9, 0.1, -0.4), kind: 'spore', hidden: true },
+    ],
+    props: [...RIFT_STONES.map((v, i) => ({ planet: 0, spot: d(...v), kind: 'stone' as const, lit: `m:rift:mirror:${i}` }))],
     pads: [], glitches: [], nodes: [], portals: [],
     boss: { kind: 'shadowMid', planet: 0, spot: d(0, 0.7, -0.7), arena: d(0, 1, 0.35), intro: 'riftIntro' },
     enterJournal: ['shadowface'],

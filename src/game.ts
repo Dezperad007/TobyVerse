@@ -26,7 +26,7 @@ const FLUT_V = 8.5, FLUT_T = 0.65, FLUT_G = 0.25, RIDE_RUN = 1.15, RIDE_H = 1.05
 // Phase 5 retune for the bigger worlds: a little more run speed and jump height (apex ≈ JUMP²/2G ≈ 2.5 m)
 const G = 26, RUN = 10, JUMP = 11.5, PAD = 21, SPIN_T = 0.5, DEC_R = 10, DEC_CD = 2.5;
 
-interface Prop { g: THREE.Group; lamp: THREE.MeshBasicMaterial; halo: THREE.Sprite; kind: 'lantern' | 'stone'; lit?: string; on: boolean; planet: number }
+interface Prop { g: THREE.Group; lamp: THREE.MeshBasicMaterial; halo: THREE.Sprite; kind: PropDef['kind']; lit?: string; on: boolean; planet: number }
 interface Orb { m: THREE.Object3D; p: THREE.Vector3; kind: 'spore' | 'key' | 'seed' | 'lore'; bloom: boolean; journal?: string; idx: number; planet: number; got: boolean; hidden: boolean; revealed: boolean; mats: THREE.Material[]; locked: boolean; needs?: string }
 interface Glitch { g: THREE.Group; planet: number; path: 'orbit' | 'ring'; a: THREE.Vector3; b: THREE.Vector3; th: number; sp: number; hp: number; alive: boolean; t: number; shards: THREE.Mesh[]; shadow: boolean; lastHit: number; flash: number; shield: boolean; shieldT: number; stun: number; shieldMesh: THREE.Mesh | null; fu?: { value: number } }
 interface Pad { m: THREE.Mesh; planet: number; p: THREE.Vector3; n: THREE.Vector3; power: number; kind: 'launch' | 'bounce'; needs?: string; mat: THREE.MeshBasicMaterial; target?: number; hidden: boolean; revealed: boolean; wake?: number[] }
@@ -143,7 +143,7 @@ export function startGame(canvas: HTMLCanvasElement) {
   }
 
   function loadWorld(id: string, from?: string) {
-    world = WORLDS[id]; clearMessages(); musicWorld(id); if (world.open && !world.dev) missions?.autoTrack();
+    world = WORLDS[id]; clearMessages(); musicWorld(id); if (!world.dev) missions?.autoTrack(); /* any world with missions picks up its first open required one */
     planets.forEach(pl => pl.dispose()); disposeGroup(wg); scene.remove(wg); wg = new THREE.Group(); scene.add(wg);
     planets = []; orbs = []; glitches = []; pads = []; nodes = []; portals = []; hazards = []; props = []; labels = []; sat0 = null; hubTotalLabel = null; waves.length = 0; sess.clear();
     boss = null; barrierG = null; fogs.length = 0; keeper.rig = null; inv = 0; pendingReset = false; $('boss').classList.remove('show');
@@ -972,12 +972,16 @@ export function startGame(canvas: HTMLCanvasElement) {
   // ---------- title cutscene: first launch / new game only (flags.titleSeen), or playTitle() on an Act unlock ----------
   // It is never replayed by world switches, respawns or hub returns; any key or tap skips it; it waits for dialogue to close.
   let titleWant = !save.flags.titleSeen && !save.flags.prologue, titleOn = false; // returning players (past the prologue) already saw it
-  function playTitle() { titleWant = true; }
+  let titleSub: string | null = null;
+  /** the title card again for an Act unlock (once per Act); sub replaces the subtitle for that showing */
+  function playTitle(sub?: string) { titleWant = true; titleSub = sub ?? null; }
+  if (!save.flags['act:1'] && !titleWant) playTitle('Act I · The Pond Remembers'); /* returning players: the Act I release unlocks with the title, once */
   function titleTick() {
     if (titleOn && (dlgActive() || journalOpen() || document.body.classList.contains('bossui'))) { endTitle(false); return; } // never restarts behind a dialogue
     if (!titleWant || titleOn || dlgActive() || journalOpen()) return;
     let el = document.getElementById('titleCard'); if (!el) { el = titleEl?.cloneNode(true) as HTMLElement | null; if (!el) { titleWant = false; return; } document.body.appendChild(el); }
-    titleWant = false; titleOn = true; save.flags.titleSeen = true; persist();
+    { const sb = el.querySelector('.sub'); if (sb) sb.textContent = titleSub ?? 'The Quantum Spiral'; titleSub = null; }
+    titleWant = false; titleOn = true; save.flags.titleSeen = true; save.flags['act:1'] = true; persist();
     el.classList.remove('skip', 'out'); el.classList.add('show');
     el.addEventListener('animationend', e => { if ((e as AnimationEvent).animationName === 'tvIn' && titleOn) endTitle(false); });
     const mine = el; setTimeout(() => { if (titleOn && document.getElementById('titleCard') === mine) endTitle(false); }, 3600); /* fallback if animationend is late */
@@ -1009,20 +1013,30 @@ export function startGame(canvas: HTMLCanvasElement) {
       const leaf = new THREE.Mesh(new THREE.CylinderGeometry(0.7, 0.7, 0.06, 14), toon(0x3f8f4e)); leaf.position.y = 0.03; g.add(leaf);
       const bud = new THREE.Mesh(new THREE.SphereGeometry(0.34, 14, 10), lamp); bud.scale.set(1, 1.25, 1); bud.position.set(0.55, 2.05, 0); g.add(bud);
       const cap = new THREE.Mesh(new THREE.ConeGeometry(0.4, 0.34, 8, 1, true), toon(0xffa8d8, false, { side: THREE.DoubleSide })); cap.position.set(0.55, 2.4, 0); g.add(cap);
+    } else if (pd.kind === 'shroom') { /* a tall toadstool whose spotted cap glows when it sings */
+      const stem = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.34, 1.7, 10), toon(0xe8dcc8)); stem.position.y = 0.85; g.add(stem);
+      const cap = new THREE.Mesh(new THREE.SphereGeometry(0.95, 18, 10, 0, Math.PI * 2, 0, Math.PI / 2), lamp); cap.scale.set(1, 0.62, 1); cap.position.y = 1.62; g.add(cap);
+      const rim = new THREE.Mesh(new THREE.TorusGeometry(0.92, 0.07, 6, 22), toon(0x6b4fb0)); rim.rotation.x = Math.PI / 2; rim.position.y = 1.63; g.add(rim);
+      for (let k = 0; k < 5; k++) { const dot = new THREE.Mesh(new THREE.SphereGeometry(0.11, 8, 6), toon(0xfff4e0)); const a = k * 1.26; dot.position.set(Math.cos(a) * 0.55, 1.98, Math.sin(a) * 0.55); g.add(dot); }
+    } else if (pd.kind === 'brazier') { /* a squat iron bellows-brazier whose coals light up */
+      const bowl = new THREE.Mesh(new THREE.CylinderGeometry(0.75, 0.45, 0.6, 10, 1, true), toon(0x3a2a26, false, { side: THREE.DoubleSide })); bowl.position.y = 1.15; g.add(bowl);
+      const coal = new THREE.Mesh(new THREE.CylinderGeometry(0.68, 0.68, 0.12, 10), lamp); coal.position.y = 1.3; g.add(coal);
+      for (let k = 0; k < 3; k++) { const leg = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.09, 1.0, 6), toon(0x2a1e1a)); const a = k * 2.09; leg.position.set(Math.cos(a) * 0.45, 0.5, Math.sin(a) * 0.45); g.add(leg); }
     } else {
       const stone = new THREE.Mesh(new THREE.DodecahedronGeometry(0.75, 0), toon(0x6f7d8c, true)); stone.scale.set(0.85, 2.0, 0.7); stone.position.y = 1.2; g.add(stone);
       const band = new THREE.Mesh(new THREE.TorusGeometry(0.62, 0.07, 6, 18), lamp); band.rotation.x = Math.PI / 2; band.position.y = 1.5; band.scale.set(1, 0.85, 1); g.add(band);
       const base = new THREE.Mesh(new THREE.CylinderGeometry(1.0, 1.2, 0.2, 9), toon(0x56606b, true)); base.position.y = 0.1; g.add(base);
     }
     const halo = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTex, color: 0xffd86b, blending: THREE.AdditiveBlending, depthWrite: false, transparent: true, opacity: 0 }));
-    halo.scale.setScalar(pd.kind === 'lantern' ? 2.6 : 3.2); halo.position.set(pd.kind === 'lantern' ? 0.55 : 0, pd.kind === 'lantern' ? 2.1 : 1.5, 0); g.add(halo);
+    halo.scale.setScalar(pd.kind === 'lantern' ? 2.6 : 3.2); halo.position.set(pd.kind === 'lantern' ? 0.55 : 0, pd.kind === 'lantern' ? 2.1 : pd.kind === 'shroom' ? 1.8 : pd.kind === 'brazier' ? 1.5 : 1.5, 0); g.add(halo);
     wg.add(g); const pr: Prop = { g, lamp, halo, kind: pd.kind, lit: pd.lit, on: false, planet: pd.planet }; props.push(pr);
     if (pd.lit && save.flags[pd.lit]) lightProp(pr, false);
   }
   function lightProp(pr: Prop, fx: boolean) {
-    pr.on = true; pr.lamp.color.setHex(pr.kind === 'lantern' ? 0xffd86b : 0x7fe3ff); glow(pr.g.children.find(c => (c as THREE.Mesh).material === pr.lamp) as THREE.Mesh);
-    (pr.halo.material as THREE.SpriteMaterial).opacity = 0.85; (pr.halo.material as THREE.SpriteMaterial).color.setHex(pr.kind === 'lantern' ? 0xffd86b : 0x7fe3ff);
-    if (fx) G$.fx.emit({ p: pr.halo.getWorldPosition(new V()), count: 22, color: pr.kind === 'lantern' ? 0xffd86b : 0x7fe3ff, speed: 3, spread: 1, life: 0.8, size: 0.28 });
+    const LIT = { lantern: 0xffd86b, stone: 0x7fe3ff, shroom: 0xd8a0ff, brazier: 0xff8a3a } as const;
+    pr.on = true; pr.lamp.color.setHex(LIT[pr.kind]); glow(pr.g.children.find(c => (c as THREE.Mesh).material === pr.lamp) as THREE.Mesh);
+    (pr.halo.material as THREE.SpriteMaterial).opacity = 0.85; (pr.halo.material as THREE.SpriteMaterial).color.setHex(LIT[pr.kind]);
+    if (fx) G$.fx.emit({ p: pr.halo.getWorldPosition(new V()), count: 22, color: LIT[pr.kind], speed: 3, spread: 1, life: 0.8, size: 0.28 });
   }
   function resumeAt(): { p: THREE.Vector3; n: THREE.Vector3 } | null {
     const cp = world.open ? save.checkpoint[world.id] : undefined; const pl = cp && planets[cp.planet];

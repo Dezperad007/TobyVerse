@@ -203,3 +203,7 @@ body.compact #hudbtns button::before{width:13px;height:13px}
 /* scrollable panels: the accent line is a fixed top band (no absolute layers that would scroll or overflow) */
 #jBox,#mbBox,#acctBox{background-image:linear-gradient(90deg,transparent,var(--tgl) 22%,var(--vio) 50%,var(--cy) 78%,transparent),var(--glass)!important;background-size:calc(100% - 28px) 2px,100% 100%!important;background-position:14px 0,0 0!important;background-repeat:no-repeat!important;background-attachment:local,local!important}
 #btns #bDecode{font-size:0!important;background-image:var(--i-spiral);background-position:center;background-size:58%;background-repeat:no-repeat}
+/* M2: Required / Side tags on the mission board */
+#mbList h3 .mTag{display:inline-block;font:700 9.5px/1 var(--ui);letter-spacing:1.2px;text-transform:uppercase;padding:3px 6px;border-radius:6px;margin-right:6px;vertical-align:2px;background:var(--tgl);color:#03250b}
+#mbList article:has(.mTag) h3 .mTag{box-shadow:0 0 6px rgba(54,214,84,.5)}
+#mbList h3 .mTag.side{background:#c9a8ff;color:#1c0a3a;box-shadow:none}
