@@ -43,19 +43,6 @@ function close() {
   const cb = done; done = null; cb?.();
 }
 
-// ---- sat0 transmissions (non-blocking, top centre) ----
-let txT = 0, txFull = '', txShown = 0;
-export function transmit(text: string, src?: string, secs = 5) {
-  txFull = text; txShown = 0; txT = secs; $('txSrc').textContent = '';
-  $('tx').classList.add('show'); $('txText').textContent = '';
-  (window as any).__lastTx = text;
-}
-export function tickTx(dt: number) {
-  if (txT <= 0) return; txT -= dt;
-  if (txShown < txFull.length) { txShown = Math.min(txFull.length, txShown + dt * 50); $('txText').textContent = txFull.slice(0, Math.floor(txShown)); }
-  if (txT <= 0) $('tx').classList.remove('show');
-}
-
 // ---- journal ----
 export function journalBadge() {
   const n = save.journal.length, fresh = Math.max(0, n - save.seen);

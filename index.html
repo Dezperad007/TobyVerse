@@ -8,12 +8,18 @@
 <link rel="stylesheet" href="/src/style.css"/>
 </head><body>
 <canvas id="c"></canvas>
-<div id="hud"><div id="heroName">Sensei</div><div id="worldName"></div><div id="spores">Lotus Spores <b id="count">0</b> / <span id="total">0</span></div><div id="allSpores">Total collected: <b id="grand">0</b></div><div id="gates"></div><div id="msg"></div><div id="abil"></div><div id="keeperHud"></div><div id="compHud"></div></div>
-<div id="hudbtns"><button id="bLog" title="Journal (L)">LOG 0</button><button id="bHub" title="Return to hub (H)">HUB</button><button id="b2P" title="Keeper co-op for a 2nd player (P)" hidden>2P</button><button id="bKeeper" title="Switch Keeper (C)" hidden>KEEPER</button><button id="bMute" title="Mute (M)">SFX ON</button></div>
-<div id="boss"><div id="bossName"></div><div id="bossHp"></div><div id="bossTip"></div><div id="bossLeaves"></div></div><div id="hurtfx"></div>
+<div id="chrome">
+  <div id="hud"><div id="heroName">Sensei</div><div id="worldName"></div><div id="spores">Lotus Spores <b id="count">0</b> / <span id="total">0</span></div><div id="allSpores">Total collected: <b id="grand">0</b></div><div id="gates"></div><div id="abil"></div><div id="keeperHud"></div><div id="compHud"></div></div>
+  <div id="topCenter">
+    <div id="boss"><div id="bossName"></div><div id="bossHp"></div><div id="bossTip"></div><div id="bossLeaves"></div></div>
+    <div id="tx"><div id="txHead">🌀 sat0 // transmission</div><div id="txText"></div><div id="txSrc"></div></div>
+    <div id="msg"></div>
+  </div>
+  <div id="hudbtns"><button id="bLog" title="Journal (L)">LOG 0</button><button id="bHub" title="Return to hub (H)">HUB</button><button id="b2P" title="Keeper co-op for a 2nd player (P)" hidden>2P</button><button id="bKeeper" title="Switch Keeper (C)" hidden>KEEPER</button><button id="bMute" title="Mute (M)">SFX ON</button></div>
+</div>
+<div id="hurtfx"></div>
 <div id="credits"><div id="credRoll"></div><button id="credClose">Return to the garden ▸</button></div>
 <div id="glitchfx"></div><div id="fade"></div>
-<div id="tx"><div id="txHead">🌀 sat0 // transmission</div><div id="txText"></div><div id="txSrc"></div></div>
 <div id="dlg"><div id="dlgBox"><div id="dlgTop"><span id="dlgWho"></span><span id="dlgPage"></span><button id="dlgSkip" title="Skip all (Esc)">SKIP ▸▸</button></div><p id="dlgText"></p><div id="dlgBot"><span id="dlgSrc"></span><span id="dlgMore"></span></div></div></div>
 <div id="journal"><div id="jBox"><div id="jTop"><b>Journal</b> <span id="jCount"></span><button id="jClose">CLOSE ✕</button></div><div id="jList"></div></div></div>
 <div id="touch">

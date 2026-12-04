@@ -6,7 +6,8 @@ import { buildKeeper, KEEPER_INFO, buildCompanion, buildSeedStage, type KeeperKi
 import { WORLDS, GATES, type WorldDef, type PortalDef } from './worlds';
 import { Planet, makeLabel, type Spot } from './planets';
 import { save, persist, totalSpores, unlock } from './save';
-import { play, tickDialogue, advance, skipAll, dlgActive, dlgState, transmit, tickTx, openJournal, closeJournal, journalOpen, journalBadge } from './dialogue';
+import { play, tickDialogue, advance, skipAll, dlgActive, dlgState, openJournal, closeJournal, journalOpen, journalBadge } from './dialogue';
+import { say, transmit, tickHud, layoutHud, clearMessages, initHud } from './hud';
 import { SCRIPTS, TX, TX_SRC, sat0Hint, COMPANION, JOURNAL } from './story';
 import { sfx, toggleMute, isMuted, unlockAudio } from './audio';
 
@@ -92,9 +93,6 @@ export function startGame(canvas: HTMLCanvasElement) {
   const keeper = { kind: null as KeeperKind | null, rig: null as Rig | null, p: new V(), n: new V(0, 1, 0), target: null as THREE.Vector3 | null, pulseOnArrive: false, cd: 0, aiCd: 0, pulses: 0, collected: 0, lastMsg: '' };
   const fogs: { p: THREE.Vector3; t: number; m: THREE.Mesh }[] = [];
   let barrierG: THREE.Group | null = null;
-  const elMsg = $('msg');
-  const say = (s: string, ms = 3500) => { elMsg.textContent = s; setTimeout(() => { if (elMsg.textContent === s) elMsg.textContent = ''; }, ms); };
-
   function nearest(p: THREE.Vector3, outN: THREE.Vector3): { i: number; d: number } {
     let bi = 0, bd = 1e9;
     planets.forEach((pl, i) => { const d = pl.sdf(p, nTmp); if (d < bd) { bd = d; bi = i; outN.copy(nTmp); } });
@@ -121,7 +119,7 @@ export function startGame(canvas: HTMLCanvasElement) {
   }
 
   function loadWorld(id: string, from?: string) {
-    world = WORLDS[id]; elMsg.textContent = '';
+    world = WORLDS[id]; clearMessages();
     disposeGroup(wg); scene.remove(wg); wg = new THREE.Group(); scene.add(wg);
     planets = []; orbs = []; glitches = []; pads = []; nodes = []; portals = []; hazards = []; labels = []; sat0 = null; hubTotalLabel = null; waves.length = 0; sess.clear();
     boss = null; barrierG = null; fogs.length = 0; keeper.rig = null; inv = 0; pendingReset = false; $('boss').classList.remove('show');
@@ -600,7 +598,7 @@ export function startGame(canvas: HTMLCanvasElement) {
     return comp.calling ? `${COMPANION} is hopping over…` : `${COMPANION} nearby · R / RIDE to ride`;
   }
   function showCredits() {
-    creditsOn = true; document.body.classList.add('dlg');
+    creditsOn = true; document.body.classList.add('dlg','credits');
     $('credRoll').innerHTML = `<h1>TOBYVERSE</h1><p>Sensei and the Spiral</p><p class="q">“when all four glow, TOBYWORLD ascends from pond to continent.”</p>
       <h2>Starring</h2><p>Sensei, a quiet bushido toad</p><p>sat0 🌀, the spiral relay</p><p>Shadower, the hacker who wanted a toll on every gate</p>
       <h2>The Keepers</h2><p>Satoby · Hush · OG</p>
@@ -611,7 +609,7 @@ export function startGame(canvas: HTMLCanvasElement) {
     $('credits').classList.add('show'); (window as any).__credits = true;
   }
   function closeCredits() {
-    if (!creditsOn) return; creditsOn = false; document.body.classList.remove('dlg'); $('credits').classList.remove('show'); save.flags.finale = true; persist(); go('hub');
+    if (!creditsOn) return; creditsOn = false; document.body.classList.remove('dlg','credits'); $('credits').classList.remove('show'); save.flags.finale = true; persist(); go('hub');
   }
 
   // ---------- transitions ----------
@@ -666,6 +664,7 @@ export function startGame(canvas: HTMLCanvasElement) {
       s.getWorldPosition(pv); const d = pv.distanceTo(camera.position);
       let o = THREE.MathUtils.clamp((d - 4.5) / 4, 0, 1);
       pv.project(camera); if (pv.z < 1 && pv.x < -0.35 && pv.y > 0.45) o *= 0.25; // keep the HUD corner readable
+      if (pv.z < 1 && pv.y > 0.52) o *= 0.3; // keep the top-center boss / message slot readable
       (s.material as THREE.SpriteMaterial).opacity = o;
     }
   }
@@ -684,7 +683,7 @@ export function startGame(canvas: HTMLCanvasElement) {
   const mushNeeds = (id: string) => planets.find(p => p.def.id === id)?.restored ?? true;
 
   function step(dt: number) {
-    time += dt; pollAxes(); tickDialogue(dt); tickTx(dt);
+    time += dt; pollAxes(); tickDialogue(dt); tickHud(dt);
     planets.forEach(pl => pl.update(dt, time));
     updateWaves(dt); fadeLabels();
     const hackedHere = planets[player.planet]?.hackedActive;
@@ -948,6 +947,7 @@ export function startGame(canvas: HTMLCanvasElement) {
   $('credRoll').addEventListener('animationend', () => closeCredits());
   $('bHub').addEventListener('click', () => { if (world.id !== 'hub') go('hub'); });
 
+  initHud();
   loadWorld(new URLSearchParams(location.search).get('world') && WORLDS[new URLSearchParams(location.search).get('world')!] && !WORLDS[new URLSearchParams(location.search).get('world')!].soon ? new URLSearchParams(location.search).get('world')! : 'hub');
 
   (window as any).__game = {
@@ -957,6 +957,7 @@ export function startGame(canvas: HTMLCanvasElement) {
     get boss() { return boss; }, bossState: () => boss ? boss.state() : null, get leaves() { return leaves; }, set leaves(v: number) { leaves = v; }, get inv() { return inv; },
     keeper, p2, fogs, keeperPulse: () => keeperPulse(), toggleCoop, cycleKeeper, unlockKeeper, get credits() { return creditsOn; }, closeCredits, startFight: () => startFight(),
     comp, toggleRide: () => toggleRide(), seedStage: () => seedStage(), previewPlot: (n?: number) => refreshPlot(n), overview: (on: boolean, dist?: number) => { overviewOn = on; ovDist = dist ?? null; camInit = false; }, shotCam: (from: number[] | null, to?: number[], upv?: number[]) => { shotCam = from ? { from: new V(...from), to: new V(...to!), up: new V(...(upv ?? [0, 1, 0])) } : null; camInit = false; },
+    say, transmit, layoutHud, clearMessages, play,
     lookAt: (x: number, y: number, z: number) => { camFwd.set(x, y, z).sub(player.p); camFwd.addScaledVector(up, -camFwd.dot(up)).normalize(); player.face.copy(camFwd); camInit = false; },
   };
   const clock = new THREE.Clock();
