@@ -925,19 +925,20 @@ interface Mk { rig: Rig; p: THREE.Vector3; real: boolean; out: number }
 // ---------------- Archipelago of Deeds: the Counterfeiter (three masks; Decode shows the true face, spin it) ----------------
 export class Counterfeiter extends Boss {
   readonly title = 'The Counterfeiter';
-  masks: Mk[] = []; trueT = 0; markT = 0; boltT = 0; spinA = 0;
+  masks: Mk[] = []; trueT = 0; markT = 0; boltT = 0; spinA = 0; c = new V(); /* the masks circle a point that drifts after you */
   build() { return buildMask(); }
   init() { super.init(); this.tag = 'FORGER';
     for (let i = 0; i < 2; i++) { const rig = buildMask(); this.ctx.wg.add(rig.g); this.masks.push({ rig, p: new V(), real: false, out: 0 }); }
-    this.masks.push({ rig: this.rig, p: this.p, real: true, out: 0 }); return this; }
-  reset() { super.reset(); this.trueT = 0; this.markT = 0; this.boltT = 0; for (const m of this.masks) { m.out = 0; m.rig.g.visible = true; } this.paintAll(); }
+    this.masks.push({ rig: this.rig, p: this.p, real: true, out: 0 }); this.c.copy(this.p); return this; }
+  reset() { super.reset(); this.c.copy(this.p); this.trueT = 0; this.markT = 0; this.boltT = 0; for (const m of this.masks) { m.out = 0; m.rig.g.visible = true; } this.paintAll(); }
   defeat() { super.defeat(); for (const m of this.masks) if (!m.real) this.ctx.wg.remove(m.rig.g); }
   paintAll() { for (const m of this.masks) { paint(m.rig.parts.face, this.trueT > 0 && m.real ? 0xffd86b : 0xf0e6cc); m.rig.parts.seam.visible = this.trueT > 0 && !m.real; } }
   shuffle() { const k = Math.floor(Math.random() * 3); const real = this.masks.find(m => m.real)!, other = this.masks[k]; if (other !== real) { const t = other.rig; other.rig = real.rig; real.rig = t; const tp = other.p.clone(); other.p.copy(real.p); real.p.copy(tp); } }
   tick(dt: number) {
     this.trueT = Math.max(0, this.trueT - dt); this.markT += dt; this.boltT += dt; this.spinA += dt * (0.35 + (this.max - this.hp) * 0.12);
     const up = this.ctx.player.upv ?? Y; const t1 = new V().crossVectors(up, Math.abs(up.y) < 0.9 ? Y : new V(1, 0, 0)).normalize(), t2 = new V().crossVectors(up, t1);
-    this.masks.forEach((m, i) => { const a = this.spinA + i * 2.094; m.p.copy(this.pp).addScaledVector(t1, Math.cos(a) * 5.5).addScaledVector(t2, Math.sin(a) * 5.5); const n = this.surf(m.p, 0).clone();
+    this.moveToward(this.c, this.pp, 1.3 + (this.max - this.hp) * 0.3, dt, 0);
+    this.masks.forEach((m, i) => { const a = this.spinA + i * 2.094; m.p.copy(this.c).addScaledVector(t1, Math.cos(a) * 4).addScaledVector(t2, Math.sin(a) * 4); const n = this.surf(m.p, 0).clone();
       m.rig.g.position.copy(m.p); this.faceTo(m.rig.g, n, this.pp);
       if (m.out > 0) { m.out -= dt; m.rig.g.visible = m.out <= 0; return; }
       if (this.spinHit(m.p, 2.9)) {
@@ -965,7 +966,7 @@ export const TOLL_LINES = [
 export class LastToll extends Boss {
   readonly title = 'The Last Toll';
   stage = 0; forms: THREE.Group[] = []; trail: { t: number; p: THREE.Vector3 }[] = []; clock = 0; still = 0; frozenT = 0; volleyT = 0; markT = 0;
-  nerves: { m: THREE.Mesh; p: THREE.Vector3; hit: number }[] = []; lit = 0; rootT = 0; masks: Mk[] = []; trueT = 0; spinA = 0;
+  nerves: { m: THREE.Mesh; p: THREE.Vector3; hit: number }[] = []; lit = 0; rootT = 0; masks: Mk[] = []; trueT = 0; spinA = 0; c = new V();
   build() { const g = new THREE.Group(), body = new THREE.Group(); g.add(body);
     const spoof = buildShadower(); spoof.g.scale.setScalar(0.85); spoof.g.traverse(o => { const m = (o as THREE.Mesh).material as THREE.MeshBasicMaterial | undefined; if (m && m.color) { m.transparent = true; m.opacity = 0.75; } });
     const toll = new THREE.Group(); toll.add(mesh(new THREE.BoxGeometry(1.8, 2.2, 1.4), B(0x3a3a48), 0, 1.1, 0)); toll.add(mesh(new THREE.BoxGeometry(1.0, 0.6, 0.08), B(0xff6a2a), 0, 1.7, 0.72)); toll.add(mesh(new THREE.BoxGeometry(2.6, 0.16, 0.16), B(0xffd23a), 1.4, 1.9, 0));
@@ -977,7 +978,7 @@ export class LastToll extends Boss {
     for (const d of [[1, 0.3, 0], [-0.5, 0.3, 0.86], [-0.5, 0.3, -0.86]] as [number, number, number][]) { const s = this.pl.spot({ dir: d }); const m = mesh(new THREE.CylinderGeometry(0.35, 0.5, 1.4, 6), B(0x5a3a2a)); m.position.copy(s.p).addScaledVector(s.n, 0.7); m.quaternion.setFromUnitVectors(Y, s.n); m.visible = false; this.ctx.wg.add(m); this.nerves.push({ m, p: s.p.clone(), hit: -1 }); }
     for (let i = 0; i < 2; i++) { const rig = buildMask(); rig.g.visible = false; this.ctx.wg.add(rig.g); this.masks.push({ rig, p: new V(), real: false, out: 0 }); }
     return this; }
-  setStage(k: number) { this.stage = k; this.t = 0; this.still = 0; this.frozenT = 0; this.rootT = 0; this.trueT = 0; this.trail = []; this.clear();
+  setStage(k: number) { this.stage = k; this.t = 0; this.c.copy(this.p); this.still = 0; this.frozenT = 0; this.rootT = 0; this.trueT = 0; this.trail = []; this.clear();
     this.forms.forEach((f, i) => f.visible = i === k); this.nerves.forEach(n => n.m.visible = k === 2); this.masks.forEach(m => { m.rig.g.visible = k === 3; m.out = 0; }); this.paintNerves();
     if (k < TOLL_LINES.length) this.ctx.say(`Shadower’s voice: “${TOLL_LINES[k]}”`, 5000); }
   reset() { super.reset(); this.setStage(0); }
@@ -994,7 +995,7 @@ export class LastToll extends Boss {
         const still = pl.grounded && Math.hypot(this.ctx.input.x, this.ctx.input.y) < 0.05 && pl.spin <= 0;
         this.frozenT = Math.max(0, this.frozenT - dt);
         if (this.frozenT <= 0) { this.still = still ? this.still + dt : 0; if (this.still >= 1.5) { this.frozenT = 3.2; this.still = 0; this.ctx.sfx('learn'); this.ctx.say('Nothing to copy. The echo freezes — spin it!', 2200); }
-          const tgt = this.trail[0]?.p ?? this.pp; this.moveToward(this.p, tgt, 7, dt, 0); if (this.p.distanceTo(this.pp) < 1.4) this.ctx.hurt(this.p, 'Your own echo walks through you!'); }
+          if (this.still < 0.25) { const tgt = this.trail[0]?.p ?? this.pp; this.moveToward(this.p, tgt, 6, dt, 0); if (this.p.distanceTo(this.pp) < 1.4) this.ctx.hurt(this.p, 'Your own echo walks through you!'); } } /* still: nothing to copy, it stops */
         this.vuln = this.frozenT > 0; this.tip = this.vuln ? `FROZEN ${this.frozenT.toFixed(1)}s — spin the echo!` : `It copies your steps. Stand still to give it nothing (${this.still.toFixed(1)} / 1.5s).`;
         if (this.vuln && this.spinHit(this.p)) return this.next('The Spoof echo breaks.');
         if (!this.vuln) this.deflect(this.p, 'It copies your spin. Be still first.');
@@ -1016,7 +1017,8 @@ export class LastToll extends Boss {
         this.trueT = Math.max(0, this.trueT - dt); this.spinA += dt * 0.5;
         const up = pl.upv ?? Y; const t1 = new V().crossVectors(up, Math.abs(up.y) < 0.9 ? Y : new V(1, 0, 0)).normalize(), t2 = new V().crossVectors(up, t1);
         const all: { g: THREE.Object3D; p: THREE.Vector3; real: boolean; m?: Mk }[] = [{ g: this.rig.g, p: this.p, real: true }, ...this.masks.map(m => ({ g: m.rig.g, p: m.p, real: false, m }))];
-        all.forEach((m, i) => { const a = this.spinA + i * 2.094; m.p.copy(this.pp).addScaledVector(t1, Math.cos(a) * 5).addScaledVector(t2, Math.sin(a) * 5); const n = this.surf(m.p, 0).clone(); m.g.position.copy(m.p); this.faceTo(m.g, n, this.pp);
+        this.moveToward(this.c, this.pp, 1.4, dt, 0);
+        all.forEach((m, i) => { const a = this.spinA + i * 2.094; m.p.copy(this.c).addScaledVector(t1, Math.cos(a) * 4).addScaledVector(t2, Math.sin(a) * 4); const n = this.surf(m.p, 0).clone(); m.g.position.copy(m.p); this.faceTo(m.g, n, this.pp);
           if (m.m && m.m.out > 0) { m.m.out -= dt; m.g.visible = m.m.out <= 0; } });
         paint(this.rig.parts.face, this.trueT > 0 ? 0xffd86b : 0xf0e6cc); this.vuln = this.trueT > 0;
         this.tip = this.vuln ? `TRUE FACE ${this.trueT.toFixed(1)}s — spin the gold mask!` : 'Three faces. Pulse Decode (F) to see the real one.';

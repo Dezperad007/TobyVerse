@@ -161,6 +161,12 @@ export function startGame(canvas: HTMLCanvasElement) {
   const tenthMsg = () => `The Tenth Gate is shut. It opens for all six Act IV Gate Stones (${act4All()}/6), the nine Land Stones placed on the Continent (${placed()}/9), ${elder() ? 'Hasu’s veil (found)' : 'Hasu’s veil'} and ${TENTH_SPORES} Lotus Spores (${totalSpores()}).`;
   const rune4 = () => !!save.flags.rune4;
   let relockTold = false;
+  /* M6 per-session state (never saved) */
+  let relockAt = -1;
+  let m6Spin = -1, tenthT = 0, chestSpin = -1, chestBusy = false, epi = false;
+  let arriveAt: { world: string; planet: number; spot: Spot } | null = null;
+  let sil: THREE.Group | null = null, silYaw = 0, silWalk = -1;
+
   const keeper = { kind: null as KeeperKind | null, rig: null as Rig | null, p: new V(), n: new V(0, 1, 0), target: null as THREE.Vector3 | null, pulseOnArrive: false, cd: 0, aiCd: 0, pulses: 0, collected: 0, lastMsg: '' };
   const fogs: { p: THREE.Vector3; t: number; m: THREE.Mesh }[] = [];
   let barrierG: THREE.Group | null = null;
@@ -342,7 +348,7 @@ export function startGame(canvas: HTMLCanvasElement) {
 
     $('tx').classList.remove('show');
     document.body.classList.toggle('decode', save.decode); journalBadge();
-    if (world.id === 'hub' && save.gates.beyond && !rune4() && !relockTold) { relockTold = true; setTimeout(() => { if (world.id === 'hub') transmit('the gates are sealed again. the fourth rune went dark. the way through is the tenth gate, on the continent.', undefined, 8); }, 9000); } /* M6 re-lock: told, never written */
+    if (world.id === 'hub' && save.gates.beyond && !rune4() && !relockTold) relockAt = time + 9; /* M6 re-lock: told once per session, never written */
     if (epi && world.id === 'continent') startEpilogue();
     else if (world.id === 'hub') {
       save.keepers.forEach(k => learn(KEEPER_J[k as KeeperKind]));
@@ -378,7 +384,7 @@ export function startGame(canvas: HTMLCanvasElement) {
     if (pd.showIf && !save.gates[pd.showIf]) return;
     if (pd.hideIfFlag && save.flags[pd.hideIfFlag]) return;
     if (pd.showIfFlag && !save.flags[pd.showIfFlag]) return;
-    if (target.tenth && !tenthOpen()) locked = world.id === 'hub' ? 'Sealed again — the way past the Gates is now the Tenth Gate, on the Continent' : tenthMsg(); /* M6 re-lock (derived) */
+    if (target.tenth && !tenthOpen()) locked = world.id === 'hub' && pd.planet === 0 ? 'Sealed again — the way past the Gates is now the Tenth Gate, on the Continent' : tenthMsg(); /* M6 re-lock (derived) */
     else if (target.door && !doorOpen(target.door)) locked = doorMsg(target.door);
     else if (target.id === 'act4') locked = doorOpen(4) ? 'Door IV · Act IV is still being built' : doorMsg(4);
     else if (target.soon) locked = target.sealedMsg ?? 'Sealed';
@@ -1355,9 +1361,6 @@ export function startGame(canvas: HTMLCanvasElement) {
       chestTick(pr, n); }
   }
   /** M6 per-frame mechanics: prop visibility (relockers), spin-to-set props (counterfeit seams), flickering fakes, the Tenth Gate */
-  let m6Spin = -1, tenthT = 0, chestSpin = -1, chestBusy = false, epi = false;
-  let arriveAt: { world: string; planet: number; spot: Spot } | null = null;
-  let sil: THREE.Group | null = null, silYaw = 0, silWalk = -1;
   function act6Tick(dt: number) {
     const spun = player.spin > 0;
     for (const pr of props) { const pd = pr.pd;
@@ -1367,7 +1370,10 @@ export function startGame(canvas: HTMLCanvasElement) {
         if (pd.hidden && !pr.revealed) say('This isle feels wrong. Pulse Decode (F) to find its seam.', 2600);
         else { flag(pd.flag); lightProp(pr, true); sfx('restore'); const n = AD_FAKES.filter((_, j) => save.flags[`seam${j}`]).length; say(`Seam shut. A counterfeit isle goes quiet · ${n} of 5.`, 3000); } }
     }
+    if (relockAt >= 0 && time > relockAt) { relockAt = -1; if (world.id === 'hub' && !relockTold) { relockTold = true; transmit('the gates are sealed again. the fourth rune went dark. the way through is the tenth gate, on the continent.', undefined, 8); } }
     if (world.id === 'deeds') AD_FAKES.forEach((pi, j) => { const pl = planets[pi]; if (pl) pl.group.visible = !!save.flags[`seam${j}`] || Math.sin(time * 2.3 + j * 2) > -0.985; }); /* counterfeit isles blink until their seam is shut */
+    if (world.id === 'continent' && tenthOpen()) { const i = portals.findIndex(x => x.locked && WORLDS[x.def.to]?.tenth); /* the Tenth Gate opened this session: rebuild its portal unlocked */
+      if (i >= 0) { const old = portals[i]; wg.remove(old.group); portals.splice(i, 1); buildPortal(old.def); } }
     if (world.id === 'continent' && tenthOpen() && !save.flags.tenthSeen && player.grounded && !epi) { tenthT += dt; if (tenthT > 1.5) { flag('tenthSeen'); learn('tenth'); runScript('tenthOpen'); } }
   }
   function buildSil() { sil = buildSilhouette(); sil.scale.setScalar(16); sil.position.set(...SILHOUETTE); silYaw = tenthOpen() ? Math.PI : 0; sil.rotation.y = silYaw; wg.add(sil); }

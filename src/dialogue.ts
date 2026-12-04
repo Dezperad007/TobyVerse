@@ -11,7 +11,7 @@ let queue: Line[] = [], idx = 0, shown = 0, active = false, done: (() => void) |
 const CPS = 42;
 
 export const dlgActive = () => active;
-export const dlgState = () => ({ active, idx, count: queue.length, shown: Math.floor(shown), full: queue[idx]?.text.length ?? 0, who: queue[idx]?.who });
+export const dlgState = () => ({ active, idx, count: queue.length, shown: Math.floor(shown), full: queue[idx]?.text.length ?? 0, who: queue[idx]?.who, text: queue[idx]?.text });
 
 export function play(lines: Line[], cb?: () => void) {
   if (!lines.length) { cb?.(); return; }

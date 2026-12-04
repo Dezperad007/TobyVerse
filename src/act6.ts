@@ -31,7 +31,7 @@ export const CHEST_SPORES = 240;
 export const AD_R = 40;
 const landPos = (k: number): V3 => [Math.cos(k * 2 * PI / 9) * AD_R, Math.sin(k * 1.3) * 4, Math.sin(k * 2 * PI / 9) * AD_R];
 const fakeA = (j: number) => (j < 4 ? 2 * j + 0.5 : 8.5) * 2 * PI / 9;
-const fakePos = (j: number): V3 => [Math.cos(fakeA(j)) * 25, [5, -5, 6, -4, 3][j], Math.sin(fakeA(j)) * 25];
+const fakePos = (j: number): V3 => [Math.cos(fakeA(j)) * 56, [5, -5, 6, -4, 3][j], Math.sin(fakeA(j)) * 56]; /* outside the ring, so no Forge flight passes them */
 /** which landmark isle (planet index) hands you to each counterfeit isle */
 const FAKE_FROM = [1, 3, 5, 7, 9];
 export const AD_FAKES = [10, 11, 12, 13, 14];
@@ -70,13 +70,13 @@ export const ACT6_WORLDS: Record<string, WorldDef> = {
       { planet: 0, spot: dirTo([0, 0, 0], landPos(0), 0.25), kind: 'launch', target: 1 },
       { planet: 0, spot: dirTo([0, 0, 0], landPos(3), 0.25), kind: 'launch', target: 4 },
       { planet: 0, spot: dirTo([0, 0, 0], landPos(6), 0.25), kind: 'launch', target: 7 },
-      ...[0, 1, 2, 3, 4, 5, 6, 7, 8].map((k): PadDef => ({ planet: 1 + k, spot: dirTo(landPos(k), [0, 0, 0], 0.3), kind: 'launch', target: 0 })),
+      ...[0, 1, 2, 3, 4, 5, 6, 7, 8].map((k): PadDef => ({ planet: 1 + k, spot: d(-Math.cos(k * 2 * PI / 9) * 0.75, -0.6, -Math.sin(k * 2 * PI / 9) * 0.75), kind: 'launch', target: 0 })) /* under the Forge-facing shoulder, so flights in from the Forge never touch it */,
       ...[0, 1, 2, 3, 4].map((j): PadDef => ({ planet: FAKE_FROM[j], spot: dirTo(landPos(FAKE_FROM[j] - 1), fakePos(j), 0.5), kind: 'launch', target: 10 + j })),
-      ...[0, 1, 2, 3, 4].map((j): PadDef => ({ planet: 10 + j, spot: dirTo(fakePos(j), [0, 0, 0], 0.4), kind: 'launch', target: 0 })),
+      ...[0, 1, 2, 3, 4].map((j): PadDef => ({ planet: 10 + j, spot: dirTo(fakePos(j), landPos(FAKE_FROM[j] - 1), 0.4), kind: 'launch', target: FAKE_FROM[j] })),
       { planet: 0, spot: d(0.2, -1, 0.1), kind: 'launch', target: 16, flag: 'm:deeds:seal:8', flagMsg: 'Fog below. Shut all five counterfeit seams first.', label: 'Fog Isle', labelSub: 'the Keepers’ Trial' },
       { planet: 16, spot: d(0.3, 1, 0.2), kind: 'launch', target: 0 },
       { planet: 0, spot: d(-0.2, 1, -0.2), kind: 'launch', target: 15, flag: 'm:deeds:seal:9', flagMsg: 'The Mint is shut. Pass the Keepers’ Trial in the fog first.', label: 'The Mint', labelSub: 'after the Keepers’ Trial' },
-      { planet: 15, spot: d(0.4, -0.3, 0.9), kind: 'launch', target: 0 },
+      { planet: 15, spot: d(0.25, -1, 0.15), kind: 'launch', target: 0, aim: d(0.3, 1, 0.2) },
     ],
     currents: [0, 1, 2, 3, 4, 5, 6, 7, 8].map(k => ribbon(landPos(k), 5.5, landPos((k + 1) % 9), 5.5, k % 2 ? 0xfff0c8 : 0xffd8a0)),
     glitches: [{ planet: 0, path: 'orbit', a: [0, 1, 0], b: [1, 0, 0], th: 0.4, sp: 0.35 }],
