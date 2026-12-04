@@ -5,7 +5,7 @@ import { input, initInput, pollAxes, p2, jumpHeld } from './input';
 import { ACT2_IDS, ACT2_STD } from './act2';
 import { ACT3_IDS, ACT3_STD } from './act3';
 import { ACT4_ALL, LANDS, TENTH_SPORES, CHEST_SPORES, SILHOUETTE, AD_FAKES } from './act6';
-import { SIGNS, signCount, CROWN_SPORES } from './act7';
+import { SIGNS, signCount, CROWN_SPORES, PLATES, PLATE_FLAG } from './act7';
 import { ACT4_IDS, FE_ANVILS, FE_ALTARS, FE_ECHO_T, FE_BEAT, ERA_NAMES, RN_STRING_T, GRAIN_WORLDS } from './act4';
 import { makeBoss, type Boss, type Ctx } from './bosses';
 import { buildKeeper, animateKeeper, KEEPER_INFO, buildCompanion, buildSilhouette, buildSeedStage, type KeeperKind, type Rig } from './models';
@@ -1252,6 +1252,9 @@ export function startGame(canvas: HTMLCanvasElement) {
       const body = new THREE.Mesh(new THREE.BoxGeometry(1.0, 0.85, 0.5), lamp); body.position.y = 0.9; g.add(body); lamp.color.setHex(0xff2bd6);
       const sh = new THREE.Mesh(new THREE.TorusGeometry(0.34, 0.09, 6, 16, Math.PI), toon(0x3a2a44)); sh.position.y = 1.32; g.add(sh);
       g.add(at(lbl('Relocker', '#ff9ae8', 2.2, 'spin it off'), 0, 2.4, 0));
+    } else if (pd.kind === 'plate') { /* M7: a memory plate, a round bronze disc set flush in the ground */
+      g.add(new THREE.Mesh(new THREE.CylinderGeometry(1.25, 1.35, 0.14, 20).translate(0, 0.07, 0), toon(0x8a6a3e, true)));
+      const ring = new THREE.Mesh(new THREE.TorusGeometry(0.9, 0.06, 6, 24), lamp); ring.rotation.x = Math.PI / 2; ring.position.y = 0.16; g.add(ring);
     } else if (pd.kind === 'sign') { /* M7: a Sign Fragment, a leaning slab with a spiral cut into it; Decode reads it */
       { const parts: THREE.BufferGeometry[] = [new THREE.BoxGeometry(1.3, 1.9, 0.3).translate(0, 1.05, 0), new THREE.CylinderGeometry(0.9, 1.0, 0.18, 8).translate(0, 0.09, 0)]; const m = new THREE.Mesh(mergeGeometries(parts), toon(0x5a5f6e, true)); m.rotation.x = -0.12; g.add(m); }
       const glyph = new THREE.Mesh(new THREE.TorusGeometry(0.36, 0.07, 6, 18, Math.PI * 1.6), lamp); glyph.position.set(0, 1.2, 0.17); g.add(glyph);
@@ -1382,6 +1385,9 @@ export function startGame(canvas: HTMLCanvasElement) {
     if (crown) { crown.rotation.y += dt * 0.6; crown.position.y = SENSEI_TOTAL + 1.1 + Math.sin(time * 2) * 0.08; }
     if (tot >= CROWN_SPORES && tot > crownSeen && !save.journal.includes('crown')) { learn('crown'); sfx('restore'); say(`${CROWN_SPORES} Lotus Spores · the Lotus Crown settles over Sensei`, 4000); }
     crownSeen = tot;
+    if (stillT > 2.5 && !dlgActive()) for (const pr of props) if (pr.kind === 'plate' && pr.lit && !save.flags[pr.lit] && pr.g.position.distanceTo(player.p) < 2.8) {
+      const k = PLATES.findIndex((_, j) => PLATE_FLAG(j) === pr.lit); flag(pr.lit); lightProp(pr, true); sfx('learn'); runScript('plate' + k);
+      if (PLATES.every((_, j) => save.flags[PLATE_FLAG(j)]) && flag('platesAll')) { learn('plates'); say('All four memories · something waits in the garden', 4000); } break; }
     if (signCount(save.flags) >= SIGNS.length && flag('signsAll')) { learn('sixsigns'); runScript('signsAll'); }
   }
   function act6Tick(dt: number) {

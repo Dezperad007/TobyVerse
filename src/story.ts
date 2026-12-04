@@ -276,6 +276,9 @@ export const JOURNAL: Entry[] = [
   { id: 'crown', title: 'The Lotus Crown', kind: 'fiction',
     body: 'Three hundred Lotus Spores gathered from every world. They settle into a ring of petals that floats over Sensei and turns slowly, like a lily on still water.',
     sources: [{ label: 'original game design' }] },
+  { id: 'plates', title: 'Memory Plates', kind: 'fiction',
+    body: 'Four bronze plates set in the ground, one for each Act: the Pond, the Lands, the Vault and the Gates. Stand still on one and it remembers the way you came.',
+    sources: [{ label: 'original game design' }] },
   { id: 'sixsigns', title: 'The Six Sign Fragments', kind: 'fiction',
     body: 'Six slabs, one on each Act IV world, each cut with part of a spiral. Read together: what you do comes back; three eras on one stone; the way carries those who wait; light strung between strangers; a true deed cannot be copied; nine lands, one ring.',
     sources: [{ label: 'original game design' }] },
@@ -287,6 +290,22 @@ export const JOURNAL: Entry[] = [
 const HQ = (d: string) => `quote · @ahushbeforedawn · ${d}`;
 export const SCRIPTS: Record<string, Line[]> = {
   // ---------------- M7 ----------------
+  plate0: [
+    { who: 'narrator', text: 'The plate remembers the Pond: still water, a seed planted in silence, and a small green Taboshi hatching beside you.' },
+    { who: 'sensei', text: 'Hasu was no bigger than my hand.' },
+  ],
+  plate1: [
+    { who: 'narrator', text: 'The plate remembers the Lands: Waystones turning, Mossmere’s glade, the long Drift, and Rune II waking over the Lily Terrace.' },
+    { who: 'og', text: 'long walk. good walk.' },
+  ],
+  plate2: [
+    { who: 'narrator', text: 'The plate remembers the Vault: frost on the peaks, the sundial in Dawnwalk, and a chest that would only open for patience.' },
+    { who: 'hush', text: 'the waiting was the work.' },
+  ],
+  plate3: [
+    { who: 'narrator', text: 'The plate remembers the Gates: nine arches lit in the Court, Shadower’s toll undone, and Rune IV glowing over the pond.' },
+    { who: 'sat0', text: 'all four glow. memory saved.' },
+  ],
   signsAll: [
     { who: 'narrator', text: 'The sixth fragment lights, and the other five answer from five worlds away. Laid side by side, the cuts make one spiral.' },
     { who: 'sat0', text: 'six of six. something waits in the garden, by the pond.' },
