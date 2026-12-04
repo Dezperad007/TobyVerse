@@ -348,7 +348,7 @@ export function startGame(canvas: HTMLCanvasElement) {
       const stone = new THREE.Mesh(new THREE.DodecahedronGeometry(0.8, 0), toon(0x7c8598, true)); stone.scale.set(0.8, 2.1, 0.65); stone.position.y = 1.55; g.add(stone);
       const band = new THREE.Mesh(new THREE.TorusGeometry(0.62, 0.08, 6, 18), new THREE.MeshBasicMaterial({ color: on ? 0x7fe3ff : 0x2a3240 })); band.rotation.x = Math.PI / 2; band.position.y = 1.9; band.scale.set(1, 0.8, 1); g.add(band); if (on) glow(band, false);
       const base = new THREE.Mesh(new THREE.CylinderGeometry(1.0, 1.2, 0.22, 9), toon(0x56606b, true)); base.position.y = 0.11; g.add(base);
-      if (i === 1) g.add(at(lbl('Gate Stones', '#7fd0ff', 3.6, GATES.slice(0, 3).map(x => `${x.short} ${save.gates[x.world] ? 'open' : 'sealed'}`).join(' · ')), 0, 4.4, 0));
+      if (i === 1) g.add(at(lbl('Gate Stones', '#7fd0ff', 3.6, `${GATES.slice(0, 3).filter(x => save.gates[x.world]).length} of 3 open · one per world`), 0, 4.4, 0));
       const { n } = place(g, { dir: HUB.gates[i] }); faceToward(g, n, faceTarget);
       g.userData.gate = gt.world;
     });
