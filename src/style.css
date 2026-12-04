@@ -223,3 +223,39 @@ body.touch #bHub::after,body.touch #b2P::after,body.compact #bHub::after,body.co
 #titleCard .sub{text-shadow:0 0 12px rgba(79,180,254,.6)}
 @keyframes tvSpin{from{transform:translate(-50%,-56%) rotate(0deg)}to{transform:translate(-50%,-56%) rotate(360deg)}}
 @media (prefers-reduced-motion:reduce){#titleCard .spiral{animation:none}}
+
+/* ---------- optional account (login chip + profile panel) ---------- */
+#hudbtns #bAcct{display:inline-flex;align-items:center;gap:6px;max-width:150px;background:rgba(54,214,84,.18);border-color:rgba(54,214,84,.6)}
+#hudbtns #bAcct.wait{opacity:.7}
+#hudbtns #bAcct .av{flex:0 0 auto;width:20px;height:20px;border-radius:50%;background:#36d654;color:#04210a;font-weight:900;font-size:12px;line-height:20px;text-align:center}
+#hudbtns #bAcct .nm{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
+#hudbtns #bAcct.in{padding-left:6px}
+body.compact #hudbtns #bAcct .av{width:16px;height:16px;line-height:16px;font-size:10px}
+body.compact #hudbtns #bAcct.in .nm{max-width:64px}
+@media (max-width:520px){ #hudbtns #bAcct.in .nm{display:none} #hudbtns #bAcct.in{padding:6px} }
+body.acct #touch{display:none!important}
+#acct{display:none;position:fixed;inset:0;z-index:12;background:rgba(0,0,0,.72);align-items:center;justify-content:center;padding:calc(12px + env(safe-area-inset-top,0px)) calc(12px + env(safe-area-inset-right,0px)) calc(12px + env(safe-area-inset-bottom,0px)) calc(12px + env(safe-area-inset-left,0px))}
+#acct.show{display:flex}
+#acctBox{width:min(460px,100%);max-height:88vh;max-height:88dvh;overflow:auto;background:#0b1020;border:2px solid #36d654;border-radius:14px;padding:14px 18px;touch-action:pan-y;overscroll-behavior:contain;user-select:text;-webkit-user-select:text;box-shadow:0 0 30px rgba(54,214,84,.25)}
+#acctTop{display:flex;align-items:center;gap:12px;margin-bottom:6px}
+#acctTop b{font-size:17px;color:#e8fff4}
+#acctTop .via{font-size:12px;opacity:.7}
+#acctTop button{margin-left:auto}
+#acctBox .av.big{flex:0 0 auto;width:42px;height:42px;border-radius:50%;background:radial-gradient(circle at 35% 30%,#bfe8c3,#36d654 55%,#1b5e22);color:#04210a;font:900 20px/42px system-ui,sans-serif;text-align:center}
+#acctBox h4{margin:14px 0 6px;font-size:12px;letter-spacing:2px;text-transform:uppercase;color:#9fd8ff}
+#acctBox ul{margin:0;padding:0;list-style:none}
+#acctBox .alink li{padding:6px 0;border-bottom:1px solid rgba(255,255,255,.08);font-size:14px;overflow-wrap:anywhere}
+#acctBox .alink .at{display:inline-block;min-width:110px;font-size:12px;color:#9fd8ff}
+#acctBox .alink code{font-size:13px}
+#acctBox .asum{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:8px}
+#acctBox .asum li{background:rgba(255,255,255,.06);border-radius:10px;padding:8px 10px;font-size:13px}
+#acctBox .asum b{display:block;font-size:20px;color:#36d654}
+#acctBox .arow{display:flex;flex-wrap:wrap;gap:8px;margin-top:14px}
+#acctBox button{background:rgba(255,255,255,.12);border:1px solid rgba(255,255,255,.35);color:#fff;border-radius:9px;padding:8px 12px;font-weight:800;font-size:13px;touch-action:manipulation}
+#acctBox button.pri{background:#36d654;color:#04210a;border-color:#36d654}
+#acctBox button.warn{border-color:rgba(255,120,120,.6);color:#ffd0d0}
+#acctBox .aq{font-size:14px;line-height:1.45;margin:8px 0}
+#acctBox .anote{font-size:12px;opacity:.6;margin:12px 0 0}
+#acctBox .dim{opacity:.6}
+/* Privy's own modal sits above the game; let it scroll on touch screens */
+#privyRoot,#headlessui-portal-root,[id^="privy"]{touch-action:pan-y;user-select:text;-webkit-user-select:text}

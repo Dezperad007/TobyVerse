@@ -3,13 +3,15 @@ export const input: InputState = { x: 0, y: 0, jump: false, spin: false, decode:
 /** Player 2 (Keeper co-op): arrow keys + Enter / Numpad0 / '/', or a click / tap on the world. */
 export const p2 = { x: 0, y: 0, act: false, tap: null as null | { x: number; y: number }, toggle: false, cycle: false };
 const coop = () => document.body.classList.contains('coop');
-const blocked = () => document.body.classList.contains('dlg') || document.body.classList.contains('journal');
+const blocked = () => document.body.classList.contains('dlg') || document.body.classList.contains('journal') || document.body.classList.contains('acct');
 
 const keys = new Set<string>();
 export function initInput() {
   const coarse = matchMedia('(pointer:coarse)').matches || 'ontouchstart' in window || new URLSearchParams(location.search).has('touch');
   if (coarse) document.body.classList.add('touch');
   addEventListener('keydown', e => {
+    const tg = e.target as HTMLElement | null; if (tg && (tg.tagName === 'INPUT' || tg.tagName === 'TEXTAREA' || tg.isContentEditable)) return; // typing in the login modal
+    if (document.body.classList.contains('acct')) return;
     if (['Space', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(e.code)) e.preventDefault();
     if (e.repeat) return; keys.add(e.code);
     if (blocked()) return;

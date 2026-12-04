@@ -5,6 +5,7 @@ import { makeBoss, type Boss, type Ctx } from './bosses';
 import { buildKeeper, KEEPER_INFO, buildCompanion, buildSeedStage, type KeeperKind, type Rig } from './models';
 import { WORLDS, GATES, type WorldDef, type PortalDef } from './worlds';
 import { Planet, makeLabel, type Spot } from './planets';
+import { initAccount, accountOpen } from './account';
 import { save, persist, totalSpores, unlock } from './save';
 import { play, tickDialogue, advance, skipAll, dlgActive, dlgState, openJournal, closeJournal, journalOpen, journalBadge } from './dialogue';
 import { say, transmit, tickHud, layoutHud, clearMessages, initHud } from './hud';
@@ -85,7 +86,7 @@ export function startGame(canvas: HTMLCanvasElement) {
   let sat0: { g: THREE.Group; core: THREE.Mesh; rings: THREE.Mesh[]; sats: THREE.Object3D; face: THREE.Sprite; base: THREE.Vector3; near: boolean } | null = null;
   const waves: { m: THREE.Mesh; t: number; r?: number }[] = [];
   let time = 0, portalCd = 0, loading = false, camInit = false, hubTotalLabel: THREE.Sprite | null = null, faceTargetHub = new V();
-  const isPaused = () => dlgActive() || journalOpen() || creditsOn;
+  const isPaused = () => dlgActive() || journalOpen() || creditsOn || accountOpen();
   const lbl = (text: string, color?: string, scale?: number, sub?: string) => { const s = makeLabel(text, color, scale, sub); labels.push(s); return s; };
   const flag = (k: string) => { if (save.flags[k]) return false; save.flags[k] = true; persist(); return true; };
   const learn = (...ids: string[]) => { let any = false; ids.forEach(i => { if (unlock(i)) any = true; }); if (any) { journalBadge(); say('Journal updated (L)', 2500); } };
@@ -1010,6 +1011,7 @@ export function startGame(canvas: HTMLCanvasElement) {
   $('jClose').addEventListener('click', closeJournal);
   initAudioLifecycle();
   addEventListener('keydown', e => {
+    if (accountOpen()) return;
     if (creditsOn) { if (e.code === 'Escape' || e.code === 'Enter') closeCredits(); return; }
     if (dlgActive()) { if (e.code === 'Enter' || e.code === 'Space' || e.code === 'KeyZ') advance(); if (e.code === 'Escape') skipAll(); return; }
     if (journalOpen()) { if (e.code === 'Escape' || e.code === 'KeyL') closeJournal(); return; }
@@ -1029,7 +1031,7 @@ export function startGame(canvas: HTMLCanvasElement) {
   $('credRoll').addEventListener('animationend', () => closeCredits());
   $('bHub').addEventListener('click', () => { if (world.id !== 'hub') go('hub'); });
 
-  initHud();
+  initHud(); initAccount({ toast: (m, ms) => say(m, ms ?? 2600) });
   loadWorld(new URLSearchParams(location.search).get('world') && WORLDS[new URLSearchParams(location.search).get('world')!] && !WORLDS[new URLSearchParams(location.search).get('world')!].soon ? new URLSearchParams(location.search).get('world')! : 'hub');
 
   (window as any).__game = {

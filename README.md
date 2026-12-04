@@ -71,3 +71,10 @@ Tests: `/workspace/tobyverse-shots/pw/phase3.mjs`.
 - Restore wave: pixel-dissolve front with cyan → Taboshi green → gold bands and a brief saturation bloom behind it.
 - Glitch enemies: crawling scanlines, dead-pixel sparkle and a white hit flash; bosses, Hasu and Sensei get a soft world-tinted rim light.
 - Title card: the Taboshi spiral turning behind the wordmark (respects reduced motion).
+
+## Optional login (Privy)
+- LOGIN in the HUD button row opens Privy (Google or a wallet: Base Account, Coinbase Wallet, MetaMask, WalletConnect QR, any detected browser wallet). Base is the default and only chain; no embedded wallets are created.
+- Guests play exactly as before (save key `tobyverse.save.v2`). A logged-in player gets `tobyverse.save.v2.<privy user id>`; the active slot is remembered in `tobyverse.slot`, so the game boots straight into it.
+- First login on a device with guest progress offers to carry it over (the guest save is kept either way).
+- `src/privy-island.ts` (React + Privy SDK) is a lazy chunk: guests only download it when they tap LOGIN; returning account holders get it in the background ~2.5 s after the game starts. If it can't load, the game carries on and the button says so.
+- Saves go through the `SaveStore` interface in `src/save.ts` (local storage today); `RemoteSaveStore` is the hook for a future cloud save.

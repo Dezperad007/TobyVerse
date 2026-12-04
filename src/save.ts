@@ -13,12 +13,41 @@ export interface Save {
   coop: boolean;                      // Player 2 steers the Keeper
   quality?: 'auto' | 'high' | 'low';  // graphics quality setting
 }
-const KEY = 'tobyverse.save.v2';
 const blank = (): Save => ({ spores: {}, gates: {}, restored: {}, intro: {}, flags: {}, journal: [], seen: 0, decode: false, muted: false, keepers: [], keeper: '', coop: false, quality: 'auto' });
-function load(): Save {
-  try { const s = JSON.parse(localStorage.getItem(KEY) || 'null'); if (s && typeof s === 'object') return { ...blank(), ...s }; } catch { /* ignore */ }
-  return blank();
+// ---------- save slots + storage ----------
+// Guests use the original key. A logged-in player gets their own slot, namespaced by their account id, so
+// several people (or a guest and an account) can share one device. The active slot is remembered so the game
+// boots straight into the right progress without waiting for the login SDK.
+const BASE_KEY = 'tobyverse.save.v2', SLOT_KEY = 'tobyverse.slot';
+export const slotKey = (uid: string | null) => uid ? `${BASE_KEY}.${uid}` : BASE_KEY;
+/** Where saves live. Local storage today; a cloud store can implement the same interface later
+ *  (sync reads come from the local cache, then a remote store reconciles in the background). */
+export interface SaveStore {
+  readonly kind: string;
+  load(slot: string | null): Partial<Save> | null;
+  store(slot: string | null, data: Save): void;
+  exists(slot: string | null): boolean;
 }
+/** optional remote mirror for a future cloud save (not used yet) */
+export interface RemoteSaveStore { pull(uid: string): Promise<Partial<Save> | null>; push(uid: string, data: Save): Promise<void> }
+export const localStore: SaveStore = {
+  kind: 'local',
+  load(slot) { try { const s = JSON.parse(localStorage.getItem(slotKey(slot)) || 'null'); return s && typeof s === 'object' ? s : null; } catch { return null; } },
+  store(slot, data) { try { localStorage.setItem(slotKey(slot), JSON.stringify(data)); } catch { /* private mode */ } },
+  exists(slot) { try { return localStorage.getItem(slotKey(slot)) !== null; } catch { return false; } },
+};
+let store: SaveStore = localStore;
+export let remoteStore: RemoteSaveStore | null = null;
+export function setRemoteStore(r: RemoteSaveStore | null) { remoteStore = r; }
+export const activeSlot = (): string | null => { try { return localStorage.getItem(SLOT_KEY) || null; } catch { return null; } };
+export function setActiveSlot(uid: string | null) { try { if (uid) localStorage.setItem(SLOT_KEY, uid); else localStorage.removeItem(SLOT_KEY); } catch { /* ignore */ } }
+/** the slot this page session reads and writes (fixed at boot; switching slots reloads the page) */
+export const SLOT = activeSlot();
+export const blankSave = (): Save => blank();
+export const readSlot = (uid: string | null): Save | null => { const s = store.load(uid); return s ? { ...blank(), ...s } as Save : null; };
+export const writeSlot = (uid: string | null, data: Save) => store.store(uid, data);
+export const slotExists = (uid: string | null) => store.exists(uid);
+function load(): Save { const s = store.load(SLOT); return s ? { ...blank(), ...s } : blank(); }
 export const save: Save = load();
 // Phase-4 migration (least disruptive): a world whose rune was already taken counts its mini-boss as beaten
 // and its Keeper as met; the Mirror Rift still appears once, as new content.
@@ -35,7 +64,7 @@ export const save: Save = load();
   if (save.flags.riftDone && !save.flags.hatched) { save.flags.seedPlanted = true; save.flags.hatched = true; save.flags.hatchMigrated = true; }
 }
 // phase-2 saves that already cleared the Pond meet sat0 on next hub visit (decode stays false until then)
-export const persist = () => { try { localStorage.setItem(KEY, JSON.stringify(save)); } catch { /* private mode */ } };
+export const persist = () => store.store(SLOT, save);
 export const totalSpores = () => Object.values(save.spores).reduce((a, b) => a + b.length, 0);
 export const gateCount = () => Object.values(save.gates).filter(Boolean).length;
 export const resetSave = () => { Object.assign(save, blank()); persist(); };
