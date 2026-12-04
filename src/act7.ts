@@ -71,8 +71,8 @@ export const ACT7_MISSIONS: MissionDef[] = [
     ...[0, 3, 6].map(k => ({ kind: 'spin' as const, planet: 0, spot: d(Math.cos(k * 2 * Math.PI / 9 + 0.35), 0.12, Math.sin(k * 2 * Math.PI / 9 + 0.35)), r: 3.2, label: `Wake the ${['Pond', 'Waystones', 'Stillwater'][[0, 3, 6].indexOf(k)]} Gate together` })),
     { kind: 'collect', orbs: [3], label: 'Take the Keepers’ spore' }], reward: { flag: 'keepersTrial' } }),
   S('continent:ascend', { world: 'continent', side: true, after: 'continent:veil', title: 'Ascend', blurb: 'The three Keepers made camp on the Continent. Sit a while at each fire, then climb to the Still Sky and look down at the whole ring.', objectives: [
-    ...CAMPS.map(c => ({ kind: 'still' as const, planet: 0, spot: c.spot, r: 3.2, secs: 3, label: `Sit by the fire at ${c.name}` })),
-    { kind: 'reach', planet: 2, spot: d(0, 1, 0), r: 3.5, label: 'Climb to the top of the Still Sky' },
+    ...CAMPS.map(c => ({ kind: 'still' as const, planet: 0, spot: c.spot, r: 3.2, secs: 2.5, label: `Sit by the fire at ${c.name}` })),
+    { kind: 'reach', planet: 2, spot: d(0, 1, 0), r: 7, label: 'Land on the Still Sky and look back at the whole ring' },
     { kind: 'collect', orbs: [15], label: 'Take the Ascend spore' }], reward: { flag: 'ascended' } }),
 ];
 
@@ -80,7 +80,7 @@ export function applyAct7(W: Record<string, WorldDef>) {
   SIGNS.forEach((s, k) => { const w = W[s.world]; (w.props ??= []).push({ planet: s.planet, spot: s.spot, kind: 'sign', decodeFlag: SIGN_FLAG(k), decodeMsg: s.read, name: s.name, sub: 'Decode here' } as PropDef); });
   W.continent.orbs.push(spore(0, T(CA(0) + 0.3), { needs: 'm:continent:cup:0' }));   // continent 14: Gallop Cup prize
   CAMPS.forEach(c => W.continent.props!.push({ planet: 0, spot: c.spot, kind: 'camp', name: c.name, sub: 'sit by the fire', lit: 'camp:' + c.who }));
-  W.continent.orbs.push(spore(2, d(0.3, 0.9, -0.3), { needs: 'm:continent:ascend:3' }));    // continent 15: the Ascend prize, on the Still Sky
+  W.continent.orbs.push(spore(2, d(-0.62, 0.45, -0.62), { needs: 'm:continent:ascend:3' }));    // continent 15: the Ascend prize, on the Still Sky
   W.beyond.orbs.push(spore(0, d(0.3, 1, -0.3), { needs: 'm:beyond:trial:4' }));   // beyond 3: the Keepers' Trial prize
   W.hub.orbs.push(spore(0, d(0.28, 1, 0.5), { needs: 'signsAll' }));   // hub 0: the Six Signs prize, in the Still-Water Garden
   { const w = W.deeds; GH.forEach((g, j) => { const pi = w.planets.length; /* deeds 17, 18 */

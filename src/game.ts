@@ -1403,7 +1403,7 @@ export function startGame(canvas: HTMLCanvasElement) {
     if (tot >= CROWN_SPORES && tot > crownSeen && !save.journal.includes('crown')) { learn('crown'); sfx('restore'); say(`${CROWN_SPORES} Lotus Spores · the Lotus Crown settles over Sensei`, 4000); }
     crownSeen = tot;
     if (world.id === 'continent') {
-      if (stillT > 3 && !dlgActive()) for (const c of CAMPS) { const pr = props.find(x => x.kind === 'camp' && x.lit === 'camp:' + c.who); if (pr && pr.g.position.distanceTo(player.p) < 3.2 && flag('camp:' + c.who)) { lightProp(pr, true); sfx('learn'); runScript('camp_' + c.who); } }
+      if (stillT > 3.2 && !dlgActive()) for (const c of CAMPS) { const pr = props.find(x => x.kind === 'camp' && x.lit === 'camp:' + c.who); if (pr && pr.g.position.distanceTo(player.p) < 3.2 && flag('camp:' + c.who)) { lightProp(pr, true); sfx('learn'); runScript('camp_' + c.who); } }
       evT -= dt; if (evT <= 0 && !dlgActive()) { evT = 38 + (evN * 7) % 17; const k = (evN * 4 + 1) % 9; const r = LANDS[k]; evN++; /* region micro-event: flavour only, nothing saved */
         say('🌀 ' + REGION_EVENTS[evN % REGION_EVENTS.length].replace('{r}', r), 3400); const py = props.filter(x => x.kind === 'pylon')[k];
         if (py) G$.fx.emit({ p: py.g.position, n: up, count: 60, color: [0xfff0c8, 0xffb8e0, 0x7fe3ff][evN % 3], speed: 5, life: 1.6, size: 0.35, drag: 1 }); (window as any).__regionEvent = { k, n: evN, t: time }; }
