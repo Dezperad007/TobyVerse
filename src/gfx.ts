@@ -7,6 +7,8 @@ import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js
 export type Quality = 'auto' | 'high' | 'low';
 export const GQ = { level: 'high' as 'high' | 'low', setting: 'auto' as Quality };
 export const BLOOM = 1, OCC = 2;
+/** touch devices: High skips the costliest per-pixel extras (flare stars, dust lanes, noisy water glints) */
+export const PHONE = typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches;
 export const shared = { uTime: { value: 0 } };
 const V = THREE.Vector3;
 
@@ -79,7 +81,7 @@ export const rimColor = { value: new THREE.Color(0x8fd8ff) };
 export function planetMaterial(theme: Theme): THREE.MeshToonMaterial {
   // smooth-shaded soft toon (Galaxy look) with the per-theme emissive effects, a lit-side band rim and water glints
   const m = new THREE.MeshToonMaterial({ vertexColors: true, gradientMap: ramp() });
-  const hi = GQ.level === 'high' ? 1 : 0;
+  const hi = GQ.level === 'high' ? 1 : 0, rich = hi && !PHONE;
   m.onBeforeCompile = (sh) => {
     sh.uniforms.uTime = shared.uTime; sh.uniforms.uRim = rimColor;
     sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vWP;')
@@ -128,16 +130,16 @@ export function planetMaterial(theme: Theme): THREE.MeshToonMaterial {
         { // water: noise-broken sun glints + a broad sheen on the bluer low-lying colours
           float wet = smoothstep(0.05, 0.25, vColor.b - vColor.r);
           vec3 q = vWP * 2.6 + vec3(uTime * 0.6, 0.0, -uTime * 0.45);
-          ${hi ? 'vec3 n2 = normalize(normal + (vec3(gn(q), gn(q + 5.2), gn(q + 9.7)) - 0.5) * 0.55);' : 'vec3 n2 = normalize(normal + vec3(sin(q.x * 1.7 + q.z), sin(q.z * 1.3 - q.y * 0.7), cos(q.y * 1.1 + q.x * 0.9)) * 0.18);'}
+          ${rich ? 'vec3 n2 = normalize(normal + (vec3(gn(q), gn(q + 5.2), gn(q + 9.7)) - 0.5) * 0.55);' : 'vec3 n2 = normalize(normal + vec3(sin(q.x * 1.7 + q.z), sin(q.z * 1.3 - q.y * 0.7), cos(q.y * 1.1 + q.x * 0.9)) * 0.18);'}
           vec3 H = normalize(Ld + vv); float g = pow(max(dot(n2, H), 0.0), 140.0);
-          float glint = smoothstep(0.35, 0.75, g) * ${hi ? 'smoothstep(0.35, 0.7, gn(q * 1.7 + 4.0))' : '0.7'};
-          float sheen = ${hi ? 'pow(max(dot(normal, H), 0.0), 12.0)' : '0.0'};
-          outgoingLight += (vec3(1.0, 0.98, 0.9) * glint * ${hi ? '0.55' : '0.45'} + vec3(0.5, 0.8, 0.95) * sheen * 0.08) * wet;
+          float glint = smoothstep(0.35, 0.75, g) * ${rich ? 'smoothstep(0.35, 0.7, gn(q * 1.7 + 4.0))' : '0.7'};
+          float sheen = ${rich ? 'pow(max(dot(normal, H), 0.0), 12.0)' : '0.0'};
+          outgoingLight += (vec3(1.0, 0.98, 0.9) * glint * ${rich ? '0.55' : '0.45'} + vec3(0.5, 0.8, 0.95) * sheen * 0.08) * wet;
         }
         #endif
       }\n#include <opaque_fragment>`);
   };
-  m.customProgramCacheKey = () => 'planet2' + theme + hi;
+  m.customProgramCacheKey = () => 'planet2' + theme + hi + (rich ? 'r' : '');
   return m;
 }
 
@@ -261,7 +263,7 @@ export function fireflies(center: THREE.Vector3, r0: number, r1: number, n: numb
       void main(){ vec3 p = position + vec3(sin(uTime*0.6+phase), sin(uTime*0.8+phase*1.3)*0.6, cos(uTime*0.5+phase*0.7)) * 0.9;
       vC = color; vK = kind; vR = uTime * (0.6 + fract(phase) * 0.8) + phase;
       vec4 mv = modelViewMatrix * vec4(p,1.0); vA = pow(0.5+0.5*sin(uTime*2.3+phase*3.1), 4.0);
-      gl_PointSize = (kind > 0.5 ? (${GQ.level === 'high' ? '26.0 + 12.0*vA' : '15.0 + 9.0*vA'}) : (14.0 + 10.0*vA)) * 40.0 / max(1.0, -mv.z); gl_Position = projectionMatrix * mv; }`,
+      gl_PointSize = (kind > 0.5 ? (${GQ.level === 'high' && !PHONE ? '26.0 + 12.0*vA' : '15.0 + 9.0*vA'}) : (14.0 + 10.0*vA)) * 40.0 / max(1.0, -mv.z); gl_Position = projectionMatrix * mv; }`,
     fragmentShader: `varying float vA; varying vec3 vC; varying float vK; varying float vR; void main(){ vec2 d = gl_PointCoord - 0.5; float r = length(d); if (r > 0.5) discard;
       float a;
       if (vK > 0.5) { float cs = cos(vR), sn = sin(vR); vec2 q = abs(mat2(cs, -sn, sn, cs) * d);
@@ -450,13 +452,13 @@ export class Gfx {
     for (const l of [this.hemi, this.sun, this.rimL]) l.layers.enableAll();
     // sky dome (follows the camera)
     this.skyMat = new THREE.ShaderMaterial({
-      uniforms: { uTop: { value: new THREE.Color() }, uMid: { value: new THREE.Color() }, uBot: { value: new THREE.Color() }, uA: { value: new THREE.Color() }, uB: { value: new THREE.Color() }, uStar: { value: 1 }, uTime: shared.uTime, uHi: { value: 1 },
+      uniforms: { uTop: { value: new THREE.Color() }, uMid: { value: new THREE.Color() }, uBot: { value: new THREE.Color() }, uA: { value: new THREE.Color() }, uB: { value: new THREE.Color() }, uStar: { value: 1 }, uTime: shared.uTime, uHi: { value: 1 }, uRich: { value: 1 },
         uSun: { value: new V(30, 50, 20).normalize() }, uSunC: { value: new THREE.Color(0xfff0d6) },
         uP1: { value: new THREE.Vector4(0, 1, 0, 0.1) }, uP1a: { value: new THREE.Color() }, uP1b: { value: new THREE.Color() }, uRing: { value: 0 },
         uP2: { value: new THREE.Vector4(1, 0, 0, 0.04) }, uP2c: { value: new THREE.Color() } },
       side: THREE.BackSide, depthWrite: false, depthTest: false, fog: false, toneMapped: false,
       vertexShader: `varying vec3 vD; void main(){ vD = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.0); }`,
-      fragmentShader: `uniform vec3 uTop, uMid, uBot, uA, uB, uSun, uSunC, uP1a, uP1b, uP2c; uniform vec4 uP1, uP2; uniform float uStar, uTime, uHi, uRing; varying vec3 vD; ${NOISE}
+      fragmentShader: `uniform vec3 uTop, uMid, uBot, uA, uB, uSun, uSunC, uP1a, uP1b, uP2c; uniform vec4 uP1, uP2; uniform float uStar, uTime, uHi, uRich, uRing; varying vec3 vD; ${NOISE}
         float fbm(vec3 p){ float s = 0.0, a = 0.5; for (int i = 0; i < 4; i++){ if (float(i) > 1.0 + 2.0*uHi) break; s += a * gn(p); p = p * 2.03 + 7.1; a *= 0.5; } return s; }
         // analytic distant planet: toon-lit banded sphere, rim + halo, optional ring plane (sorted against the sphere)
         void planet(inout vec3 col, vec3 d, vec4 P, vec3 ca, vec3 cb, float ring, float bands){
@@ -466,7 +468,7 @@ export class Gfx {
           if (disc > 0.0) { ts = b - sqrt(disc); vec3 n = normalize(d * ts - C);
             float l = dot(n, uSun); float t = smoothstep(-0.06, 0.06, l) * 0.62 + smoothstep(0.42, 0.54, l) * 0.38;
             vec3 ax = normalize(vec3(0.25, 1.0, 0.15)); float lat = dot(n, ax);
-            float bd = uHi > 0.5 ? (bands > 0.5 ? 0.5 + 0.5 * sin(lat * 13.0 + gn(n * 3.0) * 3.0) : smoothstep(0.45, 0.7, gn(n * 4.0 + 2.0))) : (bands > 0.5 ? 0.5 + 0.5 * sin(lat * 13.0 + n.x * 2.0) : 0.5 + 0.5 * sin(n.x * 5.0 + n.z * 3.0));
+            float bd = uRich > 0.5 ? (bands > 0.5 ? 0.5 + 0.5 * sin(lat * 13.0 + gn(n * 3.0) * 3.0) : smoothstep(0.45, 0.7, gn(n * 4.0 + 2.0))) : (bands > 0.5 ? 0.5 + 0.5 * sin(lat * 13.0 + n.x * 2.0) : 0.5 + 0.5 * sin(n.x * 5.0 + n.z * 3.0));
             vec3 base = mix(ca, cb, bd * 0.75);
             float fr = 1.0 - clamp(dot(n, -d), 0.0, 1.0);
             pc = base * (0.16 + 0.88 * t) + mix(ca, vec3(1.0), 0.5) * smoothstep(0.55, 1.0, fr) * (0.18 + 0.55 * max(l, 0.0));
@@ -484,13 +486,13 @@ export class Gfx {
           col += uA * smoothstep(0.40, 0.85, n) * (0.35 + 0.65 * band) * 0.72 + uB * smoothstep(0.48, 0.92, n2) * 0.46;
           // galactic band: a luminous core with dark dust lanes (dust lanes on High)
           col += mix(uA, vec3(1.0, 0.95, 0.9), 0.35) * (0.06 * band + 0.16 * core * core);
-          if (uHi > 0.5) { float du = core > 0.0 ? smoothstep(0.30, 0.62, gn(d * 7.0 + 3.3) * 0.65 + gn(d * 15.0) * 0.35) : 0.0; col *= 1.0 - du * core * 0.55; }
+          if (uRich > 0.5) { float du = core > 0.0 ? smoothstep(0.30, 0.62, gn(d * 7.0 + 3.3) * 0.65 + gn(d * 15.0) * 0.35) : 0.0; col *= 1.0 - du * core * 0.55; }
           // dense star field, denser inside the band
           vec3 sp = d * 150.0; vec3 c = floor(sp); float r = gh(c);
           if (r > 1.0 - 0.012 * uStar * (1.0 + 2.2 * band)) { vec3 o = vec3(gh(c+1.3), gh(c+2.7), gh(c+5.1)); float dd = length(fract(sp) - o * 0.6 - 0.2); float tw = 0.6 + 0.4 * sin(uTime * (1.5 + r * 7.0) + r * 60.0);
             col += mix(vec3(1.0), mix(uA, uB, o.x) + 0.5, 0.35) * smoothstep(0.16, 0.0, dd) * tw * 1.3; }
           // bright coloured stars with 4-point flares (High)
-          if (uHi > 0.5) { vec3 sp2 = d * 34.0; vec3 c2 = floor(sp2); float r2 = gh(c2 + 17.0);
+          if (uRich > 0.5) { vec3 sp2 = d * 34.0; vec3 c2 = floor(sp2); float r2 = gh(c2 + 17.0);
             if (r2 > 1.0 - 0.05 * uStar) { vec3 o2 = vec3(gh(c2+3.1), gh(c2+4.7), gh(c2+8.3)); vec3 q = fract(sp2) - (o2 * 0.5 + 0.25);
               vec3 t1 = normalize(cross(d, vec3(0.0, 1.0, 0.0001))), t2 = cross(d, t1); float x = abs(dot(q, t1)), y = abs(dot(q, t2)), rr = length(vec2(x, y));
               float tw = 0.65 + 0.35 * sin(uTime * (0.8 + r2 * 3.0) + r2 * 40.0);
@@ -577,7 +579,7 @@ export class Gfx {
   setSetting(s: Quality) { GQ.setting = s; const lv = s === 'auto' ? GQ.level : s; this.slow = 0; if (lv !== GQ.level) { GQ.level = lv; this.applyLevel(); } }
   applyLevel() {
     const hi = GQ.level === 'high';
-    this.skyMat.uniforms.uHi.value = hi ? 1 : 0; this.rays.visible = hi; this.gMul.uniforms.uGrain.value = hi ? 0.07 : 0; this.resize(); this.onLevel?.(GQ.level);
+    this.skyMat.uniforms.uHi.value = hi ? 1 : 0; this.skyMat.uniforms.uRich.value = hi && !PHONE ? 1 : 0; this.rays.visible = hi; this.gMul.uniforms.uGrain.value = hi ? 0.07 : 0; this.resize(); this.onLevel?.(GQ.level);
   }
   /** pixel ratio: capped per quality (phones 1.5 on high, iPhone DPR 3 never renders at 3) and by a pixel budget,
    *  so big / high-DPR screens don't shade more than ~2.4 MP (high) or ~1.2 MP (low) */
