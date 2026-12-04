@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { buildSensei, SENSEI_HEIGHT, SENSEI_TOTAL } from './sensei';
 import { input, initInput, pollAxes, p2 } from './input';
 import { makeBoss, type Boss, type Ctx } from './bosses';
@@ -1019,11 +1020,11 @@ export function startGame(canvas: HTMLCanvasElement) {
       const stem = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.34, 1.7, 10), toon(0xe8dcc8)); stem.position.y = 0.85; g.add(stem);
       const cap = new THREE.Mesh(new THREE.SphereGeometry(0.95, 18, 10, 0, Math.PI * 2, 0, Math.PI / 2), lamp); cap.scale.set(1, 0.62, 1); cap.position.y = 1.62; g.add(cap);
       const rim = new THREE.Mesh(new THREE.TorusGeometry(0.92, 0.07, 6, 22), toon(0x6b4fb0)); rim.rotation.x = Math.PI / 2; rim.position.y = 1.63; g.add(rim);
-      for (let k = 0; k < 5; k++) { const dot = new THREE.Mesh(new THREE.SphereGeometry(0.11, 8, 6), toon(0xfff4e0)); const a = k * 1.26; dot.position.set(Math.cos(a) * 0.55, 1.98, Math.sin(a) * 0.55); g.add(dot); }
+      { const dots: THREE.BufferGeometry[] = []; for (let k = 0; k < 5; k++) { const a = k * 1.26; dots.push(new THREE.SphereGeometry(0.11, 8, 6).translate(Math.cos(a) * 0.55, 1.98, Math.sin(a) * 0.55)); } g.add(new THREE.Mesh(mergeGeometries(dots), toon(0xfff4e0))); } /* one draw call */
     } else if (pd.kind === 'brazier') { /* a squat iron bellows-brazier whose coals light up */
       const bowl = new THREE.Mesh(new THREE.CylinderGeometry(0.75, 0.45, 0.6, 10, 1, true), toon(0x3a2a26, false, { side: THREE.DoubleSide })); bowl.position.y = 1.15; g.add(bowl);
       const coal = new THREE.Mesh(new THREE.CylinderGeometry(0.68, 0.68, 0.12, 10), lamp); coal.position.y = 1.3; g.add(coal);
-      for (let k = 0; k < 3; k++) { const leg = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.09, 1.0, 6), toon(0x2a1e1a)); const a = k * 2.09; leg.position.set(Math.cos(a) * 0.45, 0.5, Math.sin(a) * 0.45); g.add(leg); }
+      { const legs: THREE.BufferGeometry[] = []; for (let k = 0; k < 3; k++) { const a = k * 2.09; legs.push(new THREE.CylinderGeometry(0.07, 0.09, 1.0, 6).translate(Math.cos(a) * 0.45, 0.5, Math.sin(a) * 0.45)); } g.add(new THREE.Mesh(mergeGeometries(legs), toon(0x2a1e1a))); } /* one draw call */
     } else {
       const stone = new THREE.Mesh(new THREE.DodecahedronGeometry(0.75, 0), toon(0x6f7d8c, true)); stone.scale.set(0.85, 2.0, 0.7); stone.position.y = 1.2; g.add(stone);
       const band = new THREE.Mesh(new THREE.TorusGeometry(0.62, 0.07, 6, 18), lamp); band.rotation.x = Math.PI / 2; band.position.y = 1.5; band.scale.set(1, 0.85, 1); g.add(band);
