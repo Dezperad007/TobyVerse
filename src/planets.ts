@@ -378,9 +378,9 @@ function rrect(g: CanvasRenderingContext2D, x: number, y: number, w: number, h: 
 export function makeLabel(text: string, color = '#ffffff', scale = 4, sub?: string): THREE.Sprite {
   const c = document.createElement('canvas'); c.width = 512; c.height = 128; const g = c.getContext('2d')!;
   g.fillStyle = 'rgba(5,10,25,.7)'; g.beginPath(); rrect(g, 4, 4, 504, 120, 18); g.fill();
-  g.fillStyle = color; g.font = 'bold 40px system-ui,sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle';
+  g.fillStyle = color; g.font = '600 40px Fredoka,system-ui,sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle';
   g.fillText(text, 256, sub ? 46 : 64);
-  if (sub) { g.fillStyle = '#9fb4cc'; g.font = '28px system-ui,sans-serif'; g.fillText(sub, 256, 92); }
+  if (sub) { g.fillStyle = '#9fb4cc'; g.font = '500 28px Fredoka,system-ui,sans-serif'; g.fillText(sub, 256, 92); }
   const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace;
   const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: t, transparent: true, depthWrite: false, toneMapped: false })); s.scale.set(scale, scale / 4, 1); return s;
 }

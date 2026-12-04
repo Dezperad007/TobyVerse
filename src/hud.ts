@@ -91,3 +91,27 @@ export function initHud() {
   addEventListener('resize', layoutHud);
   window.visualViewport?.addEventListener('resize', layoutHud);
 }
+
+// ---- beautify pass helpers ----
+const calm = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
+/** a HUD number: the real value lands in #id at once (readers and tests see it); the visible twin counts up and pops */
+export function num(id: string, n: number) {
+  const el = $(id), v = String(n); if (el.textContent === v) return;
+  const prev = Number(el.textContent) || 0; el.textContent = v;
+  const tw = el.nextElementSibling as HTMLElement | null; if (!tw || !tw.classList.contains('cu')) return;
+  if (calm() || n <= prev || document.hidden) { tw.textContent = v; return; }
+  const t0 = performance.now(), dur = Math.min(900, 160 + 90 * (n - prev)), tok = String(t0); tw.dataset.tok = tok;
+  const f = (t: number) => { if (tw.dataset.tok !== tok) return; const k = Math.min(1, (t - t0) / dur), e = 1 - (1 - k) ** 3;
+    tw.textContent = String(Math.round(prev + (n - prev) * e)); if (k < 1) requestAnimationFrame(f); else { tw.textContent = v; tw.classList.remove('pop'); void tw.offsetWidth; tw.classList.add('pop'); } };
+  requestAnimationFrame(f);
+}
+const ICONS: [string, string][] = [['🌀', 'i-spiral'], ['🌱', 'i-sprout'], ['🪷', 'i-lotus']];
+/** text with a leading emoji becomes an SVG icon + the words (same words, consistent look on every phone) */
+export function iconText(el: HTMLElement, text: string, fallback = '') {
+  let ico = fallback, t = text;
+  for (const [e, c] of ICONS) if (t.startsWith(e)) { ico = c; t = t.slice(e.length).trimStart(); break; }
+  const key = ico + '|' + t; if (el.dataset.k === key) return; el.dataset.k = key;
+  el.textContent = ''; if (!t) return;
+  if (ico) { const i = document.createElement('span'); i.className = 'ico ' + ico; i.setAttribute('aria-hidden', 'true'); el.appendChild(i); }
+  el.appendChild(document.createTextNode(t));
+}
