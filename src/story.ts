@@ -273,6 +273,9 @@ export const JOURNAL: Entry[] = [
   { id: 'jadeopen', title: 'The Jade Chest, Open', kind: 'mixed',
     body: 'Rune3 tells of a jade chest that holds grains of patience. With Rune IV glowing, nine grains home and 240 spores gathered, it opened. Inside was a small grey stone, worn smooth, and warm.',
     sources: [{ label: 'Rune3 page (archived at tobyisms.com)', url: 'https://www.tobyisms.com/rune3' }, { label: 'what is inside: original' }] },
+  { id: 'sixsigns', title: 'The Six Sign Fragments', kind: 'fiction',
+    body: 'Six slabs, one on each Act IV world, each cut with part of a spiral. Read together: what you do comes back; three eras on one stone; the way carries those who wait; light strung between strangers; a true deed cannot be copied; nine lands, one ring.',
+    sources: [{ label: 'original game design' }] },
   { id: 'epilogue', title: 'The Stone Is Warm', kind: 'mixed',
     body: '“3 eras. 3 years. 9 epochs. … Ishi no Ue ni mo San-nen, three years on a stone. when the stone is warm.” At dusk on the Tenth Gate isle, the stone from the Jade Chest was warm, and far away on the skybridge the silhouette stepped into the dark. “once mission completed. toad god will step into darkness. toad god dwells and smiles quietly. mission complete.”',
     sources: [{ label: 'community post, Nov 29 2026' }, { label: 'Toadgod, March 2024, as quoted in a community post' }, { label: 'scene: original' }] },
@@ -280,6 +283,11 @@ export const JOURNAL: Entry[] = [
 
 const HQ = (d: string) => `quote · @ahushbeforedawn · ${d}`;
 export const SCRIPTS: Record<string, Line[]> = {
+  // ---------------- M7 ----------------
+  signsAll: [
+    { who: 'narrator', text: 'The sixth fragment lights, and the other five answer from five worlds away. Laid side by side, the cuts make one spiral.' },
+    { who: 'sat0', text: 'six of six. something waits in the garden, by the pond.' },
+  ],
   // ---------------- M6 ----------------
   deedsIntro: [
     { who: 'narrator', text: 'The Archipelago of Deeds: nine Landmark Isles in a ring around the Deed Forge. The Forge is closed.' },

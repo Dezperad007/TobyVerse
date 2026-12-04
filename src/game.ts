@@ -5,6 +5,7 @@ import { input, initInput, pollAxes, p2, jumpHeld } from './input';
 import { ACT2_IDS, ACT2_STD } from './act2';
 import { ACT3_IDS, ACT3_STD } from './act3';
 import { ACT4_ALL, LANDS, TENTH_SPORES, CHEST_SPORES, SILHOUETTE, AD_FAKES } from './act6';
+import { SIGNS, signCount } from './act7';
 import { ACT4_IDS, FE_ANVILS, FE_ALTARS, FE_ECHO_T, FE_BEAT, ERA_NAMES, RN_STRING_T, GRAIN_WORLDS } from './act4';
 import { makeBoss, type Boss, type Ctx } from './bosses';
 import { buildKeeper, animateKeeper, KEEPER_INFO, buildCompanion, buildSilhouette, buildSeedStage, type KeeperKind, type Rig } from './models';
@@ -774,7 +775,7 @@ export function startGame(canvas: HTMLCanvasElement) {
     const ss = starstring(here); if (ss) bits.push(ss);
     for (const pr of props) { if (pr.g.position.distanceTo(here) > r) continue; /* M6: seams and runes that answer Decode */
       if (pr.pd.hidden && !pr.revealed) { pr.revealed = true; pr.g.visible = true; bits.push('a counterfeit seam shows'); }
-      if (pr.pd.decodeFlag && pr.g.position.distanceTo(here) < 4.5 && flag(pr.pd.decodeFlag)) { lightProp(pr, true); sfx('learn'); bits.push('the Ancient Rune reads: every deed has an isle'); } }
+      if (pr.pd.decodeFlag && pr.g.position.distanceTo(here) < 4.5 && flag(pr.pd.decodeFlag)) { lightProp(pr, true); sfx('learn'); bits.push(pr.pd.decodeMsg ?? 'the Ancient Rune reads: every deed has an isle'); if (pr.kind === 'sign') say(`Sign Fragments · ${signCount(save.flags)} of ${SIGNS.length}`, 3000); } }
     if (found) bits.push(`${found} cipher ${found > 1 ? 'objects' : 'object'} decoded`);
     if (walls) bits.push('firewall down'); if (shields) bits.push(`${shields} shield${shields > 1 ? 's' : ''} dropped`); else if (frozen) bits.push('glitches frozen');
     say(bits.length ? '🌀 ' + bits.join(' · ') + '!' : '🌀 Decode pulse — no signal here.', 2600);
@@ -1022,7 +1023,7 @@ export function startGame(canvas: HTMLCanvasElement) {
     // hack nodes (firewall + spin, or firewall + stillness)
     const still = player.grounded && Math.hypot(input.x, input.y) < 0.05 && player.spin <= 0 && player.stun <= 0;
     stillT = still && player.v.lengthSq() < 0.5 ? stillT + dt : 0;
-    act3Tick(dt); act4Tick(dt); act6Tick(dt);
+    act3Tick(dt); act4Tick(dt); act6Tick(dt); act7Tick(dt);
     let abil = '';
     for (const nd of nodes) {
       nd.ring.rotation.z += dt * (nd.done ? 1 : 3); nd.flash = Math.max(0, nd.flash - dt);
@@ -1251,6 +1252,9 @@ export function startGame(canvas: HTMLCanvasElement) {
       const body = new THREE.Mesh(new THREE.BoxGeometry(1.0, 0.85, 0.5), lamp); body.position.y = 0.9; g.add(body); lamp.color.setHex(0xff2bd6);
       const sh = new THREE.Mesh(new THREE.TorusGeometry(0.34, 0.09, 6, 16, Math.PI), toon(0x3a2a44)); sh.position.y = 1.32; g.add(sh);
       g.add(at(lbl('Relocker', '#ff9ae8', 2.2, 'spin it off'), 0, 2.4, 0));
+    } else if (pd.kind === 'sign') { /* M7: a Sign Fragment, a leaning slab with a spiral cut into it; Decode reads it */
+      { const parts: THREE.BufferGeometry[] = [new THREE.BoxGeometry(1.3, 1.9, 0.3).translate(0, 1.05, 0), new THREE.CylinderGeometry(0.9, 1.0, 0.18, 8).translate(0, 0.09, 0)]; const m = new THREE.Mesh(mergeGeometries(parts), toon(0x5a5f6e, true)); m.rotation.x = -0.12; g.add(m); }
+      const glyph = new THREE.Mesh(new THREE.TorusGeometry(0.36, 0.07, 6, 18, Math.PI * 1.6), lamp); glyph.position.set(0, 1.2, 0.17); g.add(glyph);
     } else if (pd.kind === 'gatearch') { /* M6: one of the Nine Gates in the Gate Court */
       { const parts: THREE.BufferGeometry[] = []; for (const sx of [-1, 1]) parts.push(new THREE.BoxGeometry(0.4, 3.4, 0.4).translate(sx * 1.4, 1.7, 0)); parts.push(new THREE.BoxGeometry(3.6, 0.4, 0.5).translate(0, 3.5, 0)); g.add(new THREE.Mesh(mergeGeometries(parts), toon(0x8a8478, true))); }
       const arc = new THREE.Mesh(new THREE.TorusGeometry(1.15, 0.09, 6, 20, Math.PI), lamp); arc.position.y = 2.0; g.add(arc);
@@ -1362,6 +1366,11 @@ export function startGame(canvas: HTMLCanvasElement) {
       chestTick(pr, n); }
   }
   /** M6 per-frame mechanics: prop visibility (relockers), spin-to-set props (counterfeit seams), flickering fakes, the Tenth Gate */
+  /** M7 per-frame extras */
+  function act7Tick(dt: number) {
+    void dt;
+    if (signCount(save.flags) >= SIGNS.length && flag('signsAll')) { learn('sixsigns'); runScript('signsAll'); }
+  }
   function act6Tick(dt: number) {
     const spun = player.spin > 0;
     for (const pr of props) { const pd = pr.pd;

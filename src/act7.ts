@@ -1,0 +1,29 @@
+import type { WorldDef, OrbDef, PropDef } from './worlds';
+import type { Spot } from './planets';
+import type { MissionDef } from './missions';
+// M7: side missions and extras laid over the existing worlds. Orb / planet indices are save format: append only.
+// applyAct7() runs once, after every world is defined, and only ever pushes onto the end of a world's lists.
+const d = (x: number, y: number, z: number): Spot => ({ dir: [x, y, z] });
+const T = (a: number, b = Math.PI / 2): Spot => ({ a, b });
+const spore = (planet: number, spot: Spot, o: Partial<OrbDef> = {}): OrbDef => ({ planet, spot, kind: 'spore', ...o });
+const S = (id: string, o: Omit<MissionDef, 'id'>): MissionDef => ({ id, ...o });
+
+// ---------- 1. the Six Sign Fragments: one on each Act IV world; Decode beside it to read it ----------
+export const SIGNS: { world: string; planet: number; spot: Spot; name: string; read: string }[] = [
+  { world: 'echoes', planet: 0, spot: d(-0.62, 0.42, 0.66), name: 'Sign of the Echo', read: 'the first fragment: what you do comes back' },
+  { world: 'epoch', planet: 0, spot: d(0.58, 0.5, 0.64), name: 'Sign of the Epoch', read: 'the second fragment: three eras on one stone' },
+  { world: 'current', planet: 0, spot: d(0.66, 0.4, -0.63), name: 'Sign of the Current', read: 'the third fragment: the way carries those who wait' },
+  { world: 'nebula', planet: 0, spot: d(-0.6, 0.45, -0.66), name: 'Sign of the Stars', read: 'the fourth fragment: light strung between strangers' },
+  { world: 'deeds', planet: 0, spot: d(-0.72, 0, 0.7), name: 'Sign of the Deed', read: 'the fifth fragment: a true deed cannot be copied' },
+  { world: 'continent', planet: 0, spot: T(2 * Math.PI / 9 * 3 + 0.3), name: 'Sign of the Land', read: 'the sixth fragment: nine lands, one ring' },
+];
+export const SIGN_FLAG = (k: number) => `sign${k}`;
+export const signCount = (f: Record<string, unknown>) => SIGNS.filter((_, k) => f[SIGN_FLAG(k)]).length;
+
+export const ACT7_MISSIONS: MissionDef[] = [];
+void S;
+
+export function applyAct7(W: Record<string, WorldDef>) {
+  SIGNS.forEach((s, k) => { const w = W[s.world]; (w.props ??= []).push({ planet: s.planet, spot: s.spot, kind: 'sign', decodeFlag: SIGN_FLAG(k), decodeMsg: s.read, name: s.name, sub: 'Decode here' } as PropDef); });
+  W.hub.orbs.push(spore(0, d(0.28, 1, 0.5), { needs: 'signsAll' }));   // hub 0: the Six Signs prize, in the Still-Water Garden
+}

@@ -2,6 +2,7 @@ import type { PlanetDef, Spot } from './planets';
 import type { BossDef } from './bosses';
 import { ACT2_WORLDS, TERRACE_POS, TERRACE_PORTALS, TERRACE_BACK } from './act2';
 import { ACT3_WORLDS, EMBER_POS, EMBER_PORTALS, EMBER_BACK, EMBER_LAND, LILY_TO_EMBER, EMBER_DOOR4 } from './act3';
+import { applyAct7 } from './act7';
 import { ACT6_WORLDS, COURT_PROPS } from './act6';
 import { ACT4_WORLDS, SKY_POS, SKY_PORTALS, SKY_BACK, SKY_LAND, JADE_GRAINS } from './act4';
 
@@ -42,8 +43,8 @@ export interface WorldDef {
   tenth?: boolean;  // M6: reached only through the Tenth Gate (derived: six Act IV stones, nine Land Stones, Hasu's veil, 165 spores)
 }
 /** world props: lanterns and echo stones that light when a flag is set (mission step flags are m:<id>:<step>) */
-export interface PropDef { planet: number; spot: Spot; kind: 'lantern' | 'stone' | 'shroom' | 'brazier' | 'bell' | 'crate' | 'chime' | 'lotus' | 'sundial' | 'chest' | 'terminal' | 'camera' | 'anchor' | 'anvil' | 'altar' | 'erastone' | 'glyph' | 'star' | 'seam' | 'pylon' | 'relocker' | 'gatearch'; lit?: string; era?: number /* M5 glyph: wakes in this era */; to?: number /* M5 star stone: the isle its Starstring reaches */;
-  /* M6 */ name?: string; sub?: string; color?: number; hidden?: boolean /* only Decode shows it */; flag?: string /* a spin beside it sets this flag */; decodeFlag?: string /* a Decode beside it sets this flag */; showIf?: string; goneIf?: string }
+export interface PropDef { planet: number; spot: Spot; kind: 'lantern' | 'stone' | 'shroom' | 'brazier' | 'bell' | 'crate' | 'chime' | 'lotus' | 'sundial' | 'chest' | 'terminal' | 'camera' | 'anchor' | 'anvil' | 'altar' | 'erastone' | 'glyph' | 'star' | 'seam' | 'pylon' | 'relocker' | 'gatearch' | 'sign' | 'plate' | 'camp' | 'daily'; lit?: string; era?: number /* M5 glyph: wakes in this era */; to?: number /* M5 star stone: the isle its Starstring reaches */;
+  /* M6 */ name?: string; sub?: string; color?: number; hidden?: boolean /* only Decode shows it */; flag?: string /* a spin beside it sets this flag */; decodeFlag?: string /* a Decode beside it sets this flag */; decodeMsg?: string /* M7: what Decode reads there */; showIf?: string; goneIf?: string }
 /** gravity zone: inside it, "down" is a fixed direction (sphere r, or box with half extents) */
 export interface ZoneDef { c: [number, number, number]; r?: number; half?: [number, number, number]; dir: [number, number, number] }
 /** current: a stream along a polyline that carries the player (speed m/s) and eases gravity (lift 0..1) */
@@ -363,3 +364,4 @@ export const WORLDS: Record<string, WorldDef> = {
 
 // M5 Jade Grains: appended to the end of each Land world's orb list (orb indices are save format: append only)
 for (const g of JADE_GRAINS) WORLDS[g.world].orbs.push(g.orb);
+applyAct7(WORLDS); /* M7 extras: appended last (append-only indices) */
