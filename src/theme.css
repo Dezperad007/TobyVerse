@@ -207,3 +207,6 @@ body.compact #hudbtns button::before{width:13px;height:13px}
 #mbList h3 .mTag{display:inline-block;font:700 9.5px/1 var(--ui);letter-spacing:1.2px;text-transform:uppercase;padding:3px 6px;border-radius:6px;margin-right:6px;vertical-align:2px;background:var(--tgl);color:#03250b}
 #mbList article:has(.mTag) h3 .mTag{box-shadow:0 0 6px rgba(54,214,84,.5)}
 #mbList h3 .mTag.side{background:#c9a8ff;color:#1c0a3a;box-shadow:none}
+/* M2: a boss fight needs the space; the tracked mission returns when it ends */
+body.bossui #missionHud{display:none!important}
+body:not(.short) #missionHud{white-space:normal;border-radius:12px}
