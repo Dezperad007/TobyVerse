@@ -1550,7 +1550,7 @@ export function startGame(canvas: HTMLCanvasElement) {
   $('bHub').addEventListener('click', () => { if (world.id !== 'hub') go('hub'); });
 
   initHud(); initAccount({ toast: (m, ms) => say(m, ms ?? 2600) });
-  missions = new Missions({ world: () => world.id, player: () => player.p, orbGot: i => !!orbs.find(o => o.idx === i)?.got, orbPos: i => orbs.find(o => o.idx === i)?.p ?? null,
+  missions = new Missions({ world: () => world.id, player: () => player.p, riding: () => comp.mounted, coop: () => !!save.coop && !!keeper.rig, orbGot: i => !!orbs.find(o => o.idx === i)?.got, orbPos: i => orbs.find(o => o.idx === i)?.p ?? null,
     spot: (pl, sp) => planets[pl].spot(sp).p, camera: () => camera, say: m => say(m, 2600), sfx: k => sfx(k),
     spotPN: (pl, sp) => planets[pl].spot(sp), group: () => wg, time: () => time, spinning: () => player.spin > 0, stillT: () => stillT }, DEV_MISSIONS);
   loadWorld(new URLSearchParams(location.search).get('world') && WORLDS[new URLSearchParams(location.search).get('world')!] && !WORLDS[new URLSearchParams(location.search).get('world')!].soon && !WORLDS[new URLSearchParams(location.search).get('world')!].dev ? new URLSearchParams(location.search).get('world')! : 'hub');

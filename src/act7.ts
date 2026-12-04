@@ -20,10 +20,18 @@ export const SIGNS: { world: string; planet: number; spot: Spot; name: string; r
 export const SIGN_FLAG = (k: number) => `sign${k}`;
 export const signCount = (f: Record<string, unknown>) => SIGNS.filter((_, k) => f[SIGN_FLAG(k)]).length;
 
-export const ACT7_MISSIONS: MissionDef[] = [];
-void S;
+// ---------- 2. the Hasu Gallop Cup: nine rings once round the Continent, riding Hasu ----------
+const CA = (k: number) => k * 2 * Math.PI / 9;
+export const CUP_RINGS = [0, 1, 2, 3, 4, 5, 6, 7, 8].map(k => T(CA(k) + 0.17));
+
+export const ACT7_MISSIONS: MissionDef[] = [
+  S('continent:cup', { world: 'continent', side: true, title: 'Hasu Gallop Cup', blurb: 'Nine rings once round the Continent, every region in turn. Hasu has to carry you the whole way.', objectives: [
+    { kind: 'race', planet: 0, spots: CUP_RINGS, alt: 1.8, time: 75, ride: true, label: 'Gallop through the nine rings on Hasu' },
+    { kind: 'collect', orbs: [14], label: 'Take the Gallop Cup spore' }], reward: { flag: 'gallopCup' } }),
+];
 
 export function applyAct7(W: Record<string, WorldDef>) {
   SIGNS.forEach((s, k) => { const w = W[s.world]; (w.props ??= []).push({ planet: s.planet, spot: s.spot, kind: 'sign', decodeFlag: SIGN_FLAG(k), decodeMsg: s.read, name: s.name, sub: 'Decode here' } as PropDef); });
+  W.continent.orbs.push(spore(0, T(CA(0) + 0.3), { needs: 'm:continent:cup:0' }));   // continent 14: Gallop Cup prize
   W.hub.orbs.push(spore(0, d(0.28, 1, 0.5), { needs: 'signsAll' }));   // hub 0: the Six Signs prize, in the Still-Water Garden
 }

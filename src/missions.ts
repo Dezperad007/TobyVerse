@@ -1,4 +1,5 @@
 import { ACT6_MISSIONS } from './act6';
+import { ACT7_MISSIONS } from './act7';
 import * as THREE from 'three';
 import { save, persist } from './save';
 import type { Spot } from './planets';
@@ -15,8 +16,8 @@ export type ObjDef =
   | { kind: 'flag'; flag: string; label: string }       // any story flag (boss beaten, talked to someone…)
   | { kind: 'spin'; planet: number; spot: Spot; r?: number; label: string }   // spin-attack within r of the spot
   | { kind: 'still'; planet: number; spot: Spot; r?: number; secs: number; label: string } // stand still there for secs
-  | { kind: 'race'; planet: number; spots: Spot[]; alt?: number; time: number; label: string }; // rings in order against the clock
-export interface MissionDef { id: string; world: string; title: string; blurb: string; objectives: ObjDef[]; reward?: { flag?: string }; after?: string; side?: boolean }
+  | { kind: 'race'; planet: number; spots: Spot[]; alt?: number; time: number; label: string; ride?: boolean /* M7: only counts while riding Hasu */ }; // rings in order against the clock
+export interface MissionDef { id: string; world: string; title: string; blurb: string; objectives: ObjDef[]; reward?: { flag?: string }; after?: string; side?: boolean; coop?: boolean /* M7: steps only count with a Keeper beside you (O) */ }
 const dd = (v: [number, number, number]): Spot => ({ dir: v });
 /** Act I: the Pond open world. Two required missions lead the way; side missions add a race and a mystery. */
 export const MISSIONS: MissionDef[] = [
@@ -78,7 +79,7 @@ export const DEV_MISSIONS: MissionDef[] = [
 export interface MissionCtx {
   world(): string; player(): THREE.Vector3; orbGot(i: number): boolean; orbPos(i: number): THREE.Vector3 | null;
   spot(planet: number, s: Spot): THREE.Vector3; camera(): THREE.Camera; say(msg: string): void; sfx(k: 'collect' | 'key'): void;
-  spotPN?(planet: number, s: Spot): { p: THREE.Vector3; n: THREE.Vector3 }; group?(): THREE.Object3D; time?(): number; spinning?(): boolean; stillT?(): number;
+  spotPN?(planet: number, s: Spot): { p: THREE.Vector3; n: THREE.Vector3 }; group?(): THREE.Object3D; time?(): number; spinning?(): boolean; stillT?(): number; riding?(): boolean; coop?(): boolean;
 }
 type Race = { key: string; w: string; rings: THREE.Mesh[]; pos: THREE.Vector3[]; i: number; t0: number; o: Extract<ObjDef, { kind: 'race' }> };
 const ringGeo = new THREE.TorusGeometry(2.0, 0.16, 8, 32);
@@ -87,7 +88,7 @@ export class Missions {
   defs: MissionDef[]; private hud: HTMLElement; private board: HTMLElement; private last = ''; open = false; ang = 0;
   private t = new THREE.Vector3(); private v = new THREE.Vector3(); private race: Race | null = null;
   constructor(private ctx: MissionCtx, extra: MissionDef[] = []) {
-    this.defs = [...MISSIONS, ...ACT2_MISSIONS, ...ACT3_MISSIONS, ...ACT4_MISSIONS, ...ACT6_MISSIONS, ...extra];
+    this.defs = [...MISSIONS, ...ACT2_MISSIONS, ...ACT3_MISSIONS, ...ACT4_MISSIONS, ...ACT6_MISSIONS, ...ACT7_MISSIONS, ...extra];
     this.hud = document.createElement('div'); this.hud.id = 'missionHud'; $('hud').appendChild(this.hud);
     this.board = document.createElement('div'); this.board.id = 'mboard';
     this.board.innerHTML = `<div id="mbBox"><div id="mbTop"><b>Missions</b> <span id="mbWorld"></span><button id="mbClose">CLOSE ✕</button></div><div id="mbList"></div></div>`;
@@ -105,6 +106,7 @@ export class Missions {
   tick() {
     const d = this.active(); if (!d && this.race) this.clearRace(); if (!d) { if (this.last) { this.hud.innerHTML = ''; this.hud.style.display = 'none'; this.last = ''; } return; }
     const p = this.prog(d); let changed = false;
+    if (d.coop && !this.ctx.coop?.()) { this.drawHud(); return; } /* M7: a co-op trial waits for a Keeper */
     for (let guard = 0; guard < d.objectives.length; guard++) {
       const i = this.current(d); if (i < 0) break; const o = d.objectives[i]; let v = p[i] ?? 0;
       if (o.kind === 'collect') v = o.orbs.filter(k => this.ctx.orbGot(k)).length;
@@ -138,7 +140,7 @@ export class Missions {
     const p = this.prog(d); const rc = o.kind === 'race' ? this.race : null;
     const cnt = o.kind === 'collect' ? ` (${p[i] ?? 0}/${o.orbs.length})` : rc ? ` (ring ${rc.i + 1}/${rc.pos.length}${rc.i > 0 ? ` · ${Math.max(0, Math.ceil(rc.o.time - (this.now() - rc.t0)))} s` : ''})` : ''
     const near = o.kind === 'still' && this.ctx.player().distanceTo(this.ctx.spot(o.planet, o.spot)) < (o.r ?? 3);
-    const cnt2 = near && o.kind === 'still' ? ` (${Math.min(o.secs, Math.floor(this.ctx.stillT?.() ?? 0))}/${o.secs} s)` : cnt;
+    const cnt2 = near && o.kind === 'still' ? ` (${Math.min(o.secs, Math.floor(this.ctx.stillT?.() ?? 0))}/${o.secs} s)` : cnt + (d.coop && !this.ctx.coop?.() ? ' · bring a Keeper (O)' : '') + (o.kind === 'race' && o.ride && !this.ctx.riding?.() ? ' · ride Hasu (R)' : '');
     const tg = this.target(); const m = tg ? Math.round(tg.distanceTo(this.ctx.player())) : -1;
     const html = `<b>${d.title}</b> · ${o.label}${cnt2}${tg ? ` <span class="mArrow">▲</span> <span class="mDist">${m} m</span>` : ''}`;
     if (html !== this.last) { this.hud.innerHTML = html; this.hud.style.display = 'block'; this.last = html; }
@@ -155,6 +157,7 @@ export class Missions {
     const w = this.ctx.world(); let r = this.race;
     if (!r || r.key !== key || r.w !== w || !r.rings[0]?.parent) { this.clearRace(); r = this.race = this.buildRace(key, w, o); if (!r) return 0; }
     const now = this.now();
+    if (o.ride && !this.ctx.riding?.()) { if (r.i > 0) { r.i = 0; this.ctx.say('Hasu has to carry you · back to the first ring'); this.paint(); } return 0; }
     if (r.i > 0 && now - r.t0 > o.time) { r.i = 0; this.ctx.say('Out of time · back to the first ring'); this.paint(); }
     if (this.ctx.player().distanceTo(r.pos[r.i]) < 2.7) {
       if (r.i === 0) r.t0 = now; r.i++; this.ctx.sfx('collect');
