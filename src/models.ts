@@ -87,3 +87,42 @@ export function buildKeeper(kind: KeeperKind): Rig {
   if (kind === 'og') { const sh = mesh(new THREE.CircleGeometry(0.22, 12), B(0xbfe6ff), -0.32, 0.38, 0.55); g.add(sh); }
   return { g, parts: { body, mouth } };
 }
+
+// ---------- Phase 5: the seed companion (original design; name is a placeholder — see COMPANION in story.ts) ----------
+const JADE = 0x5fbf9a, JADE_D = 0x2f8f6a, PALE = 0xd9f5e8;
+/** Flat grayscale egg-shaped hopper with crescent eyes, a jade lotus-petal saddle and a leaf crest. ~1.3 m tall. */
+export function buildCompanion(): Rig {
+  const g = new THREE.Group(), body = new THREE.Group(); g.add(body);
+  const gray = B(0x9a9a9a), dark = B(0x4a4a4a), light = B(0xcfcfcf), ink = B(0x161616);
+  const egg = mesh(new THREE.SphereGeometry(0.62, 18, 12), gray, 0, 0.78, 0); egg.scale.set(1, 1.12, 1.05); body.add(egg);
+  const belly = mesh(new THREE.SphereGeometry(0.5, 16, 10), light, 0, 0.66, 0.2); belly.scale.set(0.9, 1, 0.7); body.add(belly);
+  // crescent eyes (smile-shaped arcs), low on the face like Sensei's
+  const eyes: THREE.Object3D[] = [];
+  for (const sx of [-1, 1]) { const e = mesh(new THREE.TorusGeometry(0.11, 0.03, 4, 12, Math.PI), ink, sx * 0.22, 0.98, 0.6); e.rotation.z = Math.PI; body.add(e); eyes.push(e); }
+  const mouth = mesh(new THREE.TorusGeometry(0.14, 0.022, 4, 12, Math.PI), ink, 0, 0.8, 0.64); mouth.rotation.z = Math.PI; body.add(mouth);
+  // jade lotus saddle: a ring of flat petals
+  const saddle = new THREE.Group(); saddle.position.y = 1.32; body.add(saddle);
+  for (let i = 0; i < 8; i++) { const a = i / 8 * Math.PI * 2; const p = mesh(new THREE.ConeGeometry(0.16, 0.5, 4), B(i % 2 ? JADE : JADE_D), Math.cos(a) * 0.32, 0.02, Math.sin(a) * 0.32); p.rotation.z = -Math.cos(a) * 1.1; p.rotation.x = Math.sin(a) * 1.1; saddle.add(p); }
+  saddle.add(mesh(new THREE.CylinderGeometry(0.34, 0.38, 0.08, 10), B(PALE)));
+  // leaf crest at the back
+  const crest = mesh(new THREE.SphereGeometry(0.22, 8, 6), B(JADE), 0, 1.38, -0.42); crest.scale.set(0.35, 1, 1.4); crest.rotation.x = -0.6; body.add(crest);
+  // short legs + feet
+  const legs: THREE.Object3D[] = [];
+  for (const sx of [-1, 1]) { const l = new THREE.Group(); l.position.set(sx * 0.3, 0.3, 0.05); l.add(mesh(new THREE.CylinderGeometry(0.1, 0.12, 0.3, 6), dark, 0, -0.15, 0)); l.add(mesh(new THREE.BoxGeometry(0.26, 0.08, 0.36), dark, 0, -0.3, 0.06)); body.add(l); legs.push(l); }
+  const tail = mesh(new THREE.ConeGeometry(0.12, 0.35, 4), gray, 0, 0.55, -0.66); tail.rotation.x = -1.9; body.add(tail);
+  return { g, parts: { body, egg, saddle, crest, legL: legs[0], legR: legs[1], eyeL: eyes[0], eyeR: eyes[1] } };
+}
+/** Tend-plot growth stage model. 1 seed · 2 sprout · 3 closed bud · 4 jade pod in a lotus · 5 opened (hatched). */
+export function buildSeedStage(stage: number): THREE.Group {
+  const g = new THREE.Group(); const jade = B(JADE), jd = B(JADE_D), pale = B(PALE), stem = B(0x3f7a52);
+  const seed = () => { const s = mesh(new THREE.SphereGeometry(0.28, 12, 8), jade); s.scale.set(0.8, 1.15, 0.8); return s; };
+  if (stage <= 1) { const s = seed(); s.position.y = 0.32; g.add(s); return g; }
+  if (stage === 2) { const s = seed(); s.position.y = 0.25; g.add(s); g.add(mesh(new THREE.CylinderGeometry(0.04, 0.05, 0.7, 5), stem, 0, 0.65, 0));
+    for (const sx of [-1, 1]) { const l = mesh(new THREE.SphereGeometry(0.2, 8, 5), jade, sx * 0.18, 0.98, 0); l.scale.set(1.3, 0.25, 0.7); l.rotation.z = sx * 0.4; g.add(l); } return g; }
+  g.add(mesh(new THREE.CylinderGeometry(0.06, 0.08, 1.1, 6), stem, 0, 0.55, 0));
+  const petals = (n: number, r: number, open: number, y: number, col: THREE.Material) => { for (let i = 0; i < n; i++) { const a = i / n * Math.PI * 2; const p = mesh(new THREE.ConeGeometry(0.2, 0.75, 4), col, Math.cos(a) * r, y, Math.sin(a) * r); p.rotation.z = -Math.cos(a) * open; p.rotation.x = Math.sin(a) * open; g.add(p); } };
+  if (stage === 3) { petals(6, 0.12, 0.25, 1.45, jd); petals(6, 0.08, 0.1, 1.55, jade); return g; }
+  if (stage === 4) { petals(8, 0.4, 1.0, 1.35, jd); const pod = mesh(new THREE.SphereGeometry(0.45, 14, 10), jade, 0, 1.6, 0); pod.scale.y = 1.2; g.add(pod); g.add(mesh(new THREE.TorusGeometry(0.46, 0.03, 4, 20), pale, 0, 1.6, 0)); return g; }
+  petals(8, 0.5, 1.35, 1.25, jd); petals(8, 0.3, 0.9, 1.3, jade); // opened lotus, empty — Hasu hatched
+  return g;
+}

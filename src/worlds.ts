@@ -1,7 +1,12 @@
 import type { PlanetDef, Spot } from './planets';
 import type { BossDef } from './bosses';
 
-export interface OrbDef { planet: number; spot: Spot; kind: 'spore' | 'key'; hidden?: boolean /* cipher spore: only Spiral Decode reveals it */ }
+export interface OrbDef {
+  planet: number; spot: Spot; kind: 'spore' | 'key' | 'seed' | 'lore'; hidden?: boolean /* cipher spore: only Spiral Decode reveals it */;
+  alt?: number;      // height above the surface (sky spores sit out of normal jump reach)
+  bloom?: boolean;   // companion route: only Sensei (riding Hasu) can take it, Keepers can't fetch it
+  journal?: string;  // lore tablet → journal entry
+}
 export interface PadDef { planet: number; spot: Spot; kind: 'launch' | 'bounce'; power?: number; needs?: string /* planet id that must be restored */; target?: number /* planet index the launch aims at */; hidden?: boolean }
 export interface GlitchDef { planet: number; path: 'orbit' | 'ring'; a?: [number, number, number]; b?: [number, number, number]; th: number; sp: number; hp?: number; shadow?: boolean; shield?: boolean }
 export interface NodeDef { planet: number; spot: Spot; planetId: string; hits: number; firewall?: boolean; mode?: 'spin' | 'patience'; still?: number }
@@ -24,12 +29,18 @@ export const GATES: GateDef[] = [
   { world: 'beyond', name: 'The Fourth Rune', short: 'Rune 4' },
 ];
 const d = (x: number, y: number, z: number): Spot => ({ dir: [x, y, z] });
+/** a world-space position at `dist` from the origin along a direction (for side planets placed off a main sphere) */
+const along = (x: number, y: number, z: number, dist: number): [number, number, number] => { const l = Math.hypot(x, y, z); return [x / l * dist, y / l * dist, z / l * dist]; };
+const sky = (planet: number, v: [number, number, number]): OrbDef => ({ planet, spot: d(v[0], v[1], v[2]), kind: 'spore', alt: 6.2, bloom: true });
+const bloom = (planet: number, v: [number, number, number]): OrbDef => ({ planet, spot: d(v[0], v[1], v[2]), kind: 'spore', bloom: true });
+// Bloom isles float FLUTTER_GAP above a main planet: out of reach of a normal jump (apex ≈ 2.5 m), easy with Hasu's flutter (≈ 7 m).
+const FLUTTER_GAP = 6.5;
 const back: PortalDef = { planet: 0, spot: d(0, 0.2, -1), to: 'hub', label: 'Still-Water Garden', color: 0x4fb4fe };
 
 export const WORLDS: Record<string, WorldDef> = {
   hub: {
     id: 'hub', name: 'Still-Water Garden', subtitle: 'Sacred Pond observatory', sky: 0x06142a,
-    planets: [{ id: 'garden', name: 'Still-Water Garden', shape: 'sphere', pos: [0, 0, 0], size: 13, theme: 'hub', color: 0x2f86b8, decor: { pads: 14, flowers: 6 } }],
+    planets: [{ id: 'garden', name: 'Still-Water Garden', shape: 'sphere', pos: [0, 0, 0], size: 18, theme: 'hub', color: 0x2f86b8, decor: { pads: 24, flowers: 10 } }],
     spawn: { planet: 0, spot: d(0, 0.45, 1), look: d(0, 0.85, 0.7) },
     orbs: [], pads: [], glitches: [], nodes: [],
     portals: [
@@ -43,8 +54,10 @@ export const WORLDS: Record<string, WorldDef> = {
   pond: {
     id: 'pond', name: 'The Pond', subtitle: 'World 1 · lily-pad planets', sky: 0x0a0818, keyName: 'Gate Key',
     planets: [
-      { id: 'pond', name: 'Pond Planet', shape: 'sphere', pos: [0, 0, 0], size: 12, theme: 'pond', color: 0x2f8f9a, decor: { pads: 16, flowers: 5 } },
-      { id: 'moon', name: 'Lily Moon', shape: 'sphere', pos: [30, 0, 0], size: 7, theme: 'pond', color: 0x3a9a6a, decor: { pads: 8, flowers: 3 } },
+      { id: 'pond', name: 'Pond Planet', shape: 'sphere', pos: [0, 0, 0], size: 20, theme: 'pond', color: 0x2f8f9a, decor: { pads: 30, flowers: 9 } },
+      { id: 'moon', name: 'Lily Moon', shape: 'sphere', pos: [45, 0, 0], size: 9, theme: 'pond', color: 0x3a9a6a, decor: { pads: 10, flowers: 3 } },
+      { id: 'reed', name: 'Reed Isle', shape: 'sphere', pos: [0, 0, -42], size: 6, theme: 'pond', color: 0x4f9a7a, decor: { pads: 6, flowers: 4 } },
+      { id: 'bloomP', name: 'Bloom Isle', shape: 'sphere', pos: [0, 20 + FLUTTER_GAP + 3.5, 0], size: 3.5, theme: 'pond', color: 0x5fbf9a, decor: { flowers: 3 } },
     ],
     spawn: { planet: 0, spot: d(0, 12, 6), look: d(1, 0, 0.18) },
     orbs: [
@@ -52,11 +65,23 @@ export const WORLDS: Record<string, WorldDef> = {
         .map(v => ({ planet: 0, spot: d(v[0], v[1], v[2]), kind: 'spore' as const })),
       { planet: 1, spot: d(0, 1, 0), kind: 'spore' }, { planet: 1, spot: d(-0.8, 0.6, 0.3), kind: 'spore' },
       { planet: 1, spot: d(0.2, 0.3, -1), kind: 'key' },
+      // phase 5 (appended so old save indices stay valid)
+      { planet: 0, spot: d(0.3, 0.9, 0.55), kind: 'seed', alt: 1.2 },
+      ...([[0, 1, 0], [0.8, 0.5, 0.3], [-0.7, 0.4, -0.6]] as [number, number, number][]).map(v => ({ planet: 2, spot: d(v[0], v[1], v[2]), kind: 'spore' as const })),
+      { planet: 2, spot: d(0.2, -0.9, -0.3), kind: 'spore', hidden: true },
+      sky(0, [0.5, 0.85, -0.3]), sky(0, [-0.6, 0.5, 0.6]),
+      bloom(3, [1, 0.3, 0]), bloom(3, [-0.5, 0.3, 0.85]), bloom(3, [-0.5, 0.3, -0.85]),
+      { planet: 3, spot: d(0, 1, 0), kind: 'lore', journal: 'lotusrise', bloom: true },
     ],
-    pads: [{ planet: 0, spot: d(1, 0, 0.18), kind: 'launch', target: 1 }, { planet: 1, spot: d(-0.8, 0.1, -0.7), kind: 'launch', target: 0 }],
+    pads: [
+      { planet: 0, spot: d(1, 0, 0.18), kind: 'launch', target: 1 }, { planet: 1, spot: d(-0.8, 0.1, -0.7), kind: 'launch', target: 0 },
+      { planet: 0, spot: d(0.25, 0.2, -1), kind: 'launch', target: 2 }, { planet: 2, spot: d(0.1, 0.3, 1), kind: 'launch', target: 0 },
+      { planet: 3, spot: d(0.6, 0.6, 0.5), kind: 'launch', target: 0, power: 14 },
+    ],
     glitches: [
-      { planet: 0, path: 'orbit', a: [0, 0, 1], b: [1, 0, 0], th: 0, sp: 0.35 },
-      { planet: 0, path: 'orbit', a: [0, 1, 0], b: [-1, 0, 0], th: 1.5, sp: -0.3 },
+      { planet: 0, path: 'orbit', a: [0, 0, 1], b: [1, 0, 0], th: 0, sp: 0.25 },
+      { planet: 0, path: 'orbit', a: [0, 1, 0], b: [-1, 0, 0], th: 1.5, sp: -0.22 },
+      { planet: 2, path: 'orbit', a: [1, 0, 0], b: [0, 1, 0], th: 0.5, sp: 0.45 },
     ],
     nodes: [], portals: [{ ...back, spot: d(-0.3, 0.1, 1) }],
     enterScript: 'pondEnter', keyScript: 'pondKey', keyJournal: 'gatekey',
@@ -66,9 +91,11 @@ export const WORLDS: Record<string, WorldDef> = {
   sporegrove: {
     id: 'sporegrove', name: 'Sporegrove', subtitle: 'World 2 · mushroom galaxy', sky: 0x0b0a1e, keyName: 'Ancient Rune', requires: 'pond',
     planets: [
-      { id: 'hollow', name: 'Spore Hollow', shape: 'sphere', pos: [0, 0, 0], size: 10, theme: 'spore', color: 0x6b4fb0, decor: { mushrooms: 14 } },
-      { id: 'cube', name: 'Capstone Cube', shape: 'cube', pos: [26, 0, 0], size: 6, round: 2.2, theme: 'spore', color: 0x2f9d78, hacked: true, decor: { mushrooms: 8 } },
-      { id: 'ring', name: 'Mycelium Ring', shape: 'torus', pos: [26, 0, 28], size: 9, tube: 3.5, theme: 'spore', color: 0xc07a3c, decor: { mushrooms: 6 } },
+      { id: 'hollow', name: 'Spore Hollow', shape: 'sphere', pos: [0, 0, 0], size: 16, theme: 'spore', color: 0x6b4fb0, decor: { mushrooms: 26 } },
+      { id: 'cube', name: 'Capstone Cube', shape: 'cube', pos: [40, 0, 0], size: 8, round: 3, theme: 'spore', color: 0x2f9d78, hacked: true, decor: { mushrooms: 12 } },
+      { id: 'ring', name: 'Mycelium Ring', shape: 'torus', pos: [40, 0, 44], size: 12, tube: 4.5, theme: 'spore', color: 0xc07a3c, decor: { mushrooms: 10 } },
+      { id: 'puff', name: 'Puffball', shape: 'sphere', pos: [-38, 0, 0], size: 6, theme: 'spore', color: 0x9a6bc8, decor: { mushrooms: 8 } },
+      { id: 'bloomS', name: 'Spore Spire Isle', shape: 'sphere', pos: along(0.3, 1, -0.5, 16 + FLUTTER_GAP + 3.5), size: 3.5, theme: 'spore', color: 0x5fbf9a, decor: { mushrooms: 3 } },
     ],
     spawn: { planet: 0, spot: d(-0.3, 1, 0.5), look: d(1, 0, 0) },
     orbs: [
@@ -78,6 +105,11 @@ export const WORLDS: Record<string, WorldDef> = {
       { planet: 2, spot: { a: -Math.PI / 4, b: Math.PI / 2 }, kind: 'spore' }, { planet: 2, spot: { a: Math.PI / 3, b: Math.PI / 2 }, kind: 'spore' },
       { planet: 2, spot: { a: Math.PI / 2, b: Math.PI / 2 }, kind: 'key' },
       { planet: 0, spot: d(-0.9, -0.3, -0.6), kind: 'spore', hidden: true }, { planet: 2, spot: { a: Math.PI, b: -Math.PI / 2 }, kind: 'spore', hidden: true },
+      ...([[0, 1, 0], [-0.6, 0.3, 0.75], [-0.6, 0.3, -0.75]] as [number, number, number][]).map(v => ({ planet: 3, spot: d(v[0], v[1], v[2]), kind: 'spore' as const })),
+      { planet: 3, spot: d(-1, -0.4, 0), kind: 'spore', hidden: true },
+      sky(0, [-0.5, 0.8, 0.3]), sky(0, [0.6, 0.7, -0.1]),
+      bloom(4, [1, 0.2, 0]), bloom(4, [-0.5, 0.2, 0.85]), bloom(4, [-0.5, 0.2, -0.85]),
+      { planet: 4, spot: d(0.3, 1, -0.5), kind: 'lore', journal: 'sprouted', bloom: true },
     ],
     pads: [
       { planet: 0, spot: d(1, 0, 0), kind: 'launch', target: 1 },
@@ -86,12 +118,15 @@ export const WORLDS: Record<string, WorldDef> = {
       { planet: 2, spot: { a: -Math.PI / 2, b: 0.6 }, kind: 'launch', target: 1 },
       { planet: 0, spot: d(-0.2, 0.9, -0.5), kind: 'bounce', power: 15 },
       { planet: 0, spot: d(0.6, 0.6, 0.7), kind: 'bounce', power: 15 },
+      { planet: 0, spot: d(-1, 0, 0.15), kind: 'launch', target: 3 }, { planet: 3, spot: d(1, 0.1, 0.2), kind: 'launch', target: 0 },
+      { planet: 4, spot: d(0.6, 0.4, 0.6), kind: 'launch', target: 0, power: 14 },
     ],
     glitches: [
-      { planet: 0, path: 'orbit', a: [0, 0, 1], b: [1, 0, 0], th: 0, sp: 0.4 },
-      { planet: 0, path: 'orbit', a: [0, 1, 0], b: [-1, 0, 0], th: 2, sp: -0.35 },
-      { planet: 1, path: 'orbit', a: [0, 0, 1], b: [0, 1, 0], th: 1, sp: 0.55, hp: 2, shadow: true, shield: true },
-      { planet: 1, path: 'orbit', a: [1, 0, 0], b: [0, 1, 0], th: 3, sp: -0.5, hp: 2, shadow: true, shield: true },
+      { planet: 0, path: 'orbit', a: [0, 0, 1], b: [1, 0, 0], th: 0, sp: 0.3 },
+      { planet: 0, path: 'orbit', a: [0, 1, 0], b: [-1, 0, 0], th: 2, sp: -0.26 },
+      { planet: 1, path: 'orbit', a: [0, 0, 1], b: [0, 1, 0], th: 1, sp: 0.45, hp: 2, shadow: true, shield: true },
+      { planet: 1, path: 'orbit', a: [1, 0, 0], b: [0, 1, 0], th: 3, sp: -0.4, hp: 2, shadow: true, shield: true },
+      { planet: 3, path: 'orbit', a: [0, 0, 1], b: [0, 1, 0], th: 0, sp: 0.5 },
     ],
     nodes: [{ planet: 1, planetId: 'cube', spot: d(0, 1, 0), hits: 3, firewall: true }],
     portals: [{ ...back, spot: d(0.3, -1, -0.4) }],
@@ -103,9 +138,11 @@ export const WORLDS: Record<string, WorldDef> = {
     id: 'emberreach', name: 'Emberreach', subtitle: 'World 3 · the quiet forge', sky: 0x1a0805, keyName: 'Ember Rune', requires: 'sporegrove', needsDecode: true,
     needsFlag: { flag: 'riftDone', msg: 'Sealed — answer the Mirror Rift first', unlessGate: 'emberreach' },
     planets: [
-      { id: 'ash', name: 'Ash Shore', shape: 'sphere', pos: [0, 0, 0], size: 10, theme: 'ember', color: 0x5a3a33, decor: { rocks: 12 } },
-      { id: 'forge', name: 'Quiet Forge', shape: 'cylinder', pos: [0, 25, 0], size: 6.5, height: 5, round: 1.8, theme: 'ember', color: 0x9a5a32, hacked: true, decor: { rocks: 5 } },
-      { id: 'crown', name: 'Ember Crown', shape: 'sphere', pos: [21, 25, 0], size: 6, theme: 'ember', color: 0x7a3a2a, decor: { rocks: 4 } },
+      { id: 'ash', name: 'Ash Shore', shape: 'sphere', pos: [0, 0, 0], size: 16, theme: 'ember', color: 0x5a3a33, decor: { rocks: 22 } },
+      { id: 'forge', name: 'Quiet Forge', shape: 'cylinder', pos: [0, 37, 0], size: 9, height: 7, round: 2.5, theme: 'ember', color: 0x9a5a32, hacked: true, decor: { rocks: 8 } },
+      { id: 'crown', name: 'Ember Crown', shape: 'sphere', pos: [30, 37, 0], size: 8, theme: 'ember', color: 0x7a3a2a, decor: { rocks: 6 } },
+      { id: 'cinder', name: 'Cinder Isle', shape: 'sphere', pos: [-38, 0, 0], size: 6, theme: 'ember', color: 0x6a4033, decor: { rocks: 6 } },
+      { id: 'bloomE', name: 'Kiln Isle', shape: 'sphere', pos: along(-0.6, 0.4, 0.7, 16 + FLUTTER_GAP + 3.5), size: 3.5, theme: 'ember', color: 0x5fbf9a, decor: { rocks: 2 } },
     ],
     spawn: { planet: 0, spot: d(0, 0.3, 1), look: d(0, 1, 0.3) },
     orbs: [
@@ -114,24 +151,32 @@ export const WORLDS: Record<string, WorldDef> = {
       { planet: 1, spot: d(0, 0, 1), kind: 'spore' }, { planet: 1, spot: d(-1, 0, 0), kind: 'spore' }, { planet: 1, spot: d(0, -0.6, -1), kind: 'spore', hidden: true },
       { planet: 2, spot: d(0, 1, 0), kind: 'spore' }, { planet: 2, spot: d(0, -1, 0), kind: 'spore' },
       { planet: 2, spot: d(1, 0.2, 0), kind: 'key' },
+      ...([[0, 1, 0], [0.7, 0.2, 0.7], [0.3, -0.6, -0.7]] as [number, number, number][]).map(v => ({ planet: 3, spot: d(v[0], v[1], v[2]), kind: 'spore' as const })),
+      { planet: 3, spot: d(-1, 0, 0), kind: 'spore', hidden: true },
+      sky(0, [0.6, 0.6, 0.6]), sky(0, [-0.3, 0.9, -0.3]),
+      bloom(4, [0.9, 0.4, 0.2]), bloom(4, [-0.2, 0.4, 0.9]), bloom(4, [-0.6, 0.4, -0.6]),
+      { planet: 4, spot: d(-0.6, 0.4, 0.7), kind: 'lore', journal: 'vessel', bloom: true },
     ],
     pads: [
+      { planet: 0, spot: d(-1, 0.1, 0.25), kind: 'launch', target: 3 }, { planet: 3, spot: d(1, 0.1, -0.1), kind: 'launch', target: 0 },
+      { planet: 4, spot: d(0.5, 0.2, 0.8), kind: 'launch', target: 0, power: 14 },
       { planet: 0, spot: d(0, 1, 0), kind: 'launch', target: 1 },
       { planet: 1, spot: d(1, -0.5, 0), kind: 'launch', target: 2, needs: 'forge', hidden: true },
       { planet: 1, spot: d(-0.3, -1, 0.7), kind: 'launch', target: 0 },
       { planet: 2, spot: d(-0.6, -1, 0), kind: 'launch', target: 0 },
     ],
     hazards: [
-      ...[[0.45, 0.85, 0.35, 0], [-0.45, 0.85, 0.2, 1.3], [0.1, 0.85, -0.5, 2.6], [0.9, 0.1, 0.5, 0.7], [-0.8, 0, -0.6, 2.0], [0.7, -0.3, -0.6, 3.1]]
-        .map(v => ({ planet: 0, spot: d(v[0], v[1], v[2]), r: 1.7, period: 4, phase: v[3] })),
+      ...[[0.45, 0.85, 0.35, 0], [-0.45, 0.85, 0.2, 1.3], [0.1, 0.85, -0.5, 2.6], [0.9, 0.1, 0.5, 0.7], [-0.8, 0, -0.6, 2.0], [0.7, -0.3, -0.6, 3.1], [0.3, 0.3, 1, 1.8], [-0.4, -0.7, 0.5, 0.4]]
+        .map(v => ({ planet: 0, spot: d(v[0], v[1], v[2]), r: 2.4, period: 4, phase: v[3] })),
       ...[[0.5, 0.7, 0.5], [-0.3, 0.8, -0.5], [0.4, 0.1, -0.9], [0.1, -0.3, 0.95], [0.8, -0.5, 0.2], [-0.2, 0.2, 0.95]]
-        .map(v => ({ planet: 2, spot: d(v[0], v[1], v[2]), r: 1.5, period: 3.4, phase: 0, boss: true })),
+        .map(v => ({ planet: 2, spot: d(v[0], v[1], v[2]), r: 2.0, period: 3.4, phase: 0, boss: true })),
+      { planet: 3, spot: d(0.2, 0.7, -0.6), r: 1.8, period: 3.6, phase: 1 }, { planet: 3, spot: d(-0.3, 0.2, 0.9), r: 1.8, period: 3.6, phase: 2.6 },
     ],
     glitches: [
-      { planet: 0, path: 'orbit', a: [0, 0, 1], b: [1, 0, 0], th: 0.5, sp: 0.4 },
-      { planet: 0, path: 'orbit', a: [0, 1, 0], b: [-1, 0, 0], th: 2, sp: -0.32 },
-      { planet: 1, path: 'orbit', a: [1, 0, 0], b: [0, 0, 1], th: 0, sp: 0.5, hp: 2, shadow: true, shield: true },
-      { planet: 1, path: 'orbit', a: [0, 1, 0], b: [0, 0, 1], th: 2, sp: -0.4, hp: 2, shadow: true, shield: true },
+      { planet: 0, path: 'orbit', a: [0, 0, 1], b: [1, 0, 0], th: 0.5, sp: 0.3 },
+      { planet: 0, path: 'orbit', a: [0, 1, 0], b: [-1, 0, 0], th: 2, sp: -0.24 },
+      { planet: 1, path: 'orbit', a: [1, 0, 0], b: [0, 0, 1], th: 0, sp: 0.4, hp: 2, shadow: true, shield: true },
+      { planet: 1, path: 'orbit', a: [0, 1, 0], b: [0, 0, 1], th: 2, sp: -0.32, hp: 2, shadow: true, shield: true },
     ],
     nodes: [{ planet: 1, planetId: 'forge', spot: d(0, 1, 0), hits: 1, firewall: true, mode: 'patience', still: 2.5 }],
     portals: [{ ...back, spot: d(0, -1, 0.35) }],
@@ -141,7 +186,7 @@ export const WORLDS: Record<string, WorldDef> = {
   },
   rift: {
     id: 'rift', name: 'Mirror Rift', subtitle: 'the garden, reflected wrong', sky: 0x12041c, requires: 'sporegrove', needsDecode: true,
-    planets: [{ id: 'mirror', name: 'Mirror Garden', shape: 'sphere', pos: [0, 0, 0], size: 11, theme: 'hub', color: 0x5a3a8a, hacked: true, decor: { pads: 10, flowers: 2 } }],
+    planets: [{ id: 'mirror', name: 'Mirror Garden', shape: 'sphere', pos: [0, 0, 0], size: 15, theme: 'hub', color: 0x5a3a8a, hacked: true, decor: { pads: 16, flowers: 3 } }],
     spawn: { planet: 0, spot: d(0, 1, 0.35), look: d(0, 0.5, -1) },
     orbs: [[0.8, 0.3, 0.5], [-0.8, 0.3, 0.5], [0, -0.4, 1]].map(v => ({ planet: 0, spot: d(v[0], v[1], v[2]), kind: 'spore' as const })),
     pads: [], glitches: [], nodes: [], portals: [],
@@ -152,8 +197,8 @@ export const WORLDS: Record<string, WorldDef> = {
     id: 'beyond', name: 'Past the Gates', subtitle: 'the threshold and the Shadow Veil', sky: 0x05030c, keyName: 'Fourth Rune', requires: 'emberreach', needsDecode: true,
     needsFlag: { flag: 'riftDone', msg: 'Sealed — answer the Mirror Rift first' },
     planets: [
-      { id: 'threshold', name: 'Threshold', shape: 'sphere', pos: [0, 0, 0], size: 7, theme: 'hub', color: 0xb9b08a, decor: { pads: 5, flowers: 6 } },
-      { id: 'veil', name: 'Shadow Veil', shape: 'sphere', pos: [0, 34, 0], size: 12, theme: 'spore', color: 0x4a5a7a, hacked: true, decor: { mushrooms: 6 } },
+      { id: 'threshold', name: 'Threshold', shape: 'sphere', pos: [0, 0, 0], size: 10, theme: 'hub', color: 0xb9b08a, decor: { pads: 8, flowers: 8 } },
+      { id: 'veil', name: 'Shadow Veil', shape: 'sphere', pos: [0, 42, 0], size: 16, theme: 'spore', color: 0x4a5a7a, hacked: true, decor: { mushrooms: 10 } },
     ],
     spawn: { planet: 0, spot: d(0, 0.3, 1), look: d(0, 1, 0) },
     orbs: [
@@ -163,7 +208,7 @@ export const WORLDS: Record<string, WorldDef> = {
     pads: [{ planet: 0, spot: d(0, 1, 0), kind: 'launch', target: 1 }, { planet: 1, spot: d(0, -1, 0.15), kind: 'launch', target: 0 }],
     glitches: [], nodes: [],
     hazards: [[1, 0.4, 0.3], [-1, 0.4, 0.3], [0.3, 0.4, 1], [0.3, 0.4, -1], [0.7, 0.75, -0.6], [-0.7, 0.75, 0.6], [0.7, -0.2, 0.7], [-0.7, -0.2, -0.7]]
-      .map(v => ({ planet: 1, spot: d(v[0], v[1], v[2]), r: 1.7, period: 4, phase: 0, boss: true })),
+      .map(v => ({ planet: 1, spot: d(v[0], v[1], v[2]), r: 2.2, period: 4, phase: 0, boss: true })),
     portals: [{ ...back, spot: d(0, -0.2, -1) }],
     boss: { kind: 'shadowFinal', planet: 1, spot: d(0, 0.6, 1), arena: d(0, -0.85, 0.5), intro: 'finalIntro', win: 'finalWin' },
     enterScript: 'beyondIntro', enterJournal: ['beyond'], keyScript: 'finale', keyJournal: 'rune4',

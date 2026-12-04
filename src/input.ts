@@ -1,5 +1,5 @@
-export interface InputState { x: number; y: number; jump: boolean; spin: boolean; decode: boolean; camYaw: number; }
-export const input: InputState = { x: 0, y: 0, jump: false, spin: false, decode: false, camYaw: 0 };
+export interface InputState { x: number; y: number; jump: boolean; spin: boolean; decode: boolean; ride: boolean; camYaw: number; }
+export const input: InputState = { x: 0, y: 0, jump: false, spin: false, decode: false, ride: false, camYaw: 0 };
 /** Player 2 (Keeper co-op): arrow keys + Enter / Numpad0 / '/', or a click / tap on the world. */
 export const p2 = { x: 0, y: 0, act: false, tap: null as null | { x: number; y: number }, toggle: false, cycle: false };
 const coop = () => document.body.classList.contains('coop');
@@ -16,6 +16,7 @@ export function initInput() {
     if (e.code === 'Space') input.jump = true;
     if (e.code === 'ShiftLeft' || e.code === 'ShiftRight' || e.code === 'KeyJ') input.spin = true;
     if (e.code === 'KeyF' || e.code === 'KeyK') input.decode = true;
+    if (e.code === 'KeyR') input.ride = true;
     if (e.code === 'KeyP') p2.toggle = true;
     if (e.code === 'KeyC') p2.cycle = true;
     if (coop() && (e.code === 'Enter' || e.code === 'NumpadEnter' || e.code === 'Numpad0' || e.code === 'Slash')) p2.act = true;
@@ -40,8 +41,8 @@ export function initInput() {
   stick.addEventListener('pointerup', end); stick.addEventListener('pointercancel', end);
   (input as any)._touch = () => [tx, ty];
 
-  const press = (id: string, k: 'jump' | 'spin' | 'decode') => document.getElementById(id)!.addEventListener('pointerdown', e => { e.preventDefault(); input[k] = true; });
-  press('bJump', 'jump'); press('bSpin', 'spin'); press('bDecode', 'decode');
+  const press = (id: string, k: 'jump' | 'spin' | 'decode' | 'ride') => document.getElementById(id)!.addEventListener('pointerdown', e => { e.preventDefault(); input[k] = true; });
+  press('bJump', 'jump'); press('bSpin', 'spin'); press('bDecode', 'decode'); press('bRide', 'ride');
 
   // camera drag (mouse or touch, anywhere not on controls)
   // a quick click / tap that barely moves = Player 2 sends the Keeper there (co-op only)

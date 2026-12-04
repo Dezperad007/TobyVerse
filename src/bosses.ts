@@ -1,3 +1,4 @@
+import { COMPANION } from './story';
 import * as THREE from 'three';
 import type { Planet, Spot } from './planets';
 import { buildShadower, buildWarden, buildSentinel, buildForge, type Rig, type KeeperKind } from './models';
@@ -14,13 +15,14 @@ export interface Ctx {
   fogAt(p: THREE.Vector3): boolean;
   barrier(p: THREE.Vector3 | null): void;
   onDefeat(): void; onEscape(): void; onPhase(ph: number): void;
+  flyer?(): boolean; // Sensei can Lotus Flutter (companion hatched): one phase-2 pylon floats out of normal jump reach
 }
 interface Bolt { m: THREE.Mesh; p: THREE.Vector3; v: THREE.Vector3; life: number }
 interface Ring { m: THREE.Mesh; c: THREE.Vector3; nc: THREE.Vector3; ang: number; sp: number; hit: boolean }
 interface Mark { m: THREE.Mesh; p: THREE.Vector3; n: THREE.Vector3; t: number }
 interface Minion { g: THREE.Group; p: THREE.Vector3; alive: boolean }
 interface Copy { rig: Rig; p: THREE.Vector3; real: boolean; fire: number }
-interface Pylon { g: THREE.Group; cage: THREE.Mesh; p: THREE.Vector3; fw: number; down: boolean }
+interface Pylon { g: THREE.Group; cage: THREE.Mesh; p: THREE.Vector3; fw: number; down: boolean; high?: boolean }
 
 const B = (c: number, o: Partial<THREE.MeshBasicMaterialParameters> = {}) => new THREE.MeshBasicMaterial({ color: c, ...o });
 const tmp = new V(), tn = new V();
@@ -215,6 +217,7 @@ export class Forge extends Boss {
 
 // ---------------- Shadower (mid-game rift + final, past the Gates) ----------------
 export class Shadower extends Boss {
+  static FLOAT = 6.2; // high pylon lift (m): normal jump apex ≈ 2.5 m can't reach, flutter ≈ 7 m can
   readonly title = 'Shadower';
   copies: Copy[] = []; lungeDir = new V(); pylons: Pylon[] = []; still = 0; circle: THREE.Mesh | null = null; circleP = new V(); signs: THREE.Group | null = null; shieldT = 0; hitsP1 = 0; noiseT = 0; plateFlip = 0;
   get final() { return this.def.kind === 'shadowFinal'; }
@@ -274,7 +277,7 @@ export class Shadower extends Boss {
       // ---- final phase 2: firewall crown ----
       case 'crown': {
         const alive = this.pylons.filter(p => !p.down);
-        this.tip = `Firewall pylons: ${3 - alive.length}/3 down. Decode a pylon, then spin it. Jump the ripples.`;
+        this.tip = `Firewall pylons: ${3 - alive.length}/3 down. Decode a pylon, then spin it. Jump the ripples.` + (alive.some(p => p.high) ? ` The high one: ride ${COMPANION} and flutter up.` : '');
         const top = this.pl.spot({ dir: [0, 1, 0] }); this.p.copy(top.p).addScaledVector(top.n, 7 + Math.sin(this.t * 2) * 0.4); this.rig.g.position.copy(this.p); this.glitchFx(this.rig, 1);
         if (this.t > 4.2) { this.t = 0; this.ring(top.p.clone(), 8.5); this.ctx.sfx('purge'); }
         if (Math.floor(this.t * 10) === 22 && this.bolts.length < 3) this.bolt(this.pl.spot({ dir: [this.pp.x - this.pl.c.x + 0.01, 3, this.pp.z - this.pl.c.z] }).p, 9);
@@ -331,11 +334,14 @@ export class Shadower extends Boss {
   toPhase2() {
     this.phase = 2; this.ctx.onPhase(2); this.killCopies(); this.copies = []; this.rig.g.visible = true; this.st = 'crown'; this.t = 0; this.clear();
     if (!this.pylons.length) for (const d of [[1, 0.15, 0], [-0.5, 0.15, 0.87], [-0.5, 0.15, -0.87]] as [number, number, number][]) {
-      const s = this.pl.spot({ dir: d }); const g = new THREE.Group(); g.position.copy(s.p); g.quaternion.setFromUnitVectors(Y, s.n);
+      const lift = d[0] === 1 && this.ctx.flyer?.() ? Shadower.FLOAT : 0; // the high pylon: only reachable with the Lotus Flutter
+      const s = this.pl.spot({ dir: d }); const g = new THREE.Group(); g.position.copy(s.p).addScaledVector(s.n, lift); g.quaternion.setFromUnitVectors(Y, s.n);
+      if (lift) { const beam = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.06, lift, 5), B(0xff2bd6, { transparent: true, opacity: 0.35 })); beam.position.y = -lift / 2; g.add(beam);
+        const lotus = new THREE.Mesh(new THREE.TorusGeometry(1.1, 0.07, 4, 16), B(0x5fbf9a)); lotus.rotation.x = Math.PI / 2; lotus.position.y = -lift + 0.1; g.add(lotus); }
       const core = new THREE.Mesh(new THREE.OctahedronGeometry(0.7), B(0xff2bd6)); core.position.y = 1.6; g.add(core);
       const col = new THREE.Mesh(new THREE.CylinderGeometry(0.25, 0.45, 1.4, 6), B(0x1a1a22)); col.position.y = 0.7; g.add(col);
       const cage = new THREE.Mesh(new THREE.CylinderGeometry(1.4, 1.4, 3.2, 6, 2, true), B(0xff3048, { wireframe: true })); cage.position.y = 1.6; g.add(cage);
-      this.ctx.wg.add(g); this.pylons.push({ g, cage, p: s.p.clone().addScaledVector(s.n, 1.2), fw: 0, down: false });
+      this.ctx.wg.add(g); this.pylons.push({ g, cage, p: s.p.clone().addScaledVector(s.n, 1.2 + lift), fw: 0, down: false, high: lift > 0 });
     }
   }
   toPhase3() { this.phase = 3; this.ctx.onPhase(3); this.st = 'noise'; this.t = 0; this.plateFlip = 0; this.vuln = false; }

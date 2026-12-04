@@ -100,3 +100,9 @@ body.coop #keeperHud::after{content:'  ·  2P: arrows + Enter, or click / tap th
 
 body.bossui #tx{top:116px}
 @media (max-height:500px){body.bossui #tx{top:60px}}
+.w-hasu{border-color:#5fbf9a!important}.w-hasu #dlgWho{color:#8fe6c0}
+/* phase 5: seed companion */
+#compHud{margin-top:3px;font-size:12px;color:#8fe6c0;min-height:1em}
+#btns #bRide{display:none;width:64px;height:64px;font-size:14px;font-weight:800;background:rgba(95,191,154,.32);border-color:#5fbf9a;margin-bottom:180px;padding:0}
+body.hatched #btns #bRide{display:block}
+body.riding #btns #bRide{background:rgba(95,191,154,.65)}

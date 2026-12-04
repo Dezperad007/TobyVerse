@@ -2,20 +2,23 @@ import * as THREE from 'three';
 import { buildSensei, SENSEI_HEIGHT } from './sensei';
 import { input, initInput, pollAxes, p2 } from './input';
 import { makeBoss, type Boss, type Ctx } from './bosses';
-import { buildKeeper, KEEPER_INFO, type KeeperKind, type Rig } from './models';
+import { buildKeeper, KEEPER_INFO, buildCompanion, buildSeedStage, type KeeperKind, type Rig } from './models';
 import { WORLDS, GATES, type WorldDef, type PortalDef } from './worlds';
 import { Planet, makeLabel, type Spot } from './planets';
 import { save, persist, totalSpores, unlock } from './save';
 import { play, tickDialogue, advance, skipAll, dlgActive, dlgState, transmit, tickTx, openJournal, closeJournal, journalOpen, journalBadge } from './dialogue';
-import { SCRIPTS, TX, TX_SRC, sat0Hint } from './story';
+import { SCRIPTS, TX, TX_SRC, sat0Hint, COMPANION, JOURNAL } from './story';
 import { sfx, toggleMute, isMuted, unlockAudio } from './audio';
 
 const V = THREE.Vector3;
 const Yv = new V(0, 1, 0);
 const SCALE = 2.1 / SENSEI_HEIGHT;
-const G = 26, RUN = 9, JUMP = 10.5, PAD = 21, SPIN_T = 0.5, DEC_R = 10, DEC_CD = 2.5;
+// Lotus Flutter (riding the companion): a second lift in mid-air, then low gravity for a short glide → apex ≈ 7 m
+const FLUT_V = 8.5, FLUT_T = 0.65, FLUT_G = 0.25, RIDE_RUN = 1.15, RIDE_H = 1.05, FALL_D = 80;
+// Phase 5 retune for the bigger worlds: a little more run speed and jump height (apex ≈ JUMP²/2G ≈ 2.5 m)
+const G = 26, RUN = 10, JUMP = 11.5, PAD = 21, SPIN_T = 0.5, DEC_R = 10, DEC_CD = 2.5;
 
-interface Orb { m: THREE.Object3D; p: THREE.Vector3; kind: 'spore' | 'key'; idx: number; planet: number; got: boolean; hidden: boolean; revealed: boolean; mats: THREE.Material[]; locked: boolean }
+interface Orb { m: THREE.Object3D; p: THREE.Vector3; kind: 'spore' | 'key' | 'seed' | 'lore'; bloom: boolean; journal?: string; idx: number; planet: number; got: boolean; hidden: boolean; revealed: boolean; mats: THREE.Material[]; locked: boolean }
 interface Glitch { g: THREE.Group; planet: number; path: 'orbit' | 'ring'; a: THREE.Vector3; b: THREE.Vector3; th: number; sp: number; hp: number; alive: boolean; t: number; shards: THREE.Mesh[]; shadow: boolean; lastHit: number; flash: number; shield: boolean; shieldT: number; stun: number; shieldMesh: THREE.Mesh | null }
 interface Pad { m: THREE.Mesh; planet: number; p: THREE.Vector3; n: THREE.Vector3; power: number; kind: 'launch' | 'bounce'; needs?: string; mat: THREE.MeshBasicMaterial; target?: number; hidden: boolean; revealed: boolean }
 interface HackNode { g: THREE.Group; planet: number; p: THREE.Vector3; hits: number; need: number; lastHit: number; ring: THREE.Mesh; mat: THREE.MeshBasicMaterial; done: boolean; planetId: string; flash: number; firewall: boolean; fwT: number; mode: 'spin' | 'patience'; still: number; stillNeed: number; cage: THREE.Mesh | null }
@@ -27,6 +30,7 @@ const HUB = {
   relay: [0.58, 0.66, 0.62] as [number, number, number],
   gates: [[-0.42, 0.95, 0.42], [0, 1, 0.42], [0.42, 0.95, 0.42]] as [number, number, number][],
   total: [0.62, 0.25, 1] as [number, number, number],
+  plot: [-0.3, 0.5, 1] as [number, number, number], // the tend-plot where the Seed grows
 };
 function spiralTex(fg: string, bg: string) {
   const c = document.createElement('canvas'); c.width = c.height = 128; const x = c.getContext('2d')!;
@@ -42,14 +46,14 @@ export function startGame(canvas: HTMLCanvasElement) {
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
   renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
   const scene = new THREE.Scene();
-  scene.background = new THREE.Color(0x0a0818); scene.fog = new THREE.Fog(0x0a0818, 70, 190);
-  const camera = new THREE.PerspectiveCamera(62, 1, 0.1, 400);
+  scene.background = new THREE.Color(0x0a0818); scene.fog = new THREE.Fog(0x0a0818, 95, 290);
+  const camera = new THREE.PerspectiveCamera(62, 1, 0.1, 800);
   const resize = () => { renderer.setSize(innerWidth, innerHeight, false); camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); };
   addEventListener('resize', resize); resize();
   scene.add(new THREE.HemisphereLight(0xbfe9ff, 0x2a2050, 1.1));
   const sun = new THREE.DirectionalLight(0xfff2d0, 2.2); sun.position.set(30, 50, 20); scene.add(sun);
   { const n = 700, a = new Float32Array(n * 3);
-    for (let i = 0; i < n; i++) { const v = new V().randomDirection().multiplyScalar(180 + Math.random() * 40); a.set([v.x, v.y, v.z], i * 3); }
+    for (let i = 0; i < n; i++) { const v = new V().randomDirection().multiplyScalar(330 + Math.random() * 60); a.set([v.x, v.y, v.z], i * 3); }
     const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(a, 3));
     scene.add(new THREE.Points(g, new THREE.PointsMaterial({ color: 0xffffff, size: 1.2, sizeAttenuation: false, fog: false }))); }
 
@@ -129,18 +133,32 @@ export function startGame(canvas: HTMLCanvasElement) {
 
     // collectibles
     world.orbs.forEach((od, idx) => {
-      const got = od.kind === 'key' ? !!save.gates[world.id] : (save.spores[world.id] || []).includes(idx);
+      const got = od.kind === 'key' ? !!save.gates[world.id] : od.kind === 'seed' ? !!save.flags.seedFound : od.kind === 'lore' ? !!save.flags['lore:' + od.journal] : (save.spores[world.id] || []).includes(idx);
       const { p, n } = planets[od.planet].spot(od.spot); const key = od.kind === 'key';
-      const grp = new THREE.Group(); const hidden = !!od.hidden;
-      const col = key ? 0xffd86b : hidden ? 0x7fe3ff : 0xa8ffe0;
+      const grp = new THREE.Group(); const hidden = !!od.hidden; const bloom = !!od.bloom;
+      const col = key ? 0xffd86b : hidden ? 0x7fe3ff : od.kind === 'lore' ? 0xd9f5e8 : bloom || od.kind === 'seed' ? 0x5fd6a0 : 0xa8ffe0;
       const bm = new THREE.MeshBasicMaterial({ color: col, transparent: true });
-      grp.add(new THREE.Mesh(key ? new THREE.IcosahedronGeometry(0.6) : new THREE.OctahedronGeometry(0.32), bm));
+      let geo: THREE.BufferGeometry = key ? new THREE.IcosahedronGeometry(0.6) : new THREE.OctahedronGeometry(0.32);
+      if (od.kind === 'seed') { geo = new THREE.SphereGeometry(0.26, 12, 8); geo.scale(0.8, 1.15, 0.8); }
+      if (od.kind === 'lore') geo = new THREE.BoxGeometry(0.8, 1.0, 0.14);
+      grp.add(new THREE.Mesh(geo, bm));
       const gm = new THREE.SpriteMaterial({ map: glowTex, color: col, blending: THREE.AdditiveBlending, depthWrite: false, transparent: true });
-      const sp = new THREE.Sprite(gm); sp.scale.setScalar(key ? 3.4 : 1.8); grp.add(sp);
+      const sp = new THREE.Sprite(gm); sp.scale.setScalar(key ? 3.4 : od.kind === 'lore' ? 2.6 : 1.8); grp.add(sp);
       if (key) { const r = new THREE.Mesh(new THREE.TorusGeometry(0.95, 0.05, 6, 24), new THREE.MeshBasicMaterial({ color: col })); r.name = 'keyring'; grp.add(r); }
       const locked = key && !!world.boss && !bossBeaten(world); // the boss guards the key
-      const pos = p.clone().addScaledVector(n, key ? 2.1 : 1.8); grp.position.copy(pos); grp.visible = !got && !locked; wg.add(grp);
-      orbs.push({ m: grp, p: pos, kind: od.kind, idx, planet: od.planet, got, hidden, revealed: !hidden, mats: [bm, gm], locked });
+      const alt = od.alt ?? (key ? 2.1 : 1.8);
+      const pos = p.clone().addScaledVector(n, alt); grp.position.copy(pos); grp.visible = !got && !locked; wg.add(grp);
+      if (od.kind === 'seed' && !got) { // the Seed Vessel: a small stone bowl at the water's edge
+        const v = new THREE.Group(); v.position.copy(p); orient(v, n);
+        const bowl = new THREE.Mesh(new THREE.CylinderGeometry(0.55, 0.32, 0.45, 8, 1, true), new THREE.MeshLambertMaterial({ color: 0x8892a4, flatShading: true, side: THREE.DoubleSide })); bowl.position.y = 0.6; v.add(bowl);
+        const foot = new THREE.Mesh(new THREE.CylinderGeometry(0.25, 0.35, 0.4, 6), new THREE.MeshLambertMaterial({ color: 0x6a7384, flatShading: true })); foot.position.y = 0.2; v.add(foot);
+        v.add(at(lbl('Seed Vessel', '#8fe6c0', 2.6, 'something small inside'), 0, 2.4, 0)); wg.add(v); grp.userData.vessel = v;
+      }
+      if (alt > 3 && !got) { // sky spore: a faint jade thread down to the ground hints "reach up"
+        const th = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.03, alt - 0.4, 4), new THREE.MeshBasicMaterial({ color: 0x5fd6a0, transparent: true, opacity: 0.35 }));
+        th.position.copy(p).addScaledVector(n, (alt - 0.4) / 2); orient(th, n); wg.add(th); grp.userData.thread = th; // separate: the orb spins on its own
+      }
+      orbs.push({ m: grp, p: pos, kind: od.kind, bloom, journal: od.journal, idx, planet: od.planet, got, hidden, revealed: !hidden, mats: [bm, gm], locked });
     });
 
     // launch / bounce pads
@@ -220,7 +238,7 @@ export function startGame(canvas: HTMLCanvasElement) {
     else { camFwd.crossVectors(sp.n, new V(1, 0, 0)); if (camFwd.lengthSq() < 0.01) camFwd.crossVectors(sp.n, new V(0, 0, 1)); }
     if (camFwd.lengthSq() < 1e-4) camFwd.set(0, 0, -1).addScaledVector(sp.n, sp.n.z); camFwd.normalize(); player.face.copy(camFwd);
     camInit = false; portalCd = 1.6;
-    spawnKeeper(); updateHud(); updateKeeperUi();
+    spawnKeeper(); spawnComp(); updateHud(); updateKeeperUi();
     (window as any).__world = world.id;
 
     $('tx').classList.remove('show');
@@ -228,9 +246,14 @@ export function startGame(canvas: HTMLCanvasElement) {
     if (world.id === 'hub') {
       save.keepers.forEach(k => learn(KEEPER_J[k as KeeperKind]));
       if (save.keepers.length) learn('coop');
+      const beats = seedBeats();
+      // seed / companion beats play after any main-story beat on this visit
+      const tail = (then?: () => void) => { if (beats.length) playBeats(beats, () => { if (then) then(); else say(save.flags.hatched ? `${COMPANION} is with you. R / RIDE to ride, Jump in mid-air to flutter.` : 'The Seed grows with every rune you bring home.', 6000); }); else then?.(); };
       if (flag('prologue')) { learn('still', 'runes', 'sensei'); runScript('prologue'); }
-      else if (save.gates.sporegrove && save.decode && !save.flags.riftDone && flag('riftAmbush')) { learn('rift'); runScript('riftAmbush', () => say('The Mirror Rift is open over the garden pond.', 6000)); }
-      else if (save.gates.pond && !save.decode) { transmit('[loading ...]', '@sat0ai · Aug 13 2026', 6); say('The relay beside the observatory is waking. Walk up to it.', 7000); }
+      else if (save.gates.sporegrove && save.decode && !save.flags.riftDone && flag('riftAmbush')) { learn('rift'); runScript('riftAmbush', () => tail(() => say('The Mirror Rift is open over the garden pond.', 6000))); }
+      else if (save.flags.hatchMigrated && flag('hatchMigrateMsg')) { learn('seed', 'tendplot', 'hasu', 'flutter'); say(`New: your Seed already hatched while you were away. Meet ${COMPANION}! R / RIDE to ride, Jump in mid-air to Lotus Flutter.`, 9000); }
+      else if (save.gates.pond && !save.decode) tail(() => { transmit('[loading ...]', '@sat0ai · Aug 13 2026', 6); say('The relay beside the observatory is waking. Walk up to it.', 7000); });
+      else if (beats.length) tail();
       else say('Still-Water Garden. Portals travel · Gates open with each world\u2019s rune · L opens the Journal.', 6000);
     } else if (world.enterScript && flag('enter:' + world.id)) { if (world.enterJournal) learn(...world.enterJournal); runScript(world.enterScript); }
     else if (world.boss && !bossBeaten(world) && world.keyHint) say(world.keyHint + ' Find it.', 6000);
@@ -308,6 +331,7 @@ export function startGame(canvas: HTMLCanvasElement) {
       const ring = new THREE.Mesh(new THREE.TorusGeometry(2.2, 0.12, 8, 40), new THREE.MeshBasicMaterial({ color: 0xffd86b })); ring.position.y = 7; g.add(ring); g.userData.spinRing = ring;
       g.add(at(lbl('ALL FOUR GLOW', '#ffd86b', 4.4, 'from pond to continent'), 0, 9.6, 0)); const { n } = place(g, { dir: [0, 1, 0.3] }); faceToward(g, n, faceTarget); g.name = 'fourth';
     }
+    buildPlot(faceTarget);
     const fic = lbl('Fan-made fiction · not official', '#9fb4cc', 5); const fg = new THREE.Group(); fg.add(fic); fic.position.y = 1.2; place(fg, { dir: [0.1, -0.1, -1] });
   }
 
@@ -320,6 +344,7 @@ export function startGame(canvas: HTMLCanvasElement) {
     barrier: p => setBarrier(p),
     onDefeat: () => bossDefeated(), onEscape: () => bossEscaped(),
     onPhase: ph => { leaves = 3; sfx('learn'); runScript('final' + ph); },
+    flyer: () => !!save.flags.hatched,
   } as Ctx;
   function fogAt(p: THREE.Vector3) { return fogs.some(f => f.p.distanceTo(p) < 4.2); }
   function startFight() {
@@ -328,7 +353,7 @@ export function startGame(canvas: HTMLCanvasElement) {
   }
   function hurt(from: THREE.Vector3, msg: string) {
     if (inv > 0 || !boss || !boss.active || pendingReset) return;
-    inv = 1.3; leaves--; player.hurts++;
+    inv = 1.3; leaves--; player.hurts++; knockOff();
     const away = player.p.clone().sub(from); away.addScaledVector(up, -away.dot(up)); if (away.lengthSq() < 1e-4) away.copy(player.face).negate(); away.normalize();
     player.v.copy(away).multiplyScalar(9).addScaledVector(up, 7); player.stun = 0.45; player.grounded = false; sfx('hit');
     say(leaves > 0 ? `${msg}  🍃×${leaves}` : msg, 2200);
@@ -462,10 +487,118 @@ export function startGame(canvas: HTMLCanvasElement) {
       if (want) { keeperPulse(); keeper.aiCd = 4.5; }
     }
     // Satoby: spore magnet
-    if (keeper.kind === 'satoby') for (const o of orbs) if (!o.got && o.kind === 'spore' && o.revealed && o.p.distanceTo(keeper.p) < 4.5) { o.p.lerp(keeper.p, Math.min(1, dt * 2.2)); o.m.position.copy(o.p); }
+    if (keeper.kind === 'satoby') for (const o of orbs) if (!o.got && o.kind === 'spore' && !o.bloom && o.revealed && o.p.distanceTo(keeper.p) < 4.5) { o.p.lerp(keeper.p, Math.min(1, dt * 2.2)); o.m.position.copy(o.p); }
     // pose
     const g = keeper.rig.g; g.position.copy(keeper.p).addScaledVector(kn, Math.sin(time * 3) * 0.15); faceToward(g, kn, camera.position);
     keeper.rig.parts.body.scale.y = 0.88 + Math.sin(time * 6) * 0.03; keeper.n.copy(kn);
+  }
+  // ---------- Phase 5: the Seed & the companion ----------
+  let overviewOn = false; let ovDist: number | null = null; let shotCam: { from: THREE.Vector3; to: THREE.Vector3; up: THREE.Vector3 } | null = null; let plotG: THREE.Group | null = null; let plotStage = -1; let plotLabel: THREE.Sprite | null = null;
+  const comp = { rig: null as Rig | null, p: new V(), n: new V(0, 1, 0), face: new V(0, 0, 1), mounted: false, fluttered: false, flutT: 0, flee: 0, calling: false, flutters: 0, mounts: 0, knocks: 0, hopT: 0 };
+  let compWantMount = true; // remembered across worlds
+  const STAGE_NAME = ['', 'Seed', 'Sprout', 'Bud', 'Jade pod', 'Hatched'];
+  function seedStage() { const f = save.flags; if (!f.seedPlanted) return 0; if (f.hatched) return 5; if (f.riftDone) return 4; if (save.gates.sporegrove) return 3; if (save.gates.pond) return 2; return 1; }
+  /** story beats owed on this hub visit, in order; each flag is set when queued so a reload never replays it */
+  function seedBeats(): string[] {
+    const f = save.flags, b: string[] = [];
+    if (save.gates.pond && !f.seedFound) f.seedFound = true; // walked past the vessel: Satoby carried it home
+    if (f.seedFound && !f.seedPlanted) { b.push('seedPlant'); f.seedPlanted = true; }
+    if (!f.seedPlanted) return b;
+    if (save.gates.pond && !f.hatched && !f.stage2) { if (save.keepers.includes('satoby')) b.push('seedSprout'); f.stage2 = true; }
+    if (save.gates.sporegrove && !f.hatched && !f.stage3) { if (save.keepers.includes('hush')) b.push('seedBud'); f.stage3 = true; }
+    if (f.riftDone && !f.hatched) b.push('hatch');
+    persist(); return b;
+  }
+  function playBeats(names: string[], done: () => void) {
+    const next = (i: number) => {
+      if (i >= names.length) return done();
+      const k = names[i];
+      if (k === 'seedPlant') learn('tendplot');
+      if (k === 'hatch') { startHatch(); return runScript('hatch', () => { finishHatch(); next(i + 1); }); }
+      refreshPlot(); runScript(k, () => next(i + 1));
+    };
+    next(0);
+  }
+  function plotSpot() { return planets[0].spot({ dir: HUB.plot }); }
+  function startHatch() { // the pod splits: Hasu stands beside the plot while everyone reacts
+    save.flags.hatched = true; persist(); refreshPlot(4); compWantMount = false; spawnComp();
+    const s = plotSpot(); const side = new V().crossVectors(s.n, new V(0, 0, 1)).normalize();
+    comp.p.copy(s.p).addScaledVector(side, 1.6); comp.mounted = false; sfx('restore');
+    { const fwd = new V().crossVectors(side, s.n).normalize(); const pos = s.p.clone().addScaledVector(fwd, 5.2).addScaledVector(side, 0.8); const nn = new V(); pos.addScaledVector(nn, -planets[0].sdf(pos, nn)); player.p.copy(pos); player.v.set(0, 0, 0); up.copy(nn); camUp.copy(nn); }
+    comp.face.copy(player.p).sub(comp.p); comp.face.addScaledVector(s.n, -comp.face.dot(s.n)).normalize(); comp.n.copy(s.n); // Hasu looks at Sensei
+    const lp = plotSpot().p.clone().addScaledVector(side, 0.8); camFwd.copy(lp).sub(player.p); camFwd.addScaledVector(up, -camFwd.dot(up)).normalize(); player.face.copy(camFwd); camInit = false;
+    updateComp(0, 0); (window as any).__hatch = { t: time };
+  }
+  function finishHatch() { refreshPlot(); learn('hasu', 'flutter'); document.body.classList.add('hatched'); }
+  function refreshPlot(force?: number) {
+    if (world.id !== 'hub' || !plotG) return; const st = force ?? seedStage(); if (st === plotStage && force === undefined) return;
+    const old = plotG.getObjectByName('stage'); if (old) { plotG.remove(old); disposeGroup(old as THREE.Group); }
+    plotStage = st; if (st > 0) { const m = buildSeedStage(st); m.name = 'stage'; m.position.y = 0.35; m.scale.setScalar(0.9 + Math.min(0.7, totalSpores() / 80)); plotG.add(m); }
+    if (plotLabel) { plotG.remove(plotLabel); labels.splice(labels.indexOf(plotLabel), 1); }
+    plotLabel = lbl('Tend-plot', '#8fe6c0', 3.2, st === 0 ? 'empty · find a seed' : st === 5 ? `${COMPANION} hatched here` : `${STAGE_NAME[st]} · stage ${Math.min(st, 4)}/4 · fed ${totalSpores()} spores`);
+    plotLabel.position.y = 3.6; plotG.add(plotLabel);
+  }
+  function buildPlot(faceTarget: THREE.Vector3) {
+    const g = new THREE.Group(); const stone = new THREE.MeshLambertMaterial({ color: 0x8892a4, flatShading: true });
+    for (let i = 0; i < 9; i++) { const a = i / 9 * Math.PI * 2; const st = new THREE.Mesh(new THREE.DodecahedronGeometry(0.32), stone); st.position.set(Math.cos(a) * 1.25, 0.18, Math.sin(a) * 1.25); g.add(st); }
+    const soil = new THREE.Mesh(new THREE.CylinderGeometry(1.1, 1.15, 0.3, 14), new THREE.MeshLambertMaterial({ color: 0x3a3028, flatShading: true })); soil.position.y = 0.15; g.add(soil);
+    for (const sx of [-1, 1]) { const leaf = new THREE.Mesh(new THREE.SphereGeometry(0.35, 8, 5), new THREE.MeshBasicMaterial({ color: 0xb2e9b4 })); leaf.scale.set(1.3, 0.2, 0.7); leaf.position.set(sx * 1.7, 0.1, 0.6); g.add(leaf); } // Taboshi leaves bound to the plot
+    const { p, n } = plotSpot(); g.position.copy(p); orient(g, n); faceToward(g, n, faceTarget); wg.add(g); plotG = g; plotStage = -1; plotLabel = null; refreshPlot();
+  }
+  function spawnComp() {
+    comp.rig = null; comp.flee = 0; comp.calling = false; comp.fluttered = false; comp.flutT = 0;
+    document.body.classList.toggle('hatched', !!save.flags.hatched);
+    if (!save.flags.hatched) { comp.mounted = false; document.body.classList.remove('riding'); return; }
+    comp.rig = buildCompanion(); wg.add(comp.rig.g); comp.p.copy(player.p); comp.n.copy(up); comp.face.copy(player.face); comp.mounted = compWantMount;
+    if (!comp.mounted) { const r = new V().crossVectors(player.face, up).normalize(); comp.p.addScaledVector(r, -1.6); }
+    updateComp(0, 0);
+  }
+  function mount() { comp.mounted = true; comp.calling = false; compWantMount = true; comp.mounts++; sfx('jump'); comp.hopT = 0.3; }
+  function toggleRide() {
+    if (!comp.rig) { say(save.flags.hatched ? '' : save.flags.seedFound ? 'The Seed is still growing in the garden tend-plot.' : 'Nothing to ride… yet.', 2200); return; }
+    if (comp.mounted) { comp.mounted = false; compWantMount = false; const r = new V().crossVectors(player.face, up).normalize(); comp.p.copy(player.p).addScaledVector(r, -1.5); say(`Hopped off ${COMPANION}.`, 1200); return; }
+    if (comp.flee > 0) { say(`${COMPANION} is still shaken. Give it a moment.`, 1500); return; }
+    if (comp.p.distanceTo(player.p) < 3.5) mount(); else { comp.calling = true; say(`${COMPANION}! (it's hopping over)`, 1500); }
+  }
+  function knockOff() {
+    if (!comp.mounted) return; comp.mounted = false; comp.flee = 2.5; comp.knocks++; comp.p.copy(player.p); comp.fluttered = false; comp.flutT = 0;
+    say(`${COMPANION} got spooked and hopped off! R / RIDE to call it back.`, 2200);
+  }
+  const cq = new THREE.Matrix4(), cx = new V(), cz = new V(), cn = new V(), cv = new V();
+  function updateComp(dt: number, speed: number) {
+    document.body.classList.toggle('riding', comp.mounted);
+    if (!comp.rig) return;
+    comp.flee = Math.max(0, comp.flee - dt); comp.hopT = Math.max(0, comp.hopT - dt);
+    let moving = false;
+    if (comp.mounted) { comp.p.copy(player.p); comp.n.copy(up); comp.face.copy(player.face); moving = player.grounded && speed > 1; }
+    else {
+      nearest(comp.p, cn);
+      const right = cx.crossVectors(player.face, up).normalize();
+      const tgt = cv.copy(player.p);
+      if (comp.flee > 0) tgt.copy(comp.p).add(t4.copy(comp.p).sub(player.p).setLength(4)); else if (!comp.calling) tgt.addScaledVector(player.face, -2.0).addScaledVector(right, -1.6);
+      const d = cz.copy(tgt).sub(comp.p); d.addScaledVector(cn, -d.dot(cn)); const l = d.length();
+      const spd = comp.calling ? 16 : comp.flee > 0 ? 9 : Math.min(13, 4 + l * 2);
+      if (dt > 0 && l > (comp.calling ? 0.3 : 1.0)) { comp.p.addScaledVector(d, Math.min(l, spd * dt) / l); comp.face.copy(d).normalize(); moving = true; }
+      const sd = nearest(comp.p, cn).d; comp.p.addScaledVector(cn, -sd); comp.n.copy(cn);
+      if (comp.p.distanceTo(player.p) > 30) { comp.p.copy(player.p); comp.n.copy(up); }
+      if (comp.calling && comp.p.distanceTo(player.p) < 1.8 && comp.flee <= 0 && player.grounded) mount();
+      comp.face.addScaledVector(comp.n, -comp.face.dot(comp.n)); if (comp.face.lengthSq() < 1e-4) comp.face.copy(player.face); comp.face.normalize();
+    }
+    const g = comp.rig.g; const hop = moving ? Math.abs(Math.sin(time * 11)) * 0.28 : comp.hopT > 0 ? comp.hopT : 0;
+    g.position.copy(comp.p).addScaledVector(comp.n, hop);
+    cx.crossVectors(comp.n, comp.face).normalize(); cz.crossVectors(cx, comp.n).normalize(); cq.makeBasis(cx, comp.n, cz); g.quaternion.setFromRotationMatrix(cq);
+    const parts = comp.rig.parts; const sw = moving ? Math.sin(time * 11) * 0.7 : 0;
+    parts.legL.rotation.x = comp.flutT > 0 ? -0.9 + Math.sin(time * 30) * 0.5 : sw; parts.legR.rotation.x = comp.flutT > 0 ? -0.9 - Math.sin(time * 30) * 0.5 : -sw;
+    parts.saddle.rotation.y = comp.flutT > 0 ? time * 14 : 0; // the lotus petals whirl during a flutter
+    parts.body.scale.set(1, comp.flutT > 0 ? 0.92 : 1, 1);
+    g.visible = true;
+  }
+  function compHudText() {
+    if (!save.flags.hatched) { if (world.id === 'hub' && save.flags.seedPlanted) { const st = seedStage(); return `🌱 Seed · ${STAGE_NAME[st]} (stage ${Math.min(st, 4)}/4) · fed ${totalSpores()} spores`; } return save.flags.seedFound && !save.flags.seedPlanted ? '🌱 Carrying the Seed' : ''; }
+    if (!comp.rig) return '';
+    if (comp.mounted) return `🪷 Riding ${COMPANION} · Jump in mid-air: Lotus Flutter${comp.fluttered ? ' (used, land to refresh)' : ''} · R: hop off`;
+    if (comp.flee > 0) return `${COMPANION} is spooked (${comp.flee.toFixed(1)}s)`;
+    return comp.calling ? `${COMPANION} is hopping over…` : `${COMPANION} nearby · R / RIDE to ride`;
   }
   function showCredits() {
     creditsOn = true; document.body.classList.add('dlg');
@@ -562,7 +695,8 @@ export function startGame(canvas: HTMLCanvasElement) {
     if (p2.cycle) { p2.cycle = false; if (!isPaused()) cycleKeeper(); }
     if (isPaused() || loading) {
       input.jump = input.spin = input.decode = false; p2.act = false; p2.tap = null;
-      { const z = player.face, x = new V().crossVectors(up, z).normalize(); senseiRoot.position.copy(player.p); senseiRoot.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(x, up, new V().crossVectors(x, up).normalize())); }
+      { const z = player.face, x = new V().crossVectors(up, z).normalize(); senseiRoot.position.copy(player.p); if (comp.mounted) senseiRoot.position.addScaledVector(up, RIDE_H); senseiRoot.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(x, up, new V().crossVectors(x, up).normalize())); }
+      if (comp.rig) updateComp(0, 0); $('compHud').textContent = compHudText();
       cameraUpdate(dt); return;
     }
 
@@ -576,7 +710,9 @@ export function startGame(canvas: HTMLCanvasElement) {
     player.spinCd = Math.max(0, player.spinCd - dt); player.stun = Math.max(0, player.stun - dt); player.padCd = Math.max(0, player.padCd - dt); portalCd = Math.max(0, portalCd - dt);
     const wasGrounded = player.grounded;
     player.coyote = player.grounded ? 0.12 : Math.max(0, player.coyote - dt);
+    const jumpEdge = input.jump;
     if (input.jump) { player.jumpBuf = 0.15; input.jump = false; } else player.jumpBuf = Math.max(0, player.jumpBuf - dt);
+    if (input.ride) { input.ride = false; toggleRide(); }
     if (input.spin) { if (player.spin <= 0 && player.spinCd <= 0) { player.spin = SPIN_T; player.spinAngle = 0; player.spinId++; sfx('spin'); } input.spin = false; }
     player.decodeCd = Math.max(0, player.decodeCd - dt);
     if (input.decode) { input.decode = false; doDecode(); }
@@ -586,7 +722,7 @@ export function startGame(canvas: HTMLCanvasElement) {
     const mag = Math.min(1, want.length());
     let vn = player.v.dot(up);
     const vt = t3.copy(player.v).addScaledVector(up, -vn);
-    const target = want.multiplyScalar(RUN);
+    const target = want.multiplyScalar(RUN * (comp.mounted ? RIDE_RUN : 1));
     const acc = (mag > 0 ? (player.grounded ? 60 : 22) : (player.grounded ? 50 : 3)) * dt;
     const dv = target.sub(vt); const dl = dv.length(); if (dl > acc) dv.multiplyScalar(acc / dl);
     vt.add(dv);
@@ -595,7 +731,13 @@ export function startGame(canvas: HTMLCanvasElement) {
 
     let jumped = false;
     if (player.jumpBuf > 0 && player.coyote > 0 && player.stun <= 0) { vn = JUMP; player.grounded = false; player.coyote = 0; player.jumpBuf = 0; jumped = true; sfx('jump'); }
-    vn -= G * dt;
+    else if (jumpEdge && comp.mounted && !player.grounded && player.coyote <= 0 && !comp.fluttered && player.stun <= 0 && player.flyTo < 0) {
+      // Lotus Flutter: once per airtime, a second lift, then a short low-gravity glide
+      vn = Math.max(vn, FLUT_V); comp.fluttered = true; comp.flutT = FLUT_T; player.jumpBuf = 0; comp.flutters++; sfx('launch');
+      (window as any).__lastFlutter = { t: time, h: nearest(player.p, nTmp).d };
+      { const m = new THREE.Mesh(new THREE.TorusGeometry(0.6, 0.06, 6, 28), new THREE.MeshBasicMaterial({ color: 0x5fd6a0, transparent: true })); m.position.copy(player.p); orient(m, up); m.rotateX(Math.PI / 2); wg.add(m); waves.push({ m, t: 0, r: 2.2 }); }
+    }
+    vn -= G * (comp.flutT > 0 ? FLUT_G : 1) * dt; comp.flutT = Math.max(0, comp.flutT - dt);
     player.v.copy(vt).addScaledVector(up, vn); player.p.addScaledVector(player.v, dt);
 
     // ground contact against nearest planet (sphere / rounded cube / torus via signed distance)
@@ -605,6 +747,7 @@ export function startGame(canvas: HTMLCanvasElement) {
     if (n2.d <= 0) { player.p.addScaledVector(up, -n2.d); if (vnow < 0) player.v.addScaledVector(up, -vnow); player.grounded = true; }
     else if (wasGrounded && !jumped && vnow < 4 && n2.d < 0.35) { player.p.addScaledVector(up, -n2.d); player.v.addScaledVector(up, -vnow); player.grounded = true; } // stick to convex edges
     else player.grounded = n2.d < 0.06 && vnow <= 0.01;
+    if (player.grounded) { comp.fluttered = false; comp.flutT = 0; }
 
     // pads (launch / bounce)
     for (const pd of pads) {
@@ -633,9 +776,11 @@ export function startGame(canvas: HTMLCanvasElement) {
 
     // collect
     for (const o of orbs) if (!o.got && o.hidden && !o.revealed) { const f = Math.sin(time * 7 + o.idx) > 0.7 ? 0.22 : 0.05; o.mats.forEach(m => (m as THREE.MeshBasicMaterial).opacity = f); }
-    for (const o of orbs) if (!o.got && o.revealed && !o.locked && (o.p.distanceTo(player.p) < 2.0 || (o.kind === 'spore' && keeper.rig && o.p.distanceTo(keeper.p) < 1.9))) {
-      o.got = true; o.m.visible = false; if (o.p.distanceTo(player.p) >= 2.0) { keeper.collected++; say(`${KEEPER_INFO[keeper.kind!].name} grabbed a Lotus Spore!`, 1500); }
-      if (o.kind === 'spore') { (save.spores[world.id] ||= []).push(o.idx); sfx('collect'); persist(); updateHud(); const left = orbs.filter(x => x.kind === 'spore' && !x.got).length; if (!left) say('All Lotus Spores gathered here!', 4000); }
+    for (const o of orbs) if (!o.got && o.revealed && !o.locked && (o.p.distanceTo(player.p) < 2.0 || (o.kind === 'spore' && !o.bloom && keeper.rig && o.p.distanceTo(keeper.p) < 1.9))) {
+      o.got = true; o.m.visible = false; if (o.m.userData.thread) o.m.userData.thread.visible = false; if (o.p.distanceTo(player.p) >= 2.0) { keeper.collected++; say(`${KEEPER_INFO[keeper.kind!].name} grabbed a Lotus Spore!`, 1500); }
+      if (o.kind === 'seed') { save.flags.seedFound = true; persist(); sfx('key'); const v = o.m.userData.vessel as THREE.Object3D | undefined; if (v) v.visible = false; learn('seed'); runScript('seedFound', () => say('Bring the Seed home to the Still-Water Garden.', 5000)); continue; }
+      if (o.kind === 'lore') { save.flags['lore:' + o.journal] = true; persist(); sfx('learn'); learn(o.journal!); const e = JOURNAL.find(j => j.id === o.journal); say(`Lore tablet: ${e ? e.title : ''} — read it in the Journal (L).`, 5000); continue; }
+      if (o.kind === 'spore') { (save.spores[world.id] ||= []).push(o.idx); if (o.bloom) say('Bloom spore! Only a flutter reaches those.', 1600); sfx('collect'); persist(); updateHud(); const left = orbs.filter(x => x.kind === 'spore' && !x.got).length; if (!left) say('All Lotus Spores gathered here!', 4000); }
       else {
         save.gates[world.id] = true; persist(); updateHud(); sfx('key');
         say(world.id === 'beyond' ? 'The Fourth Rune wakes. All four glow.' : `${world.keyName} found! ${GATES.find(g => g.world === world.id)?.name} is open. Return to the Still-Water Garden.`, 8000);
@@ -667,7 +812,7 @@ export function startGame(canvas: HTMLCanvasElement) {
         if (e.hp <= 0) { burst(e); sfx('purge'); say('Glitch purged!', 1500); } else { sfx('hit'); say('Shadow armor cracked — spin again!', 1800); e.th -= Math.sign(e.sp) * 0.15; }
       } else if (d < 1.5 && player.stun <= 0 && e.flash <= 0 && e.stun <= 0) {
         const diff = tPos.clone().sub(gp); const away = diff.addScaledVector(up, -diff.dot(up)).normalize();
-        player.v.copy(away).multiplyScalar(11).addScaledVector(up, 9); player.stun = 0.6; player.grounded = false; sfx('hit'); say('Hacker glitch! Spin to purge it.', 1800);
+        player.v.copy(away).multiplyScalar(11).addScaledVector(up, 9); player.stun = 0.6; player.grounded = false; sfx('hit'); say('Hacker glitch! Spin to purge it.', 1800); knockOff();
       }
     }
     // hack nodes (firewall + spin, or firewall + stillness)
@@ -736,13 +881,14 @@ export function startGame(canvas: HTMLCanvasElement) {
         sat0.near = true;
         if (!save.gates.pond) { say('The relay is dark. A faint line repeats: [loading ...]', 3500); }
         else if (!save.decode) runScript('sat0Wake', () => { save.decode = true; persist(); sfx('learn'); learn('sat0', 'signs', 'decode'); document.body.classList.add('decode'); refreshPortals(); say('Spiral Decode learned! Press F (or 🌀) to pulse.', 6000); });
-        else play(sat0Hint(save.gates));
+        else play(sat0Hint({ ...save.gates, hatched: !!save.flags.hatched }));
       } else if (d0 > 5.5) sat0.near = false;
     }
     if (save.decode) abil = abil || (player.decodeCd > 0 ? `🌀 Decode recharging ${player.decodeCd.toFixed(1)}s` : '🌀 Decode ready (F)');
+    $('compHud').textContent = compHudText();
     $('abil').textContent = abil; $('bDecode').classList.toggle('cd', player.decodeCd > 0);
     // fell away?
-    if (nearest(player.p, nTmp).d > 45) { const s = planets[world.spawn.planet].spot(world.spawn.spot); player.p.copy(s.p); player.v.set(0, 0, 0); say('Back to start.', 1500); }
+    if (nearest(player.p, nTmp).d > FALL_D) { const s = planets[world.spawn.planet].spot(world.spawn.spot); player.p.copy(s.p); player.v.set(0, 0, 0); say('Back to start.', 1500); }
 
     // Sensei pose
     const z = player.face, y = up, x = new V().crossVectors(y, z).normalize();
@@ -757,6 +903,8 @@ export function startGame(canvas: HTMLCanvasElement) {
     rig.armR.rotation.x = Math.sin(player.anim) * 0.8 * swing + (player.grounded ? 0 : -1.2);
     if (player.spin > 0) { rig.armL.rotation.z = 1.1; rig.armR.rotation.z = -1.1; } else { rig.armL.rotation.z = 0; rig.armR.rotation.z = 0; }
     rig.head.position.y = player.grounded && swing < 0.05 ? Math.sin(time * 2.6 + 0.6) * 0.04 : 0;
+    if (comp.mounted) { senseiRoot.position.addScaledVector(up, RIDE_H); rig.legL.rotation.x = rig.legR.rotation.x = -1.1; rig.body.position.y = -0.05; }
+    updateComp(dt, speed);
 
     orbs.forEach((o, i) => { if (!o.got) { o.m.rotation.y = time * 2 + i; o.m.scale.setScalar(1 + Math.sin(time * 3 + i) * 0.1); } });
     pads.forEach((pd, i) => { pd.m.scale.y = 1 + Math.sin(time * 4 + i) * 0.15; });
@@ -768,7 +916,13 @@ export function startGame(canvas: HTMLCanvasElement) {
     camUp.lerp(up, 1 - Math.exp(-7 * dt)).normalize();
     const cf = t1.copy(camFwd).addScaledVector(camUp, -camFwd.dot(camUp)).normalize();
     const focus = t2.copy(player.p).addScaledVector(camUp, 1.3);
-    const wantPos = t3.copy(focus).addScaledVector(camUp, 3.6).addScaledVector(cf, -6.2);
+    if (shotCam) { camera.position.copy(shotCam.from); camera.up.copy(shotCam.up); camera.lookAt(shotCam.to); return; }
+    if (overviewOn) { // test / screenshot hook: frame the whole world from outside
+      const c = new V(); let R = 0; planets.forEach(pl => c.add(pl.c)); c.divideScalar(Math.max(1, planets.length));
+      planets.forEach(pl => { R = Math.max(R, pl.c.distanceTo(c) + pl.def.size + (pl.def.tube ?? 0)); });
+      camera.position.copy(c).add(new V(0.55, 0.62, 0.9).normalize().multiplyScalar(ovDist ?? R * 2.1)); (scene.fog as THREE.Fog).near = 2000; (scene.fog as THREE.Fog).far = 4000; camera.far = 4000; camera.updateProjectionMatrix(); camera.up.set(0, 1, 0); camera.lookAt(c); return;
+    }
+    const wantPos = t3.copy(focus).addScaledVector(camUp, 4.0).addScaledVector(cf, -7.2);
     if (!camInit) { camPos.copy(wantPos); camInit = true; } else camPos.lerp(wantPos, 1 - Math.exp(-10 * dt));
     camera.position.copy(camPos); camera.up.copy(camUp); camera.lookAt(focus);
   }
@@ -804,6 +958,7 @@ export function startGame(canvas: HTMLCanvasElement) {
     get paused() { return isPaused(); }, get hazards() { return hazards; }, get sat0() { return sat0; }, dlg: dlgState, advance, skipAll, doDecode, openJournal, closeJournal, labels: () => labels, get loading() { return loading; }, get collected() { return orbs.filter(o => o.got && o.kind === 'spore').length; }, totalSpores, senseiRoot, camera, nearest, up,
     get boss() { return boss; }, bossState: () => boss ? boss.state() : null, get leaves() { return leaves; }, set leaves(v: number) { leaves = v; }, get inv() { return inv; },
     keeper, p2, fogs, keeperPulse: () => keeperPulse(), toggleCoop, cycleKeeper, unlockKeeper, get credits() { return creditsOn; }, closeCredits, startFight: () => startFight(),
+    comp, toggleRide: () => toggleRide(), seedStage: () => seedStage(), previewPlot: (n?: number) => refreshPlot(n), overview: (on: boolean, dist?: number) => { overviewOn = on; ovDist = dist ?? null; camInit = false; }, shotCam: (from: number[] | null, to?: number[], upv?: number[]) => { shotCam = from ? { from: new V(...from), to: new V(...to!), up: new V(...(upv ?? [0, 1, 0])) } : null; camInit = false; },
     lookAt: (x: number, y: number, z: number) => { camFwd.set(x, y, z).sub(player.p); camFwd.addScaledVector(up, -camFwd.dot(up)).normalize(); player.face.copy(camFwd); camInit = false; },
   };
   const clock = new THREE.Clock();

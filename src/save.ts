@@ -27,6 +27,12 @@ export const save: Save = load();
   if (save.keepers.length && !save.keeper) save.keeper = save.keepers[save.keepers.length - 1];
   if (save.gates.emberreach) save.flags.riftDone = save.flags.riftDone || false;
 }
+// Phase-5 migration: saves past the Pond already found the Seed (it is planted on the next hub visit);
+// saves past the Mirror Rift escape get the companion hatched straight away.
+{
+  if (save.gates.pond || save.flags.riftDone) save.flags.seedFound = true;
+  if (save.flags.riftDone && !save.flags.hatched) { save.flags.seedPlanted = true; save.flags.hatched = true; save.flags.hatchMigrated = true; }
+}
 // phase-2 saves that already cleared the Pond meet sat0 on next hub visit (decode stays false until then)
 export const persist = () => { try { localStorage.setItem(KEY, JSON.stringify(save)); } catch { /* private mode */ } };
 export const totalSpores = () => Object.values(save.spores).reduce((a, b) => a + b.length, 0);

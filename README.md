@@ -43,3 +43,12 @@ Tests: `/workspace/tobyverse-shots/pw/phase3.mjs`.
 - **Past the Gates** (after Emberreach): final 3-phase Shadower on the Shadow Veil → fourth rune → finale + credits.
 - Boss fights use 3 leaves 🍃; losing them resets the fight (the final fight keeps the phase).
 - **Keepers** (Satoby, Hush, OG; from Lore Land Deed traits) join after each mini-boss. Solo = AI helper. **P** = co-op: Player 2 flies the Keeper with arrow keys + Enter (or Numpad0 / "/"), or clicks / taps where it should go (pulses on arrival). **C** = switch Keeper.
+
+## Phase 5 — the Seed, Hasu, and bigger worlds
+- **The Seed**: a jade seed in a Seed Vessel by the Pond spawn. Planted in the hub **tend-plot**, it grows a stage per world rune (Seed → Sprout → Bud → Jade pod) and gets bigger with the spores you've gathered. Satoby reacts at the sprout, Hush (quoted poem) at the bud.
+- **Hasu** (placeholder name, `COMPANION` in `src/story.ts`) hatches when you come home from the Mirror Rift. A flat gray hopper with crescent eyes, a jade lotus saddle and a leaf crest.
+- **Ride**: **R** or the **RIDE** touch button. While riding you run 15% faster; press **Jump again in mid-air** for the **Lotus Flutter** (once per airtime: lift + short low-gravity glide, apex ≈ 6.7 m vs ≈ 2.5 m). A hit knocks you off; Hasu comes back after 2.5 s.
+- **Companion-only content**: a bloom isle 6.5 m above each of Pond, Sporegrove and Emberreach (3 bloom spores + a lore tablet each), plus 2 sky spores per world. Keepers can't fetch bloom spores.
+- **Final fight**: one of Shadower's phase-2 pylons floats 7.4 m up; only the flutter reaches it.
+- **Bigger worlds**: hub 13→18; Pond 12→20, Lily Moon 7→9 (+ Reed Isle r6, Bloom Isle r3.5); Sporegrove hollow 10→16, cube 6→8, ring 9→12 (+ Puffball r6, Spore Spire Isle r3.5); Emberreach ash 10→16, forge 6.5→9 (h 5→7), crown 6→8 (+ Cinder Isle r6, Kiln Isle r3.5); Mirror Garden 11→15; Threshold 7→10; Veil 12→16. Retune: run 9→10, jump 10.5→11.5, camera 6.2→7.2 back / 3.6→4.0 up, fog 95–290, slower angular glitch speeds, larger hot plates.
+- Old saves: past the Pond → Seed found (planted on the next hub visit); past the Mirror Rift → Hasu already hatched.

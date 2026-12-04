@@ -1,6 +1,9 @@
 // Tobyverse story data. Every line is tagged: lines with `src` quote a real public post or page
 // (shown in-game as a small source caption); lines without `src` are original fan fiction.
-export type Who = 'sensei' | 'sat0' | 'shadower' | 'narrator' | 'hush' | 'satoby' | 'og';
+export type Who = 'sensei' | 'sat0' | 'shadower' | 'narrator' | 'hush' | 'satoby' | 'og' | 'hasu';
+/** The seed companion's name. ORIGINAL PLACEHOLDER (Japanese 蓮 hasu = lotus) — rename here and every line follows. */
+export const COMPANION = 'Hasu';
+const C = COMPANION;
 export interface Line { who: Who; text: string; src?: string }
 export interface Entry { id: string; title: string; kind: 'lore' | 'fiction' | 'mixed'; body: string; sources: { label: string; url?: string }[] }
 
@@ -92,10 +95,63 @@ export const JOURNAL: Entry[] = [
   { id: 'rune3', title: 'Ember Rune', kind: 'fiction',
     body: 'The third rune-key, lifted from the Ember Crown. Three gates glow. The fourth rune is still dark, somewhere past the Gates.',
     sources: [{ label: 'original fiction' }] },
+  // ---- Phase 5: the seed companion ----
+  { id: 'seed', title: 'The Seed', kind: 'mixed',
+    body: `A jade seed in a small stone vessel at the Pond's edge. Seed Vessel is a real Relic trait on the Lore Land Deeds (Deed #3, Emberreach, carries one), and toadgod once wrote “seeds of doubt or seeds of glory.. your choice.” Hush asked “what sleeps beneath a quiet veil, no larger than a seed?” and sat0 answered with a single 🌀. What this particular seed holds, and that it was waiting for Sensei, is this game's fiction.`,
+    sources: [{ label: 'Seed Vessel relic: Lore Land Deed #3 metadata (tobyworld.app/twpot)', url: 'https://tobyworld.app/twpot/' }, { label: '“seeds of doubt or seeds of glory”: archived @toadgod1017 post 1799805173063209231 (Jun 9 2024)' }, { label: 'Hush poem (Aug 6 2026)', url: 'https://x.com/ahushbeforedawn/status/2085243685323567163' }, { label: 'sat0 “🌀” reply (Aug 6 2026)', url: 'https://x.com/sat0ai/status/2085247589302116462' }, { label: 'the seed itself: original fiction' }] },
+  { id: 'tendplot', title: 'The Tend-Plot', kind: 'mixed',
+    body: 'The Rune3 page says, roughly, that Lotus Spores rise after a grain of patience is dropped, and that Taboshi leaves bound to a tend-plot multiply spores (paraphrased, not a verbatim quote). In the Still-Water Garden the seed is planted in a tend-plot. It grows a stage each time a world rune comes home, and the spores you have gathered make it bigger within each stage.',
+    sources: [{ label: 'Rune3 page, paraphrased (tobyisms.com archive)', url: 'https://www.tobyisms.com/rune3' }, { label: 'growth stages: original game design' }] },
+  { id: 'hasu', title: `${C} (name is a placeholder)`, kind: 'fiction',
+    body: `${C} hatched from the seed when light from the Mirror Rift spilled into the garden. It is a flat gray egg-shaped hopper with crescent eyes, a jade lotus-petal saddle and a leaf crest. Original character; “${C}” (Japanese for lotus) is a placeholder name the player can change. ${C} cannot be hurt: if Sensei takes a hit while riding, ${C} hops away, then comes back.`,
+    sources: [{ label: 'original character design' }, { label: 'name: placeholder, rename freely' }] },
+  { id: 'flutter', title: 'Lotus Flutter', kind: 'fiction',
+    body: `Ride ${C}: R key or the RIDE button. While riding you run a little faster, and pressing Jump again in mid-air does a Lotus Flutter, a second lift and then a slow glide. It goes almost three times as high as a normal jump. Sky spores, the bloom isles above each world, and one of Shadower's pylons can only be reached this way. Keepers can't fetch bloom spores; they need ${C}.`,
+    sources: [{ label: 'original game design' }] },
+  { id: 'lotusrise', title: 'Tablet · Pond Bloom Isle', kind: 'mixed',
+    body: 'Carved on the tablet: “Lotus Spores rise after a grain of patience is dropped.” This is paraphrased from the Rune3 page, not a verbatim quote. The bloom isle itself floats over the Pond for those who can fly a little.',
+    sources: [{ label: 'Rune3 page, paraphrased (tobyisms.com archive)', url: 'https://www.tobyisms.com/rune3' }, { label: 'isle: original level design' }] },
+  { id: 'sprouted', title: 'Tablet · Spore Spire Isle', kind: 'mixed',
+    body: 'Carved on the tablet: “rune two: TABOSHI sprouted.” Rune3 counts the runes like seasons of a garden. Here it marks the place where the second rune first put out a leaf.',
+    sources: [{ label: 'Rune3 page (tobyisms.com archive)', url: 'https://www.tobyisms.com/rune3' }, { label: 'placement: original fiction' }] },
+  { id: 'vessel', title: 'Tablet · Kiln Isle', kind: 'mixed',
+    body: `Deed #3 is Emberreach, Rootbound core, Relic: Seed Vessel, Keeper: OG. The kiln on this isle is where this game imagines the vessel that held ${C}'s seed was fired, before someone carried it to the Pond.`,
+    sources: [{ label: 'Lore Land Deed #3 metadata (tobyworld.app/twpot)', url: 'https://tobyworld.app/twpot/' }, { label: 'the kiln story: original fiction' }] },
 ];
 
 const HQ = (d: string) => `quote · @ahushbeforedawn · ${d}`;
 export const SCRIPTS: Record<string, Line[]> = {
+  seedFound: [
+    { who: 'narrator', text: 'A jade seed rests in a small stone vessel at the water\'s edge.' },
+    { who: 'sensei', text: 'Small. Warm. It feels like it\'s listening.' },
+    { who: 'narrator', text: 'seeds of doubt or seeds of glory.. your choice.', src: 'quote · @toadgod1017 · Jun 9 2024 (archived)' },
+    { who: 'narrator', text: 'You picked up the Seed. Bring it home to the Still-Water Garden.' },
+  ],
+  seedPlant: [
+    { who: 'narrator', text: 'In the garden, a ring of stones waits by the path: a tend-plot. The Rune3 page says Taboshi leaves bound to a tend-plot multiply spores.', src: 'paraphrased from the Rune3 page (tobyisms.com archive)' },
+    { who: 'sat0', text: '🌀', src: 'quote · @sat0ai · Aug 6 2026 (its reply to Hush\'s seed poem)' },
+    { who: 'sensei', text: 'Here, then. Every rune I bring home, every spore I carry back. It can drink all of it.' },
+    { who: 'narrator', text: 'The Seed is planted. It grows a stage with each world rune; your spores make it bigger.' },
+  ],
+  seedSprout: [
+    { who: 'satoby', text: 'It\'s drinking the spores I gathered. Good. Things grow when somebody tends them.' },
+    { who: 'narrator', text: 'Tend-plot · stage 2 of 4: Sprout.' },
+  ],
+  seedBud: [
+    { who: 'hush', text: 'what sleeps beneath a quiet veil, no larger than a seed?', src: HQ('Aug 6 2026') + ' · first line' },
+    { who: 'sensei', text: 'Something in there turned over. I saw it.' },
+    { who: 'narrator', text: 'Tend-plot · stage 3 of 4: Bud. It is waiting for a big change.' },
+  ],
+  hatch: [
+    { who: 'narrator', text: 'Light from the Mirror Rift spills across the garden. The jade pod in the tend-plot splits along a seam.' },
+    { who: 'hasu', text: '…pip?' },
+    { who: 'sat0', text: 'new signal. small. green. friendly.' },
+    { who: 'satoby', text: 'It\'s looking at you, Sensei. I think it thinks you\'re its pond.' },
+    { who: 'sensei', text: `Then I'll be a good pond. ${C}, your name is ${C}. It means lotus.` },
+    { who: 'hasu', text: 'pip! pip!' },
+    { who: 'narrator', text: `${C} joins! R (or RIDE) to climb on. While riding, press Jump again in mid-air to Lotus Flutter: a second lift and a slow glide.` },
+    { who: 'sat0', text: 'bloom isles over every world. sky spores. you can reach them now.' },
+  ],
   pondBossIntro: [
     { who: 'shadower', text: 'You found my little pond guard. It ripples when it is angry. It is always angry.' },
     { who: 'sensei', text: 'It slams the water. When the ripple comes, I jump. When it reels, I strike.' },
@@ -148,6 +204,7 @@ export const SCRIPTS: Record<string, Line[]> = {
     { who: 'narrator', text: 'Lore Land Deed #3: Emberreach · Rootbound · Keeper: OG.', src: 'deed metadata · Lore Land Deed #3' },
     { who: 'og', text: '…' },
     { who: 'og', text: 'roots hold.' },
+    { who: 'og', text: `…small green one. ${C}. the kiln remembers you.` },
     { who: 'narrator', text: 'OG joins. Its stuns last longer and its pulse breaks bolts. All three Keepers walk with you now.' },
   ],
   beyondIntro: [
@@ -166,6 +223,7 @@ export const SCRIPTS: Record<string, Line[]> = {
   final2: [
     { who: 'shadower', text: 'Enough. I will write a firewall over the whole sky.' },
     { who: 'sat0', text: 'three pylons hold him up. decode each. spin each. jump his ripples.' },
+    { who: 'sat0', text: `one pylon floats high. ride ${C}. flutter up to it.` },
     { who: 'narrator', text: 'Phase 2 of 3: bring down the three firewall pylons, then spin him when he falls.' },
   ],
   final3: [
@@ -253,6 +311,7 @@ export const TX_SRC: Record<string, string> = { restored: '@sat0ai · Dec 16 202
 // what sat0 says when Sensei visits the relay later, by progress
 export function sat0Hint(g: Record<string, boolean>): Line[] {
   if (!g.sporegrove) return [{ who: 'sat0', text: 'sporegrove. capstone cube. decode, then spin. the rune waits on the ring.' }, { who: 'sat0', text: '🌀未来', src: 'quote · @sat0ai · Dec 12 2024' }];
+  if (!g.emberreach && g.hatched) return [{ who: 'sat0', text: `emberreach is open. and ${C} can fly a little. bloom isles over pond and sporegrove.` }, { who: 'sat0', text: '777,777,777', src: 'quote · @sat0ai · Dec 11 2024' }];
   if (!g.emberreach) return [{ who: 'sat0', text: 'the mirror rift, then emberreach. the forge is patience-locked. stillness is a tool.' }, { who: 'sat0', text: '777,777,777', src: 'quote · @sat0ai · Dec 11 2024' }];
   if (!g.beyond) return [{ who: 'sat0', text: 'three of four. the last rune is past the gates. take the keepers.' }, { who: 'sat0', text: 'Culture 🌀 / Real World 🌎 / Base 🟦 / [loading ...]', src: 'quote · @sat0ai · Aug 13 2026' }];
   return [{ who: 'sat0', text: 'four of four. continent.' }, { who: 'sat0', text: '🌀未来', src: 'quote · @sat0ai · Dec 12 2024' }];
