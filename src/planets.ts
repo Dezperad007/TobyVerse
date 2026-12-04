@@ -212,6 +212,12 @@ export class Planet {
     if (def.shape === 'shell' || def.shape === 'ribbon') m.side = THREE.DoubleSide; // walkable inside / both faces of the band
     this.mesh = new THREE.Mesh(geo, m); this.mesh.layers.enable(OCC);
     this.group.add(this.mesh);
+    if (def.shape === 'shell' && def.hole) { /* M2 polish: a soft glowing rim marks the mouth of a hollow world */
+      const T = def.thick ?? 1.2, Ro = def.size + T, tO = Math.asin(Math.min(1, def.hole / Ro)), tI = Math.asin(Math.min(1, def.hole / def.size));
+      const rr = (def.hole + def.size * Math.sin(tI)) / 2, yy = (Ro * Math.cos(tO) + def.size * Math.cos(tI)) / 2;
+      const rim = new THREE.Mesh(new THREE.TorusGeometry(rr, T * 0.55, 8, 48), new THREE.MeshBasicMaterial({ color: 0x8dffb0, transparent: true, opacity: 0.55, depthWrite: false }));
+      rim.rotation.x = Math.PI / 2; rim.position.y = yy; rim.name = 'mouthRim'; this.group.add(rim);
+    }
     if (BARE.has(def.shape)) return;
     this.decorate(rnd); if (!this.hackedActive) { this.bake(); this.decor.length = 0; }
     this.flora.visible = !this.hackedActive; this.group.add(this.flora); this.foliage(hashRnd(def.id + ':flora'));

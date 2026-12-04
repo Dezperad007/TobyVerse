@@ -808,7 +808,9 @@ export function startGame(canvas: HTMLCanvasElement) {
       if (player.p.distanceTo(pd.p) < 1.3) {
         if (locked) { player.padCd = 1.2; say(asleep ? 'The pad is asleep. Gather the spores in here to wake it.' : 'The pad is shadow-locked. Hack back the node first!', 2500); continue; }
         const dir = t2.copy(pd.n);
-        if (pd.target !== undefined && planets[pd.target]) { const to = planets[pd.target].c.clone().sub(pd.p).normalize(); dir.multiplyScalar(0.55).add(to).normalize(); }
+        if (pd.target !== undefined && planets[pd.target]) { const to = planets[pd.target].c.clone().sub(pd.p).normalize(); dir.multiplyScalar(0.55).add(to);
+          /* a target behind the pad's own body (a bloom above its planet) must not aim the launch into the ground: keep an outward lift */
+          const out = dir.dot(pd.n); if (out < 0.45) { if (dir.lengthSq() - out * out < 1e-3) dir.add(t1.set(pd.n.y, pd.n.z, -pd.n.x).cross(pd.n).normalize()); dir.addScaledVector(pd.n, 0.45 - out); } dir.normalize(); }
         player.v.copy(dir).multiplyScalar(pd.power); player.grounded = false; player.flyTo = pd.kind === 'launch' && pd.target !== undefined ? pd.target : -1; player.flyT = 0; player.padCd = pd.kind === 'bounce' ? 0.4 : 0.6; sfx('launch'); if (pd.kind === 'launch') say('Lotus launch!', 1200);
         G$.fx.emit({ p: pd.p, n: pd.n, count: 26, color: pd.kind === 'bounce' ? 0xffc06a : 0xff9be0, speed: 9, spread: 0.25, life: 0.6, size: 0.3, drag: 1.5 });
         (window as any).__lastLaunch = { from: pd.planet, to: pd.target, t: time };
@@ -1158,6 +1160,7 @@ export function startGame(canvas: HTMLCanvasElement) {
     get paused() { return isPaused(); }, get hazards() { return hazards; }, get sat0() { return sat0; }, dlg: dlgState, advance, skipAll, doDecode, openJournal, closeJournal, labels: () => labels, get loading() { return loading; }, get collected() { return orbs.filter(o => o.got && o.kind === 'spore').length; }, totalSpores, senseiRoot, camera, nearest, up,
     get boss() { return boss; }, bossState: () => boss ? boss.state() : null, get leaves() { return leaves; }, set leaves(v: number) { leaves = v; }, get inv() { return inv; },
     keeper, p2, fogs, keeperPulse: () => keeperPulse(), toggleCoop, cycleKeeper, unlockKeeper, get credits() { return creditsOn; }, closeCredits, startFight: () => startFight(),
+    noTitle: () => { titleWant = false; titleSub = null; endTitle(false); }, /* test hook: suppress the title card */
     comp, toggleRide: () => toggleRide(), seedStage: () => seedStage(), previewPlot: (n?: number) => refreshPlot(n), overview: (on: boolean, dist?: number) => { overviewOn = on; ovDist = dist ?? null; camInit = false; }, shotCam: (from: number[] | null, to?: number[], upv?: number[]) => { shotCam = from ? { from: new V(...from), to: new V(...to!), up: new V(...(upv ?? [0, 1, 0])) } : null; camInit = false; },
     get missions() { return missions; }, get props() { return props; }, musicState, playTitle, get titleOn() { return titleOn; }, say, transmit, layoutHud, clearMessages, play, gfx: G$, rig, renderer, audioState, audioError, setQuality: (q: Quality) => setQuality(q), ride,
     lookAt: (x: number, y: number, z: number) => { camFwd.set(x, y, z).sub(player.p); camFwd.addScaledVector(up, -camFwd.dot(up)).normalize(); player.face.copy(camFwd); camInit = false; },

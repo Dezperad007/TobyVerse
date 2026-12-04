@@ -173,7 +173,7 @@ export const WORLDS: Record<string, WorldDef> = {
       { planet: 0, spot: d(0.6, 0.6, 0.7), kind: 'bounce', power: 15 },
       { planet: 0, spot: d(-1, 0, 0.15), kind: 'launch', target: 3 }, { planet: 3, spot: d(1, 0.1, 0.2), kind: 'launch', target: 0 },
       { planet: 4, spot: d(0.6, 0.4, 0.6), kind: 'launch', target: 0, power: 14 },
-      { planet: 5, spot: d(0, 0.6, 0.8), kind: 'launch', target: 0 }, /* M2: off the Cap Canopy, back to the Hollow */
+      { planet: 5, spot: d(1, 0, 0), kind: 'launch', target: 0 }, /* M2: off the Cap Canopy's rim, back to the Hollow */
     ],
     currents: [{ pts: [along(0, 0.6, 0.8, SG_R + 0.4), along(0, 0.6, 0.8, SG_R + 7), along(0, 0.6, 0.8, SG_R + 13.6)], r: 2.8, speed: 11, lift: 0.95, color: 0xd8b0ff }],
     props: [
