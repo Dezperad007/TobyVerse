@@ -85,7 +85,7 @@ export const save: Save = load();
 }
 // phase-2 saves that already cleared the Pond meet sat0 on next hub visit (decode stays false until then)
 export const persist = () => { store.store(SLOT, save); persistHook?.(); };
-export const totalSpores = () => Object.values(save.spores).reduce((a, b) => a + b.length, 0);
+export const totalSpores = () => Object.entries(save.spores).reduce((a, [k, b]) => k === 'lab' ? a : a + b.length, 0); // 'lab' = engine test bed, never counted
 export const gateCount = () => Object.values(save.gates).filter(Boolean).length;
 export const resetSave = () => { Object.assign(save, blank()); persist(); };
 export const unlock = (id: string) => { if (save.journal.includes(id)) return false; save.journal.push(id); persist(); return true; };

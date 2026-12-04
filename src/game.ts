@@ -13,6 +13,7 @@ import { SCRIPTS, TX, TX_SRC, sat0Hint, COMPANION, JOURNAL } from './story';
 import { sfx, toggleMute, isMuted, initAudioLifecycle, audioState, audioError } from './audio';
 import { IS_IOS, IS_STANDALONE, guardContextLoss, onViewportChange } from './platform';
 import { Fields } from './fields';
+import { Missions, DEV_MISSIONS } from './missions';
 import { Gfx, GQ, toon, glow, glowBright, atmosphere, fadeAtmosphere, blobShadow, placeBlob, outline, rimLight, glitchSkin, fireflies, lookOf, TABOSHI_L, type Quality } from './gfx';
 
 const V = THREE.Vector3;
@@ -90,7 +91,8 @@ export function startGame(canvas: HTMLCanvasElement) {
   const waves: { m: THREE.Mesh; t: number; r?: number }[] = [];
   let fields = new Fields(); let motionT = 0; const cDir = new V(), cCen = new V();
   let time = 0, portalCd = 0, loading = false, camInit = false, hubTotalLabel: THREE.Sprite | null = null, faceTargetHub = new V();
-  const isPaused = () => dlgActive() || journalOpen() || creditsOn || accountOpen();
+  const isPaused = () => dlgActive() || journalOpen() || creditsOn || accountOpen() || !!missions?.open;
+  let missions: Missions | null = null; let cpT = 0; // mission engine + open-world checkpoint timer
   const lbl = (text: string, color?: string, scale?: number, sub?: string) => { const s = makeLabel(text, color, scale, sub); labels.push(s); return s; };
   const flag = (k: string) => { if (save.flags[k]) return false; save.flags[k] = true; persist(); return true; };
   const learn = (...ids: string[]) => { let any = false; ids.forEach(i => { if (unlock(i)) any = true; }); if (any) { journalBadge(); say('Journal updated (L)', 2500); } };
@@ -250,8 +252,8 @@ export function startGame(canvas: HTMLCanvasElement) {
     // spawn
     const arrive = from && portals.find(pt => pt.def.to === from);
     const sp = arrive ? ((): { p: THREE.Vector3; n: THREE.Vector3 } => { const s = planets[arrive.def.planet].spot(arrive.def.spot); const tg = new V().crossVectors(s.n, new V(0, 0, 1)); if (tg.lengthSq() < 0.01) tg.set(1, 0, 0); tg.normalize(); const pos = s.p.clone().addScaledVector(tg, 4.2); const nn = new V(); const pl = planets[arrive.def.planet]; const dd = pl.sdf(pos, nn); pos.addScaledVector(nn, -dd); return { p: pos, n: nn }; })()
-      : planets[world.spawn.planet].spot(world.spawn.spot);
-    player.p.copy(sp.p); player.v.set(0, 0, 0); player.flyTo = -1; player.stun = 0; player.spin = 0; player.grounded = true; player.planet = world.spawn.planet;
+      : resumeAt() ?? planets[world.spawn.planet].spot(world.spawn.spot);
+    player.p.copy(sp.p); player.v.set(0, 0, 0); player.flyTo = -1; player.stun = 0; player.spin = 0; player.grounded = true; player.planet = !arrive && world.open && save.checkpoint[world.id] ? save.checkpoint[world.id].planet : world.spawn.planet;
     up.copy(sp.n); camUp.copy(sp.n);
     if (world.spawn.look && !arrive) { camFwd.copy(planets[world.spawn.planet].spot(world.spawn.look).p).sub(sp.p); camFwd.addScaledVector(sp.n, -camFwd.dot(sp.n)); }
     else { camFwd.crossVectors(sp.n, new V(1, 0, 0)); if (camFwd.lengthSq() < 0.01) camFwd.crossVectors(sp.n, new V(0, 0, 1)); }
@@ -952,8 +954,21 @@ export function startGame(canvas: HTMLCanvasElement) {
     if (sat0) { const aw = !!save.gates.pond; sat0.core.rotation.y += dt * (aw ? 0.6 : 0.05); sat0.rings[0].rotation.z += dt * (aw ? 1.2 : 0); sat0.rings[1].rotation.z -= dt * (aw ? 0.8 : 0); sat0.sats.rotation.y += dt * (aw ? 0.9 : 0); sat0.core.position.y = sat0.face.position.y = 3.3 + Math.sin(time * 1.7) * (aw ? 0.18 : 0.04); }
     cameraUpdate(dt); updateShadows();
     for (const pl of planets) if (pl.terrain) pl.stream(camera.position); // macro planets stream chunks for this view
+    missions?.tick(); checkpoint(dt);
   }
   function fadeAtms() { for (const pl of planets) { const a = pl.group.userData.atm as THREE.Mesh | undefined; if (a) fadeAtmosphere(a, camera.position); } }
+  /** open worlds resume at the last checkpoint (autosaved while walking) */
+  function resumeAt(): { p: THREE.Vector3; n: THREE.Vector3 } | null {
+    const cp = world.open ? save.checkpoint[world.id] : undefined; const pl = cp && planets[cp.planet];
+    return pl && !pl.moving ? pl.spot({ dir: cp!.dir }) : null;
+  }
+  function checkpoint(dt: number) {
+    if (!world.open || !player.grounded || (cpT -= dt) > 0) return; cpT = 2;
+    const pl = planets[player.planet]; if (!pl || pl.moving || pl.xf) return;
+    const d = player.p.clone().sub(pl.c).normalize(); const old = save.checkpoint[world.id];
+    if (old && old.planet === player.planet && d.dot(new V(...old.dir)) > 0.9995) return;
+    save.checkpoint[world.id] = { planet: player.planet, dir: [+d.x.toFixed(4), +d.y.toFixed(4), +d.z.toFixed(4)] }; persist();
+  }
   /** on foot: the run cycle */
   function poseRun(speed: number) {
     const swing = player.grounded ? Math.min(1, speed / RUN) : 0.0; const bob = Math.sin(time * 2.6) * 0.07;
@@ -1033,6 +1048,8 @@ export function startGame(canvas: HTMLCanvasElement) {
     if (creditsOn) { if (e.code === 'Escape' || e.code === 'Enter') closeCredits(); return; }
     if (dlgActive()) { if (e.code === 'Enter' || e.code === 'Space' || e.code === 'KeyZ') advance(); if (e.code === 'Escape') skipAll(); return; }
     if (journalOpen()) { if (e.code === 'Escape' || e.code === 'KeyL') closeJournal(); return; }
+    if (missions?.open) { if (e.code === 'Escape' || e.code === 'KeyB') missions.close(); return; }
+    if (e.code === 'KeyB' && missions?.openBoard()) return; // mission board: only in worlds that have missions
     if (e.code === 'KeyL') { openJournal(); return; }
     if (e.code === 'KeyM') { toggleMute(); updateHud(); }
     if (e.code === 'KeyG') $('bGfx').click();
@@ -1050,7 +1067,9 @@ export function startGame(canvas: HTMLCanvasElement) {
   $('bHub').addEventListener('click', () => { if (world.id !== 'hub') go('hub'); });
 
   initHud(); initAccount({ toast: (m, ms) => say(m, ms ?? 2600) });
-  loadWorld(new URLSearchParams(location.search).get('world') && WORLDS[new URLSearchParams(location.search).get('world')!] && !WORLDS[new URLSearchParams(location.search).get('world')!].soon ? new URLSearchParams(location.search).get('world')! : 'hub');
+  missions = new Missions({ world: () => world.id, player: () => player.p, orbGot: i => !!orbs.find(o => o.idx === i)?.got, orbPos: i => orbs.find(o => o.idx === i)?.p ?? null,
+    spot: (pl, sp) => planets[pl].spot(sp).p, camera: () => camera, say: m => say(m, 2600), sfx: k => sfx(k) }, DEV_MISSIONS);
+  loadWorld(new URLSearchParams(location.search).get('world') && WORLDS[new URLSearchParams(location.search).get('world')!] && !WORLDS[new URLSearchParams(location.search).get('world')!].soon && !WORLDS[new URLSearchParams(location.search).get('world')!].dev ? new URLSearchParams(location.search).get('world')! : 'hub');
 
   (window as any).__game = {
     player, step, loadWorld, go, closeCard, save, persist, input,
@@ -1059,7 +1078,7 @@ export function startGame(canvas: HTMLCanvasElement) {
     get boss() { return boss; }, bossState: () => boss ? boss.state() : null, get leaves() { return leaves; }, set leaves(v: number) { leaves = v; }, get inv() { return inv; },
     keeper, p2, fogs, keeperPulse: () => keeperPulse(), toggleCoop, cycleKeeper, unlockKeeper, get credits() { return creditsOn; }, closeCredits, startFight: () => startFight(),
     comp, toggleRide: () => toggleRide(), seedStage: () => seedStage(), previewPlot: (n?: number) => refreshPlot(n), overview: (on: boolean, dist?: number) => { overviewOn = on; ovDist = dist ?? null; camInit = false; }, shotCam: (from: number[] | null, to?: number[], upv?: number[]) => { shotCam = from ? { from: new V(...from), to: new V(...to!), up: new V(...(upv ?? [0, 1, 0])) } : null; camInit = false; },
-    say, transmit, layoutHud, clearMessages, play, gfx: G$, rig, renderer, audioState, audioError, setQuality: (q: Quality) => setQuality(q), ride,
+    get missions() { return missions; }, say, transmit, layoutHud, clearMessages, play, gfx: G$, rig, renderer, audioState, audioError, setQuality: (q: Quality) => setQuality(q), ride,
     lookAt: (x: number, y: number, z: number) => { camFwd.set(x, y, z).sub(player.p); camFwd.addScaledVector(up, -camFwd.dot(up)).normalize(); player.face.copy(camFwd); camInit = false; },
   };
   const clock = new THREE.Clock();

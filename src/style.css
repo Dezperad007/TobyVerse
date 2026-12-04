@@ -278,3 +278,15 @@ body.acct #touch{display:none!important}
 #acctBox .dim{opacity:.6}
 /* Privy's own modal sits above the game; let it scroll on touch screens */
 #privyRoot,#headlessui-portal-root,[id^="privy"]{touch-action:pan-y;user-select:text;-webkit-user-select:text}
+/* M1b mission engine: objective line + compass flows inside the HUD column (never overlaps), board reuses the journal look */
+#missionHud{display:none;margin-top:4px;font-size:12px;color:#ffe9a8;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#missionHud .mArrow{display:inline-block;color:#ffd86b;font-size:11px;margin-left:4px}
+body.compact #missionHud{font-size:11px;margin-top:2px}
+#mboard{display:none;position:fixed;inset:0;z-index:10;background:rgba(0,0,0,.75);align-items:center;justify-content:center;padding:12px}
+#mboard.show{display:flex}
+#mbBox{width:min(620px,100%);max-height:88vh;overflow:auto;background:#0b1020;border:2px solid #ffd86b;border-radius:14px;padding:14px 18px;touch-action:pan-y}
+#mbTop{display:flex;align-items:center;gap:10px;font-size:18px}#mbTop span{font-size:13px;color:#9fb4cc;flex:1}
+#mbTop button,#mbList button{background:#1b2540;color:#fff;border:1px solid #ffd86b;border-radius:8px;padding:6px 10px;font:inherit;font-size:12px;cursor:pointer;pointer-events:auto}
+#mbList article{border-top:1px solid rgba(255,255,255,.1);padding:8px 0}#mbList article.locked{color:#555d70}
+#mbList h3{margin:2px 0 4px;font-size:16px}#mbList p{margin:0 0 4px;font-size:14px;color:#cfd8e6}
+#mbList ul{margin:0 0 6px;padding-left:18px;font-size:12px;color:#8a93a6}#mbList li.ok{color:#8cffd0}#mbList li.ok::before{content:'✓ '}

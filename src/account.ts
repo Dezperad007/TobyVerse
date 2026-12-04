@@ -141,8 +141,8 @@ function showPanel(html: string) { $('acctBox').innerHTML = html; $('acct').clas
 export function closePanel() { if (switching || choosing) return; $('acct').classList.remove('show'); panelOpen = false; syncPause(); }
 export const accountOpen = () => busy();
 function progressHtml() {
-  const visited = Object.values(WORLDS).filter(w => w.id !== 'hub' && !w.soon && (save.flags['enter:' + w.id] || save.spores[w.id]?.length || save.gates[w.id])).length;
-  const worlds = Object.values(WORLDS).filter(w => w.id !== 'hub' && !w.soon).length;
+  const visited = Object.values(WORLDS).filter(w => w.id !== 'hub' && !w.soon && !w.dev && (save.flags['enter:' + w.id] || save.spores[w.id]?.length || save.gates[w.id])).length;
+  const worlds = Object.values(WORLDS).filter(w => w.id !== 'hub' && !w.soon && !w.dev).length;
   const gates = GATES.filter(g => save.gates[g.world]).length;
   return `<ul class="asum"><li><b>${totalSpores()}</b> Lotus ${pl(totalSpores(), 'Spore', 'Spores')}</li><li><b>${gates}</b> of ${GATES.length} Gates</li><li><b>${visited}</b> of ${worlds} ${pl(worlds, 'world', 'worlds')} visited</li><li><b>${save.keepers.length}</b> ${pl(save.keepers.length, 'Keeper', 'Keepers')} met</li></ul>`;
 }

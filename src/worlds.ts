@@ -221,4 +221,23 @@ export const WORLDS: Record<string, WorldDef> = {
     enterScript: 'beyondIntro', enterJournal: ['beyond'], keyScript: 'finale', keyJournal: 'rune4',
     keyHint: 'The fourth rune sleeps until Shadower falls.',
   },
+  // Engine test bed (M1b): every gravity-toolkit shape, motion, zone, current, a streamed macro planet and test missions.
+  // dev: never listed, never counted, unreachable from the game (only the test hook loads it).
+  lab: {
+    id: 'lab', name: 'Test Bed', subtitle: '', sky: 0x0a1428, dev: true, open: true,
+    planets: [
+      { id: 'labhome', name: 'Home', shape: 'sphere', pos: [0, 0, 0], size: 12, theme: 'hub', color: 0x2f86b8 },
+      { id: 'labmacro', name: 'Macro', shape: 'macro', pos: [0, -260, 0], size: 200, amp: 9, theme: 'pond', color: 0x3a9a6a },
+      { id: 'labcaps', name: 'Capsule', shape: 'capsule', pos: [0, 0, 40], size: 4, len: 10, tilt: [Math.PI / 2, 0, 0], theme: 'spore', color: 0x7a5ab0 },
+      { id: 'labrib', name: 'Ribbon', shape: 'ribbon', pos: [-60, 0, 0], size: 18, width: 3, thick: 0.6, twist: 1, theme: 'ember', color: 0xb06a3a },
+      { id: 'labshell', name: 'Shell', shape: 'shell', pos: [0, 0, -70], size: 20, thick: 1.5, hole: 6, theme: 'pond', color: 0x2f8f9a },
+      { id: 'labspin', name: 'Spinner', shape: 'cylinder', pos: [40, 0, 0], size: 7, height: 1, motion: { spin: { axis: [0, 1, 0], rate: 0.5 } }, theme: 'hub', color: 0x9a8a5a },
+      { id: 'laborb', name: 'Orbiter', shape: 'sphere', pos: [0, 30, 0], size: 4, motion: { orbit: { c: [0, 0, 0], axis: [0, 1, 0], r: 30, rate: 0.25 } }, theme: 'spore', color: 0x5a7ab0 },
+    ],
+    spawn: { planet: 0, spot: d(0, 1, 0.2) },
+    orbs: [{ planet: 0, spot: d(1, 0.3, 0), kind: 'spore' }, { planet: 0, spot: d(-1, 0.3, 0), kind: 'spore' }],
+    pads: [], glitches: [], nodes: [], portals: [],
+    zones: [{ c: [0, 0, 40], half: [8, 8, 16], dir: [0, -1, 0] }],
+    currents: [{ pts: [[0, 13, 0], [0, 18, 20], [0, 8, 34]], r: 3, speed: 12, lift: 0.6 }],
+  },
 };
