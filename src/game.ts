@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { buildSensei, SENSEI_HEIGHT, SENSEI_TOTAL } from './sensei';
 import { input, initInput, pollAxes, p2 } from './input';
 import { makeBoss, type Boss, type Ctx } from './bosses';
-import { buildKeeper, KEEPER_INFO, buildCompanion, buildSeedStage, type KeeperKind, type Rig } from './models';
+import { buildKeeper, animateKeeper, KEEPER_INFO, buildCompanion, buildSeedStage, type KeeperKind, type Rig } from './models';
 import { WORLDS, GATES, type WorldDef, type PortalDef } from './worlds';
 import { Planet, makeLabel, type Spot } from './planets';
 import { initAccount, accountOpen } from './account';
@@ -512,7 +512,7 @@ export function startGame(canvas: HTMLCanvasElement) {
     if (keeper.kind === 'satoby') for (const o of orbs) if (!o.got && o.kind === 'spore' && !o.bloom && o.revealed && o.p.distanceTo(keeper.p) < 4.5) { o.p.lerp(keeper.p, Math.min(1, dt * 2.2)); o.m.position.copy(o.p); }
     // pose
     const g = keeper.rig.g; g.position.copy(keeper.p).addScaledVector(kn, Math.sin(time * 3) * 0.15); faceToward(g, kn, camera.position);
-    keeper.rig.parts.body.scale.y = 0.88 + Math.sin(time * 6) * 0.03; keeper.n.copy(kn);
+    animateKeeper(keeper.rig, time, keeper.kind); keeper.n.copy(kn);
   }
   // ---------- Phase 5: the Seed & the companion ----------
   let overviewOn = false; let ovDist: number | null = null; let shotCam: { from: THREE.Vector3; to: THREE.Vector3; up: THREE.Vector3 } | null = null; let plotG: THREE.Group | null = null; let plotStage = -1; let plotLabel: THREE.Sprite | null = null;

@@ -8,7 +8,7 @@ canvas{position:fixed;inset:0;width:100%;height:100%;display:block}
 #hudbtns{position:relative;top:auto;right:auto;grid-column:3;grid-row:1;justify-self:end;display:flex;gap:8px;z-index:5;pointer-events:auto;flex-wrap:wrap;justify-content:flex-end}
 
 #spores{font-size:20px;letter-spacing:.5px}#spores b{color:#8cffd0}
-#heroName{font-size:22px;font-weight:700;letter-spacing:.6px;margin-bottom:6px}
+#heroName{font-size:13px;font-weight:700;letter-spacing:.6px;margin-bottom:4px;line-height:1.2}
 #viewerLabel{position:fixed;top:16px;left:18px;color:#fff;font:700 22px system-ui,sans-serif;letter-spacing:.6px;pointer-events:none}
 #worldName{font-size:15px;opacity:.9;margin-bottom:4px;color:#9fd8ff}
 #allSpores{font-size:14px;opacity:.9}#allSpores b{color:#ffd86b}
@@ -38,7 +38,7 @@ body.coop #keeperHud::after{content:'  ·  2P: arrows + Enter, or click / tap th
 
 /* compact top-left HUD on short / small-desktop windows */
 body.compact #allSpores,body.compact #gates,.compact #allSpores,.compact #gates{display:none}
-body.compact #heroName{font-size:16px;margin-bottom:1px}
+body.compact #heroName{display:none}
 body.compact #worldName{font-size:12px;margin-bottom:1px}
 body.compact #spores{font-size:14px}
 body.compact #abil,body.compact #keeperHud,body.compact #compHud{font-size:11px;margin-top:2px}
@@ -67,7 +67,7 @@ body.compact #txText,body.compact #msg{font-size:12px}
 }
 @media (max-height:560px){
   #allSpores,#gates{display:none}
-  #heroName{font-size:16px;margin-bottom:1px}
+  #heroName{font-size:12px;margin-bottom:1px}
   #worldName{font-size:12px;margin-bottom:1px}
   #spores{font-size:14px}
   #abil,#keeperHud,#compHud{font-size:11px;margin-top:2px}
@@ -165,7 +165,7 @@ body.journal #dlg,body.credits #dlg{display:none!important}
 @media (max-width:700px){#credRoll h1{font-size:26px}}
 
 /* ---- TobyVerse title card + brand ---- */
-#brand{font-size:11px;font-weight:700;letter-spacing:1.5px;color:#8fe6c0;opacity:.75;margin-left:6px;vertical-align:middle}
+#brand{font-size:12px;font-weight:700;letter-spacing:1.5px;color:#8fe6c0;opacity:.85;margin-left:0;vertical-align:middle}
 body.compact #brand{display:none}
 #titleCard{position:fixed;left:50%;top:38%;transform:translate(-50%,-50%);z-index:8;pointer-events:none;text-align:center;opacity:0;animation:tvIn 3.2s ease-out .15s 1 both}
 #titleCard .tv{font:800 clamp(40px,8vw,88px)/1 system-ui,sans-serif;letter-spacing:2px;color:#e8fff4;text-shadow:0 0 18px rgba(79,180,254,.75),0 0 42px rgba(54,214,84,.45),0 3px 0 #0b0d18}
@@ -215,7 +215,7 @@ body.touch #bHub::after,body.touch #b2P::after,body.compact #bHub::after,body.co
   #hud{grid-column:1;grid-row:2}
   #topCenter{grid-column:1;grid-row:3}
 }
-@media (max-width:520px){#allSpores,#gates{display:none}#heroName{font-size:17px;margin-bottom:2px}#worldName{font-size:12px}#abil,#keeperHud,#compHud{font-size:11px;margin-top:2px}}
+@media (max-width:520px){#allSpores,#gates{display:none}#heroName{font-size:12px;margin-bottom:2px}#worldName{font-size:12px}#abil,#keeperHud,#compHud{font-size:11px;margin-top:2px}}
 
 /* title card art: the Taboshi spiral turning slowly behind the wordmark */
 #titleCard .spiral{position:absolute;left:50%;top:50%;width:clamp(220px,46vw,520px);height:auto;transform:translate(-50%,-56%);z-index:-1;opacity:.55;filter:drop-shadow(0 0 14px rgba(54,214,84,.55));animation:tvSpin 24s linear infinite}

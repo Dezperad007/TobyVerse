@@ -72,20 +72,60 @@ export const KEEPER_INFO: Record<KeeperKind, { name: string; color: number; css:
   hush: { name: 'Hush', color: 0xc8ccd6, css: '#c7cdd6', perk: 'leaves a stillness fog that cools plates and slows bolts' },
   og: { name: 'OG', color: 0x4fb4fe, css: '#7fd0ff', perk: 'longer stuns, and its pulse breaks bolts' },
 };
-/** A Keeper: round cat-eared body, big starry eyes, small ω mouth (shape read from the official deed art; flat-shaded here). */
+/** A Keeper: round cat-eared body, big starry eyes, small ω mouth (shape read from the official deed art).
+ *  Polish pass: smooth body with a baked light/shade gradient, rounded ears with an inner tone, glossy eyes that blink,
+ *  blush, paws and a curled tail; animateKeeper() gives each one an idle (bob, breathe, ear twitch, tail sway, blink). */
+const KEEPER_TONES: Record<KeeperKind, { light: number; dark: number; inner: number; eye: number; iris: number }> = {
+  satoby: { light: 0xffe27a, dark: 0x9a6e0c, inner: 0xffcf8a, eye: 0x14204a, iris: 0x3a5ab8 },
+  hush: { light: 0xf4f6fb, dark: 0x8a90a0, inner: 0xe6d9ef, eye: 0x1a2142, iris: 0x6a7fc8 },
+  og: { light: 0xa8dcff, dark: 0x1f6fb8, inner: 0xd2ecff, eye: 0x10204e, iris: 0x2f8fe6 },
+};
 export function buildKeeper(kind: KeeperKind): Rig {
-  const g = new THREE.Group(), info = KEEPER_INFO[kind];
-  const bodyM = kind === 'hush' ? B(info.color, { transparent: true, opacity: 0.82 }) : B(info.color);
-  const body = mesh(new THREE.IcosahedronGeometry(0.72, 2), bodyM); body.scale.set(1.1, 0.88, 1); g.add(body);
-  for (const sx of [-1, 1]) { const e = mesh(new THREE.ConeGeometry(0.24, 0.42, 4), bodyM, sx * 0.45, 0.62, 0); e.rotation.z = -sx * 0.35; g.add(e); }
-  const eyeM = B(0x14204a), hi = B(0xffffff);
-  for (const sx of [-1, 1]) { const e = mesh(new THREE.CircleGeometry(0.2, 14), eyeM, sx * 0.28, 0.05, 0.66); g.add(e); const h = mesh(new THREE.CircleGeometry(0.06, 6), hi, sx * 0.28 + 0.06, 0.11, 0.675); g.add(h); }
-  const mouth = new THREE.Group(); mouth.position.set(0, -0.2, 0.69); g.add(mouth);
-  for (const sx of [-1, 1]) { const a = mesh(new THREE.TorusGeometry(0.06, 0.018, 4, 8, Math.PI), B(0x14204a), sx * 0.06, 0, 0); a.rotation.z = Math.PI; mouth.add(a); }
-  if (kind === 'satoby') { const band = mesh(new THREE.TorusGeometry(0.73, 0.05, 4, 20), B(0xffe08a)); band.rotation.x = Math.PI / 2; g.add(band); const gem = mesh(new THREE.OctahedronGeometry(0.12), B(0xfff4c0), 0, 0.42, 0.55); g.add(gem); }
-  if (kind === 'hush') for (let i = 0; i < 7; i++) { const s = mesh(new THREE.OctahedronGeometry(0.05), hi); s.position.set(Math.sin(i * 2.3) * 0.55, Math.cos(i * 1.7) * 0.45, 0.45 + (i % 3) * 0.08); g.add(s); }
-  if (kind === 'og') { const sh = mesh(new THREE.CircleGeometry(0.22, 12), B(0xbfe6ff), -0.32, 0.38, 0.55); g.add(sh); }
-  return { g, parts: { body, mouth } };
+  const g = new THREE.Group(), info = KEEPER_INFO[kind], tn = KEEPER_TONES[kind];
+  const rig = new THREE.Group(); g.add(rig); // idle motion moves this, the game moves g
+  const ghost = kind === 'hush' ? { transparent: true, opacity: 0.86 } : {};
+  const bodyM = new THREE.MeshBasicMaterial({ vertexColors: true, toneMapped: false, color: 0xffffff, ...ghost });
+  const body = mesh(shade(new THREE.SphereGeometry(0.72, 30, 20), tn.light, info.color, tn.dark, 0.28, 0.72), bodyM); body.scale.set(1.1, 0.88, 1); rig.add(body);
+  const earM = new THREE.MeshBasicMaterial({ vertexColors: true, toneMapped: false, color: 0xffffff, ...ghost }), innerM = B(tn.inner, { toneMapped: false, ...ghost });
+  const ears: THREE.Object3D[] = [];
+  for (const sx of [-1, 1]) { const ear = new THREE.Group(); ear.position.set(sx * 0.43, 0.5, 0); ear.rotation.z = -sx * 0.38; rig.add(ear);
+    const e = mesh(shade(new THREE.ConeGeometry(0.25, 0.46, 16), tn.light, info.color, tn.dark, 0.15, 0.6), earM, 0, 0.16, 0); ear.add(e);
+    const ie = mesh(new THREE.ConeGeometry(0.14, 0.3, 12), innerM, 0, 0.12, 0.11); ie.scale.z = 0.35; ear.add(ie); ears.push(ear); }
+  const eyeM = B(tn.eye, { toneMapped: false }), irisM = B(tn.iris, { toneMapped: false }), hi = B(0xffffff, { toneMapped: false });
+  const eyes: THREE.Object3D[] = [];
+  for (const sx of [-1, 1]) { const eg = new THREE.Group(); eg.position.set(sx * 0.29, 0.04, 0.635); eg.rotation.y = sx * 0.32; rig.add(eg);
+    const e = mesh(new THREE.CircleGeometry(0.21, 24), eyeM); e.scale.y = 1.12; eg.add(e);
+    const ir = mesh(new THREE.CircleGeometry(0.12, 20), irisM, 0, -0.07, 0.004); ir.scale.y = 0.7; eg.add(ir);
+    eg.add(mesh(new THREE.CircleGeometry(0.07, 12), hi, 0.07, 0.08, 0.008), mesh(new THREE.CircleGeometry(0.032, 8), hi, -0.07, -0.09, 0.008));
+    eyes.push(eg); }
+  const blushM = B(0xff8fae, { transparent: true, opacity: 0.45, toneMapped: false, depthWrite: false });
+  for (const sx of [-1, 1]) { const c = mesh(new THREE.CircleGeometry(0.1, 14), blushM, sx * 0.5, -0.14, 0.53); c.rotation.y = sx * 0.7; c.scale.y = 0.6; rig.add(c); }
+  const mouth = new THREE.Group(); mouth.position.set(0, -0.2, 0.69); rig.add(mouth);
+  for (const sx of [-1, 1]) { const a = mesh(new THREE.TorusGeometry(0.06, 0.018, 6, 12, Math.PI), B(tn.eye, { toneMapped: false }), sx * 0.06, 0, 0); a.rotation.z = Math.PI; mouth.add(a); }
+  const pawM = new THREE.MeshBasicMaterial({ vertexColors: true, toneMapped: false, color: 0xffffff, ...ghost });
+  for (const sx of [-1, 1]) { const pw = mesh(shade(new THREE.SphereGeometry(0.17, 14, 10), tn.light, info.color, tn.dark, 0.3, 0.7), pawM, sx * 0.3, -0.6, 0.3); pw.scale.set(1.1, 0.6, 1.3); rig.add(pw); }
+  const tail = new THREE.Group(); tail.position.set(0, -0.3, -0.66); rig.add(tail);
+  const tl = mesh(new THREE.TorusGeometry(0.2, 0.07, 8, 16, Math.PI * 1.3), B(info.color, { toneMapped: false, ...ghost })); tl.rotation.y = Math.PI / 2; tail.add(tl);
+  const extra: THREE.Object3D[] = [];
+  if (kind === 'satoby') { const band = mesh(new THREE.TorusGeometry(0.75, 0.045, 8, 48), B(0xffe08a, { toneMapped: false })); band.rotation.x = Math.PI / 2; band.scale.set(1.1, 1, 1); rig.add(band);
+    const gem = mesh(new THREE.OctahedronGeometry(0.12), B(0xfff4c0, { toneMapped: false }), 0, 0.44, 0.55); rig.add(gem); extra.push(gem); }
+  if (kind === 'hush') { const sp = new THREE.Group(); rig.add(sp); extra.push(sp);
+    for (let i = 0; i < 9; i++) { const a = i / 9 * Math.PI * 2; const st = mesh(new THREE.OctahedronGeometry(0.045 + (i % 3) * 0.012), hi, Math.cos(a) * 0.95, Math.sin(i * 1.7) * 0.35, Math.sin(a) * 0.95); sp.add(st); } }
+  if (kind === 'og') { const shine = mesh(new THREE.CircleGeometry(0.2, 16), B(0xe6f6ff, { transparent: true, opacity: 0.75, toneMapped: false }), -0.34, 0.36, 0.54); shine.rotation.y = -0.5; shine.scale.y = 0.7; rig.add(shine);
+    const tuft = mesh(new THREE.ConeGeometry(0.06, 0.22, 8), B(tn.light, { toneMapped: false }), 0, 0.68, 0.05); rig.add(tuft); extra.push(tuft); }
+  return { g, parts: { body, mouth, rig, earL: ears[0], earR: ears[1], eyeL: eyes[0], eyeR: eyes[1], tail, extra: extra[0] ?? rig } };
+}
+/** idle: a soft bob and breath, ear twitches, tail sway, a blink every few seconds, and the kind's accent in motion */
+export function animateKeeper(r: Rig, t: number, kind: KeeperKind) {
+  const P = r.parts as Record<string, THREE.Object3D>; if (!P.rig) return; const ph = kind === 'hush' ? 1.3 : kind === 'og' ? 2.6 : 0;
+  P.rig.position.y = Math.sin(t * 2.2 + ph) * 0.06; P.rig.rotation.z = Math.sin(t * 1.1 + ph) * 0.05;
+  P.body.scale.set(1.1 + Math.sin(t * 3.2 + ph) * 0.015, 0.88 + Math.sin(t * 3.2 + ph + 1.6) * 0.02, 1);
+  const tw = Math.max(0, Math.sin(t * 0.9 + ph * 2)) ** 12; P.earL.rotation.x = -tw * 0.35; P.earR.rotation.x = -(Math.max(0, Math.sin(t * 0.9 + ph * 2 + 0.4)) ** 12) * 0.35;
+  P.tail.rotation.z = Math.sin(t * 2.6 + ph) * 0.35;
+  const bl = (t + ph) % 3.7, blink = bl < 0.14 ? 0.12 + Math.abs(bl - 0.07) / 0.07 * 0.88 : 1; P.eyeL.scale.y = P.eyeR.scale.y = blink;
+  if (kind === 'satoby') { P.extra.rotation.y = t * 1.6; P.extra.position.y = 0.44 + Math.sin(t * 3) * 0.03; }
+  else if (kind === 'hush') P.extra.rotation.y = t * 0.6;
+  else P.extra.rotation.z = Math.sin(t * 4) * 0.25;
 }
 
 // ---------- Phase 5: the seed companion (original design; name is a placeholder — see COMPANION in story.ts) ----------
