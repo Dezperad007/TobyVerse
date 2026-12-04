@@ -386,7 +386,7 @@ export function glitchSkin(mat: THREE.Material, flash: { value: number }) {
 
 // ---------------- distant world silhouettes (one merged draw call per world) ----------------
 function skylineGeo(id: string): THREE.BufferGeometry | null {
-  { const AL: Record<string, string> = { waystone: 'beyond', mossmere: 'sporegrove', meadow: 'hub', reeds: 'pond', drift: 'pond', frostveil: 'beyond', sunfield: 'emberreach', vault: 'sporegrove', toll: 'emberreach', root: 'pond', echoes: 'emberreach', epoch: 'beyond', current: 'pond', nebula: 'beyond', deeds: 'sporegrove', continent: 'hub' }; if (AL[id]) id = AL[id]; } /* Act II worlds reuse a fitting silhouette set (tinted by their grade) */
+  /* M8: every world has its own silhouette set (Acts II–IV used to borrow the Act I sets) */
   const parts: THREE.BufferGeometry[] = []; let seed = 7; for (const ch of id) seed = (seed * 31 + ch.charCodeAt(0)) >>> 0;
   const rnd = () => { seed = (seed * 1664525 + 1013904223) >>> 0; return seed / 4294967296; };
   const R = 380, up = new V(0, 1, 0), q = new THREE.Quaternion(), m4 = new THREE.Matrix4();
@@ -423,6 +423,57 @@ function skylineGeo(id: string): THREE.BufferGeometry | null {
       for (const x of [-9, 9]) { const pl = new THREE.CylinderGeometry(1.6, 2, 30, 6); pl.translate(x, 15, 0); put(pl, az, el, s); }
       const lin = new THREE.BoxGeometry(24, 2.6, 3); lin.translate(0, 31, 0); put(lin, az, el, s); const lin2 = new THREE.BoxGeometry(20, 1.4, 2.4); lin2.translate(0, 27, 0); put(lin2, az, el, s);
       const step = new THREE.BoxGeometry(26, 2, 8); step.translate(0, -1, 0); put(step, az, el, s); });
+  // ---- M8: Act II–IV skylines ----
+  const Cy = (rt: number, rb: number, h: number, n = 6, x = 0, z = 0, y = 0) => { const g = new THREE.CylinderGeometry(rt, rb, h, n); g.translate(x, y + h / 2, z); return g; };
+  const Co = (r: number, h: number, n = 5, x = 0, z = 0, y = 0) => { const g = new THREE.ConeGeometry(r, h, n); g.translate(x, y + h / 2, z); return g; };
+  const Bx = (w: number, h: number, d: number, x = 0, y = 0, z = 0) => { const g = new THREE.BoxGeometry(w, h, d); g.translate(x, y + h / 2, z); return g; };
+  if (id === 'waystone') ring(10, az => { const el = -0.08 + rnd() * 0.2, s = 1 + rnd() * 1.2; /* standing stones and cairns on low hills */
+      const hill = new THREE.SphereGeometry(18, 9, 4, 0, Math.PI * 2, 0, Math.PI / 2); hill.scale(1, 0.35, 0.6); put(hill, az, el, s);
+      for (let k = 0; k < 3; k++) { const h = 10 + rnd() * 12; const st = Bx(3.2, h, 2, (k - 1) * 8, 2); st.rotateZ((rnd() - 0.5) * 0.15); put(st, az, el, s); }
+      if (rnd() > 0.5) { put(Bx(20, 2.4, 2.4, 0, 22), az, el, s); } });
+  else if (id === 'mossmere') ring(11, az => { const el = -0.1 + rnd() * 0.2, s = 1 + rnd() * 1.3; /* mossy hummocks and drooping willows */
+      const hm = new THREE.SphereGeometry(12 + rnd() * 6, 8, 4, 0, Math.PI * 2, 0, Math.PI / 2); hm.scale(1, 0.5, 0.7); put(hm, az, el, s);
+      const tr = Cy(1.2, 1.8, 20, 5, 4, 0, 4); put(tr, az, el, s); const crown = new THREE.SphereGeometry(9, 8, 5); crown.scale(1, 0.75, 0.8); crown.translate(4, 27, 0); put(crown, az, el, s);
+      for (let k = 0; k < 4; k++) put(Cy(0.5, 0.2, 12, 3, -2 + k * 4, 2, 15), az, el, s); });
+  else if (id === 'meadow') ring(9, az => { const el = -0.1 + rnd() * 0.18, s = 1.1 + rnd() * 1.2; /* rolling hills and windmills */
+      const hl = new THREE.SphereGeometry(26, 10, 4, 0, Math.PI * 2, 0, Math.PI / 2); hl.scale(1, 0.3, 0.5); put(hl, az, el, s);
+      if (rnd() > 0.35) { put(Cy(1.6, 3, 18, 6, 6, 0, 6), az, el, s); put(Co(3.4, 4, 6, 6, 0, 24), az, el, s);
+        for (let b = 0; b < 4; b++) { const bl = new THREE.BoxGeometry(1.2, 13, 0.4); bl.translate(0, 6.5, 0); bl.rotateZ(b * Math.PI / 2 + rnd()); bl.translate(6, 22, 3.2); put(bl, az, el, s); } } });
+  else if (id === 'reeds') ring(13, az => { const el = -0.12 + rnd() * 0.2, s = 1 + rnd() * 1.3; /* bamboo stands and a torii */
+      for (let k = 0; k < 5; k++) { const h = 24 + rnd() * 26; put(Cy(0.8, 1, h, 5, (rnd() - 0.5) * 20, (rnd() - 0.5) * 4), az, el, s); put(Co(3, 6, 3, (rnd() - 0.5) * 20, 0, h * 0.8), az, el, s); }
+      if (rnd() > 0.6) { for (const x of [-7, 7]) put(Cy(1, 1.2, 18, 6, x), az, el, s); put(Bx(22, 1.8, 2, 0, 18), az, el, s); put(Bx(18, 1, 1.4, 0, 14.5), az, el, s); } });
+  else if (id === 'drift') ring(12, az => { const el = -0.14 + rnd() * 0.24, s = 1 + rnd() * 1.4; /* far lily rafts with floating lanterns */
+      put(new THREE.CylinderGeometry(12, 12, 0.8, 12, 1, false, 0.4, Math.PI * 2 - 0.8), az, el, s, 0.2);
+      for (let k = 0; k < 3; k++) { const ln = Bx(2.4, 3.4, 2.4, (rnd() - 0.5) * 18, 8 + rnd() * 16, (rnd() - 0.5) * 4); put(ln, az, el, s); } });
+  else if (id === 'frostveil') ring(12, az => { const el = -0.15 + rnd() * 0.2, s = 1 + rnd() * 1.6; const h = 30 + rnd() * 44; /* ice peaks with snow shoulders */
+      put(Co(14 + rnd() * 8, h, 6), az, el, s); put(Co(7, h * 0.55, 5, 13, 2), az, el, s); put(Co(9, h * 0.4, 5, -14, -1), az, el, s); });
+  else if (id === 'sunfield') ring(10, az => { const el = -0.12 + rnd() * 0.16, s = 1.1 + rnd() * 1.3; /* mesas and sun obelisks */
+      const h = 12 + rnd() * 14; put(Cy(15, 18, h, 7), az, el, s); put(Cy(9, 12, h * 0.6, 6, 0, 0, h), az, el, s);
+      if (rnd() > 0.45) { put(Cy(1, 2, 34, 4, 22), az, el, s); put(Co(2, 4, 4, 22, 0, 34), az, el, s); } });
+  else if (id === 'vault') ring(9, az => { const el = -0.05 + rnd() * 0.3, s = 1 + rnd() * 1.2; /* stacked turning cubes */
+      let y = 0; for (let k = 0; k < 3 + Math.floor(rnd() * 3); k++) { const w = 14 - k * 2.2; const bx = Bx(w, w, w, (rnd() - 0.5) * 4, y); bx.rotateY(k * 0.4); put(bx, az, el, s); y += w; } });
+  else if (id === 'toll') ring(10, az => { const el = -0.08 + rnd() * 0.2, s = 1 + rnd() * 1.2; /* toll gates and arched bridges */
+      for (const x of [-10, 10]) { put(Bx(5, 20, 5, x), az, el, s); put(Co(4.2, 5, 4, x, 0, 20), az, el, s); }
+      put(Bx(16, 3, 3, 0, 14), az, el, s); const arch = new THREE.TorusGeometry(14, 1.6, 4, 10, Math.PI); arch.translate(0, -6, 0); put(arch, az, el - 0.04, s); });
+  else if (id === 'root') ring(8, az => { const el = -0.1 + rnd() * 0.2, s = 1.2 + rnd() * 1.3; /* giant trees with arching roots */
+      put(Cy(3, 5, 34, 6), az, el, s); const cr = new THREE.SphereGeometry(16, 9, 6); cr.scale(1, 0.7, 0.8); cr.translate(0, 40, 0); put(cr, az, el, s);
+      for (let k = 0; k < 3; k++) { const rt = new THREE.TorusGeometry(8, 1.4, 4, 8, Math.PI); rt.rotateY(k * 1.1); put(rt, az, el, s); } });
+  else if (id === 'echoes') ring(11, az => { const el = -0.1 + rnd() * 0.2, s = 1 + rnd() * 1.3; /* forge halls and chimneys */
+      put(Bx(22, 10, 10), az, el, s); put(Co(13, 6, 4, 0, 0, 10), az, el, s);
+      for (let k = 0; k < 2; k++) put(Cy(1.8, 2.4, 20 + rnd() * 18, 6, -7 + k * 12, 1), az, el, s); });
+  else if (id === 'epoch') ring(9, az => { const el = -0.06 + rnd() * 0.3, s = 1 + rnd() * 1.4; /* monoliths circled by era rings */
+      put(Bx(6, 34 + rnd() * 16, 3), az, el, s); const rg = new THREE.TorusGeometry(10, 0.8, 4, 16); rg.rotateX(Math.PI / 2 + (rnd() - 0.5) * 0.6); rg.translate(0, 20, 0); put(rg, az, el, s); });
+  else if (id === 'current') ring(12, az => { const el = -0.14 + rnd() * 0.3, s = 1 + rnd() * 1.4; /* curling waves and spiral spouts */
+      const wv = new THREE.TorusGeometry(10, 2.4, 5, 12, Math.PI * 1.3); wv.rotateZ(-0.3); put(wv, az, el, s);
+      if (rnd() > 0.5) { for (let k = 0; k < 4; k++) put(Cy(2.6 - k * 0.5, 3 - k * 0.5, 7, 6, k * 1.2, 0, k * 7), az, el, s); } });
+  else if (id === 'nebula') ring(14, az => { const el = -0.2 + rnd() * 0.6, s = 1 + rnd() * 1.4; /* crystal spires */
+      for (let k = 0; k < 3; k++) { const h = 14 + rnd() * 26; const c = new THREE.OctahedronGeometry(1); c.scale(3 + rnd() * 2, h / 2, 3); c.rotateZ((rnd() - 0.5) * 0.5); c.translate((k - 1) * 7, h / 2, 0); put(c, az, el, s); } });
+  else if (id === 'deeds') ring(10, az => { const el = -0.02 + rnd() * 0.34, s = 0.9 + rnd() * 1.1; /* far deed isles flying banners */
+      isle(az, el, s, () => { put(Cy(0.5, 0.5, 16, 4, 2, 0, 1), az, el, s); const fl = new THREE.BoxGeometry(7, 4, 0.4); fl.translate(5.6, 14, 0); put(fl, az, el, s);
+        if (rnd() > 0.5) { put(Bx(6, 5, 6, -4, 1), az, el, s); put(Co(5, 3.5, 4, -4, 0, 6), az, el, s); } }); });
+  else if (id === 'continent') ring(12, az => { const el = -0.1 + rnd() * 0.16, s = 1.2 + rnd() * 1.4; const h = 18 + rnd() * 26; /* far ranges with Gate pylons */
+      put(Co(22 + rnd() * 10, h, 7), az, el, s); put(Co(12, h * 0.7, 6, 18, 3), az, el, s);
+      if (rnd() > 0.5) { put(Cy(1.4, 2, 30, 4, -20), az, el, s); const hd = new THREE.OctahedronGeometry(2.6); hd.translate(-20, 33, 0); put(hd, az, el, s); } });
   if (!parts.length) return null;
   const clean = parts.map(g => { const n = g.index ? g.toNonIndexed() : g; for (const k of Object.keys(n.attributes)) if (k !== 'position') n.deleteAttribute(k); return n; });
   return mergeGeometries(clean);

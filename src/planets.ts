@@ -9,6 +9,8 @@ export type Shape = 'sphere' | 'cube' | 'torus' | 'cylinder' | 'capsule' | 'ribb
 /** M1b shapes have no decor / foliage pass yet (M2 dresses them) */
 const BARE = new Set<Shape>(['capsule', 'ribbon', 'shell', 'macro']);
 export interface PlanetDef {
+  /** M8: per-region ground colours around a torus (region k centred at angle k·2π/n about Y) */
+  regions?: number[];
   id: string; name: string; shape: Shape; pos: [number, number, number];
   size: number;            // sphere radius | cube half-edge | torus major radius
   tube?: number;           // torus tube radius
@@ -204,13 +206,16 @@ export class Planet {
     // smooth per-vertex colour (shared vertices get the same colour, so the soft-toon shading stays smooth):
     // low-frequency warm / cool patches + a gentle position-hashed jitter
     const jit = (x: number, y: number, z: number) => { const h = Math.sin(Math.round(x * 2) * 12.9898 + Math.round(y * 2) * 78.233 + Math.round(z * 2) * 37.719) * 43758.5453; return h - Math.floor(h); };
-    for (let i = 0; i < pos.count; i += 3) { rnd(); rnd(); } // keep the decor RNG stream (and so every world layout) identical
+    for (let i = 0; i < pos.count; i += 3) { rnd(); rnd(); }
+    const rg = def.regions?.map(h => new THREE.Color(h)), rB = new THREE.Color(), rW = new THREE.Color(), rC = new THREE.Color(); // keep the decor RNG stream (and so every world layout) identical
     for (let i = 0; i < pos.count; i++) {
       q.set(pos.getX(i), pos.getY(i), pos.getZ(i));
       const patch = 0.5 + 0.5 * Math.sin(q.x * 0.21 + Math.sin(q.z * 0.17) * 2.1) * Math.cos(q.y * 0.19 + q.z * 0.07);
       const n2 = 0.5 + 0.5 * Math.sin(q.x * 0.53 + q.y * 0.31) * Math.sin(q.z * 0.47 - q.y * 0.23);
       const j = jit(q.x, q.y, q.z);
-      cc.copy(cool).lerp(warm, THREE.MathUtils.smoothstep(patch, 0.2, 0.8)).offsetHSL((j - 0.5) * 0.02, 0, (n2 - 0.5) * 0.06 + (j - 0.5) * 0.03);
+      if (rg) { const t = ((Math.atan2(q.z, q.x) / (Math.PI * 2) + 1) % 1) * rg.length, k0 = Math.floor(t) % rg.length, f = t - Math.floor(t);
+        const c0 = rg[k0], c1 = rg[(k0 + 1) % rg.length], w = THREE.MathUtils.smoothstep(f, 0.38, 0.62); rB.copy(c0).lerp(c1, w); rW.copy(rB).offsetHSL(0.03, 0.05, 0.06); rC.copy(rB).offsetHSL(-0.04, -0.05, -0.08); }
+      cc.copy(rg ? rC : cool).lerp(rg ? rW : warm, THREE.MathUtils.smoothstep(patch, 0.2, 0.8)).offsetHSL((j - 0.5) * 0.02, 0, (n2 - 0.5) * 0.06 + (j - 0.5) * 0.03);
       col.set([cc.r, cc.g, cc.b], i * 3);
     }
     geo.setAttribute('color', new THREE.BufferAttribute(col, 3));

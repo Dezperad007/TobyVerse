@@ -42,6 +42,8 @@ const AD_RELIC = d(0.45, 0.9, -0.2);
 // ---------- The Continent: one torus ring in nine regions; the Still Sky in the hole, the Tenth Gate isle above it ----------
 export const CT_R = 46, CT_TUBE = 10;
 export const CT_A = (k: number) => k * 2 * PI / 9;
+/** M8: the nine region ground palettes, Pond → Sunfield (same order as LANDS) */
+export const CT_PALETTE = [0x5fae7a, 0x8f74bc, 0xb8734e, 0xb8a87a, 0x4f9a78, 0x9cc65c, 0x6a9cbc, 0xc4d8e6, 0xd8b25a];
 /** relocker pylons (Hold the Gates) */
 export const CT_RELOCK = [2, 5, 8];
 export const CT_STILL: V3 = [0, 0, 0], CT_TENTH: V3 = [0, 30, 0], CT_COURT: V3 = [0, -32, 0];
@@ -96,7 +98,7 @@ export const ACT6_WORLDS: Record<string, WorldDef> = {
   continent: {
     id: 'continent', name: 'The Continent', subtitle: 'Act IV · the Nine Gates', sky: 0x0a1410, keyName: 'Continent Gate Stone', door: 4, act: 4, stones: 2, open: true,
     planets: [
-      { id: 'ring', name: 'The Continent', shape: 'torus', pos: [0, 0, 0], size: CT_R, tube: CT_TUBE, theme: 'hub', color: 0x6fa86a, decor: { pads: 6, flowers: 14, mushrooms: 8, rocks: 6 } },
+      { id: 'ring', name: 'The Continent', shape: 'torus', pos: [0, 0, 0], size: CT_R, tube: CT_TUBE, theme: 'hub', color: 0x6fa86a, regions: CT_PALETTE, decor: { pads: 6, flowers: 14, mushrooms: 8, rocks: 6 } },
       { id: 'court', name: 'Toll Court', shape: 'sphere', pos: CT_COURT, size: 8, theme: 'ember', color: 0x4a3a46, hacked: true },
       { id: 'stillsky', name: 'Still Sky', shape: 'sphere', pos: CT_STILL, size: 4.5, theme: 'pond', color: 0xbfe8d0, decor: { pads: 3, flowers: 3 } },
       { id: 'tenth', name: 'The Tenth Gate', shape: 'sphere', pos: CT_TENTH, size: 6, theme: 'hub', color: 0xd8c890, decor: { flowers: 4 } },
