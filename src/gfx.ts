@@ -54,6 +54,11 @@ const LOOKS: Record<string, Look> = {
   drift:      { top: 0x2a1a4a, mid: 0x1a1430, bot: 0x0a2a3a, nebA: 0xb08ae8, nebB: 0x2fc8c0, stars: 1.0, atm: 0xb8a0ff, rim: 0xc8b8ff, sun: 0xffe8f0, hemiSky: 0xd8d0ff, hemiGround: 0x142838, fog: 0x141228 },
   rift:       { top: 0x24063a, mid: 0x12041c, bot: 0x061a24, nebA: 0xff2bd6, nebB: 0x2bf0ff, stars: 0.8, atm: 0xff5be0, rim: 0xff7be8, sun: 0xffe0f6, hemiSky: 0xffc8f0, hemiGround: 0x1a0828, fog: 0x14051f },
   beyond:     { top: 0x2a1a06, mid: 0x120a1c, bot: 0x0a1030, nebA: 0xffc24a, nebB: 0x6a5aff, stars: 1.2, atm: 0xffd86b, rim: 0xffe09a, sun: 0xfff4d8, hemiSky: 0xfff0c8, hemiGround: 0x241838, fog: 0x140c1e },
+  frostveil:  { top: 0x0e1a30, mid: 0x0a1222, bot: 0x1a2a3a, nebA: 0x9ad0ff, nebB: 0xd8e8ff, stars: 1.1, atm: 0xd8f0ff, rim: 0x8ff8e8, sun: 0xd8fff4, hemiSky: 0x9ff0e0, hemiGround: 0x0a2418, fog: 0x041418 },
+  sunfield:   { top: 0x4a2a18, mid: 0x6a3a1a, bot: 0x9a6a3a, nebA: 0xffb060, nebB: 0xff7a4a, stars: 0.3, atm: 0xffd090, rim: 0xfff0c8, sun: 0xfff4d0, hemiSky: 0xfff0d8, hemiGround: 0x4a3a30, fog: 0x2a2030 },
+  vault:      { top: 0x061a14, mid: 0x04100c, bot: 0x0a2018, nebA: 0x2fd0a0, nebB: 0xffd86b, stars: 0.9, atm: 0x7fffd0, rim: 0x8ff8e8, sun: 0xd8fff4, hemiSky: 0x9ff0e0, hemiGround: 0x0a2418, fog: 0x041418 },
+  toll:       { top: 0x1a0608, mid: 0x100406, bot: 0x0a0a14, nebA: 0xffb020, nebB: 0xff2b5a, stars: 0.6, atm: 0xffc04a, rim: 0xff7be8, sun: 0xffe0f6, hemiSky: 0xffc8f0, hemiGround: 0x1a0828, fog: 0x14051f },
+  root:       { top: 0x0a1a0a, mid: 0x061006, bot: 0x14200a, nebA: 0x5fd65a, nebB: 0xc8a04a, stars: 0.8, atm: 0x9aff8a, rim: 0x9ff0e0, sun: 0xfff2d0, hemiSky: 0xbff3ff, hemiGround: 0x1a2a48, fog: 0x0b1028 },
 };
 /** distant sky planets drawn analytically in the sky shader: [direction, angular radius, light / dark colour, ring] + a small moon */
 interface SkyP { d: [number, number, number]; r: number; a: number; b: number; ring: number; m: [number, number, number]; mr: number; mc: number }
@@ -69,6 +74,11 @@ const SKYP: Record<string, SkyP> = {
   drift:      { d: [0.5, 0.25, -0.83], r: 0.14, a: 0xd8c8ff, b: 0x5a4a9a, ring: 1, m: [-0.6, 0.35, 0.72], mr: 0.06, mc: 0xfff0f8 },
   rift:       { d: [0.3, 0.25, -0.92], r: 0.14, a: 0xff7be8, b: 0x3ad0ff, ring: 1, m: [-0.8, 0.4, 0.4], mr: 0.04, mc: 0xffffff },
   beyond:     { d: [-0.45, 0.45, -0.77], r: 0.2, a: 0xffe09a, b: 0xb07a3a, ring: 1, m: [0.85, 0.25, 0.45], mr: 0.06, mc: 0xc8c0ff },
+  frostveil:  { d: [-0.55, 0.4, -0.73], r: 0.12, a: 0xe8f4ff, b: 0x7a9ac0, ring: 1, m: [0.7, 0.5, 0.5], mr: 0.07, mc: 0xe8fff8 },
+  sunfield:   { d: [0.6, 0.2, 0.77], r: 0.26, a: 0xfff0b0, b: 0xffa040, ring: 0, m: [-0.5, 0.6, -0.6], mr: 0.035, mc: 0xffffff },
+  vault:      { d: [-0.55, 0.4, -0.73], r: 0.12, a: 0xffd86b, b: 0x2a6a4a, ring: 0, m: [0.7, 0.5, 0.5], mr: 0.07, mc: 0xe8fff8 },
+  toll:       { d: [0.3, 0.25, -0.92], r: 0.14, a: 0xffc04a, b: 0x6a1a10, ring: 1, m: [-0.8, 0.4, 0.4], mr: 0.04, mc: 0xffffff },
+  root:       { d: [-0.7, 0.25, 0.65], r: 0.13, a: 0xb8ff9a, b: 0x3a6a2a, ring: 1, m: [0.2, 0.3, -0.93], mr: 0.05, mc: 0xffe0b0 },
 };
 export const lookOf = (id: string) => LOOKS[id] ?? LOOKS.pond;
 /** per-world colour grade: multiply tint, additive shadow lift, god-ray colour / strength, distant-silhouette colours */
@@ -85,6 +95,11 @@ const GRADES: Record<string, Grade> = {
   drift:      { tint: [0.98, 0.97, 1.04], lift: [0.008, 0.006, 0.018], ray: 0xe0d0ff, rayK: 0.5, sil: 0x100c24, silGlow: 0x8fe0ff },
   rift:       { tint: [1.02, 0.94, 1.03], lift: [0.012, 0.0, 0.014], ray: 0xffb8f0, rayK: 0.4, sil: 0x16061e, silGlow: 0xff4be0 },
   beyond:     { tint: [1.03, 0.99, 0.92], lift: [0.012, 0.009, 0.004], ray: 0xffe8b0, rayK: 0.7, sil: 0x1a1020, silGlow: 0xffd070 },
+  frostveil:  { tint: [0.96, 1.0, 1.05], lift: [0.0, 0.012, 0.014], ray: 0xe8f4ff, rayK: 0.4, sil: 0x041814, silGlow: 0x4ff0d8 },
+  sunfield:   { tint: [1.06, 1.0, 0.92], lift: [0.016, 0.012, 0.008], ray: 0xffd890, rayK: 0.7, sil: 0x3a2a3a, silGlow: 0xffd890 },
+  vault:      { tint: [0.97, 1.02, 0.99], lift: [0.0, 0.012, 0.014], ray: 0xd8ffe8, rayK: 0.4, sil: 0x041814, silGlow: 0x4ff0d8 },
+  toll:       { tint: [1.04, 0.97, 0.93], lift: [0.012, 0.0, 0.014], ray: 0xffc870, rayK: 0.4, sil: 0x16061e, silGlow: 0xff4be0 },
+  root:       { tint: [0.98, 1.03, 0.95], lift: [0.0, 0.010, 0.016], ray: 0xe0ffc8, rayK: 0.5, sil: 0x061424, silGlow: 0x5ff0d0 },
 };
 export const gradeOf = (id: string) => GRADES[id] ?? GRADES.pond;
 
@@ -353,7 +368,7 @@ export function glitchSkin(mat: THREE.Material, flash: { value: number }) {
 
 // ---------------- distant world silhouettes (one merged draw call per world) ----------------
 function skylineGeo(id: string): THREE.BufferGeometry | null {
-  { const AL: Record<string, string> = { waystone: 'beyond', mossmere: 'sporegrove', meadow: 'hub', reeds: 'pond', drift: 'pond' }; if (AL[id]) id = AL[id]; } /* Act II worlds reuse a fitting silhouette set (tinted by their grade) */
+  { const AL: Record<string, string> = { waystone: 'beyond', mossmere: 'sporegrove', meadow: 'hub', reeds: 'pond', drift: 'pond', frostveil: 'beyond', sunfield: 'emberreach', vault: 'sporegrove', toll: 'emberreach', root: 'pond' }; if (AL[id]) id = AL[id]; } /* Act II worlds reuse a fitting silhouette set (tinted by their grade) */
   const parts: THREE.BufferGeometry[] = []; let seed = 7; for (const ch of id) seed = (seed * 31 + ch.charCodeAt(0)) >>> 0;
   const rnd = () => { seed = (seed * 1664525 + 1013904223) >>> 0; return seed / 4294967296; };
   const R = 380, up = new V(0, 1, 0), q = new THREE.Quaternion(), m4 = new THREE.Matrix4();
@@ -626,6 +641,9 @@ export class Gfx {
     if (this.silhouette) { this.silhouette.removeFromParent(); this.silhouette.geometry.dispose(); (this.silhouette.material as THREE.Material).dispose(); this.silhouette = null; }
     this.silhouette = skyline(id, Gd.sil, Gd.silGlow, L.mid); if (this.silhouette) this.scene.add(this.silhouette);
   }
+  /** M4 Dawnwalk Bowl sundial: re-tint the sky for dawn (0) / noon (1) / dusk (2) */
+  dayPhase(ph: number) { const u = this.skyMat.uniforms; const P = [[0x3a2a4a, 0x8a5a5a, 0xffb08a], [0x4a7ab8, 0x8ab8e0, 0xfff0c8], [0x2a1030, 0x7a2a3a, 0xff7a3a]][ph % 3];
+    u.uTop.value.setHex(P[0]); u.uMid.value.setHex(P[1]); u.uSunC.value.setHex(P[2]); this.sun.color.setHex(P[2]); }
   frame(dt: number) {
     shared.uTime.value += dt; this.fx.update(dt);
     this.sky.position.copy(this.camera.position); this.rays.position.copy(this.camera.position); if (this.silhouette) this.silhouette.position.copy(this.camera.position); this.near.position.copy(this.camera.position).multiplyScalar(0.85);

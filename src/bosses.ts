@@ -2,11 +2,12 @@ import { COMPANION } from './story';
 import * as THREE from 'three';
 import type { Planet, Spot } from './planets';
 import { buildShadower, buildWarden, buildSentinel, buildForge, type Rig, type KeeperKind } from './models';
+import { buildSensei } from './sensei';
 import type { Sfx } from './audio';
 
 const V = THREE.Vector3; const Y = new V(0, 1, 0);
-export type BossKind = 'warden' | 'sentinel' | 'forge' | 'shadowMid' | 'shadowFinal' | 'spoof';
-export interface BossDef { kind: BossKind; planet: number; spot: Spot; arena: Spot; intro?: string; win?: string }
+export type BossKind = 'warden' | 'sentinel' | 'forge' | 'shadowMid' | 'shadowFinal' | 'spoof' | 'cairn' | 'mimic' | 'windbreaker' | 'ronin' | 'tollkeeper' | 'rootkit';
+export interface BossDef { kind: BossKind; planet: number; spot: Spot; arena: Spot; intro?: string; win?: string; inner?: boolean /* M4: fights inside a hollow body (starts only once you are inside) */ }
 export interface Ctx {
   wg: THREE.Group; planets: Planet[]; player: any; input: { x: number; y: number };
   say(s: string, ms?: number): void; transmit(t: string, src?: string, s?: number): void; sfx(n: Sfx): void;
@@ -16,8 +17,9 @@ export interface Ctx {
   barrier(p: THREE.Vector3 | null): void;
   onDefeat(): void; onEscape(): void; onPhase(ph: number): void;
   flyer?(): boolean; // Sensei can Lotus Flutter (companion hatched): one phase-2 pylon floats out of normal jump reach
+  onParry?(): void; // M4: a timed spin sent a bolt back (the Parry kata)
 }
-interface Bolt { m: THREE.Mesh; p: THREE.Vector3; v: THREE.Vector3; life: number }
+interface Bolt { m: THREE.Mesh; p: THREE.Vector3; v: THREE.Vector3; life: number; ret?: boolean /* M4: parried, flying home */ }
 interface Ring { m: THREE.Mesh; c: THREE.Vector3; nc: THREE.Vector3; ang: number; sp: number; hit: boolean }
 interface Mark { m: THREE.Mesh; p: THREE.Vector3; n: THREE.Vector3; t: number }
 interface Minion { g: THREE.Group; p: THREE.Vector3; alive: boolean }
@@ -26,10 +28,11 @@ interface Pylon { g: THREE.Group; cage: THREE.Mesh; p: THREE.Vector3; fw: number
 
 const B = (c: number, o: Partial<THREE.MeshBasicMaterialParameters> = {}) => new THREE.MeshBasicMaterial({ color: c, ...o });
 const tmp = new V(), tn = new V();
+const PARRY_AFTER = 0.5 - 0.28, PARRY_R = 2.4; // spin timer starts at 0.5 s: a spin begun in the last 0.28 s, with the bolt within 2.4 m
 
 export abstract class Boss {
   hp: number; max: number; st = 'idle'; t = 0; rig!: Rig; p = new V(); n = new V(); pl: Planet;
-  vuln = false; lastHit = -1; flash = 0; done = false; escaped = false; phase = 1; tip = ''; started = false; active = false;
+  vuln = false; lastHit = -1; flash = 0; done = false; escaped = false; phase = 1; tip = ''; started = false; active = false; tag = 'MINI-BOSS'; lastDash = -1; parries = 0;
   bolts: Bolt[] = []; rings: Ring[] = []; marks: Mark[] = []; keeperCd = 0; deflectId = -1;
   abstract readonly title: string;
   constructor(public ctx: Ctx, public def: BossDef, hp: number) {
@@ -87,7 +90,12 @@ export abstract class Boss {
   updateFx(dt: number) {
     const pc = this.pp.clone().addScaledVector(this.ctx.player.upv ?? this.n, 1.0);
     for (let i = this.bolts.length - 1; i >= 0; i--) {
-      const b = this.bolts[i]; const slow = this.ctx.fogAt(b.p) ? 0.35 : 1; b.p.addScaledVector(b.v, dt * slow); const n = this.surf(b.p, 1.0, new V()); const sp = b.v.length(); b.v.addScaledVector(n, -b.v.dot(n)).setLength(sp);
+      const b = this.bolts[i]; const pl = this.ctx.player;
+      /* M4 Parry kata: a spin started just before a bolt arrives sends it back at its owner */
+      if (!b.ret && pl.spin > PARRY_AFTER && b.p.distanceTo(pc) < PARRY_R) { b.ret = true; b.life = 3; this.parries++; (b.m.material as THREE.MeshBasicMaterial).color.setHex(0x7fffd0); this.ctx.sfx('shield'); this.ctx.onParry?.(); }
+      if (b.ret) { const to = tmp.copy(this.p).addScaledVector(this.n, 1.4).sub(b.p); const l = to.length(); b.p.addScaledVector(to, Math.min(1, 16 * dt / Math.max(l, 1e-3))); b.m.position.copy(b.p); b.m.rotation.y += dt * 14; b.life -= dt;
+        if (l < 1.7) { b.life = 0; this.returned(); } if (b.life <= 0) { this.ctx.wg.remove(b.m); this.bolts.splice(i, 1); } continue; }
+      const slow = this.ctx.fogAt(b.p) ? 0.35 : 1; b.p.addScaledVector(b.v, dt * slow); const n = this.surf(b.p, 1.0, new V()); const sp = b.v.length(); b.v.addScaledVector(n, -b.v.dot(n)).setLength(sp);
       b.m.position.copy(b.p); b.m.rotation.y += dt * 8; b.life -= dt;
       if (b.p.distanceTo(pc) < 1.0) { this.ctx.hurt(b.p, 'Glitch bolt!'); b.life = 0; }
       if (b.life <= 0) { this.ctx.wg.remove(b.m); this.bolts.splice(i, 1); }
@@ -107,6 +115,10 @@ export abstract class Boss {
       if (m.t > 1.15) { if (this.pp.distanceTo(m.p) < 1.8 && this.height() < 1.6) this.ctx.hurt(m.p, 'Spore bomb!'); this.ctx.sfx('burn'); this.ctx.wg.remove(m.m); this.marks.splice(i, 1); }
     }
   }
+  /** a parried bolt reached its owner (most bosses only flinch; the Tollkeeper and the Ronin Echo take damage) */
+  returned() { this.flash = 0.25; this.ctx.sfx('hit'); }
+  /** M4 Bushido Dash: the air dash hits like a spin, once per dash */
+  dashHit(at: THREE.Vector3, r = 2.8) { const pl = this.ctx.player; if (pl.dashT > 0 && pl.dashId !== this.lastDash && at.distanceTo(pl.p) < r) { this.lastDash = pl.dashId; return true; } return false; }
   breakBolts(pos: THREE.Vector3, r: number) { let n = 0; for (const b of this.bolts) if (b.p.distanceTo(pos) < r) { b.life = 0; n++; } return n; }
   state() { return { kind: this.def.kind, st: this.st, hp: this.hp, max: this.max, phase: this.phase, vuln: this.vuln, done: this.done, escaped: this.escaped, active: this.active, bolts: this.bolts.length, rings: this.rings.length, marks: this.marks.length }; }
 }
@@ -404,6 +416,214 @@ export class Spoof extends Boss {
   state() { return { ...super.state(), armed: this.plates.filter(p => p.armed > 0).length, stunT: +this.stunT.toFixed(2), delay: this.delay }; }
 }
 
+
+// ======================= M4: the Act II world bosses and the Act III lieutenants =======================
+const mesh = (g: THREE.BufferGeometry, m: THREE.Material, x = 0, y = 0, z = 0) => { const o = new THREE.Mesh(g, m); o.position.set(x, y, z); return o; };
+/** a tangent frame on the surface at p (normal n): two unit vectors spanning the ground plane */
+const frame = (n: THREE.Vector3) => { const a = Math.abs(n.y) < 0.9 ? new V(0, 1, 0) : new V(1, 0, 0); const u = new V().crossVectors(n, a).normalize(); return { u, w: new V().crossVectors(n, u) }; };
+
+// ---------------- Act II · Waystone Belt: the Cairnbreaker (stones orbit its rim; knock them off, then hit its crown from above) ----------------
+interface Orbiter { m: THREE.Mesh; a: number; down: boolean; hit: number }
+export class Cairnbreaker extends Boss {
+  readonly title = 'The Cairnbreaker';
+  stones: Orbiter[] = []; slamT = 0; openT = 0;
+  build() { const g = new THREE.Group(), body = new THREE.Group(); g.add(body);
+    body.add(mesh(new THREE.BoxGeometry(1.7, 3.0, 1.1), B(0x5a5248), 0, 1.5, 0));
+    body.add(mesh(new THREE.BoxGeometry(1.76, 0.18, 1.16), B(0xff2bd6), 0, 2.1, 0));
+    body.add(mesh(new THREE.BoxGeometry(0.5, 0.14, 0.05), B(0x2bf0ff), 0, 2.55, 0.57));
+    const crown = mesh(new THREE.OctahedronGeometry(0.55), B(0x7fe3ff), 0, 3.5, 0); body.add(crown);
+    return { g, parts: { body, crown } }; }
+  init() { super.init(); for (let k = 0; k < 3; k++) { const m = mesh(new THREE.DodecahedronGeometry(0.6, 0), B(k === 1 ? 0x6a6252 : 0x7a7062)); this.ctx.wg.add(m); this.stones.push({ m, a: k * 2.09, down: false, hit: -1 }); } return this; }
+  reset() { super.reset(); this.slamT = 0; this.openT = 0; for (const s of this.stones) { s.down = false; s.m.visible = true; } }
+  defeat() { super.defeat(); for (const s of this.stones) this.ctx.wg.remove(s.m); this.stones = []; }
+  get crownP() { return this.p.clone().addScaledVector(this.n, 3.5); }
+  tick(dt: number) {
+    const pl = this.ctx.player; const { u, w } = frame(this.n); this.slamT += dt;
+    this.rig.parts.crown.rotation.y += dt * 2;
+    for (const s of this.stones) { s.a += dt * (1.4 + (this.max - this.hp) * 0.3); s.m.position.copy(this.p).addScaledVector(u, Math.cos(s.a) * 2.7).addScaledVector(w, Math.sin(s.a) * 2.7).addScaledVector(this.n, 1.3); s.m.rotation.x += dt * 3;
+      if (!s.down && pl.spin > 0 && pl.spinId !== s.hit && s.m.position.distanceTo(pl.p) < 2.4) { s.hit = pl.spinId; s.down = true; s.m.visible = false; this.ctx.sfx('hack'); const left = this.stones.filter(x => !x.down).length; this.ctx.say(left ? `A cairn stone flies off! ${left} left.` : 'Its rim is bare — get above its crown and spin!', 2200); } }
+    const open = this.stones.every(s => s.down); this.vuln = open;
+    if (open) { this.openT += dt; this.tip = `Crown open ${Math.max(0, 7 - this.openT).toFixed(1)}s — jump or flutter above it, then spin!`;
+      const above = this.height() > 0.9 || this.dashHit(this.crownP, 3.2);
+      if (above && (this.spinHit(this.crownP, 3.3) || pl.dashT > 0)) { this.damage(); this.openT = 0; if (this.hp <= 0) return this.defeat(); this.ctx.say(`Crown cracked! ${this.hp} left — it rebuilds its rim.`, 2400); for (const s of this.stones) { s.down = false; s.m.visible = true; } }
+      else if (this.openT > 7) { this.openT = 0; for (const s of this.stones) { s.down = false; s.m.visible = true; } this.ctx.say('The stones fly back to its rim.', 1800); }
+    } else {
+      this.tip = 'Spin the orbiting stones off its rim. Jump its slam ripples.';
+      this.moveToward(this.p, this.pp, 2.2 + (this.max - this.hp) * 0.6, dt, 0);
+      if (this.slamT > 5.5 - (this.max - this.hp) * 0.8) { this.slamT = 0; this.ring(this.p.clone(), 6 + (this.max - this.hp) * 1.5); this.ctx.sfx('purge'); }
+      if (this.p.distanceTo(this.pp) < 1.6 && this.height() < 1.2) this.ctx.hurt(this.p, 'The Cairnbreaker shoulders you aside!');
+      this.deflect(this.p, 'Solid stone. Knock the orbiting stones off first.');
+    }
+    this.place(0);
+  }
+  state() { return { ...super.state(), stonesUp: this.stones.filter(s => !s.down).length, open: this.vuln }; }
+}
+
+// ---------------- Act II · Mossmere: the Kiribako Mimic (hides among crates; bait its lunge, then spin it while it is stuck) ----------------
+export class KiribakoMimic extends Boss {
+  readonly title = 'The Kiribako Mimic';
+  crates: { m: THREE.Mesh; p: THREE.Vector3; n: THREE.Vector3 }[] = []; at = 0; lungeDir = new V(); revealT = 0; hideT = 0;
+  build() { const g = new THREE.Group(), body = new THREE.Group(); g.add(body);
+    body.add(mesh(new THREE.BoxGeometry(1.5, 1.2, 1.5), B(0x8a6a44), 0, 0.6, 0));
+    const lid = mesh(new THREE.BoxGeometry(1.6, 0.25, 1.6), B(0x6a5034), 0, 1.3, 0); body.add(lid);
+    for (let k = 0; k < 5; k++) body.add(mesh(new THREE.ConeGeometry(0.1, 0.25, 4), B(0xfff4e0), -0.6 + k * 0.3, 1.08, 0.72)).rotation.x = Math.PI;
+    const eye = mesh(new THREE.SphereGeometry(0.16, 8, 6), B(0xff2bd6), 0, 1.0, 0.76); body.add(eye);
+    return { g, parts: { body, lid, eye } }; }
+  init() { super.init(); for (const d of [[1, 0.35, 0], [-1, 0.35, 0], [0, 0.35, 1], [0, 0.35, -1]] as [number, number, number][]) { const s = this.pl.spot({ dir: d }); const m = mesh(new THREE.BoxGeometry(1.5, 1.2, 1.5), B(0x8a6a44)); m.position.copy(s.p).addScaledVector(s.n, 0.6); m.quaternion.setFromUnitVectors(Y, s.n); this.ctx.wg.add(m); this.crates.push({ m, p: s.p.clone(), n: s.n.clone() }); }
+    this.hideAt(0); return this; }
+  hideAt(i: number) { this.at = i; this.crates.forEach((c, k) => c.m.visible = k !== i); this.p.copy(this.crates[i].p); this.st = 'hide'; this.t = 0; }
+  reset() { super.reset(); this.hideAt(0); }
+  defeat() { super.defeat(); for (const c of this.crates) this.ctx.wg.remove(c.m); this.crates = []; }
+  decode(pos: THREE.Vector3, r: number) { if (this.st === 'hide' && pos.distanceTo(this.p) < r + 6) { this.revealT = 4; return 'Decode shows the glitching crate!'; } return null; }
+  tick(dt: number) {
+    this.revealT = Math.max(0, this.revealT - dt); const P = this.rig.parts;
+    (P.eye as THREE.Mesh).visible = this.st !== 'hide' || this.revealT > 0 || Math.sin(this.t * 9) > 0.92;
+    if (this.st === 'hide') { this.tip = 'One crate is the Mimic. Get close to bait it (Decode shows which).'; this.vuln = false; P.lid.position.y = 1.3;
+      this.rig.g.rotation.z = this.revealT > 0 ? Math.sin(this.t * 40) * 0.05 : 0;
+      if (this.p.distanceTo(this.pp) < 4.6 && this.t > 0.8) { this.st = 'tele'; this.t = 0; this.ctx.sfx('blip'); }
+      else if (this.t > 7) this.hideAt((this.at + 1 + Math.floor(this.t) % 3) % this.crates.length);
+      this.deflect(this.p, 'Just a crate…? Wait for it to show itself.');
+    } else if (this.st === 'tele') { this.tip = 'It opens its lid — sidestep the lunge!'; P.lid.position.y = 1.3 + Math.abs(Math.sin(this.t * 20)) * 0.4;
+      if (this.t > 0.6) { this.st = 'lunge'; this.t = 0; this.lungeDir.copy(this.pp).sub(this.p); this.lungeDir.addScaledVector(this.n, -this.lungeDir.dot(this.n)).normalize(); }
+    } else if (this.st === 'lunge') { const tg = this.p.clone().addScaledVector(this.lungeDir, 3); this.moveToward(this.p, tg, 13, dt, 0);
+      if (this.p.distanceTo(this.pp) < 1.5) this.ctx.hurt(this.p, 'CHOMP! The Mimic bit you!');
+      if (this.t > 0.6) { this.st = 'stuck'; this.t = 0; this.ctx.sfx('shield'); this.ctx.say('It bit the moss and its lid is stuck — spin it!', 2000); }
+    } else if (this.st === 'stuck') { this.vuln = true; this.tip = `STUCK ${Math.max(0, 2.8 - this.t).toFixed(1)}s — spin it!`; P.lid.position.y = 1.7;
+      if (this.spinHit(this.p) || this.dashHit(this.p)) { this.damage(); this.vuln = false; if (this.hp <= 0) return this.defeat(); this.ctx.say(`Got it! ${this.hp} left — it hides again.`, 2200); this.hideAt((this.at + 2) % this.crates.length); }
+      else if (this.t > 2.8) { this.vuln = false; this.hideAt((this.at + 1) % this.crates.length); }
+    }
+    this.place(this.st === 'stuck' ? 0.1 * Math.abs(Math.sin(this.t * 10)) : 0);
+  }
+  state() { return { ...super.state(), at: this.at, revealed: this.revealT > 0 }; }
+}
+
+// ---------------- Act II · Windsong Terraces: the Windbreaker (an aerial kite-ray; spin it when it banks low) ----------------
+export class Windbreaker extends Boss {
+  readonly title = 'The Windbreaker';
+  a = 0; h = 6.5; boltT = 0; bankT = 0; centre = new V();
+  build() { const g = new THREE.Group(), body = new THREE.Group(); g.add(body);
+    const wing = mesh(new THREE.ConeGeometry(2.2, 0.35, 4), B(0x3a2a4a), 0, 0.5, 0); wing.scale.set(1.3, 1, 0.75); wing.rotation.y = Math.PI / 4; body.add(wing);
+    body.add(mesh(new THREE.BoxGeometry(3.4, 0.08, 0.12), B(0xff2bd6), 0, 0.72, 0));
+    const tail = mesh(new THREE.ConeGeometry(0.12, 2.6, 4), B(0x2a1a3a), 0, 0.5, -2.1); tail.rotation.x = -Math.PI / 2; body.add(tail);
+    body.add(mesh(new THREE.SphereGeometry(0.22, 8, 6), B(0x2bf0ff), 0, 0.8, 0.9));
+    return { g, parts: { body, tail } }; }
+  init() { super.init(); this.centre.copy(this.pl.spot({ dir: [0, 1, 0] }).p); return this; }
+  reset() { super.reset(); this.a = 0; this.h = 6.5; this.boltT = 0; this.bankT = 0; }
+  tick(dt: number) {
+    this.bankT += dt; this.boltT += dt; const { u, w } = frame(new V(0, 1, 0));
+    const period = 7 - (this.max - this.hp) * 0.6, bank = this.bankT > period;
+    this.h += ((bank ? 1.7 : 6.5) - this.h) * Math.min(1, dt * (bank ? 3 : 1.5)); this.vuln = bank && this.h < 2.6;
+    this.a += dt * (bank ? 0.55 : 0.8 + (this.max - this.hp) * 0.15);
+    this.p.copy(this.centre).addScaledVector(u, Math.cos(this.a) * 6.5).addScaledVector(w, Math.sin(this.a) * 6.5);
+    this.n.copy(this.surf(this.p, this.h)); this.rig.g.position.copy(this.p);
+    const fwd = new V().addScaledVector(u, -Math.sin(this.a)).addScaledVector(w, Math.cos(this.a)); this.faceTo(this.rig.g, this.n, this.p.clone().add(fwd)); this.rig.g.rotateZ(bank ? -0.5 : -0.2);
+    if (bank) { this.tip = 'It banks low — jump and spin it!';
+      if (this.spinHit(this.p, 3.4) || this.dashHit(this.p, 3.4)) { this.damage(); this.bankT = 0; if (this.hp <= 0) return this.defeat(); this.ctx.say(`Hit! ${this.hp} left — it climbs back into the wind.`, 2200); }
+      if (this.bankT > period + 2.8) this.bankT = 0;
+    } else { this.tip = 'It circles high. Dodge its bolts and wait for it to bank (ride the updrafts to reach it).';
+      if (this.boltT > 2.2) { this.boltT = 0; this.bolt(this.p, 7 + (this.max - this.hp)); } }
+    if (!this.vuln) this.deflect(this.p, 'The wind carries it away from your spin. Wait for it to bank.');
+  }
+  state() { return { ...super.state(), h: +this.h.toFixed(2), banking: this.bankT > 7 - (this.max - this.hp) * 0.6 }; }
+}
+
+// ---------------- Act II · Seven Reeds: the Ronin Echo (a hacked copy of Sensei; it parries any attack you repeat) ----------------
+export class RoninEcho extends Boss {
+  readonly title = 'The Ronin Echo';
+  lastKind = ''; side = 1; boltT = 0; spinA = 0;
+  build() { const s = buildSensei(); const g = new THREE.Group(); s.root.scale.setScalar(2.1 / 7.32 * 1.05); g.add(s.root);
+    s.root.traverse(o => { const m = o as THREE.Mesh; const mt = m.material as THREE.MeshBasicMaterial | undefined; if (!mt || !(mt as any).color) return; const c = (mt as any).clone(); c.color.lerp(new THREE.Color(0x6a4aff), 0.5); m.material = c; });
+    return { g, parts: { body: s.root } }; }
+  reset() { super.reset(); this.lastKind = ''; this.boltT = 0; }
+  hitBy(kind: string) {
+    if (kind === this.lastKind) { this.ctx.sfx('shield'); this.ctx.say(`The Echo parries — it has seen that ${kind === 'spin' ? 'spin' : kind === 'dash' ? 'dash' : 'trick'}. Vary your kata!`, 2600); this.st = 'stance'; this.t = 0; this.vuln = false; return; }
+    this.lastKind = kind; this.damage(); this.vuln = false; if (this.hp <= 0) return this.defeat();
+    this.ctx.say(`Hit! ${this.hp} left. It will parry a ${kind} next time.`, 2600); this.st = 'stance'; this.t = 0;
+  }
+  returned() { super.returned(); if (this.st !== 'dead') this.hitBy('parry'); }
+  tick(dt: number) {
+    this.boltT += dt; this.spinA *= Math.exp(-dt * 4); this.rig.parts.body.rotation.y = this.spinA;
+    if (this.st === 'idle') { this.st = 'stance'; this.t = 0; }
+    if (this.st === 'stance') { this.tip = 'Spin, Bushido Dash, or Parry its pulse — it parries whatever you just used.'; this.vuln = false;
+      const { u, w } = frame(this.n); const off = this.p.clone().sub(this.pp); off.addScaledVector(this.n, -off.dot(this.n));
+      const want = this.pp.clone().addScaledVector(off.lengthSq() > 1e-3 ? off.normalize() : u, 5.5).addScaledVector(off.clone().cross(this.n).normalize(), this.side * 2); this.moveToward(this.p, want, 5, dt, 0); void w;
+      if (this.boltT > 3.2 && this.t > 0.8) { this.boltT = 0; this.bolt(this.p, 6.5); this.spinA = 6; }
+      if (this.t > 2.2) { this.st = 'dash'; this.t = 0; this.side = -this.side; }
+    } else if (this.st === 'dash') { this.tip = 'It dashes — jump over or sidestep!'; this.moveToward(this.p, this.pp, 15, dt, 0);
+      if (this.p.distanceTo(this.pp) < 1.3) { this.ctx.hurt(this.p, 'The Echo’s dash strikes you!'); this.st = 'recover'; this.t = 0; }
+      if (this.t > 0.45) { this.st = 'recover'; this.t = 0; }
+    } else if (this.st === 'recover') { this.vuln = true; this.tip = `Open ${Math.max(0, 1.8 - this.t).toFixed(1)}s — strike with a different kata than last time!`;
+      if (this.dashHit(this.p)) this.hitBy('dash'); else if (this.spinHit(this.p)) this.hitBy('spin');
+      else if (this.t > 1.8) { this.st = 'stance'; this.t = 0; this.vuln = false; }
+    }
+    if (!this.vuln) this.deflect(this.p, 'It turns your spin aside. Strike while it recovers from its dash.');
+    this.place(0);
+  }
+  state() { return { ...super.state(), lastKind: this.lastKind }; }
+}
+
+// ---------------- Act III · Toll Road: the Tollkeeper (Shadower's lieutenant; only its own bolts, parried back, break its lock) ----------------
+export class Tollkeeper extends Boss {
+  readonly title = 'The Tollkeeper';
+  volleyT = 0; markT = 0; shots = 0;
+  build() { const g = new THREE.Group(), body = new THREE.Group(); g.add(body);
+    body.add(mesh(new THREE.BoxGeometry(1.8, 2.2, 1.4), B(0x3a3a48), 0, 1.1, 0));
+    body.add(mesh(new THREE.BoxGeometry(1.0, 0.6, 0.08), B(0xff6a2a), 0, 1.7, 0.72));
+    const arm = mesh(new THREE.BoxGeometry(2.6, 0.16, 0.16), B(0xffd23a), 1.4, 1.9, 0); body.add(arm);
+    for (const sx of [-0.6, 0.6]) body.add(mesh(new THREE.CylinderGeometry(0.22, 0.22, 0.3, 8), B(0x1a1a22), sx, 0.15, 0.5)).rotation.z = Math.PI / 2;
+    body.add(mesh(new THREE.OctahedronGeometry(0.3), B(0xff2bd6), 0, 2.55, 0));
+    return { g, parts: { body, arm } }; }
+  init() { super.init(); this.tag = 'LIEUTENANT'; return this; }
+  reset() { super.reset(); this.volleyT = 0; this.markT = 0; this.shots = 0; }
+  bolt(from: THREE.Vector3, speed: number) { super.bolt(from, speed); const b = this.bolts[this.bolts.length - 1]; (b.m.material as THREE.MeshBasicMaterial).color.setHex(0xffc23a); b.m.scale.setScalar(1.35); b.life = 5; }
+  returned() { super.returned(); if (this.st === 'dead') return; this.damage(); if (this.hp <= 0) return this.defeat(); this.ctx.say(`Toll returned! The lock cracks — ${this.hp} left.`, 2400); }
+  tick(dt: number) {
+    this.volleyT += dt; this.markT += dt; this.rig.parts.arm.rotation.z = Math.sin(this.t * 3) * 0.4;
+    this.tip = 'Its armor is toll-proof. Spin just as a gold toll bolt reaches you to Parry it back!';
+    this.moveToward(this.p, this.pp, 1.6, dt, 0);
+    if (this.volleyT > 2.6 - (this.max - this.hp) * 0.3) { this.volleyT = 0; this.bolt(this.p, 5.5 + (this.max - this.hp) * 0.6); this.shots++; }
+    if (this.markT > 4.5) { this.markT = 0; this.mark(this.pp); }
+    if (this.p.distanceTo(this.pp) < 1.7) this.ctx.hurt(this.p, 'The toll arm swats you!');
+    this.deflect(this.p, 'CLANK. Toll-proof armor — parry a gold bolt back instead.');
+    this.vuln = this.bolts.some(b => b.ret); this.place(0);
+  }
+  state() { return { ...super.state(), shots: this.shots, parries: this.parries }; }
+}
+
+// ---------------- Act III · Rootwalker Heart: Rootkit (hijacked the nerves; spin the lit nerve to root it, then spin it) ----------------
+export class Rootkit extends Boss {
+  readonly title = 'Rootkit';
+  nerves: { m: THREE.Mesh; p: THREE.Vector3; hit: number }[] = []; lit = 0; rootT = 0; markT = 0; boltT = 0;
+  build() { const g = new THREE.Group(), body = new THREE.Group(); g.add(body);
+    body.add(mesh(new THREE.IcosahedronGeometry(0.9, 0), B(0x2a1a12), 0, 1.0, 0));
+    for (let k = 0; k < 6; k++) { const a = k / 6 * Math.PI * 2; const t = mesh(new THREE.ConeGeometry(0.16, 1.6, 4), B(k % 2 ? 0x4a2a1a : 0xff2bd6), Math.cos(a) * 0.9, 0.6, Math.sin(a) * 0.9); t.rotation.set(Math.sin(a) * 0.9, 0, -Math.cos(a) * 0.9); body.add(t); }
+    body.add(mesh(new THREE.BoxGeometry(0.7, 0.1, 0.05), B(0x2bf0ff), 0, 1.25, 0.86));
+    return { g, parts: { body } }; }
+  init() { super.init(); this.tag = 'LIEUTENANT';
+    for (const d of [[1, 0.25, 0], [-0.5, 0.25, 0.86], [-0.5, 0.25, -0.86]] as [number, number, number][]) { const s = this.pl.spot({ dir: d }); const m = mesh(new THREE.CylinderGeometry(0.35, 0.5, 1.4, 6), B(0x5a3a2a)); m.position.copy(s.p).addScaledVector(s.n, 0.7); m.quaternion.setFromUnitVectors(Y, s.n); this.ctx.wg.add(m); this.nerves.push({ m, p: s.p.clone(), hit: -1 }); }
+    this.paintNerves(); return this; }
+  paintNerves() { this.nerves.forEach((nv, k) => (nv.m.material as THREE.MeshBasicMaterial).color.setHex(k === this.lit && this.rootT <= 0 ? 0x7fffd0 : 0x5a3a2a)); }
+  reset() { super.reset(); this.lit = 0; this.rootT = 0; this.markT = 0; this.boltT = 0; this.paintNerves(); }
+  defeat() { super.defeat(); for (const nv of this.nerves) this.ctx.wg.remove(nv.m); this.nerves = []; }
+  tick(dt: number) {
+    const pl = this.ctx.player; this.markT += dt; this.boltT += dt; this.rootT = Math.max(0, this.rootT - dt); this.rig.parts.body.rotation.y += dt * (this.rootT > 0 ? 0.4 : 2.5);
+    const nv = this.nerves[this.lit];
+    if (nv && this.rootT <= 0 && pl.spin > 0 && pl.spinId !== nv.hit && nv.p.distanceTo(pl.p) < 2.6) { nv.hit = pl.spinId; this.rootT = 3.8; this.ctx.sfx('restore'); this.ctx.say('The nerve is yours — Rootkit is rooted in place. Spin it!', 2400); this.paintNerves(); }
+    this.vuln = this.rootT > 0;
+    if (this.vuln) { this.tip = `ROOTED ${this.rootT.toFixed(1)}s — spin Rootkit!`;
+      if (this.spinHit(this.p) || this.dashHit(this.p)) { this.damage(); this.rootT = 0; this.lit = (this.lit + 1) % this.nerves.length; this.paintNerves(); if (this.hp <= 0) return this.defeat(); this.ctx.say(`Rootkit loses its grip! ${this.hp} left — another nerve lights up.`, 2600); }
+      if (this.rootT <= 0) this.paintNerves();
+    } else { this.tip = 'Spin the glowing nerve to take it back (tether across the Heart if you are far).';
+      this.moveToward(this.p, this.pp, 2.4 + (this.max - this.hp) * 0.5, dt, 0);
+      if (this.markT > 2.6) { this.markT = 0; this.mark(this.pp); }
+      if (this.hp < this.max && this.boltT > 3.5) { this.boltT = 0; this.bolt(this.p, 7); }
+      if (this.p.distanceTo(this.pp) < 1.5) this.ctx.hurt(this.p, 'Root tendrils lash you!');
+      this.deflect(this.p, 'The tendrils shield it. Take back the glowing nerve first.'); }
+    this.place(this.vuln ? 0.1 * Math.abs(Math.sin(this.t * 9)) : 0);
+  }
+  state() { return { ...super.state(), lit: this.lit, rooted: this.rootT > 0 }; }
+}
+
 export function makeBoss(ctx: Ctx, def: BossDef): Boss {
   switch (def.kind) {
     case 'warden': return new Warden(ctx, def, 3).init();
@@ -412,5 +632,11 @@ export function makeBoss(ctx: Ctx, def: BossDef): Boss {
     case 'shadowMid': return new Shadower(ctx, def, 3).init();
     case 'shadowFinal': return new Shadower(ctx, def, 4).init();
     case 'spoof': return new Spoof(ctx, def, 3).init();
+    case 'cairn': return new Cairnbreaker(ctx, def, 3).init();
+    case 'mimic': return new KiribakoMimic(ctx, def, 3).init();
+    case 'windbreaker': return new Windbreaker(ctx, def, 3).init();
+    case 'ronin': return new RoninEcho(ctx, def, 3).init();
+    case 'tollkeeper': return new Tollkeeper(ctx, def, 3).init();
+    case 'rootkit': return new Rootkit(ctx, def, 3).init();
   }
 }

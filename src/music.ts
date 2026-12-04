@@ -18,6 +18,11 @@ const THEMES: Record<string, Theme> = {
   meadow:     { bpm: 96, root: 60, mode: LYD, prog: [0, 1, 4, 3, 0, 1, 5, 4], mix: { pad: 0.35, arp: 0.5, bass: 0.35, bell: 0.3, perc: 0.2, lead: 0.35 }, arp: [0, 2, 4, 7, 4, 2, 1, 4], wave: 'triangle', bright: 2800, swing: 0.1 },
   reeds:      { bpm: 72, root: 52, mode: PEN, prog: [0, 3, 0, 4, 2, 3, 4, 0], mix: { pad: 0.4, arp: 0.2, bass: 0.35, bell: 0.55, perc: 0.25, lead: 0.3 }, arp: [0, 2, 4, 2], wave: 'sine', bright: 1500 },
   drift:      { bpm: 70, root: 53, mode: AEO, prog: [0, 5, 2, 6, 0, 3, 5, 4], mix: { pad: 0.55, arp: 0.35, bass: 0.35, bell: 0.45, perc: 0.08, lead: 0.25 }, arp: [0, 4, 2, 4, 7, 4], wave: 'sine', bright: 1900 },
+  frostveil:  { bpm: 68, root: 57, mode: LYD, prog: [0, 4, 1, 5, 0, 3, 1, 4], mix: { pad: 0.6, arp: 0.35, bass: 0.25, bell: 0.55, perc: 0.05, lead: 0.2 }, arp: [0, 4, 7, 11, 7, 4], wave: 'sine', bright: 2600 },
+  sunfield:   { bpm: 92, root: 55, mode: MIX, prog: [0, 6, 0, 3, 4, 6, 3, 0], mix: { pad: 0.35, arp: 0.45, bass: 0.45, bell: 0.3, perc: 0.3, lead: 0.35 }, arp: [0, 2, 4, 7, 9, 7, 4, 2], wave: 'triangle', bright: 2600, swing: 0.06 },
+  vault:      { bpm: 60, root: 50, mode: DOR, prog: [0, 0, 3, 3, 6, 6, 4, 4], mix: { pad: 0.6, arp: 0.15, bass: 0.4, bell: 0.5, perc: 0.15, lead: 0.15 }, arp: [0, 4, 0, 6], wave: 'sine', bright: 1200 },
+  toll:       { bpm: 104, root: 49, mode: PHR, prog: [0, 1, 6, 0, 5, 1, 6, 4], mix: { pad: 0.3, arp: 0.45, bass: 0.55, bell: 0.15, perc: 0.4, lead: 0.25 }, arp: [0, 0, 3, 0, 6, 0, 3, 1], wave: 'square', bright: 1400 },
+  root:       { bpm: 76, root: 52, mode: AEO, prog: [0, 3, 5, 4, 0, 6, 3, 4], mix: { pad: 0.5, arp: 0.3, bass: 0.45, bell: 0.4, perc: 0.2, lead: 0.3 }, arp: [0, 2, 4, 2, 6, 4], wave: 'triangle', bright: 1700 },
 };
 const hz = (m: number) => 440 * Math.pow(2, (m - 69) / 12);
 const rng = (seed: number) => () => { seed = (seed * 1664525 + 1013904223) >>> 0; return seed / 4294967296; };

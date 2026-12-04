@@ -1,6 +1,7 @@
 import type { PlanetDef, Spot } from './planets';
 import type { BossDef } from './bosses';
 import { ACT2_WORLDS, TERRACE_POS, TERRACE_PORTALS, TERRACE_BACK } from './act2';
+import { ACT3_WORLDS, EMBER_POS, EMBER_PORTALS, EMBER_BACK, EMBER_LAND, LILY_TO_EMBER } from './act3';
 
 export interface OrbDef {
   planet: number; spot: Spot; kind: 'spore' | 'key' | 'seed' | 'lore'; hidden?: boolean /* cipher spore: only Spiral Decode reveals it */;
@@ -9,7 +10,7 @@ export interface OrbDef {
   journal?: string;  // lore tablet → journal entry
   needs?: string;    // reward spore: appears once this flag is set (a mission reward)
 }
-export interface PadDef { planet: number; spot: Spot; kind: 'launch' | 'bounce' | 'dive' /* dive: Mirror Dive through a shell to the same spot on its other face */; power?: number; flag?: string /* locked until this flag (or 'door:N') */; flagMsg?: string; aim?: Spot /* aim at this spot on the target instead of its centre (ring targets) */; needs?: string /* planet id that must be restored */; target?: number /* planet index the launch aims at */; hidden?: boolean; wake?: number[] /* asleep until these orbs (indices) are collected */ }
+export interface PadDef { planet: number; spot: Spot; kind: 'launch' | 'bounce' | 'dive' | 'flip' /* dive: Mirror Dive through a shell to the same spot on its other face; flip (M4): to the other side of a ring's tube */; label?: string; labelSub?: string; power?: number; flag?: string /* locked until this flag (or 'door:N') */; flagMsg?: string; aim?: Spot /* aim at this spot on the target instead of its centre (ring targets) */; needs?: string /* planet id that must be restored */; target?: number /* planet index the launch aims at */; hidden?: boolean; wake?: number[] /* asleep until these orbs (indices) are collected */ }
 export interface GlitchDef { planet: number; path: 'orbit' | 'ring'; a?: [number, number, number]; b?: [number, number, number]; th: number; sp: number; hp?: number; shadow?: boolean; shield?: boolean }
 export interface NodeDef { planet: number; spot: Spot; planetId: string; hits: number; firewall?: boolean; mode?: 'spin' | 'patience'; still?: number }
 export interface HazardDef { planet: number; spot: Spot; r: number; period: number; phase: number; boss?: boolean /* driven by the boss fight */ }
@@ -28,10 +29,13 @@ export interface WorldDef {
   props?: PropDef[];
   act?: number;     // which act the world belongs to (HUD gate list)
   door?: number;    // reached through Door N (derived from gates + spores, never stored)
-  stones?: number;  // needs this many Act II Gate Stones
+  stones?: number;  // needs this many Gate Stones from its own act
+  ice?: boolean;    // M4 Silverfog: low friction (momentum steering, spin to brake)
+  stillField?: boolean; // M4 Patience Vault: standing still 1 s slows the world around you to 30%
+  sundial?: boolean; // M4 Dawnwalk Bowl: spinning the sundial sets dawn / noon / dusk
 }
 /** world props: lanterns and echo stones that light when a flag is set (mission step flags are m:<id>:<step>) */
-export interface PropDef { planet: number; spot: Spot; kind: 'lantern' | 'stone' | 'shroom' | 'brazier' | 'bell' | 'crate' | 'chime' | 'lotus'; lit?: string }
+export interface PropDef { planet: number; spot: Spot; kind: 'lantern' | 'stone' | 'shroom' | 'brazier' | 'bell' | 'crate' | 'chime' | 'lotus' | 'sundial' | 'chest' | 'terminal' | 'camera' | 'anchor'; lit?: string }
 /** gravity zone: inside it, "down" is a fixed direction (sphere r, or box with half extents) */
 export interface ZoneDef { c: [number, number, number]; r?: number; half?: [number, number, number]; dir: [number, number, number] }
 /** current: a stream along a polyline that carries the player (speed m/s) and eases gravity (lift 0..1) */
@@ -48,6 +52,12 @@ export const GATES: GateDef[] = [
   { world: 'meadow', name: 'Windsong Gate', short: 'Windsong', act: 2 },
   { world: 'reeds', name: 'Seven Reeds Gate', short: 'Reeds', act: 2 },
   { world: 'drift', name: 'Stillwater Gate', short: 'Drift', act: 2 },
+  // Act III (M4): shown once Door III opens; Rune III lights (derived) when all five are open, and the Pond ascends
+  { world: 'frostveil', name: 'Silverfog Gate', short: 'Silverfog', act: 3 },
+  { world: 'sunfield', name: 'Dawnwalk Gate', short: 'Dawnwalk', act: 3 },
+  { world: 'vault', name: 'Patience Gate', short: 'Vault', act: 3 },
+  { world: 'toll', name: 'Toll Gate', short: 'Toll', act: 3 },
+  { world: 'root', name: 'Rootwalker Gate', short: 'Rootwalker', act: 3 },
 ];
 const d = (x: number, y: number, z: number): Spot => ({ dir: [x, y, z] });
 /** a world-space position at `dist` from the origin along a direction (for side planets placed off a main sphere) */
@@ -73,10 +83,12 @@ export const WORLDS: Record<string, WorldDef> = {
   hub: {
     id: 'hub', name: 'Still-Water Garden', subtitle: 'Sacred Pond observatory', sky: 0x06142a,
     planets: [{ id: 'garden', name: 'Still-Water Garden', shape: 'sphere', pos: [0, 0, 0], size: 18, theme: 'hub', color: 0x2f86b8, decor: { pads: 24, flowers: 10 } },
-      { id: 'terrace', name: 'Lily Terrace', shape: 'torus', pos: TERRACE_POS, size: 12, tube: 2.5, theme: 'hub', color: 0x3f9a8a, decor: { pads: 12, flowers: 6 } }], /* M3: Door II, the Act II hub ring */
+      { id: 'terrace', name: 'Lily Terrace', shape: 'torus', pos: TERRACE_POS, size: 12, tube: 2.5, theme: 'hub', color: 0x3f9a8a, decor: { pads: 12, flowers: 6 } }, /* M3: Door II, the Act II hub ring */
+      { id: 'ember', name: 'Ember Terrace', shape: 'torus', pos: EMBER_POS, size: 12, tube: 2.5, theme: 'ember', color: 0xb8643a, decor: { flowers: 4, rocks: 6 } }], /* M4: Door III, the Act III hub ring */
     spawn: { planet: 0, spot: d(0, 0.45, 1), look: d(0, 0.85, 0.7) },
     orbs: [], glitches: [], nodes: [],
-    pads: [{ planet: 0, spot: d(0.72, 0.38, -0.62), kind: 'launch', target: 1, flag: 'door:2', aim: TERRACE_BACK }, { planet: 1, spot: TERRACE_BACK, kind: 'launch', target: 0 }],
+    pads: [{ planet: 0, spot: d(0.72, 0.38, -0.62), kind: 'launch', target: 1, flag: 'door:2', aim: TERRACE_BACK }, { planet: 1, spot: TERRACE_BACK, kind: 'launch', target: 0 },
+      { planet: 1, spot: LILY_TO_EMBER, kind: 'launch', target: 2, flag: 'door:3', aim: EMBER_LAND, label: 'Door III', labelSub: 'the Ember Terrace' }, { planet: 2, spot: EMBER_BACK, kind: 'launch', target: 0 }],
     portals: [
       { planet: 0, spot: d(1, 0.45, 0.35), to: 'pond', label: 'World 1 · The Pond', color: 0x4fb4fe },
       { planet: 0, spot: d(-1, 0.45, 0.35), to: 'sporegrove', label: 'World 2 · Sporegrove', color: 0xb07cff },
@@ -84,6 +96,7 @@ export const WORLDS: Record<string, WorldDef> = {
       { planet: 0, spot: d(-0.85, 0.3, -0.6), to: 'rift', label: 'Mirror Rift', color: 0xff2bd6, showIf: 'sporegrove', sub: 'Shadower is waiting', doneFlag: 'riftDone', doneSub: 'Explore · the mirror is quiet' }, /* M3: reopens for exploration after the meeting; the fight never replays */
       { planet: 0, spot: d(0, 0.8, -0.62), to: 'beyond', label: 'Past the Gates', color: 0xffd86b, showIf: 'emberreach' },
       ...TERRACE_PORTALS,
+      ...EMBER_PORTALS,
     ],
   },
   pond: {
@@ -305,8 +318,9 @@ export const WORLDS: Record<string, WorldDef> = {
   },
   // Engine test bed (M1b): every gravity-toolkit shape, motion, zone, current, a streamed macro planet and test missions.
   // dev: never listed, never counted, unreachable from the game (only the test hook loads it).
-  act3: { id: 'act3', name: 'Door III', subtitle: 'Act III', sky: 0x05030c, soon: true, planets: [], spawn: { planet: 0, spot: d(0, 1, 0) }, orbs: [], pads: [], glitches: [], nodes: [], portals: [] },
+  act4: { id: 'act4', name: 'Door IV', subtitle: 'Act IV', sky: 0x05030c, soon: true, planets: [], spawn: { planet: 0, spot: d(0, 1, 0) }, orbs: [], pads: [], glitches: [], nodes: [], portals: [] },
   ...ACT2_WORLDS,
+  ...ACT3_WORLDS,
   lab: {
     id: 'lab', name: 'Test Bed', subtitle: '', sky: 0x0a1428, dev: true, open: true,
     planets: [

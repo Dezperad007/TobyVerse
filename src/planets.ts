@@ -25,9 +25,12 @@ export interface PlanetDef {
   motion?: Motion;         // rotating / orbiting body
   amp?: number;            // macro: terrain height amplitude
   flats?: { dir: [number, number, number]; r: number }[]; // macro: flat clearings (direction + angular radius)
+  inside?: boolean;        // M4 shell: decor dresses the inner face (a bowl you walk inside)
 }
 /** moving bodies: spin about an axis through the centre, and/or orbit a point */
-export interface Motion { spin?: { axis: [number, number, number]; rate: number }; orbit?: { c: [number, number, number]; axis: [number, number, number]; r: number; rate: number; phase?: number } }
+export interface Motion { spin?: { axis: [number, number, number]; rate: number; beat?: { every: number; dur: number } /* M4: turn a quarter (rate ignored) every `every` s, over `dur` s */ };
+  orbit?: { c: [number, number, number]; axis: [number, number, number]; r: number; rate: number; phase?: number };
+  bob?: { dir: [number, number, number]; amp: number; rate: number; phase?: number } /* M4: sway along dir around pos (Rootwalker legs stepping) */ }
 /** A place on a planet: `dir` = ray from planet centre (sphere/cube), or `a`/`b` = ring angle / tube angle (torus). */
 export interface Spot { dir?: [number, number, number]; a?: number; b?: number; out?: boolean /* shell: outer face (default inner) */ }
 
@@ -62,11 +65,15 @@ export class Planet {
   move(time: number, dt: number) {
     if (!this.moving) return; const m = this.def.motion!; this.prevC.copy(this.c); this.prevQ.copy(this.q);
     if (m.orbit) this.orbitPos(time, this.c);
-    if (m.spin) { _q.setFromAxisAngle(_v.set(...m.spin.axis).normalize(), m.spin.rate * dt); this.q.premultiply(_q); this.q.normalize(); }
+    if (m.bob) { const b = m.bob; this.c.set(...this.def.pos).addScaledVector(_v.set(...b.dir).normalize(), b.amp * Math.sin(b.rate * time + (b.phase ?? 0))); }
+    if (m.spin) { const bt = m.spin.beat; const ang = bt ? this.beatAngle(time, bt) - this.beatAngle(time - dt, bt) : m.spin.rate * dt;
+      _q.setFromAxisAngle(_v.set(...m.spin.axis).normalize(), ang); this.q.premultiply(_q); this.q.normalize(); }
     this.qi.copy(this.q).invert(); this.dq.copy(this.q).multiply(_q2.copy(this.prevQ).invert());
     this.group.position.copy(this.c); this.group.quaternion.copy(this.q);
     const atm = this.group.userData.atm as THREE.Object3D | undefined; if (atm) atm.position.copy(this.c);
   }
+  /** M4 beat turns: a quarter turn every `every` s, eased over the last `dur` s of each beat */
+  beatAngle(t: number, b: { every: number; dur: number }) { if (t <= 0) return 0; const k = Math.floor(t / b.every), f = THREE.MathUtils.clamp((t - k * b.every - (b.every - b.dur)) / b.dur, 0, 1); return (k + f * f * (3 - 2 * f)) * Math.PI / 2; }
   /** stream macro terrain chunks for the current camera */
   stream(cam: THREE.Vector3) { this.terrain?.update(cam, this.c); }
   dispose() { this.terrain?.dispose(); }
@@ -161,7 +168,7 @@ export class Planet {
   randomSpot(r: () => number): Spot {
     if (this.def.shape === 'torus') return { a: r() * Math.PI * 2, b: r() * Math.PI * 2 };
     if (this.def.shape === 'ribbon') return { a: r() * Math.PI * 2 };
-    const v = new V().randomDirection(); return this.def.shape === 'shell' ? { dir: [v.x, v.y, v.z], out: true } : { dir: [v.x, v.y, v.z] }; /* M3: shell decor dresses the outer face */
+    const v = new V().randomDirection(); return this.def.shape === 'shell' ? (this.def.inside ? { dir: [v.x, v.y, v.z] } : { dir: [v.x, v.y, v.z], out: true }) : { dir: [v.x, v.y, v.z] }; /* M3: shell decor dresses the outer face */
   }
 
   private build() {
