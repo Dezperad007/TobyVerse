@@ -137,7 +137,7 @@ export function startGame(canvas: HTMLCanvasElement) {
 
   function loadWorld(id: string, from?: string) {
     world = WORLDS[id]; clearMessages();
-    disposeGroup(wg); scene.remove(wg); wg = new THREE.Group(); scene.add(wg);
+    planets.forEach(pl => pl.dispose()); disposeGroup(wg); scene.remove(wg); wg = new THREE.Group(); scene.add(wg);
     planets = []; orbs = []; glitches = []; pads = []; nodes = []; portals = []; hazards = []; labels = []; sat0 = null; hubTotalLabel = null; waves.length = 0; sess.clear();
     boss = null; barrierG = null; fogs.length = 0; keeper.rig = null; inv = 0; pendingReset = false; $('boss').classList.remove('show');
     G$.setWorld(world.id, world.sky); const look = lookOf(world.id);
@@ -722,7 +722,7 @@ export function startGame(canvas: HTMLCanvasElement) {
       input.jump = input.spin = input.decode = false; p2.act = false; p2.tap = null;
       { const z = player.face, x = new V().crossVectors(up, z).normalize(); senseiRoot.position.copy(player.p); if (comp.mounted) senseiRoot.position.addScaledVector(up, RIDE_H); senseiRoot.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(x, up, new V().crossVectors(x, up).normalize())); }
       if (comp.rig) updateComp(0, 0); $('compHud').textContent = compHudText();
-      cameraUpdate(dt); updateShadows(); return;
+      cameraUpdate(dt); updateShadows(); for (const pl of planets) if (pl.terrain) pl.stream(camera.position); return;
     }
 
     // moving bodies (M1b): advance on their own clock and carry whoever stands on them
@@ -951,6 +951,7 @@ export function startGame(canvas: HTMLCanvasElement) {
     portals.forEach((pt, i) => { pt.disc.rotation.z += dt * 0.8; pt.disc.scale.setScalar(1 + Math.sin(time * 3 + i) * 0.05); });
     if (sat0) { const aw = !!save.gates.pond; sat0.core.rotation.y += dt * (aw ? 0.6 : 0.05); sat0.rings[0].rotation.z += dt * (aw ? 1.2 : 0); sat0.rings[1].rotation.z -= dt * (aw ? 0.8 : 0); sat0.sats.rotation.y += dt * (aw ? 0.9 : 0); sat0.core.position.y = sat0.face.position.y = 3.3 + Math.sin(time * 1.7) * (aw ? 0.18 : 0.04); }
     cameraUpdate(dt); updateShadows();
+    for (const pl of planets) if (pl.terrain) pl.stream(camera.position); // macro planets stream chunks for this view
   }
   function fadeAtms() { for (const pl of planets) { const a = pl.group.userData.atm as THREE.Mesh | undefined; if (a) fadeAtmosphere(a, camera.position); } }
   /** on foot: the run cycle */

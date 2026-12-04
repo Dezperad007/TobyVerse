@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { planetMaterial, glow, GQ, OCC, sway, toon } from './gfx';
+import { MacroTerrain } from './macro';
 
 const V = THREE.Vector3;
 export type Shape = 'sphere' | 'cube' | 'torus' | 'cylinder' | 'capsule' | 'ribbon' | 'shell' | 'macro';
@@ -31,7 +32,7 @@ export interface Spot { dir?: [number, number, number]; a?: number; b?: number; 
 
 const hashRnd = (s: string) => { let h = 2166136261; for (const c of s) h = Math.imul(h ^ c.charCodeAt(0), 16777619); let x = (h >>> 0) || 1; return () => (x = (x * 16807) % 2147483647) / 2147483647; };
 const Y = new V(0, 1, 0);
-const _q = new THREE.Quaternion(), _q2 = new THREE.Quaternion(), _v = new V(), _l = new V();
+const _q = new THREE.Quaternion(), _q2 = new THREE.Quaternion(), _v = new V(), _l = new V(), _m = new V(), _t1 = new V(), _t2 = new V();
 
 export class Planet {
   c: THREE.Vector3; group = new THREE.Group();
@@ -40,7 +41,7 @@ export class Planet {
   decor: { mat: THREE.MeshToonMaterial; tr: THREE.Color; pos: THREE.Vector3 }[] = [];
   readonly shadowC = new THREE.Color(0x1d1030);
   /** orientation (local → world) and its inverse; xf = needs the local transform at all (rotated or moving) */
-  q = new THREE.Quaternion(); qi = new THREE.Quaternion(); xf = false; moving = false;
+  q = new THREE.Quaternion(); qi = new THREE.Quaternion(); xf = false; moving = false; terrain: MacroTerrain | null = null;
   prevC = new V(); prevQ = new THREE.Quaternion(); dq = new THREE.Quaternion();
   constructor(public def: PlanetDef, restored: boolean) {
     this.c = new V(...def.pos); this.restored = restored || !def.hacked; this.restoreT = this.restored ? 1 : 0;
@@ -65,6 +66,9 @@ export class Planet {
     this.group.position.copy(this.c); this.group.quaternion.copy(this.q);
     const atm = this.group.userData.atm as THREE.Object3D | undefined; if (atm) atm.position.copy(this.c);
   }
+  /** stream macro terrain chunks for the current camera */
+  stream(cam: THREE.Vector3) { this.terrain?.update(cam, this.c); }
+  dispose() { this.terrain?.dispose(); }
   /** carry a point riding this body from last frame's pose to this frame's */
   carry(p: THREE.Vector3) { p.sub(this.prevC).applyQuaternion(this.dq).add(this.c); }
   get hackedActive() { return !!this.def.hacked && !this.restored; }
@@ -77,6 +81,12 @@ export class Planet {
   /** signed distance in the body's local frame (offsets from the centre) */
   private sdfL(dx: number, dy: number, dz: number, n: THREE.Vector3): number {
     const { shape, size } = this.def;
+    if (shape === 'macro' && this.terrain) { // radial height field: distance along the radius, scaled by the slope
+      const l = Math.hypot(dx, dy, dz) || 1e-6; _m.set(dx / l, dy / l, dz / l); const T = this.terrain, h = T.height(_m), e = 0.6 / size;
+      _t1.set(0, 1, 0).cross(_m); if (_t1.lengthSq() < 1e-6) _t1.set(1, 0, 0); _t1.normalize(); _t2.crossVectors(_m, _t1);
+      const s1 = (T.height(_v.copy(_m).addScaledVector(_t1, e).normalize()) - h) / (e * size), s2 = (T.height(_v.copy(_m).addScaledVector(_t2, e).normalize()) - h) / (e * size);
+      n.copy(_m).addScaledVector(_t1, -s1).addScaledVector(_t2, -s2).normalize(); return (l - size - h) * n.dot(_m);
+    }
     if (shape === 'capsule') { const h = this.def.len ?? size; const cy = Math.max(-h, Math.min(h, dy)), vy = dy - cy, l = Math.hypot(dx, vy, dz) || 1e-6; n.set(dx / l, vy / l, dz / l); return l - size; }
     if (shape === 'ribbon') {
       const L = Math.hypot(dx, dz) || 1e-6, ux = dx / L, uz = dz / L, ph = (this.def.twist ?? 0) * Math.atan2(dz, dx) * 0.5;
@@ -155,6 +165,10 @@ export class Planet {
 
   private build() {
     const { def } = this; let geo: THREE.BufferGeometry;
+    if (def.shape === 'macro') { // streamed chunks; the planet mesh is an empty stand-in so callers keep working
+      const m = planetMaterial(def.theme); this.terrain = new MacroTerrain({ R: def.size, amp: def.amp ?? 6, seed: hashRnd(def.id)() * 1e6 | 0, color: def.color, low: GQ.level !== 'high' }, m);
+      this.group.add(this.terrain.group); this.mesh = new THREE.Mesh(new THREE.BufferGeometry(), m); this.mesh.visible = false; this.group.add(this.mesh); return;
+    }
     if (def.shape === 'sphere') geo = new THREE.IcosahedronGeometry(def.size, 4);
     else if (def.shape === 'cube') geo = new RoundedBoxGeometry(def.size * 2, def.size * 2, def.size * 2, 5, def.round ?? 2);
     else if (def.shape === 'cylinder') {
