@@ -73,7 +73,7 @@ export class Missions {
     const p = this.prog(d); const cnt = o.kind === 'collect' ? ` (${p[i] ?? 0}/${o.orbs.length})` : '';
     const tg = this.target(); const m = tg ? Math.round(tg.distanceTo(this.ctx.player())) : -1;
     const html = `<b>${d.title}</b> · ${o.label}${cnt}${tg ? ` <span class="mArrow">▲</span> <span class="mDist">${m} m</span>` : ''}`;
-    if (html !== this.last) { this.hud.innerHTML = html; this.hud.style.display = ''; this.last = html; }
+    if (html !== this.last) { this.hud.innerHTML = html; this.hud.style.display = 'block'; this.last = html; }
     if (tg) { // compass: camera space, straight ahead = up on screen; only the arrow's transform changes per frame
       this.v.copy(tg).applyMatrix4(this.ctx.camera().matrixWorldInverse); this.ang = Math.atan2(this.v.x, -this.v.z);
       (this.hud.querySelector('.mArrow') as HTMLElement).style.transform = `rotate(${this.ang.toFixed(2)}rad)`;
