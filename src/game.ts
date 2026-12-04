@@ -742,7 +742,7 @@ export function startGame(canvas: HTMLCanvasElement) {
       <h2>Guardians</h2><p>Ripple Warden · Mycelium Sentinel · Forge Warden · Spoof · Cairnbreaker · Kiribako Mimic · Windbreaker · Ronin Echo</p><p>Tollkeeper · Rootkit · Rimewyrm · Dune Scarab Queen · Combination Cube · Echo Smith · Epoch Eater · Anti-Spiral · the Dimmer</p><p>The Counterfeiter · the Last Toll · Shadower ×2</p>
       <h2>Built with</h2><p>Three.js · Vite · TypeScript · WebAudio</p>
       <h2>Thanks</h2><p>to everyone who waited by the pond.</p><p class="q">“what was planted in silence will bloom beneath an endless sun.”</p>
-      <p style="margin-top:40px">🌀🔺🔵🍃</p><p>${save.flags.epilogue ? 'THE END' : 'THE END · the Jade Chest is still warm'}</p>`;
+      <p style="margin-top:40px">🌀🔺🔵🍃</p><p>${save.flags.epilogue ? 'THE END' : 'THE END · the Jade Chest in the Vault is still warm'}</p>`;
     $('credits').classList.add('show'); (window as any).__credits = true;
   }
   function closeCredits() {
@@ -982,7 +982,7 @@ export function startGame(canvas: HTMLCanvasElement) {
       if (o.kind === 'spore') { (save.spores[world.id] ||= []).push(o.idx); if (o.bloom) say('Bloom spore! Only a flutter reaches those.', 1600); sfx('collect'); persist(); updateHud(); const left = orbs.filter(x => x.kind === 'spore' && !x.got).length; if (!left) say('All Lotus Spores gathered here!', 4000); }
       else {
         save.gates[world.id] = true; if (world.id === 'beyond') save.flags.rune4 = true; persist(); updateHud(); sfx('key');
-        say(world.id === 'beyond' ? 'Rune IV wakes. All four glow.' : `${world.keyName} found! ${GATES.find(g => g.world === world.id)?.name} is open. Return to the Still-Water Garden.`, 8000);
+        say(world.id === 'beyond' ? (save.flags.epilogue ? 'Rune IV wakes. All four glow.' : `Rune IV wakes. All four glow. The Jade Chest in the Vault is warm now (${CHEST_SPORES} Lotus Spores, nine Jade Grains).`) : `${world.keyName} found! ${GATES.find(g => g.world === world.id)?.name} is open. Return to the Still-Water Garden.`, 8000);
         if (world.id === 'beyond') { learn('rune4', 'finale'); if (flag('key:rune4')) runScript('finale', showCredits); else showCredits(); }
         if (world.keyJournal) learn(world.keyJournal);
         if (world.id === 'pond') learn('keepers');
