@@ -4,7 +4,9 @@ import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js
 import { planetMaterial, glow, GQ, OCC, sway, toon } from './gfx';
 
 const V = THREE.Vector3;
-export type Shape = 'sphere' | 'cube' | 'torus' | 'cylinder';
+export type Shape = 'sphere' | 'cube' | 'torus' | 'cylinder' | 'capsule' | 'ribbon' | 'shell' | 'macro';
+/** M1b shapes have no decor / foliage pass yet (M2 dresses them) */
+const BARE = new Set<Shape>(['capsule', 'ribbon', 'shell', 'macro']);
 export interface PlanetDef {
   id: string; name: string; shape: Shape; pos: [number, number, number];
   size: number;            // sphere radius | cube half-edge | torus major radius
@@ -13,12 +15,23 @@ export interface PlanetDef {
   height?: number;         // cylinder half-height (axis = world Y)
   theme: 'hub' | 'pond' | 'spore' | 'ember'; color: number; hacked?: boolean;
   decor?: { pads?: number; flowers?: number; mushrooms?: number; rocks?: number };
+  len?: number;            // capsule half-length of the core segment (axis = local Y)
+  width?: number;          // ribbon half-width
+  thick?: number;          // ribbon half-thickness | shell wall thickness
+  twist?: number;          // ribbon half-turns per lap (0 = flat band, 1 = Möbius-style single flip)
+  hole?: number;           // shell: radius of the opening at the local +Y pole (0 = closed)
+  tilt?: [number, number, number]; // fixed orientation (Euler, radians)
+  motion?: Motion;         // rotating / orbiting body
+  amp?: number;            // macro: terrain height amplitude
 }
+/** moving bodies: spin about an axis through the centre, and/or orbit a point */
+export interface Motion { spin?: { axis: [number, number, number]; rate: number }; orbit?: { c: [number, number, number]; axis: [number, number, number]; r: number; rate: number; phase?: number } }
 /** A place on a planet: `dir` = ray from planet centre (sphere/cube), or `a`/`b` = ring angle / tube angle (torus). */
-export interface Spot { dir?: [number, number, number]; a?: number; b?: number }
+export interface Spot { dir?: [number, number, number]; a?: number; b?: number; out?: boolean /* shell: outer face (default inner) */ }
 
 const hashRnd = (s: string) => { let h = 2166136261; for (const c of s) h = Math.imul(h ^ c.charCodeAt(0), 16777619); let x = (h >>> 0) || 1; return () => (x = (x * 16807) % 2147483647) / 2147483647; };
 const Y = new V(0, 1, 0);
+const _q = new THREE.Quaternion(), _q2 = new THREE.Quaternion(), _v = new V(), _l = new V();
 
 export class Planet {
   c: THREE.Vector3; group = new THREE.Group();
@@ -26,16 +39,62 @@ export class Planet {
   mat: THREE.ShaderMaterial | null = null; mesh!: THREE.Mesh; flora = new THREE.Group();
   decor: { mat: THREE.MeshToonMaterial; tr: THREE.Color; pos: THREE.Vector3 }[] = [];
   readonly shadowC = new THREE.Color(0x1d1030);
+  /** orientation (local → world) and its inverse; xf = needs the local transform at all (rotated or moving) */
+  q = new THREE.Quaternion(); qi = new THREE.Quaternion(); xf = false; moving = false;
+  prevC = new V(); prevQ = new THREE.Quaternion(); dq = new THREE.Quaternion();
   constructor(public def: PlanetDef, restored: boolean) {
     this.c = new V(...def.pos); this.restored = restored || !def.hacked; this.restoreT = this.restored ? 1 : 0;
-    this.group.position.copy(this.c);
+    if (def.tilt) this.q.setFromEuler(new THREE.Euler(...def.tilt)); this.qi.copy(this.q).invert();
+    this.moving = !!def.motion; this.xf = this.moving || !!def.tilt || def.shape === 'ribbon' || def.shape === 'shell' || def.shape === 'capsule';
+    if (def.motion?.orbit) this.orbitPos(0, this.c);
+    this.prevC.copy(this.c); this.prevQ.copy(this.q);
+    this.group.position.copy(this.c); this.group.quaternion.copy(this.q);
     this.build();
   }
+  private orbitPos(t: number, out: THREE.Vector3) {
+    const o = this.def.motion!.orbit!, ax = new V(...o.axis).normalize(), ref = Math.abs(ax.y) < 0.9 ? new V(0, 1, 0) : new V(1, 0, 0);
+    const u = new V().crossVectors(ax, ref).normalize(), w = new V().crossVectors(ax, u), a = (o.phase ?? 0) + o.rate * t;
+    out.set(...o.c).addScaledVector(u, Math.cos(a) * o.r).addScaledVector(w, Math.sin(a) * o.r);
+  }
+  /** advance a moving body; dq = this frame's rotation delta (carry the player with prevC → c, dq) */
+  move(time: number, dt: number) {
+    if (!this.moving) return; const m = this.def.motion!; this.prevC.copy(this.c); this.prevQ.copy(this.q);
+    if (m.orbit) this.orbitPos(time, this.c);
+    if (m.spin) { _q.setFromAxisAngle(_v.set(...m.spin.axis).normalize(), m.spin.rate * dt); this.q.premultiply(_q); this.q.normalize(); }
+    this.qi.copy(this.q).invert(); this.dq.copy(this.q).multiply(_q2.copy(this.prevQ).invert());
+    this.group.position.copy(this.c); this.group.quaternion.copy(this.q);
+    const atm = this.group.userData.atm as THREE.Object3D | undefined; if (atm) atm.position.copy(this.c);
+  }
+  /** carry a point riding this body from last frame's pose to this frame's */
+  carry(p: THREE.Vector3) { p.sub(this.prevC).applyQuaternion(this.dq).add(this.c); }
   get hackedActive() { return !!this.def.hacked && !this.restored; }
 
   /** signed distance to the surface (negative inside); writes outward unit normal to n */
   sdf(p: THREE.Vector3, n: THREE.Vector3): number {
-    const { shape, size } = this.def; const dx = p.x - this.c.x, dy = p.y - this.c.y, dz = p.z - this.c.z;
+    if (!this.xf) return this.sdfL(p.x - this.c.x, p.y - this.c.y, p.z - this.c.z, n);
+    _l.copy(p).sub(this.c).applyQuaternion(this.qi); const d = this.sdfL(_l.x, _l.y, _l.z, n); n.applyQuaternion(this.q); return d;
+  }
+  /** signed distance in the body's local frame (offsets from the centre) */
+  private sdfL(dx: number, dy: number, dz: number, n: THREE.Vector3): number {
+    const { shape, size } = this.def;
+    if (shape === 'capsule') { const h = this.def.len ?? size; const cy = Math.max(-h, Math.min(h, dy)), vy = dy - cy, l = Math.hypot(dx, vy, dz) || 1e-6; n.set(dx / l, vy / l, dz / l); return l - size; }
+    if (shape === 'ribbon') {
+      const L = Math.hypot(dx, dz) || 1e-6, ux = dx / L, uz = dz / L, ph = (this.def.twist ?? 0) * Math.atan2(dz, dx) * 0.5;
+      const qx = L - size, qy = dy, c = Math.cos(ph), s2 = Math.sin(ph); const u = qx * c + qy * s2, v = -qx * s2 + qy * c;
+      const W = this.def.width ?? 2.5, T = this.def.thick ?? 0.4; const ex = Math.abs(u) - W, ey = Math.abs(v) - T;
+      const mx = Math.max(ex, 0), my = Math.max(ey, 0), len = Math.hypot(mx, my); let gu: number, gv: number;
+      if (len > 1e-6) { gu = Math.sign(u) * mx / len; gv = Math.sign(v) * my / len; } else if (ex > ey) { gu = Math.sign(u) || 1; gv = 0; } else { gu = 0; gv = Math.sign(v) || 1; }
+      const gx = gu * c - gv * s2, gy = gu * s2 + gv * c; n.set(ux * gx, gy, uz * gx);
+      return len + Math.min(Math.max(ex, ey), 0);
+    }
+    if (shape === 'shell') {
+      const T = this.def.thick ?? 1.2, l = Math.hypot(dx, dy, dz) || 1e-6, mid = size + T / 2, sg = l >= mid ? 1 : -1;
+      const ds = Math.abs(l - mid) - T / 2; n.set(dx / l * sg, dy / l * sg, dz / l * sg);
+      const hr = this.def.hole ?? 0; if (hr <= 0) return ds;
+      const th = Math.acos(Math.max(-1, Math.min(1, dy / l))), thH = Math.asin(Math.min(1, hr / (size + T))), dl = l * Math.sin(Math.max(-Math.PI / 2, Math.min(Math.PI / 2, thH - th)));
+      if (dl > ds) { const rx = Math.hypot(dx, dz) || 1e-6; n.set(-Math.cos(th) * dx / rx, Math.sin(th), -Math.cos(th) * dz / rx); return dl; }
+      return ds;
+    }
     if (shape === 'sphere') { const l = Math.hypot(dx, dy, dz) || 1e-6; n.set(dx / l, dy / l, dz / l); return l - size; }
     if (shape === 'cube') {
       const r = this.def.round ?? 2, k = size - r;
@@ -65,7 +124,13 @@ export class Planet {
       const rd = new V(Math.cos(a), 0, Math.sin(a)); n.copy(rd).multiplyScalar(Math.cos(b)).addScaledVector(Y, Math.sin(b));
       return { p: this.c.clone().addScaledVector(rd, this.def.size).addScaledVector(n, t), n };
     }
-    const dir = new V(...(s.dir ?? [0, 1, 0])).normalize();
+    if (this.def.shape === 'ribbon') { // top face of the band at lap angle a
+      const a = s.a ?? 0, ph = (this.def.twist ?? 0) * a * 0.5, T = this.def.thick ?? 0.4, rd = new V(Math.cos(a), 0, Math.sin(a));
+      const nl = rd.clone().multiplyScalar(-Math.sin(ph)).addScaledVector(Y, Math.cos(ph)); const pl = rd.clone().multiplyScalar(this.def.size).addScaledVector(nl, T);
+      return { p: pl.applyQuaternion(this.q).add(this.c), n: nl.applyQuaternion(this.q) };
+    }
+    const dir = new V(...(s.dir ?? [0, 1, 0])).normalize(); if (this.xf) dir.applyQuaternion(this.q);
+    if (this.def.shape === 'shell') { const o = !!s.out, r = this.def.size + (o ? (this.def.thick ?? 1.2) : 0); n.copy(dir).multiplyScalar(o ? 1 : -1); return { p: this.c.clone().addScaledVector(dir, r), n }; }
     let lo = 0, hi = this.def.size * 4; const q = new V();
     for (let i = 0; i < 40; i++) { const mid = (lo + hi) / 2; q.copy(this.c).addScaledVector(dir, mid); if (this.sdf(q, n) < 0) lo = mid; else hi = mid; }
     q.copy(this.c).addScaledVector(dir, lo); this.sdf(q, n); return { p: q.clone(), n };
@@ -84,6 +149,7 @@ export class Planet {
   }
   randomSpot(r: () => number): Spot {
     if (this.def.shape === 'torus') return { a: r() * Math.PI * 2, b: r() * Math.PI * 2 };
+    if (this.def.shape === 'ribbon') return { a: r() * Math.PI * 2 };
     const v = new V().randomDirection(); return { dir: [v.x, v.y, v.z] };
   }
 
@@ -97,6 +163,14 @@ export class Planet {
       for (let i = 1; i <= 4; i++) pts.push(new THREE.Vector2(R, -H + r + (i / 5) * (2 * H - 2 * r)));
       for (let i = 0; i <= 5; i++) { const a = (i / 5) * Math.PI / 2; pts.push(new THREE.Vector2(R - r + Math.cos(a) * r, H - r + Math.sin(a) * r)); }
       pts.push(new THREE.Vector2(0, H)); geo = new THREE.LatheGeometry(pts, 28);
+    }
+    else if (def.shape === 'capsule') geo = new THREE.CapsuleGeometry(def.size, 2 * (def.len ?? def.size), 8, 24);
+    else if (def.shape === 'ribbon') geo = ribbonGeo(def.size, def.width ?? 2.5, def.thick ?? 0.4, def.twist ?? 0);
+    else if (def.shape === 'shell') {
+      const T = def.thick ?? 1.2, Ro = def.size + T, Ri = def.size, tH = def.hole ? Math.asin(Math.min(1, def.hole / Ro)) : 0, N = 28, pts: THREE.Vector2[] = [];
+      for (let i = 0; i <= N; i++) { const t = Math.PI - (Math.PI - tH) * i / N; pts.push(new THREE.Vector2(Math.max(0, Ro * Math.sin(t)), Ro * Math.cos(t))); }
+      for (let i = 0; i <= N; i++) { const t = tH + (Math.PI - tH) * i / N; pts.push(new THREE.Vector2(Math.max(0, Ri * Math.sin(t)), Ri * Math.cos(t))); }
+      geo = new THREE.LatheGeometry(pts, 40);
     }
     else { geo = new THREE.TorusGeometry(def.size, def.tube ?? 3, 14, 40); geo.rotateX(Math.PI / 2); }
     if (geo.index) geo = geo.toNonIndexed();
@@ -118,8 +192,10 @@ export class Planet {
     let m: THREE.Material;
     if (def.hacked && !this.restored) { this.mat = makeHackMaterial(this.shadowC); m = this.mat; }
     else m = planetMaterial(def.theme);
+    if (def.shape === 'shell' || def.shape === 'ribbon') m.side = THREE.DoubleSide; // walkable inside / both faces of the band
     this.mesh = new THREE.Mesh(geo, m); this.mesh.layers.enable(OCC);
     this.group.add(this.mesh);
+    if (BARE.has(def.shape)) return;
     this.decorate(rnd); if (!this.hackedActive) { this.bake(); this.decor.length = 0; }
     this.flora.visible = !this.hackedActive; this.group.add(this.flora); this.foliage(hashRnd(def.id + ':flora'));
   }
@@ -313,3 +389,21 @@ const glowShroomGeo = memo(function () { const st = new THREE.CylinderGeometry(0
 const basaltGeo = new THREE.CylinderGeometry(0.28, 0.34, 0.9, 6); basaltGeo.translate(0, 0.35, 0);
 const crystalGeo = new THREE.OctahedronGeometry(0.16); crystalGeo.scale(0.7, 1.6, 0.7); crystalGeo.translate(0, 0.2, 0);
 [heartGeo, dotGeo, pebbleGeo, basaltGeo, crystalGeo].forEach(g => { g.userData.keep = true; });
+
+/** a band swept around a circle (radius R) with a rectangular section (half-width W, half-thickness T), turning
+ *  `twist` half-turns per lap (1 = a single flip, so the top face continues into the bottom: a Möbius-style strip) */
+function ribbonGeo(R: number, W: number, T: number, twist: number, seg = 128): THREE.BufferGeometry {
+  const P: number[] = [], Nn: number[] = [], I: number[] = []; const rd = new V(), U = new V(), Vv = new V(), c = new V(), t = new V();
+  const faces: [number, number, number, number, number][] = [[1, 1, -1, 1, 0], [-1, -1, 1, -1, 1], [1, -1, 1, 1, 2], [-1, 1, -1, -1, 3]]; // [u0,v0,u1,v1,faceId]
+  for (const [u0, v0, u1, v1] of faces) {
+    const base = P.length / 3;
+    for (let i = 0; i <= seg; i++) {
+      const a = i / seg * Math.PI * 2, ph = twist * a * 0.5; rd.set(Math.cos(a), 0, Math.sin(a));
+      U.copy(rd).multiplyScalar(Math.cos(ph)).addScaledVector(Y, Math.sin(ph)); Vv.copy(rd).multiplyScalar(-Math.sin(ph)).addScaledVector(Y, Math.cos(ph)); c.copy(rd).multiplyScalar(R);
+      for (const [u, v] of [[u0, v0], [u1, v1]]) { t.copy(c).addScaledVector(U, u * W).addScaledVector(Vv, v * T); P.push(t.x, t.y, t.z); }
+      const nrm = u0 === u1 ? U.clone().multiplyScalar(u0) : Vv.clone().multiplyScalar(v0); Nn.push(nrm.x, nrm.y, nrm.z, nrm.x, nrm.y, nrm.z);
+      if (i < seg) { const k = base + i * 2; I.push(k, k + 2, k + 1, k + 1, k + 2, k + 3); }
+    }
+  }
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(Nn, 3)); g.setIndex(I); return g;
+}

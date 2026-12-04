@@ -20,7 +20,14 @@ export interface WorldDef {
   orbs: OrbDef[]; pads: PadDef[]; glitches: GlitchDef[]; nodes: NodeDef[]; portals: PortalDef[]; hazards?: HazardDef[];
   enterScript?: string; keyScript?: string; keyJournal?: string; enterJournal?: string[];
   landTx?: Record<number, string>;   // sat0 transmission key when first landing on planet index
+  zones?: ZoneDef[]; currents?: CurrentDef[];
+  open?: boolean;   // open world: autosaves a checkpoint and resumes there
+  dev?: boolean;    // engine test bed: never listed, never reachable from the game
 }
+/** gravity zone: inside it, "down" is a fixed direction (sphere r, or box with half extents) */
+export interface ZoneDef { c: [number, number, number]; r?: number; half?: [number, number, number]; dir: [number, number, number] }
+/** current: a stream along a polyline that carries the player (speed m/s) and eases gravity (lift 0..1) */
+export interface CurrentDef { pts: [number, number, number][]; r: number; speed: number; lift?: number; color?: number }
 export interface GateDef { world: string; name: string; short: string }
 export const GATES: GateDef[] = [
   { world: 'pond', name: 'Gate of the Pond', short: 'Pond' },

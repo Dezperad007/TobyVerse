@@ -12,6 +12,7 @@ import { say, transmit, tickHud, layoutHud, clearMessages, initHud } from './hud
 import { SCRIPTS, TX, TX_SRC, sat0Hint, COMPANION, JOURNAL } from './story';
 import { sfx, toggleMute, isMuted, initAudioLifecycle, audioState, audioError } from './audio';
 import { IS_IOS, IS_STANDALONE, guardContextLoss, onViewportChange } from './platform';
+import { Fields } from './fields';
 import { Gfx, GQ, toon, glow, glowBright, atmosphere, fadeAtmosphere, blobShadow, placeBlob, outline, rimLight, glitchSkin, fireflies, lookOf, TABOSHI_L, type Quality } from './gfx';
 
 const V = THREE.Vector3;
@@ -87,6 +88,7 @@ export function startGame(canvas: HTMLCanvasElement) {
   let hazards: Hazard[] = []; let labels: THREE.Sprite[] = []; const sess = new Set<string>();
   let sat0: { g: THREE.Group; core: THREE.Mesh; rings: THREE.Mesh[]; sats: THREE.Object3D; face: THREE.Sprite; base: THREE.Vector3; near: boolean } | null = null;
   const waves: { m: THREE.Mesh; t: number; r?: number }[] = [];
+  let fields = new Fields(); let motionT = 0; const cDir = new V(), cCen = new V();
   let time = 0, portalCd = 0, loading = false, camInit = false, hubTotalLabel: THREE.Sprite | null = null, faceTargetHub = new V();
   const isPaused = () => dlgActive() || journalOpen() || creditsOn || accountOpen();
   const lbl = (text: string, color?: string, scale?: number, sub?: string) => { const s = makeLabel(text, color, scale, sub); labels.push(s); return s; };
@@ -141,6 +143,7 @@ export function startGame(canvas: HTMLCanvasElement) {
     G$.setWorld(world.id, world.sky); const look = lookOf(world.id);
 
     planets = world.planets.map(pd => new Planet(pd, !!save.restored[`${world.id}:${pd.id}`]));
+    fields = new Fields(world.zones, world.currents, wg, GQ.level !== 'high'); motionT = 0;
     planets.forEach(pl => { wg.add(pl.group); if (pl.def.shape === 'sphere') { const a = atmosphere(pl.def.size * 1.06 + 0.5, pl.hackedActive ? 0xff2bd6 : look.atm, pl.def.size < 5 ? 0.7 : 0.95); a.position.copy(pl.c); wg.add(a); pl.group.userData.atm = a; } });
     buildAmbience();
     const faceTarget = planets.length ? planets[world.spawn.planet].spot(world.spawn.spot).p : new V();
@@ -722,9 +725,14 @@ export function startGame(canvas: HTMLCanvasElement) {
       cameraUpdate(dt); updateShadows(); return;
     }
 
+    // moving bodies (M1b): advance on their own clock and carry whoever stands on them
+    if (planets.some(pl => pl.moving)) { motionT += dt; const on = player.grounded ? planets[player.planet] : undefined;
+      for (const pl of planets) if (pl.moving) pl.move(motionT, dt);
+      if (on?.moving) { on.carry(player.p); player.face.applyQuaternion(on.dq); camFwd.applyQuaternion(on.dq); up.applyQuaternion(on.dq); } }
     const ni = nearest(player.p, up); player.planet = ni.i;
     // launch-pad flights fall toward the pad's target planet (like a launch star), until touchdown
     if (player.flyTo >= 0) { player.flyT += dt; if (player.flyT > 5 || !planets[player.flyTo]) player.flyTo = -1; else planets[player.flyTo].sdf(player.p, up); }
+    const inZone = fields.any && player.flyTo < 0 && fields.zoneUp(player.p, up); // gravity zones override "down"
     camFwd.addScaledVector(up, -camFwd.dot(up)); if (camFwd.lengthSq() < 1e-4) camFwd.copy(t1.set(1, 0, 0).cross(up)).cross(up).negate(); camFwd.normalize();
     if (input.camYaw !== 0) { camFwd.applyAxisAngle(up, -input.camYaw); input.camYaw = 0; }
     const right = t1.copy(camFwd).cross(up).normalize();
@@ -760,15 +768,19 @@ export function startGame(canvas: HTMLCanvasElement) {
       { const m = new THREE.Mesh(new THREE.TorusGeometry(0.6, 0.06, 6, 28), new THREE.MeshBasicMaterial({ color: TABOSHI_L, transparent: true })); m.position.copy(player.p); orient(m, up); m.rotateX(Math.PI / 2); wg.add(glow(m)); waves.push({ m, t: 0, r: 2.2 }); }
       G$.fx.emit({ p: player.p, n: up, count: 22, color: TABOSHI_L, speed: 5, ring: true, life: 0.8, size: 0.32, drag: 3 }); ride.brace = -0.35;
     }
-    vn -= G * (comp.flutT > 0 ? FLUT_G : 1) * dt; comp.flutT = Math.max(0, comp.flutT - dt);
-    player.v.copy(vt).addScaledVector(up, vn); player.p.addScaledVector(player.v, dt);
+    const cu = fields.any ? fields.currentAt(player.p, cDir, cCen) : null; // currents ease gravity and carry the player
+    vn -= G * (comp.flutT > 0 ? FLUT_G : 1) * (cu ? 1 - cu.lift * cu.k : 1) * dt; comp.flutT = Math.max(0, comp.flutT - dt);
+    player.v.copy(vt).addScaledVector(up, vn);
+    if (cu) { player.v.addScaledVector(cDir, (cu.speed - player.v.dot(cDir)) * Math.min(1, 3 * dt) * cu.k); player.v.addScaledVector(t4.copy(cCen).sub(player.p), 1.5 * cu.k * dt); }
+    player.p.addScaledVector(player.v, dt);
 
     // ground contact against nearest planet (sphere / rounded cube / torus via signed distance)
     const n2 = nearest(player.p, t4); player.planet = n2.i;
-    if (player.flyTo < 0 || (n2.d <= 0.06 && player.flyT > 0.25)) { up.copy(t4); player.flyTo = -1; }
-    const vnow = player.v.dot(up);
-    if (n2.d <= 0) { player.p.addScaledVector(up, -n2.d); if (vnow < 0) player.v.addScaledVector(up, -vnow); player.grounded = true; }
-    else if (wasGrounded && !jumped && vnow < 4 && n2.d < 0.35) { player.p.addScaledVector(up, -n2.d); player.v.addScaledVector(up, -vnow); player.grounded = true; } // stick to convex edges
+    if (player.flyTo < 0 || (n2.d <= 0.06 && player.flyT > 0.25)) { if (!inZone) up.copy(t4); player.flyTo = -1; }
+    const cn = inZone ? t4 : up; // contact along the true surface normal inside a gravity zone
+    const vnow = player.v.dot(cn);
+    if (n2.d <= 0) { player.p.addScaledVector(cn, -n2.d); if (vnow < 0) player.v.addScaledVector(cn, -vnow); player.grounded = true; }
+    else if (wasGrounded && !jumped && vnow < 4 && n2.d < 0.35) { player.p.addScaledVector(cn, -n2.d); player.v.addScaledVector(cn, -vnow); player.grounded = true; } // stick to convex edges
     else player.grounded = n2.d < 0.06 && vnow <= 0.01;
     if (player.grounded) { comp.fluttered = false; comp.flutT = 0; }
     if (player.grounded && !wasGrounded) { const hard = ride.vnPrev < -7 || ride.airT > 0.45; if (ride.airT > 0.12) { const imp = Math.min(1, Math.max(0.25, -ride.vnPrev / 14)); sq.v -= 3.6 * imp; if (hard) sq.kick = Math.max(sq.kick, 0.16 * imp); } if (hard) { G$.fx.emit({ p: player.p, n: up, count: comp.mounted ? 16 : 12, color: 0xa8b4c6, speed: 3, ring: true, life: 0.55, size: 0.45, drag: 4.5 }); if (comp.mounted) ride.brace = 1; } }
