@@ -93,13 +93,13 @@ export function buildKeeper(kind: KeeperKind): Rig {
     const ie = mesh(new THREE.ConeGeometry(0.14, 0.3, 12), innerM, 0, 0.12, 0.11); ie.scale.z = 0.35; ear.add(ie); ears.push(ear); }
   const eyeM = B(tn.eye, { toneMapped: false }), irisM = B(tn.iris, { toneMapped: false }), hi = B(0xffffff, { toneMapped: false });
   const eyes: THREE.Object3D[] = [];
-  for (const sx of [-1, 1]) { const eg = new THREE.Group(); eg.position.set(sx * 0.29, 0.04, 0.635); eg.rotation.y = sx * 0.32; rig.add(eg);
+  for (const sx of [-1, 1]) { const eg = new THREE.Group(); eg.position.set(sx * 0.29, 0.04, 0.675); eg.rotation.y = sx * 0.32; /* just in front of the smooth body surface */ rig.add(eg);
     const e = mesh(new THREE.CircleGeometry(0.21, 24), eyeM); e.scale.y = 1.12; eg.add(e);
     const ir = mesh(new THREE.CircleGeometry(0.12, 20), irisM, 0, -0.07, 0.004); ir.scale.y = 0.7; eg.add(ir);
     eg.add(mesh(new THREE.CircleGeometry(0.07, 12), hi, 0.07, 0.08, 0.008), mesh(new THREE.CircleGeometry(0.032, 8), hi, -0.07, -0.09, 0.008));
     eyes.push(eg); }
   const blushM = B(0xff8fae, { transparent: true, opacity: 0.45, toneMapped: false, depthWrite: false });
-  for (const sx of [-1, 1]) { const c = mesh(new THREE.CircleGeometry(0.1, 14), blushM, sx * 0.5, -0.14, 0.53); c.rotation.y = sx * 0.7; c.scale.y = 0.6; rig.add(c); }
+  for (const sx of [-1, 1]) { const c = mesh(new THREE.CircleGeometry(0.1, 14), blushM, sx * 0.5, -0.14, 0.555); c.rotation.y = sx * 0.7; c.scale.y = 0.6; rig.add(c); }
   const mouth = new THREE.Group(); mouth.position.set(0, -0.2, 0.69); rig.add(mouth);
   for (const sx of [-1, 1]) { const a = mesh(new THREE.TorusGeometry(0.06, 0.018, 6, 12, Math.PI), B(tn.eye, { toneMapped: false }), sx * 0.06, 0, 0); a.rotation.z = Math.PI; mouth.add(a); }
   const pawM = new THREE.MeshBasicMaterial({ vertexColors: true, toneMapped: false, color: 0xffffff, ...ghost });
@@ -107,7 +107,7 @@ export function buildKeeper(kind: KeeperKind): Rig {
   const tail = new THREE.Group(); tail.position.set(0, -0.3, -0.66); rig.add(tail);
   const tl = mesh(new THREE.TorusGeometry(0.2, 0.07, 8, 16, Math.PI * 1.3), B(info.color, { toneMapped: false, ...ghost })); tl.rotation.y = Math.PI / 2; tail.add(tl);
   const extra: THREE.Object3D[] = [];
-  if (kind === 'satoby') { const band = mesh(new THREE.TorusGeometry(0.75, 0.045, 8, 48), B(0xffe08a, { toneMapped: false })); band.rotation.x = Math.PI / 2; band.scale.set(1.1, 1, 1); rig.add(band);
+  if (kind === 'satoby') { const band = mesh(new THREE.TorusGeometry(0.62, 0.045, 8, 48), B(0xffe08a, { toneMapped: false }), 0, -0.36, 0); band.rotation.x = Math.PI / 2; band.scale.set(1.1, 1, 1); rig.add(band); /* a belly sash, clear of the eyes */
     const gem = mesh(new THREE.OctahedronGeometry(0.12), B(0xfff4c0, { toneMapped: false }), 0, 0.44, 0.55); rig.add(gem); extra.push(gem); }
   if (kind === 'hush') { const sp = new THREE.Group(); rig.add(sp); extra.push(sp);
     for (let i = 0; i < 9; i++) { const a = i / 9 * Math.PI * 2; const st = mesh(new THREE.OctahedronGeometry(0.045 + (i % 3) * 0.012), hi, Math.cos(a) * 0.95, Math.sin(i * 1.7) * 0.35, Math.sin(a) * 0.95); sp.add(st); } }
