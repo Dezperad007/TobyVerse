@@ -33,7 +33,7 @@ const G = 26, RUN = 10, JUMP = 11.5, PAD = 21, SPIN_T = 0.5, DEC_R = 10, DEC_CD 
 interface Prop { g: THREE.Group; lamp: THREE.MeshBasicMaterial; halo: THREE.Sprite; kind: PropDef['kind']; lit?: string; on: boolean; planet: number }
 interface Orb { m: THREE.Object3D; p: THREE.Vector3; kind: 'spore' | 'key' | 'seed' | 'lore'; bloom: boolean; journal?: string; idx: number; planet: number; got: boolean; hidden: boolean; revealed: boolean; mats: THREE.Material[]; locked: boolean; needs?: string }
 interface Glitch { g: THREE.Group; planet: number; path: 'orbit' | 'ring'; a: THREE.Vector3; b: THREE.Vector3; th: number; sp: number; hp: number; alive: boolean; t: number; shards: THREE.Mesh[]; shadow: boolean; lastHit: number; flash: number; shield: boolean; shieldT: number; stun: number; shieldMesh: THREE.Mesh | null; fu?: { value: number } }
-interface Pad { m: THREE.Mesh; planet: number; p: THREE.Vector3; n: THREE.Vector3; power: number; kind: 'launch' | 'bounce' | 'dive' | 'flip'; needs?: string; flag?: string; flagMsg?: string; spot: Spot; aim?: Spot; mat: THREE.MeshBasicMaterial; target?: number; hidden: boolean; revealed: boolean; wake?: number[] }
+interface Pad { drop?: boolean; m: THREE.Mesh; planet: number; p: THREE.Vector3; n: THREE.Vector3; power: number; kind: 'launch' | 'bounce' | 'dive' | 'flip'; needs?: string; flag?: string; flagMsg?: string; spot: Spot; aim?: Spot; mat: THREE.MeshBasicMaterial; target?: number; hidden: boolean; revealed: boolean; wake?: number[] }
 interface HackNode { g: THREE.Group; planet: number; p: THREE.Vector3; hits: number; need: number; lastHit: number; ring: THREE.Mesh; mat: THREE.MeshBasicMaterial; done: boolean; planetId: string; flash: number; firewall: boolean; fwT: number; mode: 'spin' | 'patience'; still: number; stillNeed: number; cage: THREE.Mesh | null }
 interface Hazard { m: THREE.Mesh; mat: THREE.MeshBasicMaterial; planet: number; p: THREE.Vector3; n: THREE.Vector3; r: number; period: number; phase: number; hot: boolean; force: number /* 0 natural, 1 hot, 2 warning, -1 cool */; boss: boolean }
 interface Portal { def: PortalDef; group: THREE.Group; center: THREE.Vector3; locked: string | null; disc: THREE.Mesh }
@@ -232,7 +232,7 @@ export function startGame(canvas: HTMLCanvasElement) {
       if (pd.kind === 'dive') m.add(at(lbl('Mirror Dive', '#d8c8ff', 2.6, 'step in to cross the lake'), 0, 2.2, 0));
       else if (pd.kind === 'flip') m.add(at(lbl('Flip', '#bff4ff', 2.4, 'to the other side of the road'), 0, 2.2, 0));
       else if (pd.label) m.add(at(lbl(pd.label, '#ffd8a0', 3.0, pd.labelSub), 0, 2.4, 0)); /* M4: named pads (Door III, the Heat Mirage) */
-      pads.push({ m, planet: pd.planet, p: p.clone(), n: n.clone(), power: pd.power ?? PAD, kind: pd.kind, needs: pd.needs, flag: pd.flag, flagMsg: pd.flagMsg, spot: pd.spot, aim: pd.aim, mat, target: pd.target, hidden: !!pd.hidden, revealed: !pd.hidden, wake: pd.wake });
+      pads.push({ m, planet: pd.planet, p: p.clone(), n: n.clone(), power: pd.power ?? PAD, kind: pd.kind, needs: pd.needs, flag: pd.flag, flagMsg: pd.flagMsg, spot: pd.spot, aim: pd.aim, drop: !!pd.drop, mat, target: pd.target, hidden: !!pd.hidden, revealed: !pd.hidden, wake: pd.wake });
     });
 
     // glitch enemies
@@ -881,7 +881,10 @@ export function startGame(canvas: HTMLCanvasElement) {
         if (pd.flag === 'door:2') { learn('door2'); say('Door II · the Lily Terrace', 2000); }
         if (pd.flag === 'door:3') { learn('door3'); say('Door III · the Ember Terrace', 2000); }
         const dir = t2.copy(pd.n);
-        if (pd.target !== undefined && planets[pd.target]) { const to = (pd.aim ? planets[pd.target].spot(pd.aim).p : planets[pd.target].c).clone().sub(pd.p).normalize(); dir.multiplyScalar(0.55).add(to);
+        if (pd.drop && pd.target !== undefined && planets[pd.target]) { /* M4 drop pad: straight out over the nearest edge of its own body, then fall to the target below */
+          const to = pd.p.clone().sub(planets[pd.planet].c); to.addScaledVector(pd.n, -to.dot(pd.n)); if (to.lengthSq() < 1e-4) to.set(pd.n.y, pd.n.z, -pd.n.x).cross(pd.n);
+          dir.copy(to.normalize()).addScaledVector(pd.n, 0.35).normalize(); }
+        else if (pd.target !== undefined && planets[pd.target]) { const to = (pd.aim ? planets[pd.target].spot(pd.aim).p : planets[pd.target].c).clone().sub(pd.p).normalize(); dir.multiplyScalar(0.55).add(to);
           /* a target behind the pad's own body (a bloom above its planet) must not aim the launch into the ground: keep an outward lift */
           const out = dir.dot(pd.n); if (out < 0.45) { if (dir.lengthSq() - out * out < 1e-3) dir.add(t1.set(pd.n.y, pd.n.z, -pd.n.x).cross(pd.n).normalize()); dir.addScaledVector(pd.n, 0.45 - out); } dir.normalize(); }
         player.v.copy(dir).multiplyScalar(pd.power); player.grounded = false; player.flyTo = pd.kind === 'launch' && pd.target !== undefined ? pd.target : -1; player.flyT = 0; player.padCd = pd.kind === 'bounce' ? 0.4 : 0.6; sfx('launch'); if (pd.kind === 'launch') say('Lotus launch!', 1200);

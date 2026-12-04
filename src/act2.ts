@@ -140,7 +140,7 @@ export const ACT2_WORLDS: Record<string, WorldDef> = {
     pads: [
       { planet: 0, spot: tierTop(0, 4.3, 20.5), kind: 'launch', target: 5 }, { planet: 1, spot: tierTop(1, 5.6, 15), kind: 'launch', target: 6 }, { planet: 2, spot: tierTop(2, 2.6, 10), kind: 'launch', target: 7 },
       ...MW_KITES.map((k, i): PadDef => ({ planet: 5 + i, spot: d(-Math.cos(k.a), -0.35, -Math.sin(k.a)), kind: 'launch', target: i, aim: tierTop(i, k.a, MW_TIERS[i].r - 1.5) })), /* back to the rim of the terrace that launched you */
-      { planet: 4, spot: d(-1.2, 1, -0.8), kind: 'launch', target: 8, flag: 'm:meadow:climb:3', flagMsg: 'The Sky Deck is sealed. Ring the summit chime first.' }, { planet: 8, spot: d(7, 1, 0), kind: 'launch', target: 4 },
+      { planet: 4, spot: d(-1.2, 1, -0.8), kind: 'launch', target: 8, flag: 'm:meadow:climb:3', flagMsg: 'The Sky Deck is sealed. Ring the summit chime first.' }, { planet: 8, spot: d(8.4, 1, 0), kind: 'launch', target: 3, drop: true, power: 14 } /* down to the High Terrace */,
     ],
     glitches: [{ planet: 0, path: 'orbit', a: [1, 0.12, 0], b: [0, 0.12, 1], th: 0, sp: 0.18 }],
     nodes: [], portals: [home(0, tierTop(0, 1.0, 20))],
@@ -170,7 +170,7 @@ export const ACT2_WORLDS: Record<string, WorldDef> = {
       { planet: 15, spot: d(0, 1, 0), kind: 'key' },                                                // 9 Gate Stone (M4: the Ronin Echo guards it)
       spore(15, d(5, 1, 3), { needs: 'boss:reeds' }),                                               // 10 M4: the Ronin Echo's spore
     ],
-    pads: [{ planet: 0, spot: d(Math.cos(5.0) * 7, RD_DOJO.h, Math.sin(5.0) * 7), kind: 'launch', target: 15, flag: 'm:reeds:seven:6', flagMsg: 'The Echo Dojo is sealed. Light all seven reeds first.' }, { planet: 15, spot: d(6, 1, 0), kind: 'launch', target: 0 }],
+    pads: [{ planet: 0, spot: d(Math.cos(5.0) * 7, RD_DOJO.h, Math.sin(5.0) * 7), kind: 'launch', target: 15, flag: 'm:reeds:seven:6', flagMsg: 'The Echo Dojo is sealed. Light all seven reeds first.' }, { planet: 15, spot: d(7.4, 1, 0), kind: 'launch', target: 0, drop: true, power: 14 }],
     glitches: [{ planet: 0, path: 'orbit', a: [1, 0.1, 0], b: [0, 0.1, 1], th: 0, sp: 0.15 }], nodes: [],
     portals: [home(0, d(Math.cos(3.6) * 6, RD_DOJO.h, Math.sin(3.6) * 6))],
     props: Array.from({ length: RD_N }, (_, i): PropDef => ({ planet: 8 + i, spot: d(0, 1, 0), kind: 'lantern', lit: `m:reeds:seven:${i}` })),
