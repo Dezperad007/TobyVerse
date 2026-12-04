@@ -17,6 +17,8 @@ export const SIGNS: { world: string; planet: number; spot: Spot; name: string; r
   { world: 'deeds', planet: 0, spot: d(-0.72, 0, 0.7), name: 'Sign of the Deed', read: 'the fifth fragment: a true deed cannot be copied' },
   { world: 'continent', planet: 0, spot: T(2 * Math.PI / 9 * 3 + 0.3), name: 'Sign of the Land', read: 'the sixth fragment: nine lands, one ring' },
 ];
+/** 3. the Lotus Crown: worn once this many spores are home */
+export const CROWN_SPORES = 300;
 export const SIGN_FLAG = (k: number) => `sign${k}`;
 export const signCount = (f: Record<string, unknown>) => SIGNS.filter((_, k) => f[SIGN_FLAG(k)]).length;
 

@@ -5,7 +5,7 @@ import { input, initInput, pollAxes, p2, jumpHeld } from './input';
 import { ACT2_IDS, ACT2_STD } from './act2';
 import { ACT3_IDS, ACT3_STD } from './act3';
 import { ACT4_ALL, LANDS, TENTH_SPORES, CHEST_SPORES, SILHOUETTE, AD_FAKES } from './act6';
-import { SIGNS, signCount } from './act7';
+import { SIGNS, signCount, CROWN_SPORES } from './act7';
 import { ACT4_IDS, FE_ANVILS, FE_ALTARS, FE_ECHO_T, FE_BEAT, ERA_NAMES, RN_STRING_T, GRAIN_WORLDS } from './act4';
 import { makeBoss, type Boss, type Ctx } from './bosses';
 import { buildKeeper, animateKeeper, KEEPER_INFO, buildCompanion, buildSilhouette, buildSeedStage, type KeeperKind, type Rig } from './models';
@@ -1367,8 +1367,21 @@ export function startGame(canvas: HTMLCanvasElement) {
   }
   /** M6 per-frame mechanics: prop visibility (relockers), spin-to-set props (counterfeit seams), flickering fakes, the Tenth Gate */
   /** M7 per-frame extras */
+  let crown: THREE.Group | null = null, crownSeen = -1;
+  /** M7 Lotus Crown: a ring of lotus petals floating over Sensei once 300 spores are home (derived; worn, never stored) */
+  function buildCrown() {
+    const g = new THREE.Group(); g.name = 'lotusCrown'; const pet = toon(0xffa8d8); const parts: THREE.BufferGeometry[] = [];
+    for (let k = 0; k < 8; k++) { const a = k * Math.PI / 4; parts.push(new THREE.ConeGeometry(0.32, 0.9, 6).translate(0, 0.45, 0).rotateX(-0.45).rotateY(a).translate(Math.sin(a) * 0.9, 0, Math.cos(a) * 0.9)); }
+    g.add(new THREE.Mesh(mergeGeometries(parts), pet));
+    const ring = new THREE.Mesh(new THREE.TorusGeometry(0.95, 0.09, 6, 24), new THREE.MeshBasicMaterial({ color: 0x5fe6a0 })); ring.rotation.x = Math.PI / 2; g.add(ring); glow(ring, false);
+    g.scale.setScalar(1.8); g.position.y = SENSEI_TOTAL + 1.1; rig.root.add(g); return g;
+  }
   function act7Tick(dt: number) {
-    void dt;
+    const tot = totalSpores(); if (crownSeen < 0) crownSeen = tot;
+    if (tot >= CROWN_SPORES && !crown) crown = buildCrown(); if (tot < CROWN_SPORES && crown) { rig.root.remove(crown); crown = null; }
+    if (crown) { crown.rotation.y += dt * 0.6; crown.position.y = SENSEI_TOTAL + 1.1 + Math.sin(time * 2) * 0.08; }
+    if (tot >= CROWN_SPORES && tot > crownSeen && !save.journal.includes('crown')) { learn('crown'); sfx('restore'); say(`${CROWN_SPORES} Lotus Spores · the Lotus Crown settles over Sensei`, 4000); }
+    crownSeen = tot;
     if (signCount(save.flags) >= SIGNS.length && flag('signsAll')) { learn('sixsigns'); runScript('signsAll'); }
   }
   function act6Tick(dt: number) {
