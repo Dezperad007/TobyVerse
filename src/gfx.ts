@@ -394,6 +394,21 @@ export function counterfeitShimmer(m: THREE.Material, u: { value: number }): THR
         gl_FragColor.rgb = mix(c0, c0 * (0.88 + 0.24 * iri) + vec3(0.55, 0.35, 0.9) * band * 0.4 - fine, uShim); }`); };
   c.customProgramCacheKey = () => key() + '|shim'; return c;
 }
+/** M8c: ghost isles read as "remembered": translucent, a pale rim and a slow breathing veil (still solid ground, still one draw each) */
+export function rememberedShader(m: THREE.Material): THREE.Material {
+  const c = m.clone(); const prev = m.onBeforeCompile, key = m.customProgramCacheKey.bind(m);
+  c.transparent = true; c.depthWrite = true;
+  c.onBeforeCompile = (sh, r) => { prev.call(m, sh, r); sh.uniforms.uTime = shared.uTime;
+    const hasWP = sh.fragmentShader.includes('varying vec3 vWP'), hasN = sh.fragmentShader.includes('vNormal');
+    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>' + (sh.fragmentShader.includes('uniform float uTime') ? '' : '\nuniform float uTime;'))
+      .replace('#include <dithering_fragment>', `#include <dithering_fragment>
+      { float rim = ${hasN ? 'pow(1.0 - abs(normalize(vNormal).z), 2.2)' : '0.3'};
+        float veil = 0.5 + 0.5 * sin(${hasWP ? 'vWP.y * 1.7 + vWP.x * 0.6' : 'gl_FragCoord.y * 0.02'} - uTime * 0.9);
+        vec3 pale = vec3(0.72, 0.84, 1.0);
+        gl_FragColor.rgb = mix(gl_FragColor.rgb, pale, 0.35 + 0.15 * veil) + pale * rim * 0.55;
+        gl_FragColor.a = clamp(0.5 + 0.12 * veil + 0.38 * rim, 0.0, 1.0); }`); };
+  c.customProgramCacheKey = () => key() + '|ghost'; return c;
+}
 export function bossShade(root: THREE.Object3D) {
   const done = new Set<THREE.Material>();
   root.traverse(o => { const m = o as THREE.Mesh; if (!m.isMesh || m.userData.hull) return;

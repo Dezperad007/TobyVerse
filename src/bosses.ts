@@ -3,7 +3,7 @@ import * as THREE from 'three';
 import type { Planet, Spot } from './planets';
 import { buildShadower, buildWarden, buildSentinel, buildForge, type Rig, type KeeperKind } from './models';
 import { buildSensei } from './sensei';
-import { dressRig, toon } from './gfx';
+import { dressRig, toon, PHONE } from './gfx';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 /** M8: in-fight copies get the same dressing as the boss itself (so the real one is never given away) */
 const dressed = (r: Rig) => { dressRig(r.g); return r; };
@@ -453,7 +453,7 @@ export class Spoof extends Boss {
   tick(dt: number) {
     this.clock += dt; this.stunT = Math.max(0, this.stunT - dt); this.boltT += dt;
     this.trail.push({ t: this.clock, p: this.pp.clone() }); while (this.trail.length > 2 && this.trail[1].t < this.clock - 1.2) this.trail.shift();
-    for (const pl of this.plates) { if (pl.armed > 0) pl.armed = Math.max(0, pl.armed - dt); if (this.pp.distanceTo(pl.p) < 1.5 && this.height() < 0.8) pl.armed = 5;
+    for (const pl of this.plates) { if (pl.armed > 0) pl.armed = Math.max(0, pl.armed - dt); if (this.pp.distanceTo(pl.p) < (PHONE ? 1.9 : 1.6) && this.height() < 0.8) pl.armed = 5.5; /* M8c: wider arm radius on touch */
       (pl.m.material as THREE.MeshBasicMaterial).color.setHex(pl.armed > 0 ? (pl.armed < 1.2 && Math.sin(this.t * 30) > 0 ? 0x3a3a6a : 0x5ff0ff) : 0x3a3a6a); }
     this.vuln = this.stunT > 0;
     if (this.vuln) {
@@ -464,7 +464,7 @@ export class Spoof extends Boss {
       this.tip = 'It walks where you were a moment ago. Step on a plate to arm it, then lead Spoof across.';
       const want = this.trail.find(e => e.t >= this.clock - this.delay)?.p ?? this.pp;
       this.moveToward(this.p, want, 9, dt, 0);
-      for (const pl of this.plates) if (pl.armed > 0 && this.p.distanceTo(pl.p) < 1.4) { pl.armed = 0; this.stunT = 2.6; this.ctx.sfx('shield'); this.ctx.say('Spoof stepped on an armed plate — stunned!', 2000); break; }
+      for (const pl of this.plates) if (pl.armed > 0 && this.p.distanceTo(pl.p) < (PHONE ? 1.8 : 1.55)) { pl.armed = 0; this.stunT = PHONE ? 3.3 : 3.0; /* M8c: a little more time to reach it */ this.ctx.sfx('shield'); this.ctx.say('Spoof stepped on an armed plate — stunned!', 2000); break; }
       if (this.p.distanceTo(this.pp) < 1.4) this.ctx.hurt(this.p, 'Spoof caught up with you!');
       if (this.hp < this.max && this.boltT > 4.5) { this.boltT = 0; this.bolt(this.p, 7); }
       this.deflect(this.p, 'Your reflection dodges. Stun it on an armed plate first.');

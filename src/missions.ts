@@ -161,7 +161,10 @@ export class Missions {
     if (r.i > 0 && now - r.t0 > o.time) { r.i = 0; this.ctx.say('Out of time · back to the first ring'); this.paint(); }
     if (this.ctx.player().distanceTo(r.pos[r.i]) < 2.7) {
       if (r.i === 0) r.t0 = now; r.i++; this.ctx.sfx('collect');
-      if (r.i >= r.pos.length) { this.clearRace(); return 1; }
+      if (r.i >= r.pos.length) { const secs = now - r.t0; let best = 0; /* M8c: finish time, with a best kept on this device only (never in the synced save) */
+        try { const k = 'tobyverse.best.' + key; best = +(localStorage.getItem(k) || 0); if (!best || secs < best) localStorage.setItem(k, secs.toFixed(2)); } catch { /* private mode */ }
+        this.ctx.say(`Finish · ${secs.toFixed(1)} s` + (best && secs >= best ? ` · best ${best.toFixed(1)} s` : best ? ` · new best (was ${best.toFixed(1)} s)` : ''));
+        this.clearRace(); return 1; }
       this.paint();
     }
     return 0;

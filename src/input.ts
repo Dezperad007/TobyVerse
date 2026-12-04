@@ -48,7 +48,10 @@ export function initInput() {
   (input as any)._touch = () => [tx, ty];
 
   const press = (id: string, k: 'jump' | 'spin' | 'decode' | 'ride') => document.getElementById(id)!.addEventListener('pointerdown', e => { e.preventDefault(); input[k] = true; });
-  { const bj = document.getElementById('bJump')!; bj.addEventListener('pointerdown', () => { bJumpHeld = true; }); for (const ev of ['pointerup', 'pointercancel', 'pointerleave', 'lostpointercapture']) bj.addEventListener(ev, () => { bJumpHeld = false; }); addEventListener('blur', () => { bJumpHeld = false; }); }
+  { const bj = document.getElementById('bJump')!; bj.addEventListener('pointerdown', () => { bJumpHeld = true; }); for (const ev of ['pointerup', 'pointercancel', 'pointerleave', 'lostpointercapture']) bj.addEventListener(ev, () => { bJumpHeld = false; }); addEventListener('blur', () => { bJumpHeld = false; });
+    /* M8c: an iOS edge swipe can swallow the button's pointerup; any finger-free moment, hidden page or page hide clears the glide hold */
+    const clr = () => { bJumpHeld = false; }; document.addEventListener('touchend', e => { if (!e.touches.length || !Array.from({ length: e.touches.length }, (_, k) => e.touches[k]).some(t => t.target === bj)) clr(); }, { passive: true }); document.addEventListener('touchcancel', clr, { passive: true });
+    document.addEventListener('visibilitychange', () => { if (document.hidden) clr(); }); addEventListener('pagehide', clr); }
   press('bJump', 'jump'); press('bSpin', 'spin'); press('bDecode', 'decode'); press('bRide', 'ride');
 
   // camera drag (mouse or touch, anywhere not on controls)

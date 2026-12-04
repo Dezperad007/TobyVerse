@@ -22,7 +22,7 @@ import { Fields } from './fields';
 import { Missions, DEV_MISSIONS } from './missions';
 import { Observatory, OBS_ID, obsWakeSeen, markObsWake, orreryWorlds } from './observatory';
 import { musicWorld, musicIntensity, musicState } from './music';
-import { Gfx, GQ, dressRig, counterfeitShimmer, toon, glow, glowBright, atmosphere, fadeAtmosphere, blobShadow, placeBlob, outline, rimLight, glitchSkin, fireflies, lookOf, TABOSHI_L, type Quality } from './gfx';
+import { Gfx, GQ, dressRig, counterfeitShimmer, rememberedShader, toon, glow, glowBright, atmosphere, fadeAtmosphere, blobShadow, placeBlob, outline, rimLight, glitchSkin, fireflies, lookOf, TABOSHI_L, type Quality } from './gfx';
 
 const V = THREE.Vector3;
 const Yv = new V(0, 1, 0);
@@ -55,6 +55,24 @@ function spiralTex(fg: string, bg: string) {
   x.strokeStyle = fg; x.lineWidth = 9; x.lineCap = 'round'; x.beginPath();
   for (let a = 0; a < 15; a += 0.08) { const r = 3 + a * 3.6; x.lineTo(64 + Math.cos(a) * r, 64 + Math.sin(a) * r); } x.stroke();
   const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t;
+}
+
+
+/** M8c: carved rune glyphs for the hub Gate Stones (water rings, spore sprig, ember flame), painted once and cached */
+const RUNE_TEX: THREE.CanvasTexture[] = [];
+function runeTex(i: number) {
+  if (RUNE_TEX[i]) return RUNE_TEX[i];
+  const c = document.createElement('canvas'); c.width = 96; c.height = 160; const x = c.getContext('2d')!;
+  x.strokeStyle = '#fff'; x.fillStyle = '#fff'; x.lineWidth = 7; x.lineCap = 'round'; x.lineJoin = 'round';
+  x.beginPath(); x.moveTo(14, 14); x.lineTo(82, 14); x.moveTo(14, 146); x.lineTo(82, 146); x.stroke(); /* top and foot bars */
+  x.beginPath();
+  if (i === 0) { for (const r of [12, 24, 36]) { x.moveTo(48 + r, 80); x.arc(48, 80, r, 0, Math.PI * 2); } x.moveTo(48, 30); x.lineTo(48, 44); }
+  else if (i === 1) { x.moveTo(48, 132); x.lineTo(48, 70); x.quadraticCurveTo(48, 50, 30, 42); x.moveTo(48, 84); x.quadraticCurveTo(52, 60, 70, 52); x.stroke(); x.beginPath();
+    for (const [px, py, r] of [[28, 36, 8], [72, 46, 8], [48, 30, 6], [62, 28, 4], [34, 56, 4]]) { x.moveTo(px + r, py); x.arc(px, py, r, 0, Math.PI * 2); } x.fill(); x.beginPath(); }
+  else { x.moveTo(48, 132); x.bezierCurveTo(18, 120, 20, 84, 40, 62); x.bezierCurveTo(40, 80, 50, 84, 52, 70); x.bezierCurveTo(54, 52, 46, 40, 52, 26);
+    x.bezierCurveTo(70, 46, 82, 70, 76, 96); x.bezierCurveTo(72, 118, 60, 130, 48, 132); x.moveTo(48, 118); x.bezierCurveTo(38, 110, 40, 96, 48, 88); }
+  x.stroke();
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return (RUNE_TEX[i] = t);
 }
 
 export function startGame(canvas: HTMLCanvasElement) {
@@ -142,8 +160,10 @@ export function startGame(canvas: HTMLCanvasElement) {
   /* 'over:N' (M4): a moving body N is overhead (within ~30 degrees of straight up from the world centre) */
   const overhead = (i: number) => { const pl = planets[i]; return !!pl && pl.c.y / Math.max(1e-3, pl.c.length()) > 0.86; };
   const flagOn = (f: string) => f === 'tenth' ? tenthOpen() : f.startsWith('door:') ? doorOpen(+f.slice(5)) : f === 'sun:noon' ? sunPhase === 1 : f.startsWith('era:') ? era === +f.slice(4) : f.startsWith('over:') ? overhead(+f.slice(5)) : !!save.flags[f];
-  const doorMsg = (n: number) => n === 2 ? 'Door II is sealed — open the first three Gates and gather 20 Lotus Spores'
-    : n === 3 ? 'Door III is sealed — open all five Act II Gates and gather 60 Lotus Spores' : 'Door IV is sealed — open all five Act III Gates and gather 110 Lotus Spores';
+  /* M8c: every sealed Door names both halves of its lock and how far along you are (Door IV is 110 spores by design: a gap after Door III's 60) */
+  const doorMsg = (n: number) => { const sp = totalSpores();
+    return n === 2 ? `Door II is sealed — open the first three Gates (${['pond', 'sporegrove', 'emberreach'].filter(w => save.gates[w]).length}/3) and gather 20 Lotus Spores (${sp}/20)`
+      : n === 3 ? `Door III is sealed — open all five Act II Gates (${act2Stones()}/5) and gather 60 Lotus Spores (${sp}/60)` : `Door IV is sealed — open all five Act III Gates (${act3Stones()}/5) and gather 110 Lotus Spores (${sp}/110)`; };
   /** M4: the Bushido katas (Dash) unlock with the Seven Reeds; Parry works for anyone (a well-timed spin) and is learned on first use */
   const katas = () => !!save.flags['m:reeds:seven:6'];
   /** M4: Hasu Grown after the Taboshi Grove (derived from the flag) */
@@ -446,6 +466,8 @@ export function startGame(canvas: HTMLCanvasElement) {
       const stone = new THREE.Mesh(new THREE.DodecahedronGeometry(0.8, 0), toon(0x7c8598, true)); stone.scale.set(0.8, 2.1, 0.65); stone.position.y = 1.55; g.add(stone);
       const band = new THREE.Mesh(new THREE.TorusGeometry(0.62, 0.08, 6, 18), new THREE.MeshBasicMaterial({ color: on ? 0x7fe3ff : 0x2a3240 })); band.rotation.x = Math.PI / 2; band.position.y = 1.9; band.scale.set(1, 0.8, 1); g.add(band); if (on) glow(band, false);
       const base = new THREE.Mesh(new THREE.CylinderGeometry(1.0, 1.2, 0.22, 9), toon(0x56606b, true)); base.position.y = 0.11; g.add(base);
+      { const rune = new THREE.Mesh(new THREE.PlaneGeometry(0.72, 1.2), new THREE.MeshBasicMaterial({ map: runeTex(i), transparent: true, depthWrite: false, color: on ? 0x9ff0ff : 0x3a4250 })); /* M8c: a carved rune per world on the stone's face */
+        rune.position.set(0, 1.32, 0.56); g.add(rune); const back = rune.clone(); back.position.z = -0.56; back.rotation.y = Math.PI; g.add(back); if (on) { glow(rune, false); glow(back, false); } }
       if (i === 1) g.add(at(lbl('Gate Stones', '#7fd0ff', 3.6, `${GATES.slice(0, 3).filter(x => save.gates[x.world]).length} of 3 open · one per world`), 0, 4.4, 0));
       const { n } = place(g, { dir: HUB.gates[i] }); faceToward(g, n, faceTarget);
       g.userData.gate = gt.world;
@@ -1455,6 +1477,7 @@ export function startGame(canvas: HTMLCanvasElement) {
     if (world.id === 'deeds') AD_FAKES.forEach((pi, j) => { const pl = planets[pi]; if (!pl) return; pl.group.visible = true; /* M8: counterfeit isles shimmer (scan bands, sheen, sliced glitches) until their seam is shut, then settle */
       let u = pl.group.userData.shim as { value: number } | undefined; if (!u) { u = { value: save.flags[`seam${j}`] ? 0 : 1 }; pl.group.userData.shim = u; pl.mesh.material = counterfeitShimmer(pl.mesh.material as THREE.Material, u); }
       u.value += ((save.flags[`seam${j}`] ? 0 : 1) - u.value) * Math.min(1, dt * 1.5); });
+    if (world.id === 'deeds') for (const pl of planets) if (pl.def.id.startsWith('ghost') && !pl.group.userData.ghostly) { pl.group.userData.ghostly = 1; pl.mesh.material = rememberedShader(pl.mesh.material as THREE.Material); }
     if (world.id === 'deeds' && planets[0]) { const dd = player.p.distanceTo(planets[0].c); G$.heat(1 - THREE.MathUtils.smoothstep(dd, 12, 52)); } /* M8: warmer near the Deed Forge */
     if (world.id === 'continent' && tenthOpen()) { const i = portals.findIndex(x => x.locked && WORLDS[x.def.to]?.tenth); /* the Tenth Gate opened this session: rebuild its portal unlocked */
       if (i >= 0) { const old = portals[i]; wg.remove(old.group); portals.splice(i, 1); buildPortal(old.def); } }
@@ -1681,7 +1704,7 @@ export function startGame(canvas: HTMLCanvasElement) {
     comp, toggleRide: () => toggleRide(), seedStage: () => seedStage(), previewPlot: (n?: number) => refreshPlot(n), overview: (on: boolean, dist?: number) => { overviewOn = on; ovDist = dist ?? null; camInit = false; }, shotCam: (from: number[] | null, to?: number[], upv?: number[]) => { shotCam = from ? { from: new V(...from), to: new V(...to!), up: new V(...(upv ?? [0, 1, 0])) } : null; camInit = false; },
     get m4() { return { anchors, cams, sunPhase, slowF, alarmT, camBlind, motionT, bubble: !!bubble?.visible }; }, /* M4 test hook */
     get m5() { return { era, echoes: echoes.length, strings: strings.length, grains: grainCount(), rhythmN, segs: fields.segs.length }; }, setEra: (k: number) => setEra(k, false), /* M5 test hook */
-    get missions() { return missions; }, get props() { return props; }, get heat() { return G$.heatLevel; }, get obs() { return obs?.state ?? null; }, obsScope: () => getObs().openScope(), obsAlcove: () => getObs().openAlcove(), obsView: (id: string) => getObs().view(id), obsFar: () => getObs().farStar(), obsList: () => getObs().showList(), obsClose: () => obs?.close(), obsBossKeys: () => [...orreryWorlds(WORLDS).filter(w => w.boss).map(w => w.id === 'rift' ? 'riftDone' : bossKey(w.id)), ...GRAIN_WORLDS.map(w => 'grain:' + w), ...SIGNS.map((_, k) => 'sign' + k), ...PLATES.map((_, k) => PLATE_FLAG(k))], worldKnown, worldLock: (id: string) => WORLDS[id] ? worldLock(WORLDS[id]) : null, rune1, get lod() { return { n: lodSet.length, off: lodSet.filter(e => e.off).length, open: !!world.open }; }, currentPts: (i: number) => world.currents?.[i]?.pts ?? null, get m7() { return { daily: dailyG ? { isle: dailyG.userData.isle, claimed: dailyClaimed(), info: dailyInfo, pos: dailyG.position.toArray() } : null, crown: !!crown, crownParent: crown?.parent === rig.root, signs: signCount(save.flags), plates: PLATES.filter((_, j) => save.flags[PLATE_FLAG(j)]).length, spores: totalSpores() }; }, get m6() { return { tenthOpen: tenthOpen(), placed: placed(), act4All: act4All(), elder: elder(), rune4: rune4(), epi, chestBusy, sil: sil ? { yaw: silYaw, walk: silWalk, visible: sil.visible, pos: sil.position.toArray() } : null }; }, musicState, playTitle, get titleOn() { return titleOn; }, say, transmit, layoutHud, clearMessages, play, gfx: G$, rig, renderer, audioState, audioError, setQuality: (q: Quality) => setQuality(q), ride,
+    get missions() { return missions; }, get props() { return props; }, get heat() { return G$.heatLevel; }, get obs() { return obs?.state ?? null; }, obsScope: () => getObs().openScope(), obsAlcove: () => getObs().openAlcove(), obsView: (id: string) => getObs().view(id), obsFar: () => getObs().farStar(), obsList: () => getObs().showList(), obsClose: () => obs?.close(), doorMsg: (n: number) => doorMsg(n), jumpHeld: () => jumpHeld(), obsBossKeys: () => [...orreryWorlds(WORLDS).filter(w => w.boss).map(w => w.id === 'rift' ? 'riftDone' : bossKey(w.id)), ...GRAIN_WORLDS.map(w => 'grain:' + w), ...SIGNS.map((_, k) => 'sign' + k), ...PLATES.map((_, k) => PLATE_FLAG(k))], worldKnown, worldLock: (id: string) => WORLDS[id] ? worldLock(WORLDS[id]) : null, rune1, get lod() { return { n: lodSet.length, off: lodSet.filter(e => e.off).length, open: !!world.open }; }, currentPts: (i: number) => world.currents?.[i]?.pts ?? null, get m7() { return { daily: dailyG ? { isle: dailyG.userData.isle, claimed: dailyClaimed(), info: dailyInfo, pos: dailyG.position.toArray() } : null, crown: !!crown, crownParent: crown?.parent === rig.root, signs: signCount(save.flags), plates: PLATES.filter((_, j) => save.flags[PLATE_FLAG(j)]).length, spores: totalSpores() }; }, get m6() { return { tenthOpen: tenthOpen(), placed: placed(), act4All: act4All(), elder: elder(), rune4: rune4(), epi, chestBusy, sil: sil ? { yaw: silYaw, walk: silWalk, visible: sil.visible, pos: sil.position.toArray() } : null }; }, musicState, playTitle, get titleOn() { return titleOn; }, say, transmit, layoutHud, clearMessages, play, gfx: G$, rig, renderer, audioState, audioError, setQuality: (q: Quality) => setQuality(q), ride,
     lookAt: (x: number, y: number, z: number) => { camFwd.set(x, y, z).sub(player.p); camFwd.addScaledVector(up, -camFwd.dot(up)).normalize(); player.face.copy(camFwd); camInit = false; },
   };
   const clock = new THREE.Clock();
