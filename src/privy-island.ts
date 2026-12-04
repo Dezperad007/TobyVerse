@@ -9,6 +9,7 @@ import { base } from 'viem/chains';
 export interface PrivyState {
   ready: boolean; authenticated: boolean; user: User | null; modalOpen: boolean;
   login: () => void; logout: () => Promise<void>; linkGoogle: () => void; linkWallet: () => void;
+  getToken: () => Promise<string | null>;
 }
 export interface IslandHooks { onState: (s: PrivyState) => void; onLogin: (u: User, isNew: boolean) => void; onError: (code: string) => void }
 
@@ -18,7 +19,7 @@ function Bridge({ hooks }: { hooks: IslandHooks }) {
   const { login } = useLogin({ onComplete: ({ user, isNewUser }) => ref.current.onLogin(user, !!isNewUser), onError: err => ref.current.onError(String(err)) });
   useEffect(() => {
     ref.current.onState({ ready: p.ready, authenticated: p.authenticated, user: p.user ?? null, modalOpen: !!p.isModalOpen,
-      login: () => login({ loginMethods: ['google', 'wallet'] }), logout: () => p.logout(), linkGoogle: () => p.linkGoogle(), linkWallet: () => p.linkWallet() });
+      login: () => login({ loginMethods: ['google', 'wallet'] }), logout: () => p.logout(), linkGoogle: () => p.linkGoogle(), linkWallet: () => p.linkWallet(), getToken: () => p.getAccessToken() });
   }, [p.ready, p.authenticated, p.user, p.isModalOpen]);
   return null;
 }

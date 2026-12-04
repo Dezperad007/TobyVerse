@@ -6,10 +6,12 @@
   "scripts": {
     "dev": "vite",
     "build": "tsc --noEmit && vite build",
-    "preview": "vite preview"
+    "preview": "vite preview",
+    "test:api": "node --test tests/api-save.test.mjs"
   },
   "dependencies": {
     "@privy-io/react-auth": "^3.52.2",
+    "jose": "^6.2.19",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
     "three": "^0.170.0"

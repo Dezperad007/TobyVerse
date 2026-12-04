@@ -28,8 +28,13 @@ export interface SaveStore {
   store(slot: string | null, data: Save): void;
   exists(slot: string | null): boolean;
 }
-/** optional remote mirror for a future cloud save (not used yet) */
+/** remote mirror for logged-in players (cloud.ts implements it over /api/save). The local slot stays the
+ *  source the game reads synchronously; the remote store reconciles in the background. */
 export interface RemoteSaveStore { pull(uid: string): Promise<Partial<Save> | null>; push(uid: string, data: Save): Promise<void> }
+/** fields that describe this device, not the journey: never uploaded, never overwritten by a cloud save */
+export const DEVICE_FIELDS = ['muted', 'quality', 'coop'] as const;
+let persistHook: (() => void) | null = null;
+export function onPersist(fn: (() => void) | null) { persistHook = fn; }
 export const localStore: SaveStore = {
   kind: 'local',
   load(slot) { try { const s = JSON.parse(localStorage.getItem(slotKey(slot)) || 'null'); return s && typeof s === 'object' ? s : null; } catch { return null; } },
@@ -64,7 +69,7 @@ export const save: Save = load();
   if (save.flags.riftDone && !save.flags.hatched) { save.flags.seedPlanted = true; save.flags.hatched = true; save.flags.hatchMigrated = true; }
 }
 // phase-2 saves that already cleared the Pond meet sat0 on next hub visit (decode stays false until then)
-export const persist = () => store.store(SLOT, save);
+export const persist = () => { store.store(SLOT, save); persistHook?.(); };
 export const totalSpores = () => Object.values(save.spores).reduce((a, b) => a + b.length, 0);
 export const gateCount = () => Object.values(save.gates).filter(Boolean).length;
 export const resetSave = () => { Object.assign(save, blank()); persist(); };
