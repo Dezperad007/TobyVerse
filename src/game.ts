@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { buildSensei, SENSEI_HEIGHT } from './sensei';
+import { buildSensei, SENSEI_HEIGHT, SENSEI_TOTAL } from './sensei';
 import { input, initInput, pollAxes, p2 } from './input';
 import { makeBoss, type Boss, type Ctx } from './bosses';
 import { buildKeeper, KEEPER_INFO, buildCompanion, buildSeedStage, type KeeperKind, type Rig } from './models';
@@ -18,9 +18,10 @@ import { Gfx, GQ, toon, glow, glowBright, atmosphere, fadeAtmosphere, blobShadow
 
 const V = THREE.Vector3;
 const Yv = new V(0, 1, 0);
-const SCALE = 2.1 / SENSEI_HEIGHT;
+const SCALE = 2.1 / SENSEI_HEIGHT; // model unit -> metres (unchanged, so the head keeps its exact size)
+const PH = SENSEI_TOTAL * SCALE, MID = PH * 0.5; // standing height (≈1.74 m, compact body) and body centre
 // Lotus Flutter (riding the companion): a second lift in mid-air, then low gravity for a short glide → apex ≈ 7 m
-const FLUT_V = 8.5, FLUT_T = 0.65, FLUT_G = 0.25, RIDE_RUN = 1.15, RIDE_H = 1.05, FALL_D = 80;
+const FLUT_V = 8.5, FLUT_T = 0.65, FLUT_G = 0.25, RIDE_RUN = 1.15, RIDE_H = 1.05 + 0.5 * (2.1 / 7.32), FALL_D = 80; // RIDE_H +0.5 model units: the compact body's hips sit lower, so the seat rises to match
 // Phase 5 retune for the bigger worlds: a little more run speed and jump height (apex ≈ JUMP²/2G ≈ 2.5 m)
 const G = 26, RUN = 10, JUMP = 11.5, PAD = 21, SPIN_T = 0.5, DEC_R = 10, DEC_CD = 2.5;
 
@@ -72,7 +73,7 @@ export function startGame(canvas: HTMLCanvasElement) {
   // ---------- Sensei (model unchanged) ----------
   const rig = buildSensei(); const senseiRoot = new THREE.Group(); senseiRoot.add(rig.root); rig.root.scale.setScalar(SCALE); scene.add(senseiRoot);
   const spinRing = new THREE.Mesh(new THREE.TorusGeometry(1.2, 0.07, 6, 32), new THREE.MeshBasicMaterial({ color: 0xccffee, transparent: true, opacity: 0.8 }));
-  spinRing.rotation.x = Math.PI / 2; spinRing.position.y = 1.0; spinRing.visible = false; senseiRoot.add(spinRing); glow(spinRing, false);
+  spinRing.rotation.x = Math.PI / 2; spinRing.position.y = MID; spinRing.visible = false; senseiRoot.add(spinRing); glow(spinRing, false);
   // graphics polish only: Sensei's sampled colours stay exact (not tone-mapped); a thin silhouette outline + a soft blob shadow
   rig.root.traverse(o => { const m = (o as THREE.Mesh).material; if (m) (Array.isArray(m) ? m : [m]).forEach(x => { x.toneMapped = false; }); });
   outline(rig.root, 0.085, 0x0b0d18); rimLight(rig.root, 0.12, 4.0);
@@ -377,7 +378,7 @@ export function startGame(canvas: HTMLCanvasElement) {
     inv = 1.3; leaves--; player.hurts++; knockOff();
     const away = player.p.clone().sub(from); away.addScaledVector(up, -away.dot(up)); if (away.lengthSq() < 1e-4) away.copy(player.face).negate(); away.normalize();
     player.v.copy(away).multiplyScalar(9).addScaledVector(up, 7); player.stun = 0.45; player.grounded = false; sfx('hit');
-    say(leaves > 0 ? `${msg}  🍃×${leaves}` : msg, 2200); G$.fx.emit({ p: player.p.clone().addScaledVector(up, 1.1), count: 16, color: 0xff5a6a, speed: 5, life: 0.5, size: 0.3 });
+    say(leaves > 0 ? `${msg}  🍃×${leaves}` : msg, 2200); G$.fx.emit({ p: player.p.clone().addScaledVector(up, MID + 0.15), count: 16, color: 0xff5a6a, speed: 5, life: 0.5, size: 0.3 });
     const fx = $('hurtfx'); fx.classList.add('on'); setTimeout(() => fx.classList.remove('on'), 160);
     if (leaves <= 0) pendingReset = true;
   }
@@ -806,14 +807,14 @@ export function startGame(canvas: HTMLCanvasElement) {
     }
     // portals
     if (portalCd <= 0) for (const pt of portals) {
-      if (t1.copy(player.p).addScaledVector(up, 1.0).distanceTo(pt.center) < 1.8) {
+      if (t1.copy(player.p).addScaledVector(up, MID).distanceTo(pt.center) < 1.8) {
         if (pt.locked) { portalCd = 2; say(pt.locked, 3000); } else { portalCd = 3; go(pt.def.to); break; }
       }
     }
 
     if (player.spin > 0) { player.spin -= dt; player.spinAngle += (Math.PI * 2 / SPIN_T) * dt; if (player.spin <= 0) { player.spin = 0; player.spinCd = 0.2; player.spinAngle = 0; } }
     spinRing.visible = player.spin > 0;
-    if (player.spin > 0) { const a = player.spinAngle * 2; const t = t4.copy(player.face).applyAxisAngle(up, a).multiplyScalar(1.25); G$.fx.emit({ p: t.add(player.p).addScaledVector(up, 1.0), n: up, count: 2, color: 0xccffee, speed: 0.6, life: 0.35, size: 0.22, jitter: 0.05 }); }
+    if (player.spin > 0) { const a = player.spinAngle * 2; const t = t4.copy(player.face).applyAxisAngle(up, a).multiplyScalar(1.25); G$.fx.emit({ p: t.add(player.p).addScaledVector(up, MID), n: up, count: 2, color: 0xccffee, speed: 0.6, life: 0.35, size: 0.22, jitter: 0.05 }); }
     if (player.flyTo >= 0 && Math.random() < 0.7) G$.fx.emit({ p: player.p.clone().addScaledVector(up, 0.8), n: up, count: 1, color: 0xff9be0, speed: 0.3, life: 0.5, size: 0.35, jitter: 0.3 });
 
     // collect
@@ -835,7 +836,7 @@ export function startGame(canvas: HTMLCanvasElement) {
     }
 
     // glitches
-    const tPos = t1.copy(player.p).addScaledVector(up, 1.1);
+    const tPos = t1.copy(player.p).addScaledVector(up, MID + 0.15); // body centre (hit tests keep the same reach)
     for (const e of glitches) {
       if (!e.alive) { e.t += dt; e.shards.forEach(s => { s.position.addScaledVector(s.userData.o, dt * 14); s.scale.setScalar(Math.max(0, 1 - e.t * 2)); }); if (e.t > 0.55) e.g.visible = false; continue; }
       e.stun = Math.max(0, e.stun - dt); e.shieldT = Math.max(0, e.shieldT - dt); const shielded = e.shield && e.shieldT <= 0;
@@ -1023,14 +1024,14 @@ export function startGame(canvas: HTMLCanvasElement) {
   function cameraUpdate(dt: number) {
     camUp.lerp(up, 1 - Math.exp(-7 * dt)).normalize();
     const cf = t1.copy(camFwd).addScaledVector(camUp, -camFwd.dot(camUp)).normalize();
-    const focus = t2.copy(player.p).addScaledVector(camUp, 1.3);
+    const focus = t2.copy(player.p).addScaledVector(camUp, PH * 0.66); // camera frames the compact body a touch closer
     if (shotCam) { camera.position.copy(shotCam.from); camera.up.copy(shotCam.up); camera.lookAt(shotCam.to); return; }
     if (overviewOn) { // test / screenshot hook: frame the whole world from outside
       const c = new V(); let R = 0; planets.forEach(pl => c.add(pl.c)); c.divideScalar(Math.max(1, planets.length));
       planets.forEach(pl => { R = Math.max(R, pl.c.distanceTo(c) + pl.def.size + (pl.def.tube ?? 0)); });
       camera.position.copy(c).add(new V(0.55, 0.62, 0.9).normalize().multiplyScalar(ovDist ?? R * 2.1)); (scene.fog as THREE.Fog).near = 2000; (scene.fog as THREE.Fog).far = 4000; camera.far = 4000; camera.updateProjectionMatrix(); camera.up.set(0, 1, 0); camera.lookAt(c); return;
     }
-    const wantPos = t3.copy(focus).addScaledVector(camUp, 4.0).addScaledVector(cf, -7.2);
+    const wantPos = t3.copy(focus).addScaledVector(camUp, 3.75).addScaledVector(cf, -6.8);
     if (!camInit) { camPos.copy(wantPos); camFocus.copy(focus); camInit = true; } else { camPos.lerp(wantPos, 1 - Math.exp(-9 * dt)); camFocus.lerp(focus, 1 - Math.exp(-16 * dt)); }
     const fovT = player.flyTo >= 0 ? 70 : 62; if (Math.abs(camera.fov - fovT) > 0.01) { camera.fov += (fovT - camera.fov) * (1 - Math.exp(-3 * dt)); camera.updateProjectionMatrix(); }
     camera.position.copy(camPos); if (sq.kick > 0) camera.position.addScaledVector(camUp, -Math.sin(sq.kick * 18) * sq.kick); camera.up.copy(camUp); camera.lookAt(camFocus);

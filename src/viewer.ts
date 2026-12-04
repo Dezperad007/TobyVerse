@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { buildSensei, SENSEI_HEIGHT } from './sensei';
+import { buildSensei, SENSEI_TOTAL, HEAD_DROP } from './sensei';
 
 /** ?view=sensei (or ?view=toby) — front-facing orthographic model viewer on black. Optional &focus=head, &yaw=deg */
 export function startViewer(canvas: HTMLCanvasElement, params: URLSearchParams) {
@@ -13,7 +13,7 @@ export function startViewer(canvas: HTMLCanvasElement, params: URLSearchParams) 
   const focusHead = params.get('focus') === 'head';
   const cam = new THREE.OrthographicCamera(-1, 1, 1, -1, 0.1, 100);
   cam.position.set(0, 0, 20);
-  const cy = focusHead ? 5.9 : SENSEI_HEIGHT / 2, vh = focusHead ? 3.6 : SENSEI_HEIGHT + 0.8;
+  const cy = focusHead ? 5.9 - HEAD_DROP : SENSEI_TOTAL / 2, vh = focusHead ? 3.6 : SENSEI_TOTAL + 0.8;
   const resize = () => {
     const w = innerWidth, h = innerHeight; renderer.setSize(w, h, false);
     const a = w / h; cam.left = -vh * a / 2; cam.right = vh * a / 2; cam.top = vh / 2; cam.bottom = -vh / 2;
