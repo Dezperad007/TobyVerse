@@ -8,7 +8,7 @@ import { Planet, makeLabel, type Spot } from './planets';
 import { initAccount, accountOpen } from './account';
 import { save, persist, totalSpores, unlock } from './save';
 import { play, tickDialogue, advance, skipAll, dlgActive, dlgState, openJournal, closeJournal, journalOpen, journalBadge } from './dialogue';
-import { say, transmit, tickHud, layoutHud, clearMessages, initHud } from './hud';
+import { say, transmit, tickHud, layoutHud, clearMessages, initHud, num, iconText } from './hud';
 import { SCRIPTS, TX, TX_SRC, sat0Hint, COMPANION, JOURNAL } from './story';
 import { sfx, toggleMute, isMuted, initAudioLifecycle, audioState, audioError } from './audio';
 import { IS_IOS, IS_STANDALONE, guardContextLoss, onViewportChange } from './platform';
@@ -132,12 +132,14 @@ export function startGame(canvas: HTMLCanvasElement) {
   const orient = (o: THREE.Object3D, n: THREE.Vector3) => o.quaternion.setFromUnitVectors(Yv, n);
 
   function updateHud() {
-    $('worldName').textContent = `${world.name} — ${world.subtitle}`;
-    const sp = orbs.filter(o => o.kind === 'spore'); $('count').textContent = String(sp.filter(o => o.got).length); $('total').textContent = String(sp.length);
+    { const wn = $('worldName'), k = world.name + '|' + world.subtitle; if (wn.dataset.k !== k) { wn.dataset.k = k; wn.innerHTML = ''; const b = document.createElement('b'); b.textContent = world.name; const s2 = document.createElement('span'); s2.className = 'ws'; s2.textContent = ` — ${world.subtitle}`; wn.append(b, s2); } }
+    const sp = orbs.filter(o => o.kind === 'spore'); num('count', sp.filter(o => o.got).length); $('total').textContent = String(sp.length);
     ($('spores') as HTMLElement).style.display = sp.length ? '' : 'none';
-    $('grand').textContent = String(totalSpores());
-    $('gates').textContent = 'Gates: ' + GATES.map(g => (save.gates[g.world] ? '◆' : '◇') + ' ' + g.short).join('   ');
-    $('bMute').textContent = isMuted() ? 'SFX OFF' : 'SFX ON';
+    num('grand', totalSpores());
+    /* gate diamonds fill in as Gates open; the fourth is a rune glyph (the ◆/◇ stay in the text for readers) */
+    const gk = GATES.map(g => save.gates[g.world] ? 1 : 0).join(''); if ($('gates').dataset.k !== gk) { $('gates').dataset.k = gk;
+    $('gates').innerHTML = '<span class="gl">Gates</span> ' + GATES.map(g => `<span class="gate${save.gates[g.world] ? ' on' : ''}${g.world === 'beyond' ? ' rune' : ''}" title="${g.name}"><i aria-hidden="true">${save.gates[g.world] ? '◆' : '◇'}</i>${g.short}</span>`).join(' '); }
+    $('bMute').textContent = isMuted() ? 'SFX OFF' : 'SFX ON'; $('bMute').classList.toggle('off', isMuted());
   }
 
   function loadWorld(id: string, from?: string) {
@@ -425,9 +427,9 @@ export function startGame(canvas: HTMLCanvasElement) {
     const fin = boss.def.kind === 'shadowFinal';
     const total = boss.def.kind === 'shadowMid' ? 2 : boss.max, left = boss.def.kind === 'shadowMid' ? Math.max(0, 2 - (boss as any).hitsP1) : boss.hp;
     $('bossName').textContent = boss.title.toUpperCase() + (fin ? `  ·  PHASE ${boss.phase} / 3` : boss.def.kind === 'shadowMid' ? '  ·  MIRROR RIFT' : '  ·  MINI-BOSS');
-    $('bossHp').textContent = '◆'.repeat(Math.max(0, left)) + '◇'.repeat(Math.max(0, total - left));
+    { const hk = left + '/' + total; const hp = $('bossHp'); if (hp.dataset.k !== hk) { hp.dataset.k = hk; hp.innerHTML = Array.from({ length: Math.max(0, total) }, (_, i) => `<i class="pip${i < left ? ' on' : ''}">${i < left ? '◆' : '◇'}</i>`).join(''); } }
     $('bossTip').textContent = boss.tip;
-    $('bossLeaves').textContent = '🍃'.repeat(Math.max(0, leaves)) + '·'.repeat(Math.max(0, 3 - leaves));
+    { const lv = $('bossLeaves'), lk = String(leaves); if (lv.dataset.k !== lk) { lv.dataset.k = lk; lv.innerHTML = [0, 1, 2].map(i => `<i class="lf${i < leaves ? '' : ' off'}"></i>`).join(''); lv.title = `${leaves} of 3 lotus leaves left`; } }
   }
 
   // ---------- Keepers (AI helper or Player 2) ----------
@@ -460,7 +462,7 @@ export function startGame(canvas: HTMLCanvasElement) {
     const has = save.keepers.length > 0; ($('b2P') as HTMLButtonElement).hidden = !has; ($('bKeeper') as HTMLButtonElement).hidden = save.keepers.length < 2;
     $('b2P').classList.toggle('on', save.coop); $('b2P').textContent = save.coop ? '2P ON' : '2P';
     const k = keeper.kind ?? (save.keeper as KeeperKind);
-    $('keeperHud').innerHTML = has && k ? `Keeper: <b style="color:${KEEPER_INFO[k].css}">${KEEPER_INFO[k].name}</b> · ${save.coop ? 'Player 2' : 'AI helper'}` : '';
+    $('keeperHud').innerHTML = has && k ? `<span class="ico i-paw" aria-hidden="true"></span><span class="sr">Keeper: </span><b style="color:${KEEPER_INFO[k].css}">${KEEPER_INFO[k].name}</b><span class="sub"> · ${save.coop ? 'Player 2' : 'AI helper'}</span>` : '';
   }
   const kn = new V(), kv = new V(), ray = new THREE.Raycaster();
   function keeperPulse() {
@@ -728,7 +730,7 @@ export function startGame(canvas: HTMLCanvasElement) {
     if (isPaused() || loading) {
       input.jump = input.spin = input.decode = false; p2.act = false; p2.tap = null;
       { const z = player.face, x = new V().crossVectors(up, z).normalize(); senseiRoot.position.copy(player.p); if (comp.mounted) senseiRoot.position.addScaledVector(up, RIDE_H); senseiRoot.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(x, up, new V().crossVectors(x, up).normalize())); }
-      if (comp.rig) updateComp(0, 0); $('compHud').textContent = compHudText();
+      if (comp.rig) updateComp(0, 0); iconText($('compHud'), compHudText(), 'i-lotus');
       cameraUpdate(dt); updateShadows(); for (const pl of planets) if (pl.terrain) pl.stream(camera.position); titleTick(); return;
     }
 
@@ -937,8 +939,8 @@ export function startGame(canvas: HTMLCanvasElement) {
       } else if (d0 > 5.5) sat0.near = false;
     }
     if (save.decode) abil = abil || (player.decodeCd > 0 ? `🌀 Decode recharging ${player.decodeCd.toFixed(1)}s` : '🌀 Decode ready (F)');
-    $('compHud').textContent = compHudText();
-    $('abil').textContent = abil; $('bDecode').classList.toggle('cd', player.decodeCd > 0);
+    iconText($('compHud'), compHudText(), 'i-lotus');
+    iconText($('abil'), abil); $('bDecode').classList.toggle('cd', player.decodeCd > 0);
     // fell away?
     if (nearest(player.p, nTmp).d > FALL_D) { const rs = resumeAt(); const s = rs ?? planets[world.spawn.planet].spot(world.spawn.spot); player.planet = rs ? save.checkpoint[world.id].planet : world.spawn.planet; player.p.copy(s.p); player.v.set(0, 0, 0); say(rs ? 'Back to the checkpoint.' : 'Back to start.', 1500); }
 
