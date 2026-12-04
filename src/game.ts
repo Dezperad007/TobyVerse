@@ -5,7 +5,7 @@ import { input, initInput, pollAxes, p2, jumpHeld } from './input';
 import { ACT2_IDS, ACT2_STD } from './act2';
 import { ACT3_IDS, ACT3_STD } from './act3';
 import { ACT4_ALL, LANDS, TENTH_SPORES, CHEST_SPORES, SILHOUETTE, AD_FAKES } from './act6';
-import { SIGNS, signCount, CROWN_SPORES, PLATES, PLATE_FLAG } from './act7';
+import { SIGNS, signCount, CROWN_SPORES, PLATES, PLATE_FLAG, dailyIsle, claimDaily, dailyClaimed } from './act7';
 import { ACT4_IDS, FE_ANVILS, FE_ALTARS, FE_ECHO_T, FE_BEAT, ERA_NAMES, RN_STRING_T, GRAIN_WORLDS } from './act4';
 import { makeBoss, type Boss, type Ctx } from './bosses';
 import { buildKeeper, animateKeeper, KEEPER_INFO, buildCompanion, buildSilhouette, buildSeedStage, type KeeperKind, type Rig } from './models';
@@ -1374,6 +1374,14 @@ export function startGame(canvas: HTMLCanvasElement) {
   /** M6 per-frame mechanics: prop visibility (relockers), spin-to-set props (counterfeit seams), flickering fakes, the Tenth Gate */
   /** M7 per-frame extras */
   let crown: THREE.Group | null = null, crownSeen = -1;
+  let dailyG: THREE.Group | null = null, dailyInfo: { isle: number; streak: number } | null = null;
+  /** M7 daily isle: a bloom on today's Landmark Isle in the Archipelago */
+  function buildDaily() {
+    const pi = dailyIsle(); const pl = planets[pi]; if (!pl) return; const { p, n } = pl.spot({ dir: [0, 1, 0] }); const g = new THREE.Group(); g.position.copy(p); orient(g, n);
+    const parts: THREE.BufferGeometry[] = []; for (let k = 0; k < 6; k++) { const a = k * Math.PI / 3; parts.push(new THREE.SphereGeometry(0.45, 10, 8).scale(0.6, 0.25, 1.2).translate(0, 0, 0.6).rotateY(a).translate(0, 0.35, 0)); }
+    const bloom = new THREE.Mesh(mergeGeometries(parts), new THREE.MeshBasicMaterial({ color: 0xffb8e0 })); g.add(bloom); glow(bloom, false);
+    g.add(at(lbl('Daily Isle', '#ffd8f0', 2.4, dailyClaimed() ? 'bloomed today' : 'walk into the bloom'), 0, 2.2, 0)); g.name = 'dailyBloom'; g.userData.isle = pi; wg.add(g); dailyG = g;
+  }
   /** M7 Lotus Crown: a ring of lotus petals floating over Sensei once 300 spores are home (derived; worn, never stored) */
   function buildCrown() {
     const g = new THREE.Group(); g.name = 'lotusCrown'; const pet = toon(0xffa8d8); const parts: THREE.BufferGeometry[] = [];
@@ -1388,6 +1396,9 @@ export function startGame(canvas: HTMLCanvasElement) {
     if (crown) { crown.rotation.y += dt * 0.6; crown.position.y = SENSEI_TOTAL + 1.1 + Math.sin(time * 2) * 0.08; }
     if (tot >= CROWN_SPORES && tot > crownSeen && !save.journal.includes('crown')) { learn('crown'); sfx('restore'); say(`${CROWN_SPORES} Lotus Spores · the Lotus Crown settles over Sensei`, 4000); }
     crownSeen = tot;
+    if (world.id === 'deeds') { if (!dailyG || !dailyG.parent) buildDaily();
+      if (dailyG && dailyG.position.distanceTo(player.p) < 2.4) { const r = claimDaily(); if (r.fresh) { dailyInfo = { isle: dailyG.userData.isle, streak: r.streak }; sfx('restore'); G$.fx.emit({ p: dailyG.position, n: up, count: 50, color: 0xffb8e0, speed: 6, life: 0.9, size: 0.3, drag: 2 }); say(`The daily isle blooms for you · ${r.streak}-day streak`, 4000); } }
+      if (dailyG) dailyG.rotation.y += dt * 0.4; } else if (dailyG) dailyG = null;
     if (stillT > 2.5 && !dlgActive()) for (const pr of props) if (pr.kind === 'plate' && pr.lit && !save.flags[pr.lit] && pr.g.position.distanceTo(player.p) < 2.8) {
       const k = PLATES.findIndex((_, j) => PLATE_FLAG(j) === pr.lit); flag(pr.lit); lightProp(pr, true); sfx('learn'); runScript('plate' + k);
       if (PLATES.every((_, j) => save.flags[PLATE_FLAG(j)]) && flag('platesAll')) { learn('plates'); say('All four memories · something waits in the garden', 4000); } break; }
@@ -1587,7 +1598,7 @@ export function startGame(canvas: HTMLCanvasElement) {
     comp, toggleRide: () => toggleRide(), seedStage: () => seedStage(), previewPlot: (n?: number) => refreshPlot(n), overview: (on: boolean, dist?: number) => { overviewOn = on; ovDist = dist ?? null; camInit = false; }, shotCam: (from: number[] | null, to?: number[], upv?: number[]) => { shotCam = from ? { from: new V(...from), to: new V(...to!), up: new V(...(upv ?? [0, 1, 0])) } : null; camInit = false; },
     get m4() { return { anchors, cams, sunPhase, slowF, alarmT, camBlind, motionT, bubble: !!bubble?.visible }; }, /* M4 test hook */
     get m5() { return { era, echoes: echoes.length, strings: strings.length, grains: grainCount(), rhythmN, segs: fields.segs.length }; }, setEra: (k: number) => setEra(k, false), /* M5 test hook */
-    get missions() { return missions; }, get props() { return props; }, get m7() { return { crown: !!crown, crownParent: crown?.parent === rig.root, signs: signCount(save.flags), plates: PLATES.filter((_, j) => save.flags[PLATE_FLAG(j)]).length, spores: totalSpores() }; }, get m6() { return { tenthOpen: tenthOpen(), placed: placed(), act4All: act4All(), elder: elder(), rune4: rune4(), epi, chestBusy, sil: sil ? { yaw: silYaw, walk: silWalk, visible: sil.visible, pos: sil.position.toArray() } : null }; }, musicState, playTitle, get titleOn() { return titleOn; }, say, transmit, layoutHud, clearMessages, play, gfx: G$, rig, renderer, audioState, audioError, setQuality: (q: Quality) => setQuality(q), ride,
+    get missions() { return missions; }, get props() { return props; }, get m7() { return { daily: dailyG ? { isle: dailyG.userData.isle, claimed: dailyClaimed(), info: dailyInfo } : null, crown: !!crown, crownParent: crown?.parent === rig.root, signs: signCount(save.flags), plates: PLATES.filter((_, j) => save.flags[PLATE_FLAG(j)]).length, spores: totalSpores() }; }, get m6() { return { tenthOpen: tenthOpen(), placed: placed(), act4All: act4All(), elder: elder(), rune4: rune4(), epi, chestBusy, sil: sil ? { yaw: silYaw, walk: silWalk, visible: sil.visible, pos: sil.position.toArray() } : null }; }, musicState, playTitle, get titleOn() { return titleOn; }, say, transmit, layoutHud, clearMessages, play, gfx: G$, rig, renderer, audioState, audioError, setQuality: (q: Quality) => setQuality(q), ride,
     lookAt: (x: number, y: number, z: number) => { camFwd.set(x, y, z).sub(player.p); camFwd.addScaledVector(up, -camFwd.dot(up)).normalize(); player.face.copy(camFwd); camInit = false; },
   };
   const clock = new THREE.Clock();

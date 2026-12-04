@@ -32,6 +32,19 @@ export const GHOST_POS = GH.map(g => [Math.cos(g.a) * 60, g.y, Math.sin(g.a) * 6
 const landP = (pl: number): [number, number, number] => { const k = pl - 1; return [Math.cos(k * 2 * Math.PI / 9) * 40, Math.sin(k * 1.3) * 4, Math.sin(k * 2 * Math.PI / 9) * 40]; };
 const dirTo = (f: number[], t: number[], y: number): Spot => { const x = t[0] - f[0], z = t[2] - f[2], l = Math.hypot(x, z) || 1; return d(x / l, y, z / l); };
 
+// ---------- 6. the daily isle: one Landmark Isle a day blooms (device-only streak, never in the synced save) ----------
+export const DAILY_KEY = 'tobyverse.daily';
+export const dayKey = (t = new Date()) => `${t.getFullYear()}-${String(t.getMonth() + 1).padStart(2, '0')}-${String(t.getDate()).padStart(2, '0')}`;
+export const dailyIsle = (t = new Date()) => { const k = dayKey(t); let h = 0; for (const c of k) h = (h * 31 + c.charCodeAt(0)) | 0; return 1 + (Math.abs(h) % 9); };
+export function claimDaily(t = new Date()): { streak: number; fresh: boolean } {
+  let st: { day?: string; streak?: number } = {}; try { st = JSON.parse(localStorage.getItem(DAILY_KEY) || '{}'); } catch { st = {}; }
+  const today = dayKey(t); if (st.day === today) return { streak: st.streak ?? 1, fresh: false };
+  const y = new Date(t); y.setDate(y.getDate() - 1); const streak = st.day === dayKey(y) ? (st.streak ?? 0) + 1 : 1;
+  try { localStorage.setItem(DAILY_KEY, JSON.stringify({ day: today, streak })); } catch { /* private mode: no streak */ }
+  return { streak, fresh: true };
+}
+export const dailyClaimed = (t = new Date()) => { try { return JSON.parse(localStorage.getItem(DAILY_KEY) || '{}').day === dayKey(t); } catch { return false; } };
+
 // ---------- 4. memory plates: stand still on one and it remembers an Act for you ----------
 export const PLATES: { world: string; planet: number; spot: Spot; name: string }[] = [
   { world: 'hub', planet: 0, spot: d(-0.5, 0.85, 0.3), name: 'Memory Plate · the Pond' },
