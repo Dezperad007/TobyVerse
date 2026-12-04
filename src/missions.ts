@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { save, persist } from './save';
 import type { Spot } from './planets';
+import { ACT2_MISSIONS } from './act2';
 import { LANTERNS, STONES, RACE, SG_SHROOMS, SG_RACE, EM_BRAZIERS, EM_SPRINT, RIFT_STONES } from './worlds';
 // Mission engine (M1b): data-driven missions with ordered objectives, progress kept in save v3 (missions.prog),
 // a HUD line + compass for the tracked objective, a mission board, and autosave on every step forward.
@@ -9,6 +10,8 @@ export type ObjDef =
   | { kind: 'reach'; planet: number; spot: Spot; r?: number; label: string }
   | { kind: 'collect'; orbs: number[]; label: string }   // orb indices in the mission's world
   | { kind: 'flag'; flag: string; label: string }       // any story flag (boss beaten, talked to someone…)
+  | { kind: 'spin'; planet: number; spot: Spot; r?: number; label: string }   // spin-attack within r of the spot
+  | { kind: 'still'; planet: number; spot: Spot; r?: number; secs: number; label: string } // stand still there for secs
   | { kind: 'race'; planet: number; spots: Spot[]; alt?: number; time: number; label: string }; // rings in order against the clock
 export interface MissionDef { id: string; world: string; title: string; blurb: string; objectives: ObjDef[]; reward?: { flag?: string }; after?: string; side?: boolean }
 const dd = (v: [number, number, number]): Spot => ({ dir: v });
@@ -72,7 +75,7 @@ export const DEV_MISSIONS: MissionDef[] = [
 export interface MissionCtx {
   world(): string; player(): THREE.Vector3; orbGot(i: number): boolean; orbPos(i: number): THREE.Vector3 | null;
   spot(planet: number, s: Spot): THREE.Vector3; camera(): THREE.Camera; say(msg: string): void; sfx(k: 'collect' | 'key'): void;
-  spotPN?(planet: number, s: Spot): { p: THREE.Vector3; n: THREE.Vector3 }; group?(): THREE.Object3D; time?(): number;
+  spotPN?(planet: number, s: Spot): { p: THREE.Vector3; n: THREE.Vector3 }; group?(): THREE.Object3D; time?(): number; spinning?(): boolean; stillT?(): number;
 }
 type Race = { key: string; w: string; rings: THREE.Mesh[]; pos: THREE.Vector3[]; i: number; t0: number; o: Extract<ObjDef, { kind: 'race' }> };
 const ringGeo = new THREE.TorusGeometry(2.0, 0.16, 8, 32);
@@ -81,7 +84,7 @@ export class Missions {
   defs: MissionDef[]; private hud: HTMLElement; private board: HTMLElement; private last = ''; open = false; ang = 0;
   private t = new THREE.Vector3(); private v = new THREE.Vector3(); private race: Race | null = null;
   constructor(private ctx: MissionCtx, extra: MissionDef[] = []) {
-    this.defs = [...MISSIONS, ...extra];
+    this.defs = [...MISSIONS, ...ACT2_MISSIONS, ...extra];
     this.hud = document.createElement('div'); this.hud.id = 'missionHud'; $('hud').appendChild(this.hud);
     this.board = document.createElement('div'); this.board.id = 'mboard';
     this.board.innerHTML = `<div id="mbBox"><div id="mbTop"><b>Missions</b> <span id="mbWorld"></span><button id="mbClose">CLOSE ✕</button></div><div id="mbList"></div></div>`;
@@ -105,6 +108,8 @@ export class Missions {
       else if (o.kind === 'flag') v = save.flags[o.flag] ? 1 : 0;
       else if (o.kind === 'reach' && this.ctx.player().distanceTo(this.ctx.spot(o.planet, o.spot)) < (o.r ?? 3)) v = 1;
       else if (o.kind === 'race') v = this.raceTick(`${d.id}:${i}`, o);
+      else if (o.kind === 'spin' && this.ctx.spinning?.() && this.ctx.player().distanceTo(this.ctx.spot(o.planet, o.spot)) < (o.r ?? 3)) v = 1;
+      else if (o.kind === 'still' && this.ctx.player().distanceTo(this.ctx.spot(o.planet, o.spot)) < (o.r ?? 3) && (this.ctx.stillT?.() ?? 0) >= o.secs) v = 1;
       if (v !== p[i]) { p[i] = v; changed = true; }
       if (v < this.need(o)) break;
       save.flags[`m:${d.id}:${i}`] = true; /* props (lanterns, stones) light from these step flags */
@@ -118,7 +123,7 @@ export class Missions {
   /** compass target for the current objective (reach spot, or the nearest orb still needed) */
   target(): THREE.Vector3 | null {
     const d = this.active(); if (!d) return null; const i = this.current(d); if (i < 0) return null; const o = d.objectives[i];
-    if (o.kind === 'reach') return this.t.copy(this.ctx.spot(o.planet, o.spot));
+    if (o.kind === 'reach' || o.kind === 'spin' || o.kind === 'still') return this.t.copy(this.ctx.spot(o.planet, o.spot));
     if (o.kind === 'race') return this.race ? this.t.copy(this.race.pos[this.race.i]) : null;
     if (o.kind === 'collect') { let best: THREE.Vector3 | null = null, bd = 1e9; const me = this.ctx.player();
       for (const k of o.orbs) { if (this.ctx.orbGot(k)) continue; const q = this.ctx.orbPos(k); if (q && q.distanceTo(me) < bd) { bd = q.distanceTo(me); best = q; } }
@@ -128,9 +133,11 @@ export class Missions {
   private drawHud() {
     const d = this.active(); if (!d) return; const i = this.current(d); const o = i >= 0 ? d.objectives[i] : null; if (!o) return;
     const p = this.prog(d); const rc = o.kind === 'race' ? this.race : null;
-    const cnt = o.kind === 'collect' ? ` (${p[i] ?? 0}/${o.orbs.length})` : rc ? ` (ring ${rc.i + 1}/${rc.pos.length}${rc.i > 0 ? ` · ${Math.max(0, Math.ceil(rc.o.time - (this.now() - rc.t0)))} s` : ''})` : '';
+    const cnt = o.kind === 'collect' ? ` (${p[i] ?? 0}/${o.orbs.length})` : rc ? ` (ring ${rc.i + 1}/${rc.pos.length}${rc.i > 0 ? ` · ${Math.max(0, Math.ceil(rc.o.time - (this.now() - rc.t0)))} s` : ''})` : ''
+    const near = o.kind === 'still' && this.ctx.player().distanceTo(this.ctx.spot(o.planet, o.spot)) < (o.r ?? 3);
+    const cnt2 = near && o.kind === 'still' ? ` (${Math.min(o.secs, Math.floor(this.ctx.stillT?.() ?? 0))}/${o.secs} s)` : cnt;
     const tg = this.target(); const m = tg ? Math.round(tg.distanceTo(this.ctx.player())) : -1;
-    const html = `<b>${d.title}</b> · ${o.label}${cnt}${tg ? ` <span class="mArrow">▲</span> <span class="mDist">${m} m</span>` : ''}`;
+    const html = `<b>${d.title}</b> · ${o.label}${cnt2}${tg ? ` <span class="mArrow">▲</span> <span class="mDist">${m} m</span>` : ''}`;
     if (html !== this.last) { this.hud.innerHTML = html; this.hud.style.display = 'block'; this.last = html; }
     if (tg) { // compass: camera space, straight ahead = up on screen; only the arrow's transform changes per frame
       this.v.copy(tg).applyMatrix4(this.ctx.camera().matrixWorldInverse); this.ang = Math.atan2(this.v.x, -this.v.z);

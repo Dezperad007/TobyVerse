@@ -161,7 +161,7 @@ export class Planet {
   randomSpot(r: () => number): Spot {
     if (this.def.shape === 'torus') return { a: r() * Math.PI * 2, b: r() * Math.PI * 2 };
     if (this.def.shape === 'ribbon') return { a: r() * Math.PI * 2 };
-    const v = new V().randomDirection(); return { dir: [v.x, v.y, v.z] };
+    const v = new V().randomDirection(); return this.def.shape === 'shell' ? { dir: [v.x, v.y, v.z], out: true } : { dir: [v.x, v.y, v.z] }; /* M3: shell decor dresses the outer face */
   }
 
   private build() {
@@ -184,10 +184,10 @@ export class Planet {
     else if (def.shape === 'capsule') geo = new THREE.CapsuleGeometry(def.size, 2 * (def.len ?? def.size), 8, 24);
     else if (def.shape === 'ribbon') geo = ribbonGeo(def.size, def.width ?? 2.5, def.thick ?? 0.4, def.twist ?? 0);
     else if (def.shape === 'shell') {
-      const T = def.thick ?? 1.2, Ro = def.size + T, Ri = def.size, tH = def.hole ? Math.asin(Math.min(1, def.hole / Ro)) : 0, N = 28, pts: THREE.Vector2[] = [];
+      const T = def.thick ?? 1.2, Ro = def.size + T, Ri = def.size, tH = def.hole ? Math.asin(Math.min(1, def.hole / Ro)) : 0, N = Math.max(28, Math.round(def.size * 0.9)) /* M3: big shells stay round */, pts: THREE.Vector2[] = [];
       for (let i = 0; i <= N; i++) { const t = Math.PI - (Math.PI - tH) * i / N; pts.push(new THREE.Vector2(Math.max(0, Ro * Math.sin(t)), Ro * Math.cos(t))); }
       for (let i = 0; i <= N; i++) { const t = tH + (Math.PI - tH) * i / N; pts.push(new THREE.Vector2(Math.max(0, Ri * Math.sin(t)), Ri * Math.cos(t))); }
-      geo = new THREE.LatheGeometry(pts, 40);
+      geo = new THREE.LatheGeometry(pts, Math.max(40, Math.round(def.size * 1.4)));
     }
     else { geo = new THREE.TorusGeometry(def.size, def.tube ?? 3, 14, 40); geo.rotateX(Math.PI / 2); }
     if (geo.index) geo = geo.toNonIndexed();
@@ -218,7 +218,7 @@ export class Planet {
       const rim = new THREE.Mesh(new THREE.TorusGeometry(rr, T * 0.55, 8, 48), new THREE.MeshBasicMaterial({ color: 0x8dffb0, transparent: true, opacity: 0.55, depthWrite: false }));
       rim.rotation.x = Math.PI / 2; rim.position.y = yy; rim.name = 'mouthRim'; this.group.add(rim);
     }
-    if (BARE.has(def.shape)) return;
+    if (BARE.has(def.shape) && !((def.shape === 'capsule' || def.shape === 'shell') && def.decor)) return; /* M3: dressed capsules and shells */
     this.decorate(rnd); if (!this.hackedActive) { this.bake(); this.decor.length = 0; }
     this.flora.visible = !this.hackedActive; this.group.add(this.flora); this.foliage(hashRnd(def.id + ':flora'));
   }

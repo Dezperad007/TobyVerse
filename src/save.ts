@@ -18,7 +18,7 @@ export interface Save {
 }
 /** v3 mission state: the tracked mission, finished missions, and per-mission objective progress counters */
 export interface MissionSave { active: string; done: Record<string, boolean>; prog: Record<string, number[]> }
-export interface Checkpoint { planet: number; dir: [number, number, number] }
+export interface Checkpoint { planet: number; dir: [number, number, number]; out?: boolean /* M3: outer face of a hollow world */ }
 export const SAVE_VERSION = 3;
 const blank = (): Save => ({ spores: {}, gates: {}, restored: {}, intro: {}, flags: {}, journal: [], seen: 0, decode: false, muted: false, keepers: [], keeper: '', coop: false, quality: 'auto', v: SAVE_VERSION, missions: { active: '', done: {}, prog: {} }, checkpoint: {} });
 // ---------- save slots + storage ----------

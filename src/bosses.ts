@@ -5,7 +5,7 @@ import { buildShadower, buildWarden, buildSentinel, buildForge, type Rig, type K
 import type { Sfx } from './audio';
 
 const V = THREE.Vector3; const Y = new V(0, 1, 0);
-export type BossKind = 'warden' | 'sentinel' | 'forge' | 'shadowMid' | 'shadowFinal';
+export type BossKind = 'warden' | 'sentinel' | 'forge' | 'shadowMid' | 'shadowFinal' | 'spoof';
 export interface BossDef { kind: BossKind; planet: number; spot: Spot; arena: Spot; intro?: string; win?: string }
 export interface Ctx {
   wg: THREE.Group; planets: Planet[]; player: any; input: { x: number; y: number };
@@ -359,6 +359,51 @@ export class Shadower extends Boss {
   state() { return { ...super.state(), copies: this.copies.length, pylons: this.pylons.filter(p => !p.down).length, still: +this.still.toFixed(2), hitsP1: this.hitsP1, shieldT: this.shieldT }; }
 }
 
+// ---------------- Act II: Spoof (Drift Lake) — Shadower's mimic copies where you were a moment ago ----------------
+interface Plate { m: THREE.Mesh; p: THREE.Vector3; armed: number }
+export class Spoof extends Boss {
+  readonly title = 'Spoof';
+  trail: { t: number; p: THREE.Vector3 }[] = []; plates: Plate[] = []; stunT = 0; boltT = 0; clock = 0;
+  get delay() { return [0.7, 0.85, 1.0][Math.max(0, Math.min(2, this.hp - 1))]; }
+  build() {
+    const r = buildShadower(); r.g.scale.setScalar(0.85);
+    r.g.traverse(o => { const m = o as THREE.Mesh; const mt = m.material as THREE.MeshBasicMaterial | undefined; if (!mt || !mt.color) return;
+      const c = mt.clone(); if (c.color.getHex() === 0xff2bd6) c.color.setHex(0x5ff0ff); else c.color.lerp(new THREE.Color(0x7a5aff), 0.45); m.material = c; });
+    return r;
+  }
+  init() { super.init(); this.makePlates(); return this; }
+  makePlates() {
+    const dirs: [number, number, number][] = [[1, 0.55, 0], [-1, 0.55, 0], [0, 0.55, 1], [0, 0.55, -1]];
+    for (const d of dirs) { const s = this.pl.spot({ dir: d }); const m = new THREE.Mesh(new THREE.CylinderGeometry(1.25, 1.25, 0.12, 20), B(0x3a3a6a, { transparent: true, opacity: 0.9 }));
+      m.position.copy(s.p).addScaledVector(s.n, 0.06); m.quaternion.setFromUnitVectors(Y, s.n); this.ctx.wg.add(m); this.plates.push({ m, p: s.p.clone(), armed: 0 }); }
+  }
+  reset() { super.reset(); this.trail = []; this.stunT = 0; this.boltT = 0; for (const pl of this.plates) pl.armed = 0; }
+  defeat() { super.defeat(); for (const pl of this.plates) this.ctx.wg.remove(pl.m); this.plates = []; }
+  tick(dt: number) {
+    this.clock += dt; this.stunT = Math.max(0, this.stunT - dt); this.boltT += dt;
+    this.trail.push({ t: this.clock, p: this.pp.clone() }); while (this.trail.length > 2 && this.trail[1].t < this.clock - 1.2) this.trail.shift();
+    for (const pl of this.plates) { if (pl.armed > 0) pl.armed = Math.max(0, pl.armed - dt); if (this.pp.distanceTo(pl.p) < 1.5 && this.height() < 0.8) pl.armed = 5;
+      (pl.m.material as THREE.MeshBasicMaterial).color.setHex(pl.armed > 0 ? (pl.armed < 1.2 && Math.sin(this.t * 30) > 0 ? 0x3a3a6a : 0x5ff0ff) : 0x3a3a6a); }
+    this.vuln = this.stunT > 0;
+    if (this.vuln) {
+      this.tip = `STUNNED ${this.stunT.toFixed(1)}s — spin it!`;
+      if (this.spinHit(this.p)) { this.damage(); this.stunT = 0; this.vuln = false; if (this.hp <= 0) return this.defeat();
+        this.ctx.say(`Hit! ${this.hp} left — it copies you faster now.`, 2400); this.trail = []; this.home(); }
+    } else {
+      this.tip = 'It walks where you were a moment ago. Step on a plate to arm it, then lead Spoof across.';
+      const want = this.trail.find(e => e.t >= this.clock - this.delay)?.p ?? this.pp;
+      this.moveToward(this.p, want, 9, dt, 0);
+      for (const pl of this.plates) if (pl.armed > 0 && this.p.distanceTo(pl.p) < 1.4) { pl.armed = 0; this.stunT = 2.6; this.ctx.sfx('shield'); this.ctx.say('Spoof stepped on an armed plate — stunned!', 2000); break; }
+      if (this.p.distanceTo(this.pp) < 1.4) this.ctx.hurt(this.p, 'Spoof caught up with you!');
+      if (this.hp < this.max && this.boltT > 4.5) { this.boltT = 0; this.bolt(this.p, 7); }
+      this.deflect(this.p, 'Your reflection dodges. Stun it on an armed plate first.');
+    }
+    this.place(this.vuln ? 0.15 * Math.abs(Math.sin(this.t * 8)) : 0);
+    if (this.vuln) this.rig.g.rotateY(dt * 4);
+  }
+  state() { return { ...super.state(), armed: this.plates.filter(p => p.armed > 0).length, stunT: +this.stunT.toFixed(2), delay: this.delay }; }
+}
+
 export function makeBoss(ctx: Ctx, def: BossDef): Boss {
   switch (def.kind) {
     case 'warden': return new Warden(ctx, def, 3).init();
@@ -366,5 +411,6 @@ export function makeBoss(ctx: Ctx, def: BossDef): Boss {
     case 'forge': return new Forge(ctx, def, 3).init();
     case 'shadowMid': return new Shadower(ctx, def, 3).init();
     case 'shadowFinal': return new Shadower(ctx, def, 4).init();
+    case 'spoof': return new Spoof(ctx, def, 3).init();
   }
 }

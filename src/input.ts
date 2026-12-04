@@ -6,6 +6,9 @@ const coop = () => document.body.classList.contains('coop');
 const blocked = () => document.body.classList.contains('dlg') || document.body.classList.contains('journal') || document.body.classList.contains('acct');
 
 const keys = new Set<string>();
+let bJumpHeld = false;
+/** M3: jump held down (Space or the touch Jump button): the Fledgling glides while it is held */
+export const jumpHeld = () => !blocked() && (keys.has('Space') || bJumpHeld || !!(window as any).__jumpHeld);
 export function initInput() {
   const coarse = matchMedia('(pointer:coarse)').matches || 'ontouchstart' in window || new URLSearchParams(location.search).has('touch');
   if (coarse) document.body.classList.add('touch');
@@ -45,6 +48,7 @@ export function initInput() {
   (input as any)._touch = () => [tx, ty];
 
   const press = (id: string, k: 'jump' | 'spin' | 'decode' | 'ride') => document.getElementById(id)!.addEventListener('pointerdown', e => { e.preventDefault(); input[k] = true; });
+  { const bj = document.getElementById('bJump')!; bj.addEventListener('pointerdown', () => { bJumpHeld = true; }); for (const ev of ['pointerup', 'pointercancel', 'pointerleave', 'lostpointercapture']) bj.addEventListener(ev, () => { bJumpHeld = false; }); addEventListener('blur', () => { bJumpHeld = false; }); }
   press('bJump', 'jump'); press('bSpin', 'spin'); press('bDecode', 'decode'); press('bRide', 'ride');
 
   // camera drag (mouse or touch, anywhere not on controls)

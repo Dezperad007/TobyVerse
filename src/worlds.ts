@@ -1,5 +1,6 @@
 import type { PlanetDef, Spot } from './planets';
 import type { BossDef } from './bosses';
+import { ACT2_WORLDS, TERRACE_POS, TERRACE_PORTALS, TERRACE_BACK } from './act2';
 
 export interface OrbDef {
   planet: number; spot: Spot; kind: 'spore' | 'key' | 'seed' | 'lore'; hidden?: boolean /* cipher spore: only Spiral Decode reveals it */;
@@ -8,11 +9,11 @@ export interface OrbDef {
   journal?: string;  // lore tablet → journal entry
   needs?: string;    // reward spore: appears once this flag is set (a mission reward)
 }
-export interface PadDef { planet: number; spot: Spot; kind: 'launch' | 'bounce'; power?: number; needs?: string /* planet id that must be restored */; target?: number /* planet index the launch aims at */; hidden?: boolean; wake?: number[] /* asleep until these orbs (indices) are collected */ }
+export interface PadDef { planet: number; spot: Spot; kind: 'launch' | 'bounce' | 'dive' /* dive: Mirror Dive through a shell to the same spot on its other face */; power?: number; flag?: string /* locked until this flag (or 'door:N') */; flagMsg?: string; needs?: string /* planet id that must be restored */; target?: number /* planet index the launch aims at */; hidden?: boolean; wake?: number[] /* asleep until these orbs (indices) are collected */ }
 export interface GlitchDef { planet: number; path: 'orbit' | 'ring'; a?: [number, number, number]; b?: [number, number, number]; th: number; sp: number; hp?: number; shadow?: boolean; shield?: boolean }
 export interface NodeDef { planet: number; spot: Spot; planetId: string; hits: number; firewall?: boolean; mode?: 'spin' | 'patience'; still?: number }
 export interface HazardDef { planet: number; spot: Spot; r: number; period: number; phase: number; boss?: boolean /* driven by the boss fight */ }
-export interface PortalDef { planet: number; spot: Spot; to: string; label: string; color: number; showIf?: string /* gate id */; hideIfFlag?: string; sub?: string }
+export interface PortalDef { planet: number; spot: Spot; to: string; label: string; color: number; showIf?: string /* gate id */; hideIfFlag?: string; showIfFlag?: string; sub?: string; doneFlag?: string; doneSub?: string }
 export interface WorldDef {
   id: string; name: string; subtitle: string; sky: number; keyName?: string; requires?: string; needsDecode?: boolean; soon?: boolean;
   needsFlag?: { flag: string; msg: string; unlessGate?: string };
@@ -25,19 +26,28 @@ export interface WorldDef {
   open?: boolean;   // open world: autosaves a checkpoint and resumes there
   dev?: boolean;    // engine test bed: never listed, never reachable from the game
   props?: PropDef[];
+  act?: number;     // which act the world belongs to (HUD gate list)
+  door?: number;    // reached through Door N (derived from gates + spores, never stored)
+  stones?: number;  // needs this many Act II Gate Stones
 }
 /** world props: lanterns and echo stones that light when a flag is set (mission step flags are m:<id>:<step>) */
-export interface PropDef { planet: number; spot: Spot; kind: 'lantern' | 'stone' | 'shroom' | 'brazier'; lit?: string }
+export interface PropDef { planet: number; spot: Spot; kind: 'lantern' | 'stone' | 'shroom' | 'brazier' | 'bell' | 'crate' | 'chime' | 'lotus'; lit?: string }
 /** gravity zone: inside it, "down" is a fixed direction (sphere r, or box with half extents) */
 export interface ZoneDef { c: [number, number, number]; r?: number; half?: [number, number, number]; dir: [number, number, number] }
 /** current: a stream along a polyline that carries the player (speed m/s) and eases gravity (lift 0..1) */
 export interface CurrentDef { pts: [number, number, number][]; r: number; speed: number; lift?: number; color?: number }
-export interface GateDef { world: string; name: string; short: string }
+export interface GateDef { world: string; name: string; short: string; act?: number }
 export const GATES: GateDef[] = [
   { world: 'pond', name: 'Gate of the Pond', short: 'Pond' },
   { world: 'sporegrove', name: 'Gate of the Sporegrove', short: 'Sporegrove' },
   { world: 'emberreach', name: 'Gate of Emberreach', short: 'Emberreach' },
   { world: 'beyond', name: 'The Fourth Rune', short: 'Rune 4' },
+  // Act II (M3): shown in the HUD once Door II opens; Rune II lights (derived) when all five are open
+  { world: 'waystone', name: 'Waystone Gate', short: 'Waystone', act: 2 },
+  { world: 'mossmere', name: 'Mossmere Gate', short: 'Mossmere', act: 2 },
+  { world: 'meadow', name: 'Windsong Gate', short: 'Windsong', act: 2 },
+  { world: 'reeds', name: 'Seven Reeds Gate', short: 'Reeds', act: 2 },
+  { world: 'drift', name: 'Stillwater Gate', short: 'Drift', act: 2 },
 ];
 const d = (x: number, y: number, z: number): Spot => ({ dir: [x, y, z] });
 /** a world-space position at `dist` from the origin along a direction (for side planets placed off a main sphere) */
@@ -62,15 +72,18 @@ const back: PortalDef = { planet: 0, spot: d(0, 0.2, -1), to: 'hub', label: 'Sti
 export const WORLDS: Record<string, WorldDef> = {
   hub: {
     id: 'hub', name: 'Still-Water Garden', subtitle: 'Sacred Pond observatory', sky: 0x06142a,
-    planets: [{ id: 'garden', name: 'Still-Water Garden', shape: 'sphere', pos: [0, 0, 0], size: 18, theme: 'hub', color: 0x2f86b8, decor: { pads: 24, flowers: 10 } }],
+    planets: [{ id: 'garden', name: 'Still-Water Garden', shape: 'sphere', pos: [0, 0, 0], size: 18, theme: 'hub', color: 0x2f86b8, decor: { pads: 24, flowers: 10 } },
+      { id: 'terrace', name: 'Lily Terrace', shape: 'torus', pos: TERRACE_POS, size: 12, tube: 2.5, theme: 'hub', color: 0x3f9a8a, decor: { pads: 12, flowers: 6 } }], /* M3: Door II, the Act II hub ring */
     spawn: { planet: 0, spot: d(0, 0.45, 1), look: d(0, 0.85, 0.7) },
-    orbs: [], pads: [], glitches: [], nodes: [],
+    orbs: [], glitches: [], nodes: [],
+    pads: [{ planet: 0, spot: d(0.72, 0.2, -0.66), kind: 'launch', target: 1, flag: 'door:2' }, { planet: 1, spot: TERRACE_BACK, kind: 'launch', target: 0 }],
     portals: [
       { planet: 0, spot: d(1, 0.45, 0.35), to: 'pond', label: 'World 1 · The Pond', color: 0x4fb4fe },
       { planet: 0, spot: d(-1, 0.45, 0.35), to: 'sporegrove', label: 'World 2 · Sporegrove', color: 0xb07cff },
       { planet: 0, spot: d(-0.4, 0.15, -1), to: 'emberreach', label: 'World 3 · Emberreach', color: 0xff7a3a },
-      { planet: 0, spot: d(-0.85, 0.3, -0.6), to: 'rift', label: 'Mirror Rift', color: 0xff2bd6, showIf: 'sporegrove', hideIfFlag: 'riftDone', sub: 'Shadower is waiting' },
+      { planet: 0, spot: d(-0.85, 0.3, -0.6), to: 'rift', label: 'Mirror Rift', color: 0xff2bd6, showIf: 'sporegrove', sub: 'Shadower is waiting', doneFlag: 'riftDone', doneSub: 'Explore · the mirror is quiet' }, /* M3: reopens for exploration after the meeting; the fight never replays */
       { planet: 0, spot: d(0, 0.8, -0.62), to: 'beyond', label: 'Past the Gates', color: 0xffd86b, showIf: 'emberreach' },
+      ...TERRACE_PORTALS,
     ],
   },
   pond: {
@@ -265,7 +278,7 @@ export const WORLDS: Record<string, WorldDef> = {
       { planet: 0, spot: d(0.9, 0.1, -0.4), kind: 'spore', hidden: true },
     ],
     props: [...RIFT_STONES.map((v, i) => ({ planet: 0, spot: d(...v), kind: 'stone' as const, lit: `m:rift:mirror:${i}` }))],
-    pads: [], glitches: [], nodes: [], portals: [],
+    pads: [], glitches: [], nodes: [], portals: [{ planet: 0, spot: d(0, 0.85, 0.6), to: 'hub', label: 'Still-Water Garden', color: 0x4fb4fe, showIfFlag: 'riftDone' }],
     boss: { kind: 'shadowMid', planet: 0, spot: d(0, 0.7, -0.7), arena: d(0, 1, 0.35), intro: 'riftIntro' },
     enterJournal: ['shadowface'],
   },
@@ -292,6 +305,8 @@ export const WORLDS: Record<string, WorldDef> = {
   },
   // Engine test bed (M1b): every gravity-toolkit shape, motion, zone, current, a streamed macro planet and test missions.
   // dev: never listed, never counted, unreachable from the game (only the test hook loads it).
+  act3: { id: 'act3', name: 'Door III', subtitle: 'Act III', sky: 0x05030c, soon: true, planets: [], spawn: { planet: 0, spot: d(0, 1, 0) }, orbs: [], pads: [], glitches: [], nodes: [], portals: [] },
+  ...ACT2_WORLDS,
   lab: {
     id: 'lab', name: 'Test Bed', subtitle: '', sky: 0x0a1428, dev: true, open: true,
     planets: [

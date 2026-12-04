@@ -144,7 +144,7 @@ function shade(g: THREE.BufferGeometry, light: number, base: number, dark: numbe
 }
 const SHADE = (light: number, base: number, dark: number) => new THREE.MeshBasicMaterial({ vertexColors: true, toneMapped: false, color: 0xffffff, userData: { base, light, dark } });
 /** Taboshi-green egg-shaped hopper with crescent eyes, a pale lotus-petal saddle and a bright leaf crest. ~1.3 m tall. */
-export function buildCompanion(): Rig {
+export function buildCompanion(fledge = false): Rig {
   const g = new THREE.Group(), body = new THREE.Group(); g.add(body);
   const dark = T(TABOSHI_D), ink = T(INK);
   const egg = mesh(shade(new THREE.SphereGeometry(0.62, 22, 14), 0x4fae58, TABOSHI, TABOSHI_D, 0.3, 0.78), SHADE(0x4fae58, TABOSHI, TABOSHI_D), 0, 0.78, 0); egg.scale.set(1, 1.12, 1.05); body.add(egg);
@@ -168,6 +168,10 @@ export function buildCompanion(): Rig {
   const legs: THREE.Object3D[] = [];
   for (const sx of [-1, 1]) { const l = new THREE.Group(); l.position.set(sx * 0.3, 0.3, 0.05); l.add(mesh(new THREE.CylinderGeometry(0.1, 0.12, 0.3, 6), dark, 0, -0.15, 0)); l.add(mesh(new THREE.BoxGeometry(0.26, 0.08, 0.36), T(TABOSHI_DEEP), 0, -0.3, 0.06)); body.add(l); legs.push(l); }
   const tail = mesh(new THREE.ConeGeometry(0.12, 0.35, 4), T(TABOSHI), 0, 0.55, -0.66); tail.rotation.x = -1.9; body.add(tail);
+  if (fledge) for (const sx of [-1, 1]) { // M3 Fledgling: two small leaf wings in bright Taboshi; the body stays Taboshi green
+    const w = mesh(new THREE.SphereGeometry(0.3, 10, 6), T(TABOSHI_L), sx * 0.62, 1.0, -0.18); w.scale.set(0.18, 0.7, 1.35); w.rotation.set(-0.35, sx * 0.25, sx * 0.55); w.name = 'wing'; body.add(w);
+    const mid = mesh(new THREE.BoxGeometry(0.02, 0.03, 0.6), T(TABOSHI_DEEP), sx * 0.65, 1.0, -0.18); mid.rotation.set(-0.35, sx * 0.25, sx * 0.55); body.add(mid);
+  }
   return { g, parts: { body, egg, saddle, crest, legL: legs[0], legR: legs[1], eyeL: eyes[0], eyeR: eyes[1] } };
 }
 /** Tend-plot growth stage model. 1 seed · 2 sprout · 3 closed bud · 4 Taboshi pod in a lotus · 5 opened (hatched). */

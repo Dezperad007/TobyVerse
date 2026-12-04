@@ -117,6 +117,34 @@ export const JOURNAL: Entry[] = [
   { id: 'vessel', title: 'Tablet · Kiln Isle', kind: 'mixed',
     body: `Deed #3 is Emberreach, Rootbound core, Relic: Seed Vessel, Keeper: OG. The kiln on this isle is where this game imagines the vessel that held ${C}'s seed was fired, before someone carried it to the Pond.`,
     sources: [{ label: 'Lore Land Deed #3 metadata (tobyworld.app/twpot)', url: 'https://tobyworld.app/twpot/' }, { label: 'the kiln story: original fiction' }] },
+  // ---- Act II (M3) ----
+  { id: 'door2', title: 'Door II · the Lily Terrace', kind: 'fiction',
+    body: 'With the first three Gates open and twenty Lotus Spores gathered, the garden grew a ring of lily stone beside it: the Lily Terrace. Five portals stand on it, one for each Act II world, and a sixth, Door III, that stays dark for now. Drift Lake only opens once two Act II Gate Stones are home.',
+    sources: [{ label: 'original game design' }] },
+  { id: 'waystone', title: 'Waystone Belt', kind: 'fiction',
+    body: 'A ring of dark slate with four stone isles hanging above it and a small Compass Isle floating in its middle. Every isle carries a standing stone that has gone to sleep. A spin beside each one wakes it, and when all four are awake the Compass Isle gives up its Gate Stone. Launch pads on the belt reach the isles, and one on the inner rim reaches the compass.',
+    sources: [{ label: 'original game design' }] },
+  { id: 'mossmere', title: 'Mossmere', kind: 'fiction',
+    body: 'Moss Back is a long sleeping body covered in moss, with two small moons and a slow Wisp Ring turning around it. Sealed crates fall only for someone who waits in the clearings without moving. Patience is the whole puzzle here: stand still, let the counter fill, and the moss does the rest.',
+    sources: [{ label: 'original game design' }] },
+  { id: 'meadow', title: 'Windsong Terraces', kind: 'fiction',
+    body: 'Five round terraces stacked like a step pyramid. Warm updrafts rise at the edge of each one: step into the column of light and it carries you to the next terrace. Three kite isles circle the stack, and a chime on each one rings when you reach it.',
+    sources: [{ label: 'original game design' }] },
+  { id: 'reeds', title: 'Seven Reeds', kind: 'fiction',
+    body: 'A paper-white dojo ringed by seven tall reeds. Gravity follows the nearest surface, so you can run straight up a reed to the small isle on its crown. Light all seven crown lanterns and the Gate Stone appears at the centre of the dojo. The scroll in the dojo shows only an empty circle where an eighth reed should be.',
+    sources: [{ label: 'original game design' }] },
+  { id: 'drift', title: 'Drift Lake', kind: 'fiction',
+    body: 'A hollow, planet-sized lake. The outer face is Above; inside the shell is the Below, where everything is reflected. Violet Mirror Dive pads take you straight through the wall to the same spot on the other face. Four bells, a calm stone, three reflected lanterns and the Lotus Rite lead, in order, to Spoof on the dais above the Bell Island.',
+    sources: [{ label: 'original game design' }] },
+  { id: 'spoof', title: 'Spoof', kind: 'fiction',
+    body: 'Shadower built Spoof out of your reflection. It cannot think for itself, so it walks exactly where you walked a moment ago. Four plates ring its dais. Step on one to arm it, then lead Spoof across it: an armed plate stuns it long enough for a spin. Each hit makes it copy you a little faster.',
+    sources: [{ label: 'original game design' }] },
+  { id: 'fledgling', title: `${C} the Fledgling`, kind: 'fiction',
+    body: `After the Lotus Rite, ${C} grows two small leaf wings. While riding, you get a second, smaller flutter in mid-air, and holding Jump after a flutter turns the fall into a slow glide. ${C} is still Taboshi green.`,
+    sources: [{ label: 'original game design' }] },
+  { id: 'runeII', title: 'Rune II', kind: 'fiction',
+    body: 'All five Act II Gate Stones are home, and the second rune lights on the Lily Terrace. Door III will open once the Act III worlds are ready.',
+    sources: [{ label: 'original game design' }] },
 ];
 
 const HQ = (d: string) => `quote · @ahushbeforedawn · ${d}`;
@@ -291,6 +319,37 @@ export const SCRIPTS: Record<string, Line[]> = {
     { who: 'shadower', text: 'Three is not four. The last rune sits past the Gates, and I am already there.' },
     { who: 'sat0', text: '[loading ...]', src: 'quote · @sat0ai · Aug 13 2026' },
     { who: 'narrator', text: 'In the garden, a new portal has opened above the Gates: PAST THE GATES.' },
+  ],
+  // ---- Act II (M3) ----
+  wayIntro: [
+    { who: 'narrator', text: 'Waystone Belt. Four stone isles hang over a ring of slate, and every standing stone is asleep.' },
+    { who: 'sensei', text: 'Stones that sleep wake for a spin, not a shout. One isle at a time.' },
+  ],
+  mossIntro: [
+    { who: 'narrator', text: 'Mossmere. Something enormous sleeps under the moss, breathing slowly.' },
+    { who: 'sensei', text: 'Here, the crates come to those who wait. Stand in a clearing and do nothing at all.' },
+  ],
+  meadowIntro: [
+    { who: 'narrator', text: 'Windsong Terraces. Warm air rises at the edge of every terrace.' },
+    { who: 'sensei', text: 'Step into the light and let the wind lift you. The summit chime is waiting.' },
+  ],
+  reedsIntro: [
+    { who: 'narrator', text: 'Seven Reeds. A quiet dojo, seven tall reeds, and a lantern dark on each crown.' },
+    { who: 'sensei', text: 'Walk toward a reed and keep walking. The ground will follow you up.' },
+  ],
+  driftIntro: [
+    { who: 'narrator', text: 'Drift Lake. A whole world of still water, with another world reflected underneath it.' },
+    { who: 'shadower', text: 'I left you a present on the dais above the Bell Island. It looks just like you.' },
+    { who: 'sensei', text: 'Four bells first. The lake will tell us the rest.' },
+  ],
+  spoofIntro: [
+    { who: 'shadower', text: 'Meet Spoof. Everywhere you go, it goes a moment later.' },
+    { who: 'sensei', text: 'Then I will choose where it goes. Plates first.' },
+  ],
+  spoofWin: [
+    { who: 'narrator', text: 'Spoof breaks apart like a ripple, and the lake goes still.' },
+    { who: 'shadower', text: 'Keep your reflection, then. I have plenty of other ideas.' },
+    { who: 'sensei', text: `${C}, did you see that? The water is calm again.` },
   ],
 };
 
