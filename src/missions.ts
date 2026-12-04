@@ -1,15 +1,36 @@
 import * as THREE from 'three';
 import { save, persist } from './save';
 import type { Spot } from './planets';
+import { LANTERNS, STONES, RACE } from './worlds';
 // Mission engine (M1b): data-driven missions with ordered objectives, progress kept in save v3 (missions.prog),
 // a HUD line + compass for the tracked objective, a mission board, and autosave on every step forward.
 // The live game ships with no missions yet; Act I (M2) fills MISSIONS. Engine tests use the test-bed world.
 export type ObjDef =
   | { kind: 'reach'; planet: number; spot: Spot; r?: number; label: string }
   | { kind: 'collect'; orbs: number[]; label: string }   // orb indices in the mission's world
-  | { kind: 'flag'; flag: string; label: string };      // any story flag (boss beaten, talked to someone…)
-export interface MissionDef { id: string; world: string; title: string; blurb: string; objectives: ObjDef[]; reward?: { flag?: string }; after?: string }
-export const MISSIONS: MissionDef[] = [];
+  | { kind: 'flag'; flag: string; label: string }       // any story flag (boss beaten, talked to someone…)
+  | { kind: 'race'; planet: number; spots: Spot[]; alt?: number; time: number; label: string }; // rings in order against the clock
+export interface MissionDef { id: string; world: string; title: string; blurb: string; objectives: ObjDef[]; reward?: { flag?: string }; after?: string; side?: boolean }
+const dd = (v: [number, number, number]): Spot => ({ dir: v });
+/** Act I: the Pond open world. Two required missions lead the way; side missions add a race and a mystery. */
+export const MISSIONS: MissionDef[] = [
+  { id: 'pond:lanterns', world: 'pond', title: 'Lily Lanterns', blurb: 'Three lily lanterns went dark around the Pond. Walk up to each one to wake it.', objectives: [
+    { kind: 'reach', planet: 0, spot: dd(LANTERNS[0]), r: 3.2, label: 'Wake the sunrise lantern' },
+    { kind: 'reach', planet: 0, spot: dd(LANTERNS[1]), r: 3.2, label: 'Wake the reed-side lantern' },
+    { kind: 'reach', planet: 0, spot: dd(LANTERNS[2]), r: 3.2, label: 'Wake the deep-water lantern' },
+    { kind: 'collect', orbs: [30, 31], label: 'Gather the lantern spores' }], reward: { flag: 'pondLanterns' } },
+  { id: 'pond:hollow', world: 'pond', title: 'Into the Hollow Lily', after: 'pond:lanterns', blurb: 'A great lily bud floats past the shore. Ride the glowing current from the water into its open mouth.', objectives: [
+    { kind: 'reach', planet: 4, spot: dd([0, -1, 0]), r: 5, label: 'Ride the current into the Hollow Lily' },
+    { kind: 'collect', orbs: [24, 25, 26], label: 'Gather the spores inside' }], reward: { flag: 'pondHollow' } },
+  { id: 'pond:race', world: 'pond', side: true, title: 'Reed Ring Run', blurb: 'Golden rings trail down from the meadow. Run through all six before time runs out. Hasu helps.', objectives: [
+    { kind: 'race', planet: 0, spots: RACE.map(dd), alt: 1.5, time: 34, label: 'Run the rings' },
+    { kind: 'collect', orbs: [32], label: 'Take the prize spore' }], reward: { flag: 'pondRace' } },
+  { id: 'pond:echo', world: 'pond', side: true, title: 'Echo Stones', blurb: 'Old stones on the low banks hum when someone stands near. Visit all three and listen.', objectives: [
+    { kind: 'reach', planet: 0, spot: dd(STONES[0]), r: 3, label: 'Find the low stone' },
+    { kind: 'reach', planet: 0, spot: dd(STONES[1]), r: 3, label: 'Find the middle stone' },
+    { kind: 'reach', planet: 0, spot: dd(STONES[2]), r: 3, label: 'Find the high stone' },
+    { kind: 'collect', orbs: [33], label: 'Take what the stones uncovered' }], reward: { flag: 'pondEcho' } },
+];
 /** engine test missions, only in the dev test bed (world 'lab') */
 export const DEV_MISSIONS: MissionDef[] = [
   { id: 'lab:first', world: 'lab', title: 'Test Run', blurb: 'Walk, gather, report.', objectives: [
@@ -22,11 +43,14 @@ export const DEV_MISSIONS: MissionDef[] = [
 export interface MissionCtx {
   world(): string; player(): THREE.Vector3; orbGot(i: number): boolean; orbPos(i: number): THREE.Vector3 | null;
   spot(planet: number, s: Spot): THREE.Vector3; camera(): THREE.Camera; say(msg: string): void; sfx(k: 'collect' | 'key'): void;
+  spotPN?(planet: number, s: Spot): { p: THREE.Vector3; n: THREE.Vector3 }; group?(): THREE.Object3D; time?(): number;
 }
+type Race = { key: string; w: string; rings: THREE.Mesh[]; pos: THREE.Vector3[]; i: number; t0: number; o: Extract<ObjDef, { kind: 'race' }> };
+const ringGeo = new THREE.TorusGeometry(2.0, 0.16, 8, 32);
 const $ = (id: string) => document.getElementById(id)!;
 export class Missions {
   defs: MissionDef[]; private hud: HTMLElement; private board: HTMLElement; private last = ''; open = false; ang = 0;
-  private t = new THREE.Vector3(); private v = new THREE.Vector3();
+  private t = new THREE.Vector3(); private v = new THREE.Vector3(); private race: Race | null = null;
   constructor(private ctx: MissionCtx, extra: MissionDef[] = []) {
     this.defs = [...MISSIONS, ...extra];
     this.hud = document.createElement('div'); this.hud.id = 'missionHud'; $('hud').appendChild(this.hud);
@@ -44,18 +68,21 @@ export class Missions {
   track(id: string) { const d = this.defs.find(x => x.id === id); if (!d || !this.available(d)) return false; save.missions.active = id; this.prog(d); persist(); this.render(); return true; }
   /** per-frame: advance the tracked mission, autosave each step, update the HUD line and compass */
   tick() {
-    const d = this.active(); if (!d) { if (this.last) { this.hud.innerHTML = ''; this.hud.style.display = 'none'; this.last = ''; } return; }
+    const d = this.active(); if (!d && this.race) this.clearRace(); if (!d) { if (this.last) { this.hud.innerHTML = ''; this.hud.style.display = 'none'; this.last = ''; } return; }
     const p = this.prog(d); let changed = false;
     for (let guard = 0; guard < d.objectives.length; guard++) {
       const i = this.current(d); if (i < 0) break; const o = d.objectives[i]; let v = p[i] ?? 0;
       if (o.kind === 'collect') v = o.orbs.filter(k => this.ctx.orbGot(k)).length;
       else if (o.kind === 'flag') v = save.flags[o.flag] ? 1 : 0;
       else if (o.kind === 'reach' && this.ctx.player().distanceTo(this.ctx.spot(o.planet, o.spot)) < (o.r ?? 3)) v = 1;
+      else if (o.kind === 'race') v = this.raceTick(`${d.id}:${i}`, o);
       if (v !== p[i]) { p[i] = v; changed = true; }
       if (v < this.need(o)) break;
+      save.flags[`m:${d.id}:${i}`] = true; /* props (lanterns, stones) light from these step flags */
       this.ctx.say(`✓ ${o.label}`); this.ctx.sfx('collect');
     }
-    if (this.current(d) < 0) { save.missions.done[d.id] = true; save.missions.active = ''; if (d.reward?.flag) save.flags[d.reward.flag] = true; this.ctx.say(`Mission complete · ${d.title}`); this.ctx.sfx('key'); changed = true; }
+    { const ci = this.current(d); if (this.race && (ci < 0 || d.objectives[ci].kind !== 'race')) this.clearRace(); }
+    if (this.current(d) < 0) { save.missions.done[d.id] = true; save.missions.active = ''; if (d.reward?.flag) save.flags[d.reward.flag] = true; this.ctx.say(`Mission complete · ${d.title}`); this.ctx.sfx('key'); changed = true; if (!d.side) this.autoTrack(); }
     if (changed) persist(); // autosave: every objective step lands in the save (and the cloud, when logged in)
     this.drawHud();
   }
@@ -63,6 +90,7 @@ export class Missions {
   target(): THREE.Vector3 | null {
     const d = this.active(); if (!d) return null; const i = this.current(d); if (i < 0) return null; const o = d.objectives[i];
     if (o.kind === 'reach') return this.t.copy(this.ctx.spot(o.planet, o.spot));
+    if (o.kind === 'race') return this.race ? this.t.copy(this.race.pos[this.race.i]) : null;
     if (o.kind === 'collect') { let best: THREE.Vector3 | null = null, bd = 1e9; const me = this.ctx.player();
       for (const k of o.orbs) { if (this.ctx.orbGot(k)) continue; const q = this.ctx.orbPos(k); if (q && q.distanceTo(me) < bd) { bd = q.distanceTo(me); best = q; } }
       return best ? this.t.copy(best) : null; }
@@ -70,7 +98,8 @@ export class Missions {
   }
   private drawHud() {
     const d = this.active(); if (!d) return; const i = this.current(d); const o = i >= 0 ? d.objectives[i] : null; if (!o) return;
-    const p = this.prog(d); const cnt = o.kind === 'collect' ? ` (${p[i] ?? 0}/${o.orbs.length})` : '';
+    const p = this.prog(d); const rc = o.kind === 'race' ? this.race : null;
+    const cnt = o.kind === 'collect' ? ` (${p[i] ?? 0}/${o.orbs.length})` : rc ? ` (ring ${rc.i + 1}/${rc.pos.length}${rc.i > 0 ? ` · ${Math.max(0, Math.ceil(rc.o.time - (this.now() - rc.t0)))} s` : ''})` : '';
     const tg = this.target(); const m = tg ? Math.round(tg.distanceTo(this.ctx.player())) : -1;
     const html = `<b>${d.title}</b> · ${o.label}${cnt}${tg ? ` <span class="mArrow">▲</span> <span class="mDist">${m} m</span>` : ''}`;
     if (html !== this.last) { this.hud.innerHTML = html; this.hud.style.display = 'block'; this.last = html; }
@@ -79,6 +108,34 @@ export class Missions {
       (this.hud.querySelector('.mArrow') as HTMLElement).style.transform = `rotate(${this.ang.toFixed(2)}rad)`;
     }
   }
+  private now() { return this.ctx.time ? this.ctx.time() : performance.now() / 1000; }
+  /** auto-track: on entering a world with nothing tracked there, pick up its first open required mission */
+  autoTrack() { if (this.active()) return; const d = this.here().find(x => !x.side && this.available(x)); if (d) this.track(d.id); }
+  raceState() { return this.race ? { i: this.race.i, n: this.race.pos.length, t: this.race.i > 0 ? this.now() - this.race.t0 : 0, pos: this.race.pos.map(v => v.toArray()) } : null; }
+  private raceTick(key: string, o: Extract<ObjDef, { kind: 'race' }>) {
+    const w = this.ctx.world(); let r = this.race;
+    if (!r || r.key !== key || r.w !== w || !r.rings[0]?.parent) { this.clearRace(); r = this.race = this.buildRace(key, w, o); if (!r) return 0; }
+    const now = this.now();
+    if (r.i > 0 && now - r.t0 > o.time) { r.i = 0; this.ctx.say('Out of time · back to the first ring'); this.paint(); }
+    if (this.ctx.player().distanceTo(r.pos[r.i]) < 2.7) {
+      if (r.i === 0) r.t0 = now; r.i++; this.ctx.sfx('collect');
+      if (r.i >= r.pos.length) { this.clearRace(); return 1; }
+      this.paint();
+    }
+    return 0;
+  }
+  private buildRace(key: string, w: string, o: Extract<ObjDef, { kind: 'race' }>): Race | null {
+    const g = this.ctx.group?.(); if (!g || !this.ctx.spotPN) return null;
+    const pos: THREE.Vector3[] = [], ns: THREE.Vector3[] = [];
+    for (const s of o.spots) { const { p, n } = this.ctx.spotPN(o.planet, s); pos.push(p.clone().addScaledVector(n, o.alt ?? 1.5)); ns.push(n.clone()); }
+    const rings = pos.map((q, k) => {
+      const m = new THREE.Mesh(ringGeo, new THREE.MeshBasicMaterial({ color: 0xffd86b, transparent: true, depthWrite: false }));
+      m.position.copy(q); m.up.copy(ns[k]); const nx = pos[k + 1] ?? q.clone().multiplyScalar(2).sub(pos[k - 1] ?? q); m.lookAt(nx); m.name = 'raceRing'; g.add(m); return m;
+    });
+    const r: Race = { key, w, rings, pos, i: 0, t0: 0, o }; this.race = r; this.paint(); return r;
+  }
+  private paint() { const r = this.race; if (!r) return; r.rings.forEach((m, k) => { const mt = m.material as THREE.MeshBasicMaterial; m.visible = k >= r.i; mt.color.setHex(k === r.i ? 0xffd86b : 0xbff5e0); mt.opacity = k === r.i ? 1 : 0.35; m.scale.setScalar(k === r.i ? 1.1 : 0.85); }); }
+  private clearRace() { if (!this.race) return; for (const m of this.race.rings) { m.parent?.remove(m); (m.material as THREE.Material).dispose(); } this.race = null; }
   openBoard() {
     const list = this.here(); if (!list.length) return false; this.open = true; this.render(); this.board.classList.add('show'); return true;
   }
@@ -87,7 +144,7 @@ export class Missions {
     if (!this.open) return; $('mbWorld').textContent = `${this.here().filter(d => save.missions.done[d.id]).length} / ${this.here().length} done`;
     $('mbList').innerHTML = this.here().map(d => { const done = !!save.missions.done[d.id], ok = this.available(d), on = save.missions.active === d.id; const p = this.prog(d);
       const steps = d.objectives.map((o, i) => `<li class="${(p[i] ?? 0) >= this.need(o) ? 'ok' : ''}">${o.label}</li>`).join('');
-      return `<article class="${done ? 'done' : ok ? '' : 'locked'}"><h3>${d.title}${done ? ' ✓' : on ? ' · tracking' : ''}</h3><p>${ok || done ? d.blurb : 'Finish the mission before this one first.'}</p><ul>${steps}</ul>${ok && !done && !on ? `<button data-m="${d.id}">TRACK</button>` : ''}</article>`; }).join('');
+      return `<article class="${done ? 'done' : ok ? '' : 'locked'}"><h3><small class="mTag">${d.side ? 'Side' : 'Required'}</small> ${d.title}${done ? ' ✓' : on ? ' · tracking' : ''}</h3><p>${ok || done ? d.blurb : 'Finish the mission before this one first.'}</p><ul>${steps}</ul>${ok && !done && !on ? `<button data-m="${d.id}">TRACK</button>` : ''}</article>`; }).join('');
     $('mbList').querySelectorAll('button[data-m]').forEach(b => (b as HTMLButtonElement).onclick = () => this.track((b as HTMLElement).dataset.m!));
   }
 }

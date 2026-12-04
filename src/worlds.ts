@@ -6,6 +6,7 @@ export interface OrbDef {
   alt?: number;      // height above the surface (sky spores sit out of normal jump reach)
   bloom?: boolean;   // companion route: only Sensei (riding Hasu) can take it, Keepers can't fetch it
   journal?: string;  // lore tablet → journal entry
+  needs?: string;    // reward spore: appears once this flag is set (a mission reward)
 }
 export interface PadDef { planet: number; spot: Spot; kind: 'launch' | 'bounce'; power?: number; needs?: string /* planet id that must be restored */; target?: number /* planet index the launch aims at */; hidden?: boolean }
 export interface GlitchDef { planet: number; path: 'orbit' | 'ring'; a?: [number, number, number]; b?: [number, number, number]; th: number; sp: number; hp?: number; shadow?: boolean; shield?: boolean }
@@ -23,7 +24,10 @@ export interface WorldDef {
   zones?: ZoneDef[]; currents?: CurrentDef[];
   open?: boolean;   // open world: autosaves a checkpoint and resumes there
   dev?: boolean;    // engine test bed: never listed, never reachable from the game
+  props?: PropDef[];
 }
+/** world props: lanterns and echo stones that light when a flag is set (mission step flags are m:<id>:<step>) */
+export interface PropDef { planet: number; spot: Spot; kind: 'lantern' | 'stone'; lit?: string }
 /** gravity zone: inside it, "down" is a fixed direction (sphere r, or box with half extents) */
 export interface ZoneDef { c: [number, number, number]; r?: number; half?: [number, number, number]; dir: [number, number, number] }
 /** current: a stream along a polyline that carries the player (speed m/s) and eases gravity (lift 0..1) */
@@ -42,6 +46,11 @@ const sky = (planet: number, v: [number, number, number]): OrbDef => ({ planet, 
 const bloom = (planet: number, v: [number, number, number]): OrbDef => ({ planet, spot: d(v[0], v[1], v[2]), kind: 'spore', bloom: true });
 // Bloom isles float FLUTTER_GAP above a main planet: out of reach of a normal jump (apex ≈ 2.5 m), easy with Hasu's flutter (≈ 7 m).
 const FLUTTER_GAP = 6.5;
+/** Act I open world: the Pond planet radius, and its landmark directions (shared with the missions) */
+export const POND_R = 52;
+export const LANTERNS: [number, number, number][] = [[0.85, 0.45, -0.3], [-0.9, 0.2, -0.4], [0.2, -0.85, 0.5]];
+export const STONES: [number, number, number][] = [[-0.3, -0.6, 0.75], [0.55, -0.2, 0.8], [-0.75, -0.55, 0.35]];
+export const RACE: [number, number, number][] = [[0.2, 0.75, 0.63], [0.42, 0.62, 0.66], [0.62, 0.44, 0.65], [0.78, 0.26, 0.57], [0.9, 0.06, 0.43], [0.96, -0.16, 0.22]];
 const back: PortalDef = { planet: 0, spot: d(0, 0.2, -1), to: 'hub', label: 'Still-Water Garden', color: 0x4fb4fe };
 
 export const WORLDS: Record<string, WorldDef> = {
@@ -59,12 +68,22 @@ export const WORLDS: Record<string, WorldDef> = {
     ],
   },
   pond: {
-    id: 'pond', name: 'The Pond', subtitle: 'World 1 · lily-pad planets', sky: 0x0a0818, keyName: 'Gate Key',
+    id: 'pond', name: 'The Pond', subtitle: 'World 1 · the open Pond', sky: 0x0a0818, keyName: 'Gate Key', open: true,
     planets: [
-      { id: 'pond', name: 'Pond Planet', shape: 'sphere', pos: [0, 0, 0], size: 20, theme: 'pond', color: 0x2f8f9a, decor: { pads: 30, flowers: 9 } },
-      { id: 'moon', name: 'Lily Moon', shape: 'sphere', pos: [45, 0, 0], size: 9, theme: 'pond', color: 0x3a9a6a, decor: { pads: 10, flowers: 3 } },
-      { id: 'reed', name: 'Reed Isle', shape: 'sphere', pos: [0, 0, -42], size: 6, theme: 'pond', color: 0x4f9a7a, decor: { pads: 6, flowers: 4 } },
-      { id: 'bloomP', name: 'Bloom Isle', shape: 'sphere', pos: [0, 20 + FLUTTER_GAP + 3.5, 0], size: 3.5, theme: 'pond', color: 0x5fbf9a, decor: { flowers: 3 } },
+      // M2: the Pond is now the Act I open world, a streamed planet with rolling banks and flat clearings at every landmark
+      { id: 'pond', name: 'Pond Planet', shape: 'macro', pos: [0, 0, 0], size: POND_R, amp: 1.9, theme: 'pond', color: 0x2f8f9a, decor: { pads: 70, flowers: 22 },
+        flats: [
+          { dir: [0, 12, 6], r: 0.14 }, { dir: [-0.3, 0.1, 1], r: 0.1 }, { dir: [1, 0, 0.18], r: 0.08 }, { dir: [0.25, 0.2, -1], r: 0.08 },
+          { dir: [0, 1, 0], r: 0.12 }, { dir: [0.3, 0.9, 0.55], r: 0.06 }, { dir: [0, 0.15, 1], r: 0.08 },
+          ...LANTERNS.map(v => ({ dir: v, r: 0.05 })), ...STONES.map(v => ({ dir: v, r: 0.05 })),
+        ] },
+      { id: 'moon', name: 'Lily Moon', shape: 'sphere', pos: [POND_R + 25, 0, 0], size: 9, theme: 'pond', color: 0x3a9a6a, decor: { pads: 10, flowers: 3 } },
+      { id: 'reed', name: 'Reed Isle', shape: 'sphere', pos: [0, 0, -(POND_R + 22)], size: 6, theme: 'pond', color: 0x4f9a7a, decor: { pads: 6, flowers: 4 } },
+      { id: 'bloomP', name: 'Bloom Isle', shape: 'sphere', pos: [0, POND_R + FLUTTER_GAP + 3.5, 0], size: 3.5, theme: 'pond', color: 0x5fbf9a, decor: { flowers: 3 } },
+      // M2 set pieces (appended): a hollow lily bud you ride a current into, and a small isle circling low over the water
+      { id: 'hollowLily', name: 'Hollow Lily', shape: 'shell', pos: [0, 0, 90], size: 13, thick: 1.5, hole: 5, tilt: [-Math.PI / 2, 0, 0], theme: 'pond', color: 0x7fc8a0 },
+      { id: 'carousel', name: 'Lily Carousel', shape: 'sphere', pos: [0, 0, 0], size: 3.2, theme: 'pond', color: 0x5fbf9a, decor: { flowers: 2 },
+        motion: { orbit: { c: [0, 0, 0], axis: [0.25, 1, 0.1], r: POND_R + 3.2 + 2.4, rate: 0.045, phase: 0.6 }, spin: { axis: [0, 1, 0], rate: 0.3 } } },
     ],
     spawn: { planet: 0, spot: d(0, 12, 6), look: d(1, 0, 0.18) },
     orbs: [
@@ -79,16 +98,29 @@ export const WORLDS: Record<string, WorldDef> = {
       sky(0, [0.5, 0.85, -0.3]), sky(0, [-0.6, 0.5, 0.6]),
       bloom(3, [1, 0.3, 0]), bloom(3, [-0.5, 0.3, 0.85]), bloom(3, [-0.5, 0.3, -0.85]),
       { planet: 3, spot: d(0, 1, 0), kind: 'lore', journal: 'lotusrise', bloom: true },
+      // M2 Act I (appended, indices 24+): Hollow Lily 24-26, Carousel 27-29, mission rewards 30-33, decode mystery 34
+      ...([[0.6, -0.6, 0.5], [-0.6, -0.6, 0.4], [0, -0.55, -0.8]] as [number, number, number][]).map(v => ({ planet: 4, spot: d(v[0], v[1], v[2]), kind: 'spore' as const })),
+      ...([[0, 1, 0], [0.85, 0.45, 0], [-0.85, 0.45, 0]] as [number, number, number][]).map(v => ({ planet: 5, spot: d(v[0], v[1], v[2]), kind: 'spore' as const })),
+      { planet: 0, spot: d(-0.2, -0.6, -0.8), kind: 'spore', needs: 'm:pond:lanterns:2' }, { planet: 0, spot: d(0.7, -0.6, -0.4), kind: 'spore', needs: 'm:pond:lanterns:2' },
+      { planet: 0, spot: d(0.97, -0.25, 0.1), kind: 'spore', needs: 'm:pond:race:0' },
+      { planet: 0, spot: d(-0.55, -0.75, 0.45), kind: 'spore', needs: 'm:pond:echo:2' },
+      { planet: 0, spot: d(-0.5, -0.3, -0.8), kind: 'spore', hidden: true },
     ],
     pads: [
       { planet: 0, spot: d(1, 0, 0.18), kind: 'launch', target: 1 }, { planet: 1, spot: d(-0.8, 0.1, -0.7), kind: 'launch', target: 0 },
       { planet: 0, spot: d(0.25, 0.2, -1), kind: 'launch', target: 2 }, { planet: 2, spot: d(0.1, 0.3, 1), kind: 'launch', target: 0 },
       { planet: 3, spot: d(0.6, 0.6, 0.5), kind: 'launch', target: 0, power: 14 },
+      { planet: 4, spot: d(0.15, -1, 0.25), kind: 'launch', target: 0 }, /* M2: out of the Hollow Lily, back through its mouth */
     ],
     glitches: [
-      { planet: 0, path: 'orbit', a: [0, 0, 1], b: [1, 0, 0], th: 0, sp: 0.25 },
-      { planet: 0, path: 'orbit', a: [0, 1, 0], b: [-1, 0, 0], th: 1.5, sp: -0.22 },
+      { planet: 0, path: 'orbit', a: [0, 0, 1], b: [1, 0, 0], th: 0, sp: 0.12 },
+      { planet: 0, path: 'orbit', a: [0, 1, 0], b: [-1, 0, 0], th: 1.5, sp: -0.1 },
       { planet: 2, path: 'orbit', a: [1, 0, 0], b: [0, 1, 0], th: 0.5, sp: 0.45 },
+    ],
+    currents: [{ pts: [[0, 7.8, 51.6], [0, 6, 62], [0, 1.5, 72], [0, 0, 80], [0, 0, 95]], r: 3.2, speed: 14, lift: 0.85, color: 0x9ff5d0 }],
+    props: [
+      ...LANTERNS.map((v, i) => ({ planet: 0, spot: d(...v), kind: 'lantern' as const, lit: `m:pond:lanterns:${i}` })),
+      ...STONES.map((v, i) => ({ planet: 0, spot: d(...v), kind: 'stone' as const, lit: `m:pond:echo:${i}` })),
     ],
     nodes: [], portals: [{ ...back, spot: d(-0.3, 0.1, 1) }],
     enterScript: 'pondEnter', keyScript: 'pondKey', keyJournal: 'gatekey',

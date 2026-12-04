@@ -24,6 +24,7 @@ export interface PlanetDef {
   tilt?: [number, number, number]; // fixed orientation (Euler, radians)
   motion?: Motion;         // rotating / orbiting body
   amp?: number;            // macro: terrain height amplitude
+  flats?: { dir: [number, number, number]; r: number }[]; // macro: flat clearings (direction + angular radius)
 }
 /** moving bodies: spin about an axis through the centre, and/or orbit a point */
 export interface Motion { spin?: { axis: [number, number, number]; rate: number }; orbit?: { c: [number, number, number]; axis: [number, number, number]; r: number; rate: number; phase?: number } }
@@ -166,8 +167,10 @@ export class Planet {
   private build() {
     const { def } = this; let geo: THREE.BufferGeometry;
     if (def.shape === 'macro') { // streamed chunks; the planet mesh is an empty stand-in so callers keep working
-      const m = planetMaterial(def.theme); this.terrain = new MacroTerrain({ R: def.size, amp: def.amp ?? 6, seed: hashRnd(def.id)() * 1e6 | 0, color: def.color, low: GQ.level !== 'high' }, m);
-      this.group.add(this.terrain.group); this.mesh = new THREE.Mesh(new THREE.BufferGeometry(), m); this.mesh.visible = false; this.group.add(this.mesh); return;
+      const m = planetMaterial(def.theme); this.terrain = new MacroTerrain({ R: def.size, amp: def.amp ?? 6, seed: hashRnd(def.id)() * 1e6 | 0, color: def.color, low: GQ.level !== 'high', flats: def.flats }, m);
+      this.group.add(this.terrain.group); this.mesh = new THREE.Mesh(new THREE.BufferGeometry(), m); this.mesh.visible = false; this.group.add(this.mesh);
+      /* M2: macro worlds get the same lily pads, flowers and foliage as small planets, baked to instanced meshes */
+      this.decorate(hashRnd(def.id)); this.bake(); this.decor.length = 0; this.group.add(this.flora); this.foliage(hashRnd(def.id + ':flora')); return;
     }
     if (def.shape === 'sphere') geo = new THREE.IcosahedronGeometry(def.size, 4);
     else if (def.shape === 'cube') geo = new RoundedBoxGeometry(def.size * 2, def.size * 2, def.size * 2, 5, def.round ?? 2);

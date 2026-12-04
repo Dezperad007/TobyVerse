@@ -11,7 +11,7 @@ function vnoise(x: number, y: number, z: number, s: number) {
   return l(l(l(hash(ix, iy, iz, s), hash(ix + 1, iy, iz, s), fx), l(hash(ix, iy + 1, iz, s), hash(ix + 1, iy + 1, iz, s), fx), fy),
            l(l(hash(ix, iy, iz + 1, s), hash(ix + 1, iy, iz + 1, s), fx), l(hash(ix, iy + 1, iz + 1, s), hash(ix + 1, iy + 1, iz + 1, s), fx), fy), fz);
 }
-export interface MacroOpts { R: number; amp: number; seed: number; color: number; low: boolean }
+export interface MacroOpts { R: number; amp: number; seed: number; color: number; low: boolean; flats?: { dir: [number, number, number]; r: number }[] }
 const FACES: [THREE.Vector3, THREE.Vector3, THREE.Vector3][] = [
   [new V(1, 0, 0), new V(0, 0, -1), new V(0, 1, 0)], [new V(-1, 0, 0), new V(0, 0, 1), new V(0, 1, 0)],
   [new V(0, 1, 0), new V(1, 0, 0), new V(0, 0, -1)], [new V(0, -1, 0), new V(1, 0, 0), new V(0, 0, 1)],
@@ -21,9 +21,11 @@ export class MacroTerrain {
   group = new THREE.Group(); chunks: Chunk[] = []; N: number; res: number[];
   private cache = new Map<string, THREE.BufferGeometry>(); private cap: number; private freq: number;
   stats = { visible: 0, built: 0, cached: 0, calls: 0 };
+  private flats: { d: THREE.Vector3; c0: number; c1: number }[] = [];
   private base: THREE.Color; private cool: THREE.Color; private warm: THREE.Color; private wet: THREE.Color;
   constructor(public o: MacroOpts, public mat: THREE.Material) {
-    this.N = o.low ? 6 : 8; this.res = o.low ? [20, 10, 5] : [32, 16, 8]; this.cap = o.low ? 150 : 260; this.freq = 1 / 38;
+    this.N = o.R < 100 ? 4 : o.low ? 6 : 8; // chunk density follows size (a 52 m planet needs 96 chunks, not 384)
+    this.flats = (o.flats ?? []).map(f => ({ d: new V(...f.dir).normalize(), c0: Math.cos(f.r), c1: Math.cos(f.r * 1.6) })); this.res = o.low ? [20, 10, 5] : [32, 16, 8]; this.cap = o.low ? 150 : 260; this.freq = 1 / 38;
     this.base = new THREE.Color(o.color); this.warm = this.base.clone().offsetHSL(0.03, 0.05, 0.1); this.cool = this.base.clone().offsetHSL(-0.04, -0.05, -0.1); this.wet = new THREE.Color(0x2f7fae);
     const span = 2 / this.N;
     for (let f = 0; f < 6; f++) for (let i = 0; i < this.N; i++) for (let j = 0; j < this.N; j++) {
@@ -38,7 +40,8 @@ export class MacroTerrain {
   height(d: THREE.Vector3): number {
     const R = this.o.R, s = this.o.seed; let x = d.x * R * this.freq, y = d.y * R * this.freq, z = d.z * R * this.freq, a = 0.5, h = 0, w = 0;
     for (let k = 0; k < 4; k++) { h += a * vnoise(x, y, z, s + k); w += a; x *= 2.03; y *= 2.03; z *= 2.03; a *= 0.5; }
-    const t = h / w; return this.o.amp * (t * 2 - 1) * (0.6 + 0.4 * t);
+    const t = h / w; let m = 1; for (const f of this.flats) { const k = d.dot(f.d); if (k > f.c1) m = Math.min(m, 1 - THREE.MathUtils.smoothstep(k, f.c1, f.c0)); } // clearings: the ground eases flat
+    return this.o.amp * (t * 2 - 1) * (0.6 + 0.4 * t) * m;
   }
   private build(c: Chunk, lod: number): THREE.BufferGeometry {
     const key = `${c.f}:${c.i}:${c.j}:${lod}`; const hit = this.cache.get(key); if (hit) { this.cache.delete(key); this.cache.set(key, hit); return hit; }
