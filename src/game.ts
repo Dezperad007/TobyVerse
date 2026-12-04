@@ -968,7 +968,8 @@ export function startGame(canvas: HTMLCanvasElement) {
     let el = document.getElementById('titleCard'); if (!el) { el = titleEl?.cloneNode(true) as HTMLElement | null; if (!el) { titleWant = false; return; } document.body.appendChild(el); }
     titleWant = false; titleOn = true; save.flags.titleSeen = true; persist();
     el.classList.remove('skip', 'out'); el.classList.add('show');
-    el.addEventListener('animationend', e => { if ((e as AnimationEvent).animationName === 'tvIn') endTitle(false); }, { once: false });
+    el.addEventListener('animationend', e => { if ((e as AnimationEvent).animationName === 'tvIn' && titleOn) endTitle(false); });
+    const mine = el; setTimeout(() => { if (titleOn && document.getElementById('titleCard') === mine) endTitle(false); }, 3600); /* fallback if animationend is late */
   }
   function endTitle(skipped: boolean) {
     const el = document.getElementById('titleCard'); titleOn = false; if (!el) return;
