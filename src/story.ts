@@ -216,7 +216,7 @@ export const JOURNAL: Entry[] = [
     body: '“each pulse records itself upon the rune nebula, no deed too small, no croak unheard.” Gravity is light here and the isles are far apart. Pulse Decode beside a star stone and a string of light carries you across. One constellation looks like a sleeping leaf. Nobody has said why.',
     sources: [{ label: 'archived toadgod post 1949468922270408877' }, { label: 'world design: original' }] },
   { id: 'starstring', title: 'Starstring', kind: 'fiction',
-    body: 'Pulse Decode beside a star stone in the Rune Nebula and it strings a ribbon of light to the next isle for a few seconds. Step in; it carries you.',
+    body: 'Pulse Decode beside a star stone in the Rune Nebula and it strings a ribbon of light to the next isle for a few seconds. Jump into it and it carries you across.',
     sources: [{ label: 'original game design' }] },
   { id: 'act4four', title: 'Four Gates in the Sky', kind: 'fiction',
     body: 'The four Act IV Gate Stones are home. Below the Sky Terrace, the cloud sea is stirring, and something larger than any world so far is rising from the mist.',

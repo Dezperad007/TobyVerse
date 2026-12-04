@@ -1317,7 +1317,7 @@ export function startGame(canvas: HTMLCanvasElement) {
       const m = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.12, len, 6, 1, true), new THREE.MeshBasicMaterial({ color: 0xfff0c8, transparent: true, opacity: 0.8, blending: THREE.AdditiveBlending, depthWrite: false }));
       m.position.copy(a).add(b).multiplyScalar(0.5); m.quaternion.setFromUnitVectors(Yv, t); wg.add(glow(m, false));
       (fields.segs as any[]).push(seg); strings.push({ seg, m, t: RN_STRING_T }); lightProp(pr, true);
-      if (flag('starstring')) learn('starstring'); (window as any).__lastString = { to: pr.to, t: time }; return 'Starstring: a string of light to the next isle';
+      if (flag('starstring')) learn('starstring'); (window as any).__lastString = { to: pr.to, t: time }; return 'Starstring: jump into the string of light';
     }
     return null;
   }

@@ -102,7 +102,7 @@ export const WORLDS: Record<string, WorldDef> = {
     orbs: [], glitches: [], nodes: [],
     pads: [{ planet: 0, spot: d(0.72, 0.38, -0.62), kind: 'launch', target: 1, flag: 'door:2', aim: TERRACE_BACK }, { planet: 1, spot: TERRACE_BACK, kind: 'launch', target: 0 },
       { planet: 1, spot: LILY_TO_EMBER, kind: 'launch', target: 2, flag: 'door:3', aim: EMBER_LAND, label: 'Door III', labelSub: 'the Ember Terrace' }, { planet: 2, spot: EMBER_BACK, kind: 'launch', target: 0 },
-      { planet: 2, spot: EMBER_DOOR4, kind: 'launch', target: 3, flag: 'door:4', aim: SKY_LAND, label: 'Door IV', labelSub: 'the Sky Terrace' }, { planet: 3, spot: SKY_BACK, kind: 'launch', target: 0 }],
+      { planet: 2, spot: EMBER_DOOR4, kind: 'launch', target: 3, flag: 'door:4', aim: SKY_LAND, power: 13, label: 'Door IV', labelSub: 'the Sky Terrace' }, { planet: 3, spot: SKY_BACK, kind: 'launch', target: 0 }],
     portals: [
       { planet: 0, spot: d(1, 0.45, 0.35), to: 'pond', label: 'World 1 · The Pond', color: 0x4fb4fe },
       { planet: 0, spot: d(-1, 0.45, 0.35), to: 'sporegrove', label: 'World 2 · Sporegrove', color: 0xb07cff },

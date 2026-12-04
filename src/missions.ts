@@ -3,6 +3,7 @@ import { save, persist } from './save';
 import type { Spot } from './planets';
 import { ACT2_MISSIONS } from './act2';
 import { ACT3_MISSIONS } from './act3';
+import { ACT4_MISSIONS } from './act4';
 import { LANTERNS, STONES, RACE, SG_SHROOMS, SG_RACE, EM_BRAZIERS, EM_SPRINT, RIFT_STONES } from './worlds';
 // Mission engine (M1b): data-driven missions with ordered objectives, progress kept in save v3 (missions.prog),
 // a HUD line + compass for the tracked objective, a mission board, and autosave on every step forward.
@@ -85,7 +86,7 @@ export class Missions {
   defs: MissionDef[]; private hud: HTMLElement; private board: HTMLElement; private last = ''; open = false; ang = 0;
   private t = new THREE.Vector3(); private v = new THREE.Vector3(); private race: Race | null = null;
   constructor(private ctx: MissionCtx, extra: MissionDef[] = []) {
-    this.defs = [...MISSIONS, ...ACT2_MISSIONS, ...ACT3_MISSIONS, ...extra];
+    this.defs = [...MISSIONS, ...ACT2_MISSIONS, ...ACT3_MISSIONS, ...ACT4_MISSIONS, ...extra];
     this.hud = document.createElement('div'); this.hud.id = 'missionHud'; $('hud').appendChild(this.hud);
     this.board = document.createElement('div'); this.board.id = 'mboard';
     this.board.innerHTML = `<div id="mbBox"><div id="mbTop"><b>Missions</b> <span id="mbWorld"></span><button id="mbClose">CLOSE ✕</button></div><div id="mbList"></div></div>`;

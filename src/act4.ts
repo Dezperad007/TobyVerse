@@ -118,7 +118,7 @@ export const ACT4_WORLDS: Record<string, WorldDef> = {
     ],
     pads: [
       ...EP_RINGS.map((r, k): PadDef => ({ planet: 0, spot: d(Math.cos(r.a) * 1, 0.12, Math.sin(r.a) * 1), kind: 'launch', target: 1 + k, aim: T(r.a), flag: 'era:' + k, flagMsg: `The ${ERA_NAMES[k]} Ring is not here in this era. Spin an era stone until it is ${ERA_NAMES[k]}.`, label: ERA_NAMES[k] + ' Ring', labelSub: `solid in the ${ERA_NAMES[k]} era` })),
-      ...EP_RINGS.map((r, k): PadDef => ({ planet: 1 + k, spot: T(r.a + 0.18), kind: 'launch', target: 0 })),
+      ...EP_RINGS.map((r, k): PadDef => ({ planet: 1 + k, spot: T(r.a + 0.18, PI * 0.8), kind: 'launch', target: 0 }) /* on the inner face of the tube, looking at the Stone */),
       { planet: 0, spot: d(-0.2, 1, -0.15), kind: 'launch', target: 4, flag: 'm:epoch:warm:2', flagMsg: 'The dais is out of reach until the Stone is warm. Light the three era pillars.', label: 'Ishi Dais', labelSub: 'warm the Stone first' },
       { planet: 4, spot: d(0.5, -0.1, 0.9), kind: 'launch', target: 0 },
     ],
