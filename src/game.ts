@@ -14,6 +14,7 @@ import { sfx, toggleMute, isMuted, initAudioLifecycle, audioState, audioError } 
 import { IS_IOS, IS_STANDALONE, guardContextLoss, onViewportChange } from './platform';
 import { Fields } from './fields';
 import { Missions, DEV_MISSIONS } from './missions';
+import { musicWorld, musicIntensity, musicState } from './music';
 import { Gfx, GQ, toon, glow, glowBright, atmosphere, fadeAtmosphere, blobShadow, placeBlob, outline, rimLight, glitchSkin, fireflies, lookOf, TABOSHI_L, type Quality } from './gfx';
 
 const V = THREE.Vector3;
@@ -139,7 +140,7 @@ export function startGame(canvas: HTMLCanvasElement) {
   }
 
   function loadWorld(id: string, from?: string) {
-    world = WORLDS[id]; clearMessages();
+    world = WORLDS[id]; clearMessages(); musicWorld(id);
     planets.forEach(pl => pl.dispose()); disposeGroup(wg); scene.remove(wg); wg = new THREE.Group(); scene.add(wg);
     planets = []; orbs = []; glitches = []; pads = []; nodes = []; portals = []; hazards = []; labels = []; sat0 = null; hubTotalLabel = null; waves.length = 0; sess.clear();
     boss = null; barrierG = null; fogs.length = 0; keeper.rig = null; inv = 0; pendingReset = false; $('boss').classList.remove('show');
@@ -916,7 +917,7 @@ export function startGame(canvas: HTMLCanvasElement) {
     updateKeeper(dt, new V().copy(camFwd).cross(up).normalize()); // (t1/right is reused above, recompute)
     for (let i = fogs.length - 1; i >= 0; i--) { const f = fogs[i]; f.t -= dt; (f.m.material as THREE.MeshBasicMaterial).opacity = 0.22 * Math.min(1, f.t); if (f.t <= 0) { wg.remove(f.m); fogs.splice(i, 1); } }
     if (barrierG) { barrierG.rotation.y += dt * 0.8; barrierG.children.forEach((c, i) => { if (c.userData.k) c.position.y = 1.2 + Math.sin(time * 3 + i) * 0.15; }); }
-    bossHud();
+    bossHud(); musicIntensity(boss && boss.started && boss.active && !boss.done ? 1 : 0);
     // sat0 transmissions on landing / near cipher objects
     if (player.grounded && world.landTx && world.landTx[player.planet] && !planets[player.planet].restored && flag(`tx:${world.id}:${player.planet}`)) transmit((TX as any)[world.landTx[player.planet]], undefined, 7);
     if (save.decode && !sess.has('tx:cipher') && [...orbs.filter(o => o.hidden && !o.revealed && !o.got).map(o => o.p), ...pads.filter(p => p.hidden && !p.revealed).map(p => p.p)].some(q => q.distanceTo(player.p) < 10)) { sess.add('tx:cipher'); transmit(TX.cipherNear, undefined, 4); }
@@ -1109,7 +1110,7 @@ export function startGame(canvas: HTMLCanvasElement) {
     get boss() { return boss; }, bossState: () => boss ? boss.state() : null, get leaves() { return leaves; }, set leaves(v: number) { leaves = v; }, get inv() { return inv; },
     keeper, p2, fogs, keeperPulse: () => keeperPulse(), toggleCoop, cycleKeeper, unlockKeeper, get credits() { return creditsOn; }, closeCredits, startFight: () => startFight(),
     comp, toggleRide: () => toggleRide(), seedStage: () => seedStage(), previewPlot: (n?: number) => refreshPlot(n), overview: (on: boolean, dist?: number) => { overviewOn = on; ovDist = dist ?? null; camInit = false; }, shotCam: (from: number[] | null, to?: number[], upv?: number[]) => { shotCam = from ? { from: new V(...from), to: new V(...to!), up: new V(...(upv ?? [0, 1, 0])) } : null; camInit = false; },
-    get missions() { return missions; }, playTitle, get titleOn() { return titleOn; }, say, transmit, layoutHud, clearMessages, play, gfx: G$, rig, renderer, audioState, audioError, setQuality: (q: Quality) => setQuality(q), ride,
+    get missions() { return missions; }, musicState, playTitle, get titleOn() { return titleOn; }, say, transmit, layoutHud, clearMessages, play, gfx: G$, rig, renderer, audioState, audioError, setQuality: (q: Quality) => setQuality(q), ride,
     lookAt: (x: number, y: number, z: number) => { camFwd.set(x, y, z).sub(player.p); camFwd.addScaledVector(up, -camFwd.dot(up)).normalize(); player.face.copy(camFwd); camInit = false; },
   };
   const clock = new THREE.Clock();

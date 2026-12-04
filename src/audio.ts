@@ -21,6 +21,8 @@ export function unlockAudio() {
   } catch { /* audio is optional */ }
 }
 export const audioState = () => ctx ? ctx.state : 'none';
+/** for the music sequencer: the shared context and master bus (null until the first gesture) */
+export const audioBus = () => (ctx && master ? { ctx, master } : null);
 /** test / diagnostics: last resume() failure (e.g. no output device) */
 export const audioError = () => lastErr;
 /** wire gesture + lifecycle events (call once) */
