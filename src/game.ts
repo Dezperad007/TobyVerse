@@ -375,6 +375,7 @@ export function startGame(canvas: HTMLCanvasElement) {
     const m = t.match(/^Door (II|III|IV) is sealed/); if (m) return { II: 'Needs 3 Gates + 20 spores', III: 'Needs Rune II + 60 spores', IV: 'Needs Rune III + 110 spores' }[m[1]]!;
     if (/^Door [IV]+ · /.test(t)) return t.replace(/^Door [IV]+ · /, '');
     if (t.startsWith('Sealed again')) return 'Sealed again · the Tenth Gate';
+    if (t.startsWith('Sealed — the way past')) return 'Sealed · the Tenth Gate';
     if (t.startsWith('The Tenth Gate is shut')) return `Shut · ${act4All()}/6 IV · ${placed()}/9 placed`;
     const st = t.match(/bring (\d+) (Act [IV]+) Gate Stones \((\d+)\/\d+\)/); if (st) return `Sealed · ${st[3]}/${st[1]} ${st[2]} Stones`;
     return t.slice(0, 33) + '…'; };
@@ -384,7 +385,7 @@ export function startGame(canvas: HTMLCanvasElement) {
     if (pd.showIf && !save.gates[pd.showIf]) return;
     if (pd.hideIfFlag && save.flags[pd.hideIfFlag]) return;
     if (pd.showIfFlag && !save.flags[pd.showIfFlag]) return;
-    if (target.tenth && !tenthOpen()) locked = world.id === 'hub' && pd.planet === 0 ? 'Sealed again — the way past the Gates is now the Tenth Gate, on the Continent' : tenthMsg(); /* M6 re-lock (derived) */
+    if (target.tenth && !tenthOpen()) locked = world.id === 'hub' && pd.planet === 0 ? (save.gates.beyond ? 'Sealed again — the way past the Gates is now the Tenth Gate, on the Continent' : 'Sealed — the way past the Gates is the Tenth Gate, on the Continent') : tenthMsg(); /* M6 re-lock (derived) */
     else if (target.door && !doorOpen(target.door)) locked = doorMsg(target.door);
     else if (target.id === 'act4') locked = doorOpen(4) ? 'Door IV · Act IV is still being built' : doorMsg(4);
     else if (target.soon) locked = target.sealedMsg ?? 'Sealed';

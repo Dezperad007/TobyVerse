@@ -950,7 +950,7 @@ export class Counterfeiter extends Boss {
     this.p.copy(this.masks.find(m => m.real)!.p);
     this.vuln = this.trueT > 0; this.paintAll();
     this.tip = this.vuln ? `TRUE FACE ${this.trueT.toFixed(1)}s — spin the gold mask!` : 'Three masks, one real. Pulse Decode (F) near them to see the true face.';
-    if (this.markT > 3.2) { this.markT = 0; this.mark(this.pp); }
+    if (this.markT > 3.2 && this.ctx.player.grounded) { this.markT = 0; this.mark(this.pp); } /* never forge a floor under someone still landing */
     if (this.hp < this.max && this.boltT > 2.8) { this.boltT = 0; const f = this.masks.find(m => !m.real && m.out <= 0); if (f) this.bolt(f.p, 7); }
   }
   decode(pos: THREE.Vector3, r: number) { if (!this.masks.some(m => m.p.distanceTo(pos) < r + 3)) return null; this.trueT = 4.5; this.paintAll(); return 'true face shown'; }
