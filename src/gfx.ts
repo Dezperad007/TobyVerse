@@ -47,6 +47,11 @@ const LOOKS: Record<string, Look> = {
   pond:       { top: 0x0d1440, mid: 0x0a0c26, bot: 0x0a2430, nebA: 0x2f8f9a, nebB: 0x6a4fd0, stars: 1.0, atm: 0x6fe0d0, rim: 0x9ff0e0, sun: 0xfff2d0, hemiSky: 0xbff3ff, hemiGround: 0x1a2a48, fog: 0x0b1028 },
   sporegrove: { top: 0x1a0a3a, mid: 0x0d0a24, bot: 0x0a1a2a, nebA: 0x8a3fd0, nebB: 0x2fd0b0, stars: 0.9, atm: 0xc890ff, rim: 0xd0a0ff, sun: 0xf6e6ff, hemiSky: 0xd8c8ff, hemiGround: 0x20143a, fog: 0x100b26 },
   emberreach: { top: 0x2a0806, mid: 0x180604, bot: 0x3a1206, nebA: 0xd0461a, nebB: 0x7a1a3a, stars: 0.6, atm: 0xff8a3a, rim: 0xff9050, sun: 0xffc89a, hemiSky: 0xd8a088, hemiGround: 0x3a1408, fog: 0x1e0805 },
+  waystone:   { top: 0x2a1c0a, mid: 0x14100c, bot: 0x0a1a1e, nebA: 0xd8a040, nebB: 0x2a9a8a, stars: 0.8, atm: 0xffd890, rim: 0xffe0a0, sun: 0xffe8c0, hemiSky: 0xf0e0c0, hemiGround: 0x1e1a16, fog: 0x161208 },
+  mossmere:   { top: 0x041e2a, mid: 0x04121a, bot: 0x062418, nebA: 0x1fb8c8, nebB: 0x2a6a3a, stars: 1.2, atm: 0x6ff0e0, rim: 0x8ff8e8, sun: 0xd8fff4, hemiSky: 0x9ff0e0, hemiGround: 0x0a2418, fog: 0x041418 },
+  meadow:     { top: 0x3a2a58, mid: 0x5a3a4a, bot: 0x8a6a4a, nebA: 0xffc87a, nebB: 0xc08ad8, stars: 0.4, atm: 0xffe0b0, rim: 0xfff0c8, sun: 0xfff4d0, hemiSky: 0xfff0d8, hemiGround: 0x4a3a30, fog: 0x2a2030 },
+  reeds:      { top: 0x1a1a1c, mid: 0x101012, bot: 0x22221e, nebA: 0x6a6a66, nebB: 0x2d8b36, stars: 0.5, atm: 0xe8e4d8, rim: 0xf0ece0, sun: 0xfff8e8, hemiSky: 0xe8e8e0, hemiGround: 0x1a1a18, fog: 0x121212 },
+  drift:      { top: 0x2a1a4a, mid: 0x1a1430, bot: 0x0a2a3a, nebA: 0xb08ae8, nebB: 0x2fc8c0, stars: 1.0, atm: 0xb8a0ff, rim: 0xc8b8ff, sun: 0xffe8f0, hemiSky: 0xd8d0ff, hemiGround: 0x142838, fog: 0x141228 },
   rift:       { top: 0x24063a, mid: 0x12041c, bot: 0x061a24, nebA: 0xff2bd6, nebB: 0x2bf0ff, stars: 0.8, atm: 0xff5be0, rim: 0xff7be8, sun: 0xffe0f6, hemiSky: 0xffc8f0, hemiGround: 0x1a0828, fog: 0x14051f },
   beyond:     { top: 0x2a1a06, mid: 0x120a1c, bot: 0x0a1030, nebA: 0xffc24a, nebB: 0x6a5aff, stars: 1.2, atm: 0xffd86b, rim: 0xffe09a, sun: 0xfff4d8, hemiSky: 0xfff0c8, hemiGround: 0x241838, fog: 0x140c1e },
 };
@@ -57,6 +62,11 @@ const SKYP: Record<string, SkyP> = {
   pond:       { d: [-0.7, 0.25, 0.65], r: 0.13, a: 0x7fe8d8, b: 0x3a7aa8, ring: 0, m: [0.2, 0.3, -0.93], mr: 0.05, mc: 0xffe0b0 },
   sporegrove: { d: [0.65, 0.3, -0.7], r: 0.15, a: 0xd09aff, b: 0x6a3ab0, ring: 1, m: [-0.6, 0.5, 0.6], mr: 0.04, mc: 0x9ff0d0 },
   emberreach: { d: [-0.5, 0.2, -0.85], r: 0.18, a: 0xff9a4a, b: 0x8a2a10, ring: 0, m: [0.8, 0.35, -0.45], mr: 0.05, mc: 0xffd0a0 },
+  waystone:   { d: [0.4, 0.3, -0.86], r: 0.2, a: 0x5a5a66, b: 0x1a1a22, ring: 1, m: [-0.7, 0.45, 0.5], mr: 0.05, mc: 0xffe0a0 },
+  mossmere:   { d: [-0.55, 0.4, -0.73], r: 0.12, a: 0x7ff0d8, b: 0x1a5a4a, ring: 0, m: [0.7, 0.5, 0.5], mr: 0.07, mc: 0xe8fff8 },
+  meadow:     { d: [0.6, 0.2, 0.77], r: 0.22, a: 0xffe0a0, b: 0xd08a4a, ring: 0, m: [-0.5, 0.6, -0.6], mr: 0.035, mc: 0xffffff },
+  reeds:      { d: [-0.3, 0.35, -0.89], r: 0.17, a: 0xe8e4d8, b: 0x6a6a66, ring: 0, m: [0.75, 0.3, 0.6], mr: 0.04, mc: 0x9fe0a6 },
+  drift:      { d: [0.5, 0.25, -0.83], r: 0.14, a: 0xd8c8ff, b: 0x5a4a9a, ring: 1, m: [-0.6, 0.35, 0.72], mr: 0.06, mc: 0xfff0f8 },
   rift:       { d: [0.3, 0.25, -0.92], r: 0.14, a: 0xff7be8, b: 0x3ad0ff, ring: 1, m: [-0.8, 0.4, 0.4], mr: 0.04, mc: 0xffffff },
   beyond:     { d: [-0.45, 0.45, -0.77], r: 0.2, a: 0xffe09a, b: 0xb07a3a, ring: 1, m: [0.85, 0.25, 0.45], mr: 0.06, mc: 0xc8c0ff },
 };
@@ -68,6 +78,11 @@ const GRADES: Record<string, Grade> = {
   pond:       { tint: [0.95, 1.0, 1.02], lift: [0.0, 0.010, 0.016], ray: 0xd8fff4, rayK: 0.5, sil: 0x061424, silGlow: 0x5ff0d0 },
   sporegrove: { tint: [0.99, 0.95, 1.03], lift: [0.010, 0.004, 0.018], ray: 0xe8d0ff, rayK: 0.45, sil: 0x120a26, silGlow: 0xc070ff },
   emberreach: { tint: [1.04, 0.96, 0.88], lift: [0.018, 0.005, 0.0], ray: 0xffb070, rayK: 0.6, sil: 0x1a0604, silGlow: 0xff6a20 },
+  waystone:   { tint: [1.03, 1.0, 0.94], lift: [0.012, 0.010, 0.006], ray: 0xffe0a0, rayK: 0.6, sil: 0x1a140a, silGlow: 0x3ad0c0 },
+  mossmere:   { tint: [0.94, 1.01, 1.03], lift: [0.0, 0.012, 0.014], ray: 0xa8fff0, rayK: 0.4, sil: 0x041814, silGlow: 0x4ff0d8 },
+  meadow:     { tint: [1.04, 1.0, 0.95], lift: [0.016, 0.012, 0.008], ray: 0xfff0c8, rayK: 0.7, sil: 0x3a2a3a, silGlow: 0xffd890 },
+  reeds:      { tint: [0.97, 0.98, 0.96], lift: [0.010, 0.010, 0.010], ray: 0xfff8e8, rayK: 0.5, sil: 0x0e0e0e, silGlow: 0x36d654 },
+  drift:      { tint: [0.98, 0.97, 1.04], lift: [0.008, 0.006, 0.018], ray: 0xe0d0ff, rayK: 0.5, sil: 0x100c24, silGlow: 0x8fe0ff },
   rift:       { tint: [1.02, 0.94, 1.03], lift: [0.012, 0.0, 0.014], ray: 0xffb8f0, rayK: 0.4, sil: 0x16061e, silGlow: 0xff4be0 },
   beyond:     { tint: [1.03, 0.99, 0.92], lift: [0.012, 0.009, 0.004], ray: 0xffe8b0, rayK: 0.7, sil: 0x1a1020, silGlow: 0xffd070 },
 };
@@ -338,6 +353,7 @@ export function glitchSkin(mat: THREE.Material, flash: { value: number }) {
 
 // ---------------- distant world silhouettes (one merged draw call per world) ----------------
 function skylineGeo(id: string): THREE.BufferGeometry | null {
+  { const AL: Record<string, string> = { waystone: 'beyond', mossmere: 'sporegrove', meadow: 'hub', reeds: 'pond', drift: 'pond' }; if (AL[id]) id = AL[id]; } /* Act II worlds reuse a fitting silhouette set (tinted by their grade) */
   const parts: THREE.BufferGeometry[] = []; let seed = 7; for (const ch of id) seed = (seed * 31 + ch.charCodeAt(0)) >>> 0;
   const rnd = () => { seed = (seed * 1664525 + 1013904223) >>> 0; return seed / 4294967296; };
   const R = 380, up = new V(0, 1, 0), q = new THREE.Quaternion(), m4 = new THREE.Matrix4();
