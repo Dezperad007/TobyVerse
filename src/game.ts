@@ -162,6 +162,7 @@ export function startGame(canvas: HTMLCanvasElement) {
   const overhead = (i: number) => { const pl = planets[i]; return !!pl && pl.c.y / Math.max(1e-3, pl.c.length()) > 0.86; };
   const flagOn = (f: string) => f === 'tenth' ? tenthOpen() : f.startsWith('door:') ? doorOpen(+f.slice(5)) : f === 'sun:noon' ? sunPhase === 1 : f.startsWith('era:') ? era === +f.slice(4) : f.startsWith('over:') ? overhead(+f.slice(5)) : !!save.flags[f];
   /* M8c: every sealed Door names both halves of its lock and how far along you are (Door IV is 110 spores by design: a gap after Door III's 60) */
+  const PAD_WAIT = new THREE.Color(); let iceSprayT = 0;
   const doorMsg = (n: number) => { const sp = totalSpores();
     return n === 2 ? `Door II is sealed — open the first three Gates (${['pond', 'sporegrove', 'emberreach'].filter(w => save.gates[w]).length}/3) and gather 20 Lotus Spores (${sp}/20)`
       : n === 3 ? `Door III is sealed — open all five Act II Gates (${act2Stones()}/5) and gather 60 Lotus Spores (${sp}/60)` : `Door IV is sealed — open all five Act III Gates (${act3Stones()}/5) and gather 110 Lotus Spores (${sp}/110)`; };
@@ -934,6 +935,9 @@ export function startGame(canvas: HTMLCanvasElement) {
     if (ice && mag > 0) target.multiplyScalar(1.2);
     const dv = target.sub(vt); const dl = dv.length(); if (dl > acc) dv.multiplyScalar(acc / dl);
     vt.add(dv);
+    if (ice) { iceSprayT -= dt; const sp = vt.length(); /* M8c: ice spray from the feet while you skid (steering against your momentum) or spin-brake */
+      if (sp > 3 && iceSprayT <= 0 && (dl > 4 || player.spin > 0)) { iceSprayT = GQ.level === 'low' ? 0.12 : 0.06;
+        G$.fx.emit({ p: player.p.clone().addScaledVector(vt, -0.08 / Math.max(1, sp)).addScaledVector(up, 0.1), n: up, count: GQ.level === 'low' ? 4 : 7, color: 0xe8f4ff, speed: 2 + sp * 0.2, spread: 0.7, life: 0.45, size: 0.22, drag: 3 }); } }
     if (dashReq) { dashReq = false; const w = t4.copy(camFwd).multiplyScalar(input.y).addScaledVector(right, input.x); w.addScaledVector(up, -w.dot(up));
       if (w.lengthSq() > 1e-4) { w.normalize(); vt.copy(w).multiplyScalar(DASH_V); vn = Math.max(vn, 2.5); player.dashT = DASH_T; player.dashId++; player.dashUsed = true; player.dashes++; sfx('launch');
         G$.fx.emit({ p: player.p.clone().addScaledVector(up, MID), n: up, count: 18, color: 0xfff0c8, speed: 5, spread: 0.4, life: 0.4, size: 0.3, drag: 3 });
@@ -983,9 +987,12 @@ export function startGame(canvas: HTMLCanvasElement) {
     for (const pd of pads) {
       const asleep = !!pd.wake && pd.wake.some(i => !orbs.find(o => o.idx === i)?.got);
       /* 'face' (M4): a pad on a turning / orbiting body only fires while it faces its target */
-      const flagged = !!pd.flag && !(pd.flag === 'face' ? pd.target !== undefined && t4.copy(planets[pd.target].c).sub(pd.p).normalize().dot(pd.n) > 0.25 : flagOn(pd.flag));
+      const faceDot = pd.flag === 'face' && pd.target !== undefined ? t4.copy(planets[pd.target].c).sub(pd.p).normalize().dot(pd.n) : 0;
+      const flagged = !!pd.flag && !(pd.flag === 'face' ? pd.target !== undefined && faceDot > 0.25 : flagOn(pd.flag));
       const locked = (!!pd.needs && !mushNeeds(pd.needs)) || asleep || flagged;
       pd.mat.color.setHex(locked ? 0x3a3344 : pd.kind === 'dive' ? 0xb8a0ff : pd.kind === 'flip' ? 0x7fe3ff : pd.kind === 'bounce' ? 0xffa23a : pd.hidden ? 0x7fe3ff : 0xff7bd0);
+      /* M8c: a 'face' pad that is only waiting for its body to turn charges visibly: dim → amber as it swings round, blinking faster near the moment it will fire */
+      if (locked && pd.flag === 'face' && !asleep && !(pd.needs && !mushNeeds(pd.needs))) { const k = THREE.MathUtils.smoothstep(faceDot, -0.7, 0.25); pd.mat.color.setHex(0x3a3344).lerp(PAD_WAIT.setHex(0xffb040), k * (0.55 + 0.45 * Math.max(0, Math.sin(time * (3 + 9 * k))))); }
       const ghost = pd.hidden && !pd.revealed; pd.m.visible = !ghost || Math.sin(time * 9) > 0.6;
       pd.mat.opacity = ghost ? 0.12 : 1; ((pd.m.children[0] as THREE.Mesh).material as THREE.MeshBasicMaterial).opacity = ghost ? 0.12 : 1;
       if (ghost || player.padCd > 0 || player.planet !== pd.planet || !player.grounded) continue;
@@ -1469,6 +1476,9 @@ export function startGame(canvas: HTMLCanvasElement) {
     if (world.id === 'deeds') AD_FAKES.forEach((pi, j) => { const pl = planets[pi]; if (!pl) return; pl.group.visible = true; /* M8: counterfeit isles shimmer (scan bands, sheen, sliced glitches) until their seam is shut, then settle */
       let u = pl.group.userData.shim as { value: number } | undefined; if (!u) { u = { value: save.flags[`seam${j}`] ? 0 : 1 }; pl.group.userData.shim = u; pl.mesh.material = counterfeitShimmer(pl.mesh.material as THREE.Material, u); }
       u.value += ((save.flags[`seam${j}`] ? 0 : 1) - u.value) * Math.min(1, dt * 1.5); });
+    if (world.id === 'reeds' && !sess.has('reedTip') && player.planet === 0 && player.grounded && !dlgActive() && !save.flags['m:reeds:seven:0']) { /* M8c: the Seven Reeds climb is not obvious; one line, once a session, when you first walk up to a reed */
+      for (let i = 1; i < planets.length; i++) { const pl = planets[i]; if (!pl.def.id.startsWith('reed')) continue; const dx = player.p.x - pl.c.x, dz = player.p.z - pl.c.z;
+        if (Math.hypot(dx, dz) < pl.def.size + 2.5) { sess.add('reedTip'); say('Walk straight at a reed to climb it.', 3500); break; } } }
     if (world.id === 'deeds') for (const pl of planets) if (pl.def.id.startsWith('ghost') && !pl.group.userData.ghostly) { pl.group.userData.ghostly = 1; pl.mesh.material = rememberedShader(pl.mesh.material as THREE.Material); }
     if (world.id === 'deeds' && planets[0]) { const dd = player.p.distanceTo(planets[0].c); G$.heat(1 - THREE.MathUtils.smoothstep(dd, 12, 52)); } /* M8: warmer near the Deed Forge */
     if (world.id === 'continent' && tenthOpen()) { const i = portals.findIndex(x => x.locked && WORLDS[x.def.to]?.tenth); /* the Tenth Gate opened this session: rebuild its portal unlocked */

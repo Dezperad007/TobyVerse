@@ -51,7 +51,7 @@ const SC_RIBBONS: CurrentDef[] = [
 export const SC_GLYPHS = ['1111', '777,777,777', 'the four signs', 'the spiral'];
 export const SC_MARKS: V3[] = [[0.9, 0.3, 0.3], [-0.5, 0.35, 0.8], [-0.4, 0.4, -0.85]];
 // ---------- Rune Nebula: low gravity, twelve-ish star isles around the Rune Core, the Dark Constellation below ----------
-export const RN_GRAV = 0.38; // jumps reach about 2.6x as high
+export const RN_GRAV = 0.45; // M8c: was 0.38 (long jumps overshot the small isles); jumps now reach about 2.2x as high
 export const RN_ISLES: { pos: V3; size: number }[] = [
   { pos: along(1, 0.2, 0.3, 27), size: 4 }, { pos: along(0.3, 0.5, 1, 31), size: 3.5 }, { pos: along(-0.9, 0.6, 0.5, 33), size: 4.5 },
   { pos: along(-0.8, -0.2, -0.7, 30), size: 3.5 }, { pos: along(0.4, -0.5, -0.9, 32), size: 3 }, { pos: along(0.9, 0.8, -0.5, 34), size: 3 },
