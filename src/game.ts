@@ -21,7 +21,7 @@ import { sfx, toggleMute, isMuted, initAudioLifecycle, audioState, audioError } 
 import { IS_IOS, IS_STANDALONE, guardContextLoss, onViewportChange } from './platform';
 import { Fields } from './fields';
 import { Missions, DEV_MISSIONS } from './missions';
-import { groundPass, groundCheck } from './ground';
+import { groundPass, groundLate, groundCheck } from './ground';
 import { relayBase, sporeBasin, satobyPerch, terraceProp, mergedBody, observatoryBody, gateBase, plotBody, pondEdge, pathStones } from './hubart';
 import { Observatory, OBS_ID, obsWakeSeen, markObsWake, orreryWorlds } from './observatory';
 import { musicWorld, musicIntensity, musicState } from './music';
@@ -1338,6 +1338,7 @@ export function startGame(canvas: HTMLCanvasElement) {
     halo.scale.setScalar(pd.kind === 'lantern' ? 2.6 : 3.2); halo.position.set(pd.kind === 'lantern' ? 0.55 : 0, pd.kind === 'lantern' ? 2.1 : pd.kind === 'shroom' ? 1.8 : pd.kind === 'brazier' ? 1.5 : pd.kind === 'bell' ? 1.9 : pd.kind === 'crate' ? 0.8 : pd.kind === 'chime' ? 1.9 : pd.kind === 'lotus' ? 1.1 : pd.kind === 'anvil' ? 1.2 : pd.kind === 'star' ? 1.5 : pd.kind === 'glyph' ? 0.95 : pd.kind === 'pylon' ? 4.85 : pd.kind === 'gatearch' ? 2.0 : 1.5, 0); g.add(halo);
     wg.add(g); const pr: Prop = { g, lamp, halo, kind: pd.kind, lit: pd.lit, on: false, planet: pd.planet, era: pd.era, to: pd.to, pd }; props.push(pr);
     if (pd.hidden && !(pd.flag && save.flags[pd.flag])) g.visible = false; else pr.revealed = true;
+    if (pd.hidden || pd.showIf || pd.goneIf) { g.userData.groundHidden = true; g.userData.noSkirt = true; } /* M9f: props a mission reveals later are grounded at load too (no shadow left behind when hidden) */
     if (pd.showIf || pd.goneIf) g.visible = (!pd.showIf || !!save.flags[pd.showIf]) && !(pd.goneIf && save.flags[pd.goneIf]);
     if (pd.lit && save.flags[pd.lit]) lightProp(pr, false);
     if (pd.kind === 'anchor' && grown()) lightProp(pr, false);
@@ -1450,7 +1451,7 @@ export function startGame(canvas: HTMLCanvasElement) {
     const pi = dailyIsle(); const pl = planets[pi]; if (!pl) return; const { p, n } = pl.spot({ dir: [0, 1, 0] }); const g = new THREE.Group(); g.position.copy(p); orient(g, n);
     const dp = dailyBloomParts(); g.add(dp.pad); /* M8c6: a pad, outer petals and a glowing bloom */
     const bloom = new THREE.Mesh(dp.petals, new THREE.MeshBasicMaterial({ color: 0xffb8e0 })); g.add(bloom); glow(bloom, false);
-    g.add(at(lbl('Daily Isle', '#ffd8f0', 2.4, dailyClaimed() ? 'bloomed today' : 'walk into the bloom'), 0, 2.2, 0)); g.name = 'dailyBloom'; g.userData.isle = pi; wg.add(g); dailyG = g;
+    g.add(at(lbl('Daily Isle', '#ffd8f0', 2.4, dailyClaimed() ? 'bloomed today' : 'walk into the bloom'), 0, 2.2, 0)); g.name = 'dailyBloom'; g.userData.isle = pi; wg.add(g); dailyG = g; groundLate(g, wg, planets); /* M9f: spawned after load */
   }
   /** M7 Lotus Crown: a ring of lotus petals floating over Sensei once 300 spores are home (derived; worn, never stored) */
   function buildCrown() {

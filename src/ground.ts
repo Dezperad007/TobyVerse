@@ -49,13 +49,13 @@ const solidMesh = (m: THREE.Object3D) => { const mm = m as THREE.Mesh; if (!mm.i
 
 /** a part of a mesh (a pad's ring) moves with its parent: never drape it on its own */
 const underMesh = (m: THREE.Object3D, o: THREE.Object3D) => { for (let q = m.parent; q && q !== o.parent; q = q.parent) if ((q as THREE.Mesh).isMesh) return true; return false; };
-export interface GroundOpts { exclude: Set<THREE.Object3D>; extra?: Set<THREE.Object3D>; low: boolean; era?: number }
+export interface GroundOpts { exclude: Set<THREE.Object3D>; extra?: Set<THREE.Object3D>; low: boolean; era?: number; only?: THREE.Object3D[] }
 /** ground every placed object directly under wg; returns stats */
 export function groundPass(wg: THREE.Group, planets: Planet[], opts: GroundOpts) {
-  grounded.length = 0; groundSkipped.length = 0; wg.updateMatrixWorld(true);
+  if (!opts.only) { grounded.length = 0; groundSkipped.length = 0; } wg.updateMatrixWorld(true);
   type Inst = { pl: Planet; p: THREE.Vector3; n: THREE.Vector3; r: number; collar: boolean };
   const inst: Inst[] = [];
-  for (const o of [...wg.children]) {
+  for (const o of opts.only ?? [...wg.children]) {
     if (opts.exclude.has(o) || o.userData.noGround || !o.visible && !o.userData.groundHidden) continue;
     const meshes: THREE.Mesh[] = []; o.traverse(c => { if (solidMesh(c) && c.visible) meshes.push(c as THREE.Mesh); }); if (!meshes.length) continue;
     const org = o.getWorldPosition(new V()), n = new V(); const { pl, d } = nearestPl(planets, org, n, opts.era); if (!pl) continue;
@@ -89,7 +89,7 @@ export function groundPass(wg: THREE.Group, planets: Planet[], opts: GroundOpts)
     }
     const pts: THREE.Vector3[] = []; if (foot.length) { const st = Math.max(1, Math.floor(foot.length / 48)); for (let i = 0; i < foot.length; i += st) pts.push(foot[i].clone()); }
     grounded.push({ o, pl, pts, drape: dr, sink });
-    if (foot.length && !o.userData.noSkirt) { let r = 0; const sec = new Set<number>(); for (const v of foot) r = Math.max(r, Math.hypot(v.x, v.z));
+    if (foot.length && !o.userData.noSkirt && !opts.only) { let r = 0; const sec = new Set<number>(); for (const v of foot) r = Math.max(r, Math.hypot(v.x, v.z));
       for (const v of foot) if (Math.hypot(v.x, v.z) > r * 0.5) sec.add(Math.floor((Math.atan2(v.z, v.x) / (Math.PI * 2) + 1) * 8) % 8);
       if (r > 0.25 && r < 4.5) { const gn = new V(); const dd = pl.sdf(org, gn); const sp = org.clone().addScaledVector(gn, -dd);
         inst.push({ pl, p: sp.clone(), n: gn.clone(), r, collar: sec.size >= 6 && !o.userData.noCollar }); } }
@@ -130,4 +130,8 @@ export function groundCheck(eps = 0.03) {
     const nm = g.o.name || (g.o.children[0]?.type ?? g.o.type) + '@' + g.o.position.toArray().map(x => x.toFixed(1)).join(',');
     if (gap > worst) { worst = gap; worstName = nm; } if (gap > eps) bad.push({ name: nm + ' ' + kind + ' ' + g.pl.def.shape + (g.pl.moving ? ' moving' : ''), gap }); }
   return { n: grounded.length, worst, worstName, bad, skipped: groundSkipped.slice() };
+}
+/** M9f: ground one object that was added after the world was built (mission spawns, daily blooms): sink + drape + checked */
+export function groundLate(o: THREE.Object3D, wg: THREE.Group, planets: Planet[], era?: number) {
+  return groundPass(wg, planets, { exclude: new Set(), low: true, era, only: [o] });
 }
