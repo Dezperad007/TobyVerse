@@ -50,7 +50,7 @@ interface Portal { def: PortalDef; group: THREE.Group; center: THREE.Vector3; lo
 
 /** M9l: props that are solid: [radius factor of the half-extent, radius cap] (scatter, pads, arches and chimes stay walk-through) */
 const SOLID_PROPS: Record<string, [number, number]> = { lantern: [0.8, 0.7], brazier: [0.8, 0.9], bell: [0.8, 1.4], sundial: [0.85, 1.6], chest: [0.8, 1.2], terminal: [0.8, 0.8], camera: [0.6, 0.3],
-  anchor: [0.8, 0.5], anvil: [0.8, 0.9], stone: [0.8, 1.0], erastone: [0.8, 1.0], forge: [0.85, 1.6], pylon: [0.8, 0.7], crate: [0.8, 0.9], plate: [0.8, 1.0], shroom: [0.8, 0.8], altar: [0.8, 1.2], camp: [0.7, 1.2] };
+  anchor: [0.8, 0.5], anvil: [0.8, 0.9], stone: [0.8, 1.0], erastone: [0.8, 1.0], forge: [0.85, 1.6], pylon: [0.8, 0.7], crate: [0.8, 0.9], shroom: [0.8, 0.8], altar: [0.8, 1.2], camp: [0.3, 0.5] }; /* memory plates are flush discs you stand on, so they stay walkable; a camp is solid only at its fire */
 const HUB = {
   obs: [-0.62, 0.62, 0.62] as [number, number, number],
   relay: [0.58, 0.66, 0.62] as [number, number, number],
