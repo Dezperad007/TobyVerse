@@ -211,6 +211,8 @@ export function initAccount(opts: { toast: (m: string, ms?: number) => void }) {
   (window as any).__acct = { get phase() { return phase; }, slot: SLOT, previewCarry: (p: Profile) => openCarry(p), openProfile, cloud: cloudState, previewChoose: openChoose,
     /** test hook: start cloud sync with a supplied token source (used by the local suites; real logins go through Privy) */
     startCloudWith: (fn: () => Promise<string | null>) => SLOT && startCloud(SLOT, fn, cloudUi) };
+  // coming back from Google's sign-in page: finish the login right away instead of waiting for another tap
+  if (/[?&]privy_oauth_(code|state)=/.test(location.search)) load();
   // returning account holders: confirm the session in the background once the game is up
   if (SLOT) { const go = () => load(); setTimeout(() => ("requestIdleCallback" in window ? (window as any).requestIdleCallback(go, { timeout: 2000 }) : go()), 800); }
 }
