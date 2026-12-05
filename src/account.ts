@@ -4,11 +4,13 @@
 import { save, persist, SLOT, setActiveSlot, slotExists, readSlot, writeSlot, blankSave, totalSpores, type Save } from './save';
 import { WORLDS, GATES } from './worlds';
 import type { PrivyState } from './privy-island';
-import { startCloud, peekCloud, markSynced, flushCloud, stopCloud, cloudState, journeyOf, type CloudStatus, type Summary } from './cloud';
+import { startCloud, peekCloud, markSynced, resetMeta, retryCloud, covers, flushCloud, stopCloud, cloudState, journeyOf, type CloudStatus, type Summary } from './cloud';
 import { DEVICE_FIELDS, migrate } from './save';
 import type { User } from '@privy-io/react-auth';
 
 export const PRIVY_APP_ID = 'cmx8g2yzx020b0hjyrwff0enc';
+/** External wallet login/linking is switched off for now (Google and email only). Flip to true to bring it back; the Privy dashboard must allow it too. */
+export const WALLET_LOGIN = false;
 const PROFILE_KEY = 'tobyverse.acct';
 interface Profile { id: string; name: string; via: string }
 const $ = (id: string) => document.getElementById(id)!;
@@ -23,8 +25,9 @@ const esc = (s: string) => s.replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt
 export const shortAddr = (a: string) => a && a.startsWith('0x') && a.length > 12 ? `0x${a.slice(2, 6).toUpperCase()}…${a.slice(-4).toUpperCase()}` : a;
 const walletLabel = (t?: string) => ({ base_account: 'Base Account', coinbase_wallet: 'Coinbase Wallet', coinbase_smart_wallet: 'Base smart wallet', metamask: 'MetaMask', wallet_connect: 'WalletConnect', wallet_connect_v2: 'WalletConnect', rainbow: 'Rainbow', phantom: 'Phantom' } as Record<string, string>)[t ?? ''] ?? 'Wallet';
 function profileOf(u: User): Profile {
-  const g = u.google; const w = u.wallet;
+  const g = u.google; const w = u.wallet; const m = u.email;
   if (g) return { id: u.id, name: g.name || g.email || 'Player', via: 'Google' };
+  if (m) return { id: u.id, name: m.address, via: 'Email' };
   if (w) return { id: u.id, name: shortAddr(w.address), via: walletLabel(w.walletClientType) };
   return { id: u.id, name: 'Player', via: 'Account' };
 }
@@ -44,7 +47,7 @@ function paint() {
       (cloud === 'off' ? '' : `<span class="cl ${cloud}${flash ? ' flash' : ''}" aria-live="polite"><span class="ct">${c.text}</span>☁</span>`);
     b.title = `${p.name} · profile${cloud === 'off' ? '' : ' · ' + c.title}`;
   }
-  else { b.textContent = phase === 'loading' ? 'LOGIN…' : 'LOGIN'; b.title = phase === 'error' ? 'Login is unavailable right now. You can keep playing as a guest.' : 'Log in with Google or a wallet (optional)'; }
+  else { b.textContent = phase === 'loading' ? 'LOGIN…' : 'LOGIN'; b.title = phase === 'error' ? 'Login is unavailable right now. You can keep playing as a guest.' : `Log in with Google or email${WALLET_LOGIN ? ' or a wallet' : ''} (optional)`; }
 }
 
 const CLOUD_LABEL: Record<CloudStatus, { text: string; title: string }> = {
@@ -80,7 +83,8 @@ function load(): Promise<void> {
   if (phase === 'loading' || phase === 'ready') return Promise.resolve();
   phase = 'loading'; paint();
   clearTimeout(readyTimer); readyTimer = window.setTimeout(() => { if (!st?.ready) fail(); }, 15000);
-  return import('./privy-island').then(m => { m.mountPrivy(PRIVY_APP_ID, { onState, onLogin: () => {}, onError }); }).catch(() => fail());
+  // (test seam: the local suites supply a fake island instead of the real Privy chunk)
+  return ((window as any).__testIsland ? Promise.resolve((window as any).__testIsland as typeof import('./privy-island')) : import('./privy-island')).then(m => { m.mountPrivy(PRIVY_APP_ID, { onState, onLogin: () => {}, onError }, { wallets: WALLET_LOGIN }); }).catch(() => fail());
 }
 function fail() {
   if (phase === 'ready' && st?.ready) return;
@@ -91,7 +95,7 @@ function fail() {
 function onError(code: string) { if (code !== 'exited_auth_flow') toast('Login didn’t finish. You can try again any time.', 3000); wantLogin = false; }
 function onState(s: PrivyState) {
   st = s; if (s.ready) { phase = 'ready'; clearTimeout(readyTimer); }
-  syncPause(); paint(); if (panelOpen) renderPanel();
+  syncPause(); paint(); if (panelOpen && !switching && !choosing) renderPanel();   // never repaint over a card that is mid-flow
   if (!s.ready || switching) return;
   if (s.authenticated && s.user) { const p = profileOf(s.user); if (p.id === SLOT) { cache(p); startCloud(SLOT, s.getToken, cloudUi); } else beginSwitch(s.user, s.getToken); return; }
   if (SLOT) { sessionEnded(); return; }
@@ -108,16 +112,23 @@ function freshFor(): Save { const f = blankSave(); f.muted = save.muted; f.quali
 async function beginSwitch(u: User, tokenFn: () => Promise<string | null>) {
   const p = profileOf(u); switching = true; cache(p);
   if (slotExists(p.id)) { reloadInto(p.id, `Welcome back, ${p.name}. Loading your progress…`); return; }
-  // first time on this device: if the account already has a cloud save, continue from it
-  toast('Checking your cloud save…', 2500);
+  // first time on this device: look for a cloud save, and always bring this device's progress along (nothing is ever lost)
+  toast('Setting up your account…', 2500);
   const c = await peekCloud(tokenFn);
+  persist();
+  const guest = SLOT === null && hasProgress(save) ? migrate(JSON.parse(JSON.stringify(readSlot(null) ?? save))) : null;
+  resetMeta(p.id);
   if (c) {
+    if (guest && !covers(c.save, guest)) {
+      // this device has progress the cloud lacks: start the account from this device; the first sync merges or asks which to keep
+      writeSlot(p.id, guest); reloadInto(p.id, `Welcome back, ${p.name}. Combining this device with your cloud save…`); return;
+    }
     const next = migrate({ ...journeyOf(c.save), ...Object.fromEntries(DEVICE_FIELDS.map(k => [k, (save as any)[k]])) } as Partial<Save>);
-    persist(); writeSlot(p.id, next); markSynced(p.id, c, next);
+    writeSlot(p.id, next); markSynced(p.id, c, next);
     reloadInto(p.id, `Welcome back, ${p.name}. Loading your cloud save…`); return;
   }
-  if (SLOT === null && hasProgress(save)) { openCarry(p); return; }
-  persist(); writeSlot(p.id, SLOT === null ? freshFor() : freshFor()); reloadInto(p.id, `Welcome, ${p.name}. Your journey now saves to this account.`);
+  if (guest) { writeSlot(p.id, guest); reloadInto(p.id, `Welcome, ${p.name}. Your progress is now saving to this account.`); return; }
+  writeSlot(p.id, freshFor()); reloadInto(p.id, `Welcome, ${p.name}. Your journey now saves to this account.`);
 }
 function openCarry(p: Profile) {
   const gates = GATES.filter(g => save.gates[g.world]).length;
@@ -137,7 +148,7 @@ function sessionEnded() {
 }
 
 // ---------- profile panel ----------
-function showPanel(html: string) { $('acctBox').innerHTML = html; $('acct').classList.add('show'); panelOpen = true; syncPause(); }
+function showPanel(html: string) { lastHtml = ''; $('acctBox').innerHTML = html; $('acct').classList.add('show'); panelOpen = true; syncPause(); }
 export function closePanel() { if (switching || choosing) return; $('acct').classList.remove('show'); panelOpen = false; syncPause(); }
 export const accountOpen = () => busy();
 function progressHtml() {
@@ -146,6 +157,7 @@ function progressHtml() {
   const gates = GATES.filter(g => save.gates[g.world]).length;
   return `<ul class="asum"><li><b>${totalSpores()}</b> Lotus ${pl(totalSpores(), 'Spore', 'Spores')}</li><li><b>${gates}</b> of ${GATES.length} Gates</li><li><b>${visited}</b> of ${worlds} ${pl(worlds, 'world', 'worlds')} visited</li><li><b>${save.keepers.length}</b> ${pl(save.keepers.length, 'Keeper', 'Keepers')} met</li></ul>`;
 }
+let lastHtml = '';
 function renderPanel() {
   if (choosing) return;   // never replace the save choice with the profile
   const u = st?.user; const p = u ? profileOf(u) : cached();
@@ -153,28 +165,35 @@ function renderPanel() {
   const linked = (u?.linkedAccounts ?? []).map(a => {
     const x = a as unknown as { type: string; email?: string; name?: string; address?: string; walletClientType?: string };
     if (x.type === 'google_oauth') return `<li><span class="at">Google</span> ${esc(x.email || x.name || '')}</li>`;
+    if (x.type === 'email') return `<li><span class="at">Email</span> ${esc(x.email || x.address || '')}</li>`;
     if (x.type === 'wallet' || x.type === 'smart_wallet') return `<li><span class="at">${esc(walletLabel(x.walletClientType))}</span> <code>${esc(shortAddr(x.address || ''))}</code></li>`;
     return '';
   }).join('');
   const ok = !!(st?.ready && st.authenticated);
   const hasG = !!u?.google;
-  $('acctBox').innerHTML = `<div id="acctTop"><span class="av big">${esc(initial(p.name))}</span><div><b>${esc(p.name)}</b><div class="via">Signed in with ${esc(p.via)}</div></div><button id="aClose">CLOSE ✕</button></div>
+  const html = `<div id="acctTop"><span class="av big">${esc(initial(p.name))}</span><div><b>${esc(p.name)}</b><div class="via">Signed in with ${esc(p.via)}</div></div><button id="aClose">CLOSE ✕</button></div>
     <h4>Linked accounts</h4><ul class="alink">${linked || (phase === 'error' ? '<li class="dim">Can’t reach login right now. Your progress is safe on this device.</li>' : '<li class="dim">Connecting…</li>')}</ul>
     <h4>Your journey</h4>${progressHtml()}
-    <div class="arow">${ok && !hasG ? '<button id="aLinkG">LINK GOOGLE</button>' : ''}${ok ? '<button id="aLinkW">LINK A WALLET</button>' : ''}<button id="aOut" class="warn">LOG OUT</button></div>
+    <div class="arow">${ok && !hasG ? '<button id="aLinkG">LINK GOOGLE</button>' : ''}${ok && WALLET_LOGIN ? '<button id="aLinkW">LINK A WALLET</button>' : ''}${ok && (cloud === 'error' || cloud === 'offline') ? '<button id="aRetry" class="pri">RETRY SYNC</button>' : ''}<button id="aOut" class="warn">LOG OUT</button></div>
     <p class="anote">${cloudNote()}</p>`;
+  if (html === lastHtml && $('acctBox').firstElementChild) return;   // nothing changed: leave the card (and any button being pressed) alone
+  lastHtml = html; $('acctBox').innerHTML = html;
+
   $('aClose').addEventListener('click', closePanel);
   document.getElementById('aLinkG')?.addEventListener('click', () => st?.linkGoogle());
   document.getElementById('aLinkW')?.addEventListener('click', () => st?.linkWallet());
+  document.getElementById('aRetry')?.addEventListener('click', () => { retryCloud(); });
   $('aOut').addEventListener('click', async () => { $('aOut').textContent = 'LOGGING OUT…'; switching = true; await flushCloud().catch(() => {}); stopCloud(); try { if (st?.authenticated) await st.logout(); } catch { /* still drop the slot */ } cache(null); persist(); setActiveSlot(null); location.reload(); });
 }
+const ago = (iso?: string | null) => { if (!iso) return 'just now'; const t = +new Date(iso); if (isNaN(t)) return 'just now'; const m = Math.round((Date.now() - t) / 60000);
+  return m < 1 ? 'just now' : m < 60 ? `${m} min ago` : fmtWhen(iso); };
 function cloudNote() {
-  const c = cloudState();
-  if (cloud === 'saved') return `☁ Saved to the cloud${cloudAt ? ' · ' + esc(fmtWhen(cloudAt)) : ''}. Log in on any device to continue.`;
+  if (cloud === 'saved') return `☁ Saved to the cloud ✓ · ${esc(ago(cloudAt))}. Log in with the same account on any device to continue.`;
   if (cloud === 'syncing') return '☁ Saving to the cloud…';
-  if (cloud === 'offline') return '☁ Offline: progress is safe on this device and uploads when you’re back online.';
-  if (cloud === 'error') return 'Cloud save paused until you log in again. Progress is safe on this device.';
-  return c.uid ? '☁ Connecting to your cloud save…' : 'Progress for this account is saved on this device and in the cloud once login connects.';
+  if (cloud === 'offline') return '☁ Can’t reach the cloud right now. Progress is safe on this device and uploads when you’re back online (retrying).';
+  if (cloud === 'error') return '☁ Cloud save paused: your login needs a refresh. Progress is safe on this device. Try RETRY SYNC, or log out and back in.';
+  if (phase === 'error') return 'Login can’t be reached right now. Progress is safe on this device and will sync when it reconnects.';
+  return '☁ Connecting to your cloud save…';
 }
 function openProfile() { showPanel(''); renderPanel(); if (phase !== 'ready') load(); }
 
@@ -193,5 +212,5 @@ export function initAccount(opts: { toast: (m: string, ms?: number) => void }) {
     /** test hook: start cloud sync with a supplied token source (used by the local suites; real logins go through Privy) */
     startCloudWith: (fn: () => Promise<string | null>) => SLOT && startCloud(SLOT, fn, cloudUi) };
   // returning account holders: confirm the session in the background once the game is up
-  if (SLOT) { const go = () => load(); setTimeout(() => ('requestIdleCallback' in window ? (window as any).requestIdleCallback(go, { timeout: 4000 }) : go()), 2500); }
+  if (SLOT) { const go = () => load(); setTimeout(() => ("requestIdleCallback" in window ? (window as any).requestIdleCallback(go, { timeout: 2000 }) : go()), 800); }
 }

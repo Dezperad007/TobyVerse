@@ -66,8 +66,13 @@ class Http extends Error { constructor(public code: number, public body: any) { 
 async function call(method: 'GET' | 'PUT', body?: unknown, keepalive = false): Promise<any> {
   let t = await bearer(); if (!t) throw new Http(401, null);
   for (let attempt = 0; ; attempt++) {
-    const r = await fetch(API, { method, keepalive, cache: 'no-store', headers: { authorization: 'Bearer ' + t, ...(body ? { 'content-type': 'application/json' } : {}) }, body: body ? JSON.stringify(body) : undefined });
-    const j = await r.json().catch(() => null);
+    // a request that never answers must not leave the panel on "connecting" forever
+    const ctl = new AbortController(); const to = setTimeout(() => ctl.abort(), 20000);
+    let r: Response, j: any;
+    try {
+      r = await fetch(API, { method, keepalive, cache: 'no-store', signal: ctl.signal, headers: { authorization: 'Bearer ' + t, ...(body ? { 'content-type': 'application/json' } : {}) }, body: body ? JSON.stringify(body) : undefined });
+      j = await r.json().catch(() => null);
+    } finally { clearTimeout(to); }
     if (r.status === 401 && attempt === 0) { t = await bearer(true); if (t) continue; }
     if (!r.ok && r.status !== 409) throw new Http(r.status, j);
     return { status: r.status, ...j };
@@ -145,6 +150,10 @@ export async function peekCloud(tokenFn: () => Promise<string | null>): Promise<
     if (!r.ok) return null; const j = await r.json(); return j && j.save ? { save: j.save, version: j.version, updatedAt: j.updatedAt } : null;
   } catch { return null; }
 }
+/** forget the sync bookkeeping for an account whose local slot is being (re)created, so nothing stale can overwrite the cloud */
+export function resetMeta(forUid: string) { try { localStorage.removeItem(metaKey(forUid)); } catch { /* ignore */ } }
+/** player pressed RETRY (or came back online): try the sync again right now */
+export function retryCloud() { if (!uid || blocked) return; retryMs = 5000; clearTimeout(timer); sync(pulled ? 'push' : 'pull'); }
 /** remember a cloud save we just wrote into a fresh local slot, so the next boot treats it as in sync */
 export function markSynced(forUid: string, c: CloudSnap, s: Save) { try { localStorage.setItem(metaKey(forUid), JSON.stringify({ version: c.version, synced: hashOf(s), pending: false, at: c.updatedAt })); } catch { /* ignore */ } }
 export function startCloud(forUid: string, tokenFn: () => Promise<string | null>, u: CloudUi) {

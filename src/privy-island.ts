@@ -11,34 +11,37 @@ export interface PrivyState {
   login: () => void; logout: () => Promise<void>; linkGoogle: () => void; linkWallet: () => void;
   getToken: () => Promise<string | null>;
 }
+export interface IslandOpts { wallets: boolean }
 export interface IslandHooks { onState: (s: PrivyState) => void; onLogin: (u: User, isNew: boolean) => void; onError: (code: string) => void }
 
-function Bridge({ hooks }: { hooks: IslandHooks }) {
+const methods = (wallets: boolean) => (wallets ? ['google', 'email', 'wallet'] : ['google', 'email']) as ('google' | 'email' | 'wallet')[];
+
+function Bridge({ hooks, opts }: { hooks: IslandHooks; opts: IslandOpts }) {
   const p = usePrivy();
   const ref = useRef(hooks); ref.current = hooks;
   const { login } = useLogin({ onComplete: ({ user, isNewUser }) => ref.current.onLogin(user, !!isNewUser), onError: err => ref.current.onError(String(err)) });
   useEffect(() => {
     ref.current.onState({ ready: p.ready, authenticated: p.authenticated, user: p.user ?? null, modalOpen: !!p.isModalOpen,
-      login: () => login({ loginMethods: ['google', 'wallet'] }), logout: () => p.logout(), linkGoogle: () => p.linkGoogle(), linkWallet: () => p.linkWallet(), getToken: () => p.getAccessToken() });
+      login: () => login({ loginMethods: methods(opts.wallets) }), logout: () => p.logout(), linkGoogle: () => p.linkGoogle(), linkWallet: () => p.linkWallet(), getToken: () => p.getAccessToken() });
   }, [p.ready, p.authenticated, p.user, p.isModalOpen]);
   return null;
 }
 
-export function mountPrivy(appId: string, hooks: IslandHooks) {
+export function mountPrivy(appId: string, hooks: IslandHooks, opts: IslandOpts = { wallets: false }) {
   const el = document.createElement('div'); el.id = 'privyRoot'; document.body.appendChild(el);
   const logo = new URL('icons/icon-192.png', location.href).href;
   createRoot(el).render(h(PrivyProvider, {
     appId,
     config: {
-      loginMethods: ['google', 'wallet'],
+      loginMethods: methods(opts.wallets),
       appearance: {
         theme: 'dark', accentColor: '#36d654', logo, landingHeader: 'Enter the TobyVerse', loginMessage: 'Your journey stays with your account.',
-        walletChainType: 'ethereum-only', showWalletLoginFirst: false,
-        walletList: ['base_account', 'coinbase_wallet', 'metamask', 'detected_ethereum_wallets', 'wallet_connect_qr'],
+        ...(opts.wallets ? { walletChainType: 'ethereum-only' as const, showWalletLoginFirst: false,
+          walletList: ['base_account', 'coinbase_wallet', 'metamask', 'detected_ethereum_wallets', 'wallet_connect_qr'] as ('base_account' | 'coinbase_wallet' | 'metamask' | 'detected_ethereum_wallets' | 'wallet_connect_qr')[] } : {}),
       },
       defaultChain: base, supportedChains: [base],
       embeddedWallets: { ethereum: { createOnLogin: 'off' } },
     },
-    children: h(Bridge, { hooks }),
+    children: h(Bridge, { hooks, opts }),
   }));
 }
