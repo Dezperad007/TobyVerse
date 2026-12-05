@@ -208,5 +208,13 @@ export function buildRichProp3(kind: string, g: THREE.Group, lamp: THREE.MeshBas
     g.add(body(P));
     const coal = new THREE.Mesh(new THREE.CylinderGeometry(0.68, 0.68, 0.12, 12), lamp); coal.position.y = 1.3; g.add(coal); return true;
   }
+  if (kind === 'gatearch') { /* M9j one of the Nine Gates: octagonal pillars on stepped footings with capitals, a curved upturned top beam over a tie beam, a keystone plaque; the inner arc stays the lamp */
+    const st = 0x8a8478, dk = 0x6a6458, lt = 0xa8a294;
+    for (const sx of [-1, 1]) { P.push(part(cyl(0.2, 0.24, 3.2, 8).translate(sx * 1.4, 1.75, 0), st), part(box(0.7, 0.18, 0.7).translate(sx * 1.4, 0.09, 0), dk), part(box(0.56, 0.14, 0.56).translate(sx * 1.4, 0.25, 0), lt), part(box(0.5, 0.16, 0.5).translate(sx * 1.4, 3.3, 0), lt));
+      P.push(part(new THREE.SphereGeometry(0.14, 6, 4).scale(1.2, 0.5, 1).translate(sx * 1.75, 0.05, 0.3), 0x5f8a4a)); }
+    const beam = new THREE.BoxGeometry(4.2, 0.26, 0.5, 12, 1, 1); { const q = beam.attributes.position; for (let i = 0; i < q.count; i++) { const x = q.getX(i); q.setY(i, q.getY(i) + 0.035 * x * x); } } beam.computeVertexNormals(); P.push(part(beam.translate(0, 3.55, 0), dk));
+    P.push(part(box(3.3, 0.18, 0.36).translate(0, 2.95, 0), st), part(box(0.5, 0.42, 0.1).translate(0, 3.22, 0.2), lt), part(box(0.3, 0.06, 0.02).translate(0, 3.22, 0.26), 0x5a4a3a));
+    g.add(body(P)); const arc = new THREE.Mesh(new THREE.TorusGeometry(1.15, 0.09, 6, 20, Math.PI), lamp); arc.position.y = 2.0; g.add(arc); return true;
+  }
   return false;
 }

@@ -22,6 +22,7 @@ import { IS_IOS, IS_STANDALONE, guardContextLoss, onViewportChange } from './pla
 import { Fields } from './fields';
 import { Missions, DEV_MISSIONS } from './missions';
 import { groundPass, groundLate, groundCheck } from './ground';
+import { dressWorld } from './worlddress';
 import { riftPiece, relayBase, sporeBasin, satobyPerch, terraceProp, mergedBody, observatoryBody, gateBase, plotBody, pondEdge, pathStones } from './hubart';
 import { Observatory, OBS_ID, obsWakeSeen, markObsWake, orreryWorlds } from './observatory';
 import { musicWorld, musicIntensity, musicState } from './music';
@@ -360,6 +361,7 @@ export function startGame(canvas: HTMLCanvasElement) {
     portalFace.copy(faceTarget); world.portals.forEach(buildPortal);
 
     if (world.id === "hub") { faceTargetHub.copy(faceTarget); buildHub(faceTarget); }
+    dressWorld(world.id, planets, wg); /* M9j: per-world set dressing (one draw) */
     if (world.id === 'rift' && planets[0]) { /* M9g: mirror shards and broken Gate stubs (one merged draw) */
       const pl = planets[0], G: THREE.BufferGeometry[] = [], dm = new THREE.Object3D();
       for (let k = 0; k < 14; k++) { const a = k * 2.399, z = 0.95 - (k + 0.5) / 14 * 1.9, rr = Math.sqrt(1 - z * z); const dir: [number, number, number] = [Math.cos(a) * rr, z, Math.sin(a) * rr];
@@ -1320,9 +1322,9 @@ export function startGame(canvas: HTMLCanvasElement) {
       buildRichProp2(pd.kind, g, lamp);
     } else if (pd.kind === 'sign') { /* M7: a Sign Fragment, a leaning slab with a spiral cut into it; Decode reads it */
       buildRichProp(pd.kind, g, lamp);
-    } else if (pd.kind === 'gatearch') { /* M6: one of the Nine Gates in the Gate Court */
-      { const parts: THREE.BufferGeometry[] = []; for (const sx of [-1, 1]) parts.push(new THREE.BoxGeometry(0.4, 3.4, 0.4).translate(sx * 1.4, 1.7, 0)); parts.push(new THREE.BoxGeometry(3.6, 0.4, 0.5).translate(0, 3.5, 0)); g.add(new THREE.Mesh(mergeGeometries(parts), toon(0x8a8478, true))); }
-      const arc = new THREE.Mesh(new THREE.TorusGeometry(1.15, 0.09, 6, 20, Math.PI), lamp); arc.position.y = 2.0; g.add(arc);
+    } else if (pd.kind === 'gatearch') { /* M6: one of the Nine Gates in the Gate Court (M9j: modelled) */
+      if (!buildRichProp3('gatearch', g, lamp)) { const parts: THREE.BufferGeometry[] = []; for (const sx of [-1, 1]) parts.push(new THREE.BoxGeometry(0.4, 3.4, 0.4).translate(sx * 1.4, 1.7, 0)); parts.push(new THREE.BoxGeometry(3.6, 0.4, 0.5).translate(0, 3.5, 0)); g.add(new THREE.Mesh(mergeGeometries(parts), toon(0x8a8478, true)));
+      const arc = new THREE.Mesh(new THREE.TorusGeometry(1.15, 0.09, 6, 20, Math.PI), lamp); arc.position.y = 2.0; g.add(arc); }
     } else {
       if (pd.kind === 'stone') buildRichProp3('stone', g, lamp); else { /* M9g: the echo stone is modelled */
       const stone = new THREE.Mesh(new THREE.DodecahedronGeometry(0.75, 0), toon(0x6f7d8c, true)); stone.scale.set(0.85, 2.0, 0.7); stone.position.y = 1.2; g.add(stone);
