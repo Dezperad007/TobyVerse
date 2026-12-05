@@ -1,6 +1,8 @@
 // Single HUD layout manager: dedicated slots, one message at a time, compact mode on short screens.
 // Source tracking and story stay elsewhere; this file only places and queues the chrome.
 
+import { touchify } from './hints';
+import { input } from './input';
 const $ = (id: string) => document.getElementById(id)!;
 const blocked = () => document.body.classList.contains('dlg') || document.body.classList.contains('journal');
 
@@ -11,6 +13,7 @@ let tLeft = 0;
 let txShown = 0;
 
 export function say(s: string, ms = 3500) {
+  s = touchify(s);
   // Always write the toast text immediately so combat hooks / tests can read #msg.
   $('msg').textContent = s;
   if (cur?.kind === 'tx') q.unshift({ kind: 'tx', text: cur.text, ms: Math.max(800, tLeft) });
@@ -21,6 +24,7 @@ export function say(s: string, ms = 3500) {
 }
 
 export function transmit(text: string, _src?: string, secs = 5) {
+  text = touchify(text);
   (window as any).__lastTx = text;
   const msg: Msg = { kind: 'tx', text, ms: secs * 1000 };
   if (!cur && !blocked()) { cur = msg; tLeft = msg.ms; txShown = 0; showCur(); }
@@ -74,8 +78,12 @@ export function layoutHud() {
   showCur();
 }
 
+let clock = 0, lastMove = -9, isMoving = false;
 export function tickHud(dt: number) {
   layoutHud();
+  clock += dt; if (Math.hypot(input.x, input.y) > 0.12) lastMove = clock;
+  const mv = clock - lastMove < 1.2; if (mv !== isMoving) { isMoving = mv; document.body.classList.toggle('moving', mv); } // the info card fades while you run
+  if (menuOpen && blocked()) setMenu(false);
   if (blocked()) { showCur(); return; } // pause the timer while a modal is up
   if (!cur) { promote(); return; }
   if (cur.kind === 'tx') {
@@ -86,7 +94,21 @@ export function tickHud(dt: number) {
   if (tLeft <= 0) { finishCurrent(); promote(); }
 }
 
+let menuOpen = false;
+export function setMenu(on: boolean) {
+  menuOpen = on; document.body.classList.toggle('menuopen', on); $('bMenu').setAttribute('aria-expanded', String(on));
+  if (on) (input as any)._release?.(); // a thumb still on the stick or JUMP lets go when the sheet opens
+}
+function initMenu() {
+  $('bMenu').addEventListener('click', () => setMenu(!menuOpen));
+  $('menuClose').addEventListener('click', () => setMenu(false));
+  $('menuScrim').addEventListener('click', () => setMenu(false));
+  for (const id of ['bHub', 'b2P', 'bKeeper', 'bAcct']) $(id).addEventListener('click', () => setMenu(false)); // the button's own action still runs; SFX and GFX stay open so you see them change
+  addEventListener('keydown', e => { if (e.code === 'Escape' && menuOpen) setMenu(false); });
+}
+
 export function initHud() {
+  initMenu();
   layoutHud();
   addEventListener('resize', layoutHud);
   window.visualViewport?.addEventListener('resize', layoutHud);

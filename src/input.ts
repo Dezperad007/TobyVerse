@@ -29,25 +29,38 @@ export function initInput() {
   addEventListener('keyup', e => keys.delete(e.code));
   addEventListener('blur', () => keys.clear());
 
-  // touch joystick
-  const stick = document.getElementById('stick')!, knob = document.getElementById('knob')!;
-  let sid = -1; const R = 45;
+  // touch joystick: floats to wherever the left thumb lands (left half, below the top strip); a faint ring marks the default spot
+  const zone = document.getElementById('stickZone')!, stick = document.getElementById('stick')!, knob = document.getElementById('knob')!, hint = document.getElementById('stickHint')!;
+  let sid = -1, tx = 0, ty = 0, R = 40, cx0 = 0, cy0 = 0, t0 = 0, mv0 = 0, sx0 = 0, sy0 = 0;
   const setStick = (e: PointerEvent) => {
-    const r = stick.getBoundingClientRect();
-    let dx = e.clientX - (r.left + r.width / 2), dy = e.clientY - (r.top + r.height / 2);
+    let dx = e.clientX - cx0, dy = e.clientY - cy0;
     const d = Math.hypot(dx, dy); if (d > R) { dx *= R / d; dy *= R / d; }
+    mv0 = Math.max(mv0, Math.hypot(e.clientX - sx0, e.clientY - sy0));
     knob.style.transform = `translate(${dx}px,${dy}px)`;
     tx = dx / R; ty = -dy / R;
   };
-  let tx = 0, ty = 0;
-  stick.addEventListener('pointerdown', e => { sid = e.pointerId; try { stick.setPointerCapture(sid); } catch { /* pointer already gone (iOS edge swipe) */ } setStick(e); });
-  stick.addEventListener('pointermove', e => { if (e.pointerId === sid) setStick(e); });
-  const end = (e: PointerEvent) => { if (e.pointerId === sid) { sid = -1; tx = ty = 0; knob.style.transform = ''; } };
-  stick.addEventListener('pointerup', end); stick.addEventListener('pointercancel', end); stick.addEventListener('lostpointercapture', end);
-  const release = () => { sid = -1; tx = ty = 0; knob.style.transform = ''; }; addEventListener('blur', release); document.addEventListener('visibilitychange', () => { if (document.hidden) release(); });
+  const showStick = (on: boolean) => { stick.classList.toggle('live', on); hint.classList.toggle('hide', on); };
+  const release = () => { sid = -1; tx = ty = 0; knob.style.transform = ''; showStick(false); };
+  zone.addEventListener('pointerdown', e => {
+    if (sid !== -1) return; e.preventDefault(); sid = e.pointerId; try { zone.setPointerCapture(sid); } catch { /* pointer already gone (iOS edge swipe) */ }
+    const z = zone.getBoundingClientRect(), w = stick.offsetWidth || 112, m = w / 2 + 6;
+    R = Math.max(30, w * 0.36);
+    cx0 = Math.min(Math.max(e.clientX, z.left + m), z.right - m); cy0 = Math.min(Math.max(e.clientY, z.top + m), z.bottom - m);
+    stick.style.left = (cx0 - w / 2) + 'px'; stick.style.top = (cy0 - w / 2) + 'px'; stick.style.bottom = 'auto';
+    sx0 = e.clientX; sy0 = e.clientY; t0 = performance.now(); mv0 = 0; showStick(true); setStick(e);
+  });
+  zone.addEventListener('pointermove', e => { if (e.pointerId === sid) setStick(e); });
+  const end = (e: PointerEvent) => {
+    if (e.pointerId !== sid) return;
+    if (e.type === 'pointerup' && coop() && !blocked() && mv0 < 10 && performance.now() - t0 < 350) p2.tap = { x: e.clientX, y: e.clientY }; // co-op: a quick tap on the world sends the Keeper
+    release();
+  };
+  zone.addEventListener('pointerup', end); zone.addEventListener('pointercancel', end); zone.addEventListener('lostpointercapture', end);
+  addEventListener('blur', release); document.addEventListener('visibilitychange', () => { if (document.hidden) release(); });
   (input as any)._touch = () => [tx, ty];
+  (input as any)._release = () => { release(); bJumpHeld = false; };
 
-  const press = (id: string, k: 'jump' | 'spin' | 'decode' | 'ride') => document.getElementById(id)!.addEventListener('pointerdown', e => { e.preventDefault(); input[k] = true; });
+  const press = (id: string, k: 'jump' | 'spin' | 'decode' | 'ride') => { const el = document.getElementById(id)!; el.addEventListener('pointerdown', e => { e.preventDefault(); input[k] = true; el.classList.add('down'); try { navigator.vibrate?.(8); } catch { /* no haptics */ } }); for (const ev of ['pointerup', 'pointercancel', 'pointerleave', 'lostpointercapture']) el.addEventListener(ev, () => el.classList.remove('down')); }
   { const bj = document.getElementById('bJump')!; bj.addEventListener('pointerdown', () => { bJumpHeld = true; }); for (const ev of ['pointerup', 'pointercancel', 'pointerleave', 'lostpointercapture']) bj.addEventListener(ev, () => { bJumpHeld = false; }); addEventListener('blur', () => { bJumpHeld = false; });
     /* M8c: an iOS edge swipe can swallow the button's pointerup; any finger-free moment, hidden page or page hide clears the glide hold */
     const clr = () => { bJumpHeld = false; }; document.addEventListener('touchend', e => { if (!e.touches.length || !Array.from({ length: e.touches.length }, (_, k) => e.touches[k]).some(t => t.target === bj)) clr(); }, { passive: true }); document.addEventListener('touchcancel', clr, { passive: true });
@@ -57,7 +70,7 @@ export function initInput() {
   // camera drag (mouse or touch, anywhere not on controls)
   // a quick click / tap that barely moves = Player 2 sends the Keeper there (co-op only)
   let cid = -1, lx = 0, sx = 0, sy = 0, st = 0, moved = 0;
-  addEventListener('pointerdown', e => { const t = e.target as HTMLElement; if (t.closest('#stick,#btns,#hudbtns,#dlg,#journal,#tx,#credits,#boss')) return; cid = e.pointerId; lx = sx = e.clientX; sy = e.clientY; st = performance.now(); moved = 0; });
+  addEventListener('pointerdown', e => { const t = e.target as HTMLElement; if (t.closest('#stickZone,#stick,#btns,#hudbtns,#menuSheet,#menuScrim,#dlg,#journal,#acct,#tx,#credits,#boss')) return; cid = e.pointerId; lx = sx = e.clientX; sy = e.clientY; st = performance.now(); moved = 0; });
   addEventListener('pointermove', e => { if (e.pointerId === cid) { const dx = e.clientX - lx; moved = Math.max(moved, Math.hypot(e.clientX - sx, e.clientY - sy)); if (!coop() || moved > 10) input.camYaw += dx * 0.006; lx = e.clientX; } });
   addEventListener('pointerup', e => { if (e.pointerId !== cid) return; cid = -1; if (coop() && !blocked() && moved < 10 && performance.now() - st < 350) p2.tap = { x: e.clientX, y: e.clientY }; });
 }

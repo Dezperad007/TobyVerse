@@ -1,5 +1,6 @@
 import './style.css';
 import './theme.css';
+import './touch.css';
 /* the UI font: wait briefly so the first world labels draw in it (never blocks boot for long) */
 const fontReady: Promise<unknown> = Promise.race([document.fonts?.load('600 40px Fredoka').catch(() => null) ?? Promise.resolve(), new Promise(r => setTimeout(r, 700))]);
 import { webgl2Support, showNotice, installTouchGuards } from './platform';

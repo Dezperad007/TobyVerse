@@ -20,6 +20,7 @@ import { SCRIPTS, TX, TX_SRC, sat0Hint, COMPANION, JOURNAL, epilogueLines } from
 import { sfx, toggleMute, isMuted, initAudioLifecycle, audioState, audioError } from './audio';
 import { IS_IOS, IS_STANDALONE, guardContextLoss, onViewportChange } from './platform';
 import { Fields } from './fields';
+import { touchify, isTouchUI } from './hints';
 import { Missions, DEV_MISSIONS } from './missions';
 import { groundPass, groundLate, groundCheck } from './ground';
 import { dressWorld } from './worlddress';
@@ -417,6 +418,7 @@ export function startGame(canvas: HTMLCanvasElement) {
       else say('Still-Water Garden. Portals travel · Gates open with each world\u2019s rune · L opens the Journal.', 6000);
     } else if (world.enterScript && flag('enter:' + world.id)) { if (world.enterJournal) learn(...world.enterJournal); runScript(world.enterScript); }
     else if (world.boss && !bossBeaten(world) && world.keyHint) say(world.keyHint + ' Find it.', 6000);
+    else if (isTouchUI()) say('Move: left thumb • Jump / Spin' + (save.decode ? ' / Decode' : '') + ': buttons • Camera: drag the right side • MENU: top right', 6000);
     else say('Move: WASD/Arrows or stick • Jump: Space • Spin: Shift/J' + (save.decode ? ' • Decode: F' : '') + ' • Camera: drag or Q/E • Hub: P', 6000);
   }
 
@@ -606,7 +608,7 @@ export function startGame(canvas: HTMLCanvasElement) {
     const total = boss.def.kind === 'shadowMid' ? 2 : boss.max, left = boss.def.kind === 'shadowMid' ? Math.max(0, 2 - (boss as any).hitsP1) : boss.hp;
     $('bossName').textContent = boss.title.toUpperCase() + (fin ? `  ·  PHASE ${boss.phase} / 4` : boss.def.kind === 'shadowMid' ? '  ·  MIRROR RIFT' : '  ·  MINI-BOSS');
     { const hk = left + '/' + total; const hp = $('bossHp'); if (hp.dataset.k !== hk) { hp.dataset.k = hk; hp.innerHTML = Array.from({ length: Math.max(0, total) }, (_, i) => `<i class="pip${i < left ? ' on' : ''}">${i < left ? '◆' : '◇'}</i>`).join(''); } }
-    $('bossTip').textContent = boss.tip;
+    $('bossTip').textContent = touchify(boss.tip);
     { const lv = $('bossLeaves'), lk = String(leaves); if (lv.dataset.k !== lk) { lv.dataset.k = lk; lv.innerHTML = [0, 1, 2].map(i => `<i class="lf${i < leaves ? '' : ' off'}"></i>`).join(''); lv.title = `${leaves} of 3 lotus leaves left`; } }
   }
 
@@ -627,7 +629,7 @@ export function startGame(canvas: HTMLCanvasElement) {
   function toggleCoop() {
     if (!save.keepers.length) { say('No Keeper yet. Beat the Pond’s mini-boss.', 2500); return; }
     save.coop = !save.coop; persist(); updateKeeperUi();
-    say(save.coop ? 'CO-OP ON — Player 2: arrow keys + Enter, or click / tap where the Keeper should go (it pulses on arrival). Player 1 moves with WASD / stick.' : 'Co-op off — the Keeper helps on its own.', 6000);
+    say(save.coop && isTouchUI() ? 'CO-OP ON — Player 2: tap where the Keeper should go (it pulses on arrival). Player 1 moves with the stick.' : save.coop ? 'CO-OP ON — Player 2: arrow keys + Enter, or click / tap where the Keeper should go (it pulses on arrival). Player 1 moves with WASD / stick.' : 'Co-op off — the Keeper helps on its own.', 6000);
   }
   function cycleKeeper() {
     if (save.keepers.length < 2) { if (save.keepers.length) say('Only one Keeper so far.', 1800); return; }
@@ -807,9 +809,12 @@ export function startGame(canvas: HTMLCanvasElement) {
   function compHudText() {
     if (!save.flags.hatched) { if (world.id === 'hub' && save.flags.seedPlanted) { const st = seedStage(); return `🌱 Seed · ${STAGE_NAME[st]} (stage ${Math.min(st, 4)}/4) · fed ${totalSpores()} spores`; } return save.flags.seedFound && !save.flags.seedPlanted ? '🌱 Carrying the Seed' : ''; }
     if (!comp.rig) return '';
-    if (comp.mounted) return grown() ? `🪷 Riding ${COMPANION} (${elder() ? 'Elder' : 'Grown'}) · two flutters · hold Jump: glide · R: hop off` : fledge() ? `🪷 Riding ${COMPANION} (Fledgling) · Jump in mid-air: two flutters · hold Jump: glide · R: hop off` : `🪷 Riding ${COMPANION} · Jump in mid-air: Lotus Flutter${comp.fluttered ? ' (used, land to refresh)' : ''} · R: hop off`;
+    if (comp.mounted) {
+      if (isTouchUI()) return grown() ? `🪷 Riding ${COMPANION} (${elder() ? 'Elder' : 'Grown'}) · Jump mid-air: two flutters · hold Jump: glide · tap HOP OFF` : fledge() ? `🪷 Riding ${COMPANION} (Fledgling) · Jump mid-air: two flutters · hold Jump: glide · tap HOP OFF` : `🪷 Riding ${COMPANION} · Jump in mid-air: Lotus Flutter${comp.fluttered ? ' (used, land to refresh)' : ''} · tap HOP OFF`;
+      return grown() ? `🪷 Riding ${COMPANION} (${elder() ? 'Elder' : 'Grown'}) · two flutters · hold Jump: glide · R: hop off` : fledge() ? `🪷 Riding ${COMPANION} (Fledgling) · Jump in mid-air: two flutters · hold Jump: glide · R: hop off` : `🪷 Riding ${COMPANION} · Jump in mid-air: Lotus Flutter${comp.fluttered ? ' (used, land to refresh)' : ''} · R: hop off`;
+    }
     if (comp.flee > 0) return `${COMPANION} is spooked (${comp.flee.toFixed(1)}s)`;
-    return comp.calling ? `${COMPANION} is hopping over…` : `${COMPANION} nearby · R / RIDE to ride`;
+    return comp.calling ? `${COMPANION} is hopping over…` : `${COMPANION} nearby · ${isTouchUI() ? 'tap RIDE' : 'R / RIDE to ride'}`;
   }
   function showCredits() {
     creditsOn = true; document.body.classList.add('dlg','credits');
@@ -1184,8 +1189,9 @@ export function startGame(canvas: HTMLCanvasElement) {
         else play(sat0Hint({ ...save.gates, hatched: !!save.flags.hatched }));
       } else if (d0 > 5.5) sat0.near = false;
     }
-    if (save.decode) abil = abil || (player.decodeCd > 0 ? `🌀 Decode recharging ${player.decodeCd.toFixed(1)}s` : '🌀 Decode ready (F)');
+    if (save.decode) abil = abil || (player.decodeCd > 0 ? `🌀 Decode recharging ${player.decodeCd.toFixed(1)}s` : (isTouchUI() ? '🌀 Decode ready' : '🌀 Decode ready (F)'));
     iconText($('compHud'), compHudText(), 'i-lotus');
+    document.body.classList.toggle('compnear', !!comp.rig && !!save.flags.hatched && (comp.mounted || comp.calling || comp.p.distanceTo(player.p) < 16));
     iconText($('abil'), abil); $('bDecode').classList.toggle('cd', player.decodeCd > 0);
     // fell away?
     if (nearest(player.p, nTmp).d > FALL_D) { const rs = resumeAt(); const s = rs ?? planets[world.spawn.planet].spot(world.spawn.spot); player.planet = rs ? save.checkpoint[world.id].planet : world.spawn.planet; player.p.copy(s.p); player.v.set(0, 0, 0); say(rs ? 'Back to the checkpoint.' : 'Back to start.', 1500); }

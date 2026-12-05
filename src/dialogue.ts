@@ -1,5 +1,6 @@
 import { JOURNAL, COMPANION, type Line, type Who } from './story';
 import { save, persist } from './save';
+import { touchify } from './hints';
 
 const SP: Record<Who, { name: string; cls: string }> = {
   sensei: { name: 'SENSEI', cls: 'w-sensei' }, sat0: { name: 'sat0', cls: 'w-sat0' }, shadower: { name: 'SHADOWER', cls: 'w-shadow' },
@@ -15,7 +16,7 @@ export const dlgState = () => ({ active, idx, count: queue.length, shown: Math.f
 
 export function play(lines: Line[], cb?: () => void) {
   if (!lines.length) { cb?.(); return; }
-  queue = lines; idx = 0; shown = 0; active = true; done = cb ?? null;
+  queue = document.body.classList.contains('touch') ? lines.map(l => ({ ...l, text: touchify(l.text) })) : lines; idx = 0; shown = 0; active = true; done = cb ?? null;
   document.body.classList.add('dlg'); $('dlg').classList.add('show'); render();
 }
 function render() {
@@ -56,7 +57,7 @@ export function openJournal() {
     const e = by.get(id); if (!e) return;
     const art = document.createElement('article'); if (i >= save.seen) art.classList.add('new');
     const h = document.createElement('h3'); h.textContent = e.title; art.append(h);
-    const p = document.createElement('p'); p.textContent = e.body; art.append(p);
+    const p = document.createElement('p'); p.textContent = touchify(e.body); art.append(p);
     list.append(art);
   });
   if (!ids.length) list.textContent = 'Nothing yet. Explore.';
