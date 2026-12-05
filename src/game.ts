@@ -367,7 +367,7 @@ export function startGame(canvas: HTMLCanvasElement) {
     portalFace.copy(faceTarget); world.portals.forEach(buildPortal);
 
     if (world.id === "hub") { faceTargetHub.copy(faceTarget); buildHub(faceTarget); }
-    dressWorld(world.id, planets, wg, world.spawn); /* M9j: per-world set dressing (one draw) */
+    dressWorld(world.id, planets, wg, world.spawn, [...portals.map(pt => ({ p: pt.center, r: 3.2 })), ...pads.map(pd => ({ p: pd.p, r: 2.0 })), ...orbs.map(o => ({ p: o.p, r: 1.3 })), ...nodes.map(nd => ({ p: nd.p, r: 1.8 }))]); /* M9l: set pieces keep clear of portals, pads, orbs and nodes */ /* M9j: per-world set dressing (one draw) */
     if (world.id === 'rift' && planets[0]) { /* M9g: mirror shards and broken Gate stubs (one merged draw) */
       const pl = planets[0], G: THREE.BufferGeometry[] = [], dm = new THREE.Object3D();
       for (let k = 0; k < 14; k++) { const a = k * 2.399, z = 0.95 - (k + 0.5) / 14 * 1.9, rr = Math.sqrt(1 - z * z); const dir: [number, number, number] = [Math.cos(a) * rr, z, Math.sin(a) * rr];

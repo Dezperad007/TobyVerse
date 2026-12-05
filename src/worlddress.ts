@@ -106,21 +106,21 @@ const RECIPES: Record<string, R[]> = {
   mossmere: [{ planet: 0, n: 5, r: mossBoulder, scale: 1.3, col: [[0, 0, 1.5, 2.2]] }, { planet: 1, n: 2, r: tree(0x4f9a5a), scale: 1.2, col: [[0, 0, 0.5, 3.0]] }, { planet: 0, n: 10, r: fern, scatter: true, scale: 2.0 }],
   beyond: [{ planet: 0, n: 9, r: ruin, scatter: true, scale: 2.2 }],
   meadow: [{ planet: 0, n: 3, r: banner(0xffe0a0), scale: 0.9, col: [[0, 0, 0.22, 4.6]], top: true, face: true, dmin: 6 }, { planet: 0, n: 2, r: tree(0x6fb05a), scale: 0.8, col: [[0, 0, 0.5, 3.0]], top: true, dmin: 6 }, { planet: 1, n: 3, r: banner(0xf2b8d0), scale: 0.9, col: [[0, 0, 0.22, 4.6]], top: true, face: true, near: true, dmin: 5 }],
-  reeds: [{ planet: 0, n: 2, r: torii(0xc8402a), scale: 1.1, col: [[-1.3, 0, 0.24, 3.8], [1.3, 0, 0.24, 3.8]], top: true, face: true, dmin: 6 }, { planet: 0, n: 3, r: toro, scale: 0.9, col: [[0, 0, 0.65, 3.2]], top: true, dmin: 5 }],
+  reeds: [{ planet: 0, n: 2, r: torii(0xc8402a), scale: 0.9, top: true, face: true, dmin: 5, col: [[-1.3, 0, 0.24, 3.8], [1.3, 0, 0.24, 3.8]] }, { planet: 0, n: 3, r: toro, scale: 0.8, top: true, dmin: 4.5, col: [[0, 0, 0.65, 3.2]] }],
   drift: [{ planet: 6, n: 3, r: toro, scale: 1.0, col: [[0, 0, 0.65, 3.2]] }, { planet: 1, n: 2, r: giantLotus, scale: 1.0 }, { planet: 0, n: 5, r: giantLotus, scale: 1.4, top: true }],
   frostveil: [{ planet: 0, n: 6, r: crystals(0xbfe8ff, 0x8fd0f0), scale: 1.4, col: [[0, 0, 0.85, 3.5]] }],
   sunfield: [{ planet: 0, n: 4, r: obelisk(0xc89a5a, 0xffd86b), scale: 0.95, col: [[0, 0, 0.7, 5]] }],
-  vault: [{ planet: 6, n: 3, r: obelisk(0x5a7a6a, 0x5fd6a0), scale: 0.8, col: [[0, 0, 0.7, 5]], top: true, dmin: 5 }, { planet: 7, n: 3, r: obelisk(0x5a7a6a, 0x5fd6a0), scale: 0.9, col: [[0, 0, 0.7, 5]], near: true }],
+  vault: [{ planet: 6, n: 3, r: obelisk(0xd8dccf, 0x7fe3ff), scale: 0.7, top: true, dmin: 3.2, col: [[0, 0, 0.7, 5]] }, { planet: 7, n: 3, r: obelisk(0x5a7a6a, 0x5fd6a0), scale: 0.9, near: true, col: [[0, 0, 0.7, 5]] }],
   toll: [{ planet: 0, n: 6, r: banner(0xd84a3a), scale: 0.85, col: [[0, 0, 0.22, 4.6]], torusB: 0.3, face: true }, { planet: 7, n: 2, r: toro, scale: 0.9, col: [[0, 0, 0.65, 3.2]], top: true }],
   root: [{ planet: 0, n: 4, r: tree(0x4f8a4a), scale: 1.1, col: [[0, 0, 0.5, 3.0]] }, { planet: 5, n: 3, r: mossBoulder, scale: 0.8, col: [[0, 0, 1.5, 2.2]] }],
   echoes: [{ planet: 0, n: 4, r: chimney, scale: 1.1, col: [[0, 0, 1.15, 4.4]] }, { planet: 7, n: 2, r: chimney, scale: 0.9, col: [[0, 0, 1.15, 4.4]] }],
   epoch: [{ planet: 0, n: 5, r: clockPillar, scale: 1.2, col: [[0, 0, 0.6, 4]] }],
   current: [{ planet: 0, n: 5, r: pylonRings, scale: 1.1, col: [[0, 0, 0.55, 4.2]] }],
   nebula: [{ planet: 0, n: 6, r: crystals(0xd8a0ff, 0x9a6ad8), scale: 1.3, col: [[0, 0, 0.85, 3.5]] }, { planet: 7, n: 2, r: crystals(0x6a4ab0, 0x3a2a72), scale: 1.0, col: [[0, 0, 0.85, 3.5]] }],
-  deeds: [{ planet: 0, n: 3, r: chimney, scale: 0.8, col: [[0, 0, 1.15, 4.4]], top: true }, { planet: 4, n: 2, r: toro, scale: 0.8, col: [[0, 0, 0.65, 3.2]] }, { planet: 6, n: 2, r: tree(0x6fb05a), scale: 0.8, col: [[0, 0, 0.5, 3.0]] }],
+  deeds: [{ planet: 1, n: 2, r: toro, scale: 0.7, dmin: 3.5, col: [[0, 0, 0.65, 3.2]] }, { planet: 1, n: 1, r: tree(0x6fb05a), scale: 0.6, dmin: 3.5, col: [[0, 0, 0.5, 3.0]] }, { planet: 0, n: 3, r: chimney, scale: 0.8, col: [[0, 0, 1.15, 4.4]], top: true }, { planet: 4, n: 2, r: toro, scale: 0.8, col: [[0, 0, 0.65, 3.2]] }, { planet: 6, n: 2, r: tree(0x6fb05a), scale: 0.8, col: [[0, 0, 0.5, 3.0]] }],
   continent: [{ planet: 0, n: 6, r: torii(0xc8402a), scale: 1.3, col: [[-1.3, 0, 0.24, 3.8], [1.3, 0, 0.24, 3.8]], torusB: 0.15, face: true }, { planet: 0, n: 12, r: tree(0x5f9a4a), scale: 1.5, col: [[0, 0, 0.5, 3.0]], torusB: 0.55 }],
 };
-export function dressWorld(id: string, planets: Planet[], wg: THREE.Group, spawn?: { planet: number; spot: any; look?: any }): THREE.Mesh | null {
+export function dressWorld(id: string, planets: Planet[], wg: THREE.Group, spawn?: { planet: number; spot: any; look?: any }, avoid: { p: THREE.Vector3; r: number }[] = []): THREE.Mesh | null {
   const list = RECIPES[id]; if (!list) return null; const G: THREE.BufferGeometry[] = [], dm = new THREE.Object3D(), feet: { pl: Planet; pts: THREE.Vector3[] }[] = [];
   wg.updateMatrixWorld(true); const busy: THREE.Vector3[] = []; for (const o of wg.children) busy.push(o.getWorldPosition(new V())); const nOld = busy.length;
   /* M9k: hero pieces on the spawn planet go where the opening camera sees them: 6-16 m out, ahead of Sensei first */
@@ -150,7 +150,7 @@ export function dressWorld(id: string, planets: Planet[], wg: THREE.Group, spawn
         else if (pl.def.shape === 'shell') ss = { p: pl.c.clone().addScaledVector(dir, pl.def.size), n: dir.clone().negate() };
         else if (pl.def.shape === 'sphere' || pl.def.shape === 'capsule') { ss = { p: new V(), n: new V() }; pl.surfaceAt(dir, ss.p, ss.n); }
         else { /* flat-topped shapes: drop straight down the spawn normal onto the surface */
-          const top = sp!.clone().addScaledVector(t1, Math.cos(a) * d).addScaledVector(t2, Math.sin(a) * d), q = new V(), nn = new V(); let lo = -4, hi = 6;
+          const top = sp!.clone().addScaledVector(t1, Math.cos(a) * d).addScaledVector(t2, Math.sin(a) * d), q = new V(), nn = new V(); let lo = -1.2, hi = 6;
           q.copy(top).addScaledVector(nUp, lo); if (pl.sdf(q, nn) >= 0) continue; q.copy(top).addScaledVector(nUp, hi); if (pl.sdf(q, nn) < 0) continue;
           for (let i = 0; i < 30; i++) { const m = (lo + hi) / 2; q.copy(top).addScaledVector(nUp, m); if (pl.sdf(q, nn) < 0) lo = m; else hi = m; }
           q.copy(top).addScaledVector(nUp, lo); pl.sdf(q, nn); ss = { p: q.clone(), n: nn.clone().normalize() }; }
@@ -164,7 +164,7 @@ export function dressWorld(id: string, planets: Planet[], wg: THREE.Group, spawn
       c => { const d = c.s.p.distanceTo(sp!); return d >= dMin && d < dMax && (!fw || c.s.p.clone().sub(sp!).dot(fw) > 0.25 * d); },
       c => { const d = c.s.p.distanceTo(sp!); return d >= dMin * 0.8 && d < dMax + 4; }, () => true] : [() => true];
     for (const ok of passes) for (const c of cands) { if (placed >= rc.n) break; const s = c.s, k = c.k;
-      if (!ok(c) || busy.some((b, i) => b.distanceTo(s.p) < (i < nOld ? (near0 ? 2.2 + rc.scale * 0.5 : 2.8 + rc.scale * 0.6) : clear))) continue;
+      if (!ok(c) || avoid.some(q => q.p.distanceTo(s.p) < q.r + foot * rc.scale + 0.45) || busy.some((b, i) => b.distanceTo(s.p) < (i < nOld ? (near0 ? 1.6 + rc.scale * 0.4 + foot * rc.scale * 0.5 : 2.8 + rc.scale * 0.6) : clear))) continue;
       dm.quaternion.setFromUnitVectors(new V(0, 1, 0), s.n);
       if (rc.face && sp) { const t = sp.clone().sub(s.p); t.addScaledVector(s.n, -t.dot(s.n)); if (t.lengthSq() > 1e-4) { t.normalize(); const x = s.n.clone().cross(t).normalize(); dm.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(x, s.n, t)); dm.rotateY((k % 5 - 2) * 0.12); } }
       else dm.rotateY(k * 1.7);
