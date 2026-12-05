@@ -196,10 +196,13 @@ export function buildSensei(): SenseiRig {
   T.push(piece(new THREE.TorusGeometry(0.8, 0.02, 4, 36).rotateX(Math.PI / 2).scale(1.05, 1, 0.75).translate(0, 3.14, 0), GLOW, 2), piece(new THREE.BoxGeometry(0.04, 0.8, 0.04).translate(0, 2.7, -0.585), GLOW, 2));
   // neck + gorget: a dark neck column rising into the head, a tilted armoured gorget (higher at the back) with a jade
   // trim, and a raised back plate, so the head reads as attached from every side (all body-side; the head is untouched)
-  T.push(piece(new THREE.CylinderGeometry(0.4, 0.46, 0.8, 20).scale(1, 1, 0.55).translate(0, 3.7, -0.05), UNDER, 0));
+  T.push(piece(new THREE.CylinderGeometry(0.4, 0.46, 0.8, 20).scale(1, 1, 0.55).translate(0, 3.7, -0.05), PLATE_D, 1));
+  // M9i: a wide rounded collar plate behind the face, so from the front no background shows between the mouth and the gorget
+  T.push(piece(new RoundedBoxGeometry(1.8, 0.62, 0.12, 3, 0.2).translate(0, 3.69, -0.32), PLATE_D, 1));
+  T.push(piece(new THREE.BoxGeometry(1.7, 0.03, 0.03).translate(0, 3.5, -0.25), GLOW, 2));
   { const prof = [[0.76, 0], [0.74, 0.1], [0.66, 0.24], [0.58, 0.36], [0.555, 0.4], [0.5, 0.38], [0.6, 0.02]].map(([r, y]) => new THREE.Vector2(r, y));
-    T.push(piece(new THREE.LatheGeometry(prof, 28).scale(1, 1, 0.72).rotateX(0.25).translate(0, 3.2, -0.02), PLATE, 1));
-    T.push(piece(new THREE.TorusGeometry(0.545, 0.024, 4, 36).rotateX(Math.PI / 2).scale(1, 1, 0.72).translate(0, 0.395, 0).rotateX(0.25).translate(0, 3.2, -0.02), GLOW, 2)); }
+    T.push(piece(new THREE.LatheGeometry(prof, 28).scale(1, 1, 0.72).rotateX(0.16).translate(0, 3.24, -0.02), PLATE, 1));
+    T.push(piece(new THREE.TorusGeometry(0.545, 0.024, 4, 36).rotateX(Math.PI / 2).scale(1, 1, 0.72).translate(0, 0.395, 0).rotateX(0.16).translate(0, 3.24, -0.02), GLOW, 2)); }
   T.push(piece(new THREE.CylinderGeometry(0.47, 0.5, 0.5, 18, 1, false, Math.PI - 1.15, 2.3).scale(1, 1, 0.62).translate(0, 3.78, -0.06), PLATE_D, 1));
   T.push(piece(new THREE.TorusGeometry(0.47, 0.018, 4, 18, 2.3).rotateX(Math.PI / 2).rotateY(Math.PI / 2 - 1.15 + Math.PI).scale(1, 1, 0.62).translate(0, 4.03, -0.06), GLOW, 2));
   // emblem (#939393): slanted block, triangle, circle, half-pill on the upper-right chest plate, inlaid
