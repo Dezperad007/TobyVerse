@@ -22,6 +22,7 @@ import { IS_IOS, IS_STANDALONE, guardContextLoss, onViewportChange } from './pla
 import { Fields } from './fields';
 import { Missions, DEV_MISSIONS } from './missions';
 import { groundPass, groundCheck } from './ground';
+import { observatoryBody, gateBase, plotBody, pondEdge, pathStones } from './hubart';
 import { Observatory, OBS_ID, obsWakeSeen, markObsWake, orreryWorlds } from './observatory';
 import { musicWorld, musicIntensity, musicState } from './music';
 import { Gfx, GQ, dressRig, counterfeitShimmer, rememberedShader, shared, toon, glow, glowBright, atmosphere, fadeAtmosphere, blobShadow, placeBlob, outline, rimLight, glitchSkin, fireflies, lookOf, TABOSHI_L, type Quality } from './gfx';
@@ -460,13 +461,12 @@ export function startGame(canvas: HTMLCanvasElement) {
     const pl = planets[0]; const place = (o: THREE.Object3D, s: Spot, lift = 0) => { const { p, n } = pl.spot(s); o.position.copy(p).addScaledVector(n, lift); orient(o, n); wg.add(o); return { p, n }; };
     // observatory
     const obs = new THREE.Group();
-    const base = new THREE.Mesh(new THREE.CylinderGeometry(2.4, 2.7, 1.4, 16), toon(0xcfd8e6)); base.position.y = 0.7; obs.add(base);
-    const dome = new THREE.Mesh(new THREE.SphereGeometry(2.3, 16, 8, 0, Math.PI * 2, 0, Math.PI / 2), toon(0x9fd8ff)); dome.position.y = 1.4; obs.add(dome);
+    obs.add(observatoryBody()); /* M9: stepped plinth, panelled drum, door and steps, brass band, ribbed dome */
     const slit = new THREE.Mesh(new THREE.BoxGeometry(0.6, 1.6, 2.6), new THREE.MeshBasicMaterial({ color: 0x06142a })); slit.position.set(0, 2.5, 1.2); slit.rotation.x = -0.5; obs.add(slit);
     const scope = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.3, 3, 8), toon(0xffd86b)); scope.position.set(0, 3.2, 1.2); scope.rotation.x = 1.0; obs.add(scope);
     { const { n } = place(obs, { dir: HUB.obs }); faceToward(obs, n, faceTarget); }
     // mirror pond
-    const mirror = new THREE.Mesh(new THREE.CircleGeometry(3.2, 32), new THREE.MeshBasicMaterial({ color: 0x8fd8ff })); mirror.rotation.x = -Math.PI / 2; const mg = new THREE.Group(); mg.add(mirror); mirror.position.y = 0.06; place(mg, { dir: [-0.85, 0.3, -0.6] });
+    const mirror = new THREE.Mesh(new THREE.CircleGeometry(3.2, 32), new THREE.MeshBasicMaterial({ color: 0x8fd8ff })); mirror.rotation.x = -Math.PI / 2; const mg = new THREE.Group(); mg.add(mirror); mirror.position.y = 0.06; mg.add(pondEdge(3.2)); place(mg, { dir: [-0.85, 0.3, -0.6] }); /* M9: edge stones and reeds */
     if (rune3()) { /* M4: Rune III — the Pond ascends (derived from the five Act III Gates) */
       mirror.position.y = 3.4; const col = new THREE.Mesh(new THREE.CylinderGeometry(3.0, 3.2, 3.3, 28, 1, true), new THREE.MeshBasicMaterial({ color: 0x8fd8ff, transparent: true, opacity: 0.22, side: THREE.DoubleSide, depthWrite: false, blending: THREE.AdditiveBlending }));
       col.position.y = 1.7; mg.add(glow(col, false)); mg.add(at(lbl('THE POND ASCENDS', '#bfe8ff', 3.6, 'Rune III'), 0, 8.8, 0)); /* above the Mirror Rift portal's own label */ mg.name = 'pondAscends'; }
@@ -477,7 +477,7 @@ export function startGame(canvas: HTMLCanvasElement) {
       const on = !!save.gates[gt.world]; const g = new THREE.Group();
       const stone = new THREE.Mesh(new THREE.DodecahedronGeometry(0.8, 0), toon(0x7c8598, true)); stone.scale.set(0.8, 2.1, 0.65); stone.position.y = 1.55; g.add(stone);
       const band = new THREE.Mesh(new THREE.TorusGeometry(0.62, 0.08, 6, 18), new THREE.MeshBasicMaterial({ color: on ? 0x7fe3ff : 0x2a3240 })); band.rotation.x = Math.PI / 2; band.position.y = 1.9; band.scale.set(1, 0.8, 1); g.add(band); if (on) glow(band, false);
-      const base = new THREE.Mesh(new THREE.CylinderGeometry(1.0, 1.2, 0.22, 9), toon(0x56606b, true)); base.position.y = 0.11; g.add(base);
+      g.add(gateBase(i)); /* M9: stepped plinth, inlay ring, rubble */
       { const rune = new THREE.Mesh(new THREE.PlaneGeometry(0.72, 1.2), new THREE.MeshBasicMaterial({ map: runeTex(i), transparent: true, depthWrite: false, color: on ? 0x9ff0ff : 0x3a4250 })); /* M8c: a carved rune per world on the stone's face */
         rune.position.set(0, 1.32, 0.56); g.add(rune); const back = rune.clone(); back.position.z = -0.56; back.rotation.y = Math.PI; g.add(back); if (on) { glow(rune, false); glow(back, false); } }
       if (i === 1) g.add(at(lbl('Gate Stones', '#7fd0ff', 3.6, `${GATES.slice(0, 3).filter(x => save.gates[x.world]).length} of 3 open · one per world`), 0, 4.4, 0));
@@ -514,6 +514,12 @@ export function startGame(canvas: HTMLCanvasElement) {
       g.add(at(lbl('ALL FOUR GLOW', '#ffd86b', 4.4, 'from pond to continent'), 0, 9.6, 0)); const { n } = place(g, { dir: [0, 1, 0.3] }); faceToward(g, n, faceTarget); g.name = 'fourth';
     }
     buildPlot(faceTarget);
+    { /* M9: stepping stones from the Gate Stones to the Observatory, the relay and the tend-plot */
+      const from = new V(...HUB.gates[1]).normalize(), pts: { p: THREE.Vector3; n: THREE.Vector3 }[] = [];
+      for (const to of [HUB.obs, HUB.relay, HUB.plot]) { const b = new V(...to).normalize(), ang = from.angleTo(b), len = ang * pl.def.size, n = Math.floor(len / 1.5);
+        for (let k = 0; k <= n; k++) { const d = k * 1.5; if (d < 2.6 || len - d < 4.2) continue; const t = d / len, dir = from.clone().lerp(b, t).normalize(); const side = new V().crossVectors(dir, b).normalize().multiplyScalar(0.18 * Math.sin(k * 1.9));
+          pts.push(pl.spot({ dir: dir.add(side.multiplyScalar(1 / pl.def.size)).normalize().toArray() as [number, number, number] })); } }
+      wg.add(pathStones(pts)); }
   }
 
   // ---------- boss fights ----------
@@ -723,9 +729,7 @@ export function startGame(canvas: HTMLCanvasElement) {
   }
   function buildPlot(faceTarget: THREE.Vector3) {
     const g = new THREE.Group(); const stone = toon(0x8892a4, true);
-    for (let i = 0; i < 9; i++) { const a = i / 9 * Math.PI * 2; const st = new THREE.Mesh(new THREE.DodecahedronGeometry(0.32), stone); st.position.set(Math.cos(a) * 1.25, 0.18, Math.sin(a) * 1.25); g.add(st); }
-    const soil = new THREE.Mesh(new THREE.CylinderGeometry(1.1, 1.15, 0.3, 14), toon(0x3a3028, true)); soil.position.y = 0.15; g.add(soil);
-    for (const sx of [-1, 1]) { const leaf = new THREE.Mesh(new THREE.SphereGeometry(0.35, 8, 5), new THREE.MeshBasicMaterial({ color: 0xb2e9b4 })); leaf.scale.set(1.3, 0.2, 0.7); leaf.position.set(sx * 1.7, 0.1, 0.6); g.add(leaf); } // Taboshi leaves bound to the plot
+    g.add(plotBody()); void stone; /* M9: soil bed with furrows, varied border stones and moss, the bound Taboshi leaves (was 12 draws, now 1) */
     const { p, n } = plotSpot(); g.position.copy(p); orient(g, n); faceToward(g, n, faceTarget); wg.add(g); plotG = g; plotStage = -1; plotLabel = null; refreshPlot();
   }
   function spawnComp() {

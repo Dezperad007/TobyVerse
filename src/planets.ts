@@ -241,6 +241,8 @@ export class Planet {
     const { p, n } = this.spot(s); o.position.copy(p).addScaledVector(n, lift).sub(this.c);
     o.quaternion.setFromUnitVectors(Y, n); this.group.add(o); return p;
   }
+  /** M9: how far the surface falls away under a base of radius r (tightest curvature of this shape) */
+  sag(r: number) { const d = this.def, R = d.shape === 'torus' ? (d.tube ?? 3) : d.shape === 'cube' || d.shape === 'cylinder' ? Math.max(1, d.round ?? 1.5) * 2 : d.shape === 'sphere' ? d.size : 1e9; return R > 1e8 ? 0 : Math.min(r * 0.8, R - Math.sqrt(Math.max(0, R * R - r * r))); }
   private lambert(hex: number, flat = false) {
     return toon(hex, flat);
   }
@@ -270,7 +272,7 @@ export class Planet {
       const cm = this.lambert(caps[Math.floor(rnd() * caps.length)]); cm.emissive.copy(cm.color).multiplyScalar(0.22); cm.userData.emiK = 0.22;
       const cap = new THREE.Mesh(capGeo, cm); cap.position.y = 0.95; cap.userData.bake = true; g.add(cap);
       if (rnd() < 0.6) { const dots = new THREE.Mesh(dotGeo, new THREE.MeshBasicMaterial({ color: 0xfff6d8 })); dots.position.y = 0.95; dots.userData.bake = true; g.add(dots); glow(dots, false); }
-      g.scale.setScalar(sc); const wp = this.place(g, this.randomSpot(rnd), -0.05);
+      g.scale.setScalar(sc); const wp = this.place(g, this.randomSpot(rnd), -0.05 - this.sag(0.3 * sc));
       this.track(st, wp); this.track(cap, wp);
     }
     const rockGeo = new THREE.ConeGeometry(0.55, 1.5, 5), tipGeo = new THREE.OctahedronGeometry(0.22);
@@ -278,7 +280,7 @@ export class Planet {
       const g = new THREE.Group(); const sc = 0.6 + rnd() * 1.0;
       const rk = new THREE.Mesh(rockGeo, this.lambert(0x2a1d1a, true)); rk.position.y = 0.6; rk.rotation.z = (rnd() - 0.5) * 0.4; rk.userData.bake = true; g.add(rk);
       const tip = new THREE.Mesh(tipGeo, new THREE.MeshBasicMaterial({ color: rnd() > 0.5 ? 0xff7a1a : 0xffc23a })); tip.position.y = 1.45; tip.userData.bake = true; g.add(tip); glow(tip, false);
-      g.scale.setScalar(sc); const wp = this.place(g, this.randomSpot(rnd), -0.1); this.track(rk, wp);
+      g.scale.setScalar(sc); const wp = this.place(g, this.randomSpot(rnd), -0.1 - this.sag(0.55 * sc)); this.track(rk, wp); /* M9: sunk by the curvature under the base */
     }
     void theme;
   }
@@ -329,6 +331,9 @@ export class Planet {
     if (d.theme === 'hub' || d.theme === 'pond') {
       add(tuftGeo(), sway(lam(0xffffff), 0.2, 0.4, 0.55), k(5), -0.05, 0.7, 1.3, d.theme === 'hub' ? [0x5fbf7a, 0x3f9a5a, 0x7fd08a] : [0x4aa86a, 0x6fc07a, 0x3a8a5a]);
       add(pebbleGeo, lam(0xffffff, 0, true), k(1.4), -0.08, 0.5, 1.1, [0x8892a4, 0x9aa4b4, 0x6a7384]);
+      if (hi && d.shape !== 'ribbon') { /* M9: High-only scatter: little flowers and moss clumps (two instanced draws) */
+        add(flowerGeo(), sway(lam(0xffffff, 0.12), 0.25, 0.35, 0.5), k(1.1), -0.02, 0.7, 1.2, [0xffd0e8, 0xfff2c0, 0xd8e8ff, 0xffb0c8]);
+        add(mossGeo(), lam(0xffffff, 0, true), k(1.3), -0.07, 0.6, 1.5, d.theme === 'hub' ? [0x3f8a5a, 0x4f9a5a, 0x2f7a4e] : [0x3a7a4a, 0x5a8a4a]); }
       if (d.theme === 'pond') add(reedGeo(), sway(lam(0xffffff), 0.09, 0.5, 0.45), k(1.2), -0.05, 0.8, 1.2, [0x6a8a4a, 0x7a9a5a]);
     } else if (d.theme === 'spore') {
       add(tuftGeo(), sway(lam(0xffffff), 0.2, 0.4, 0.55), k(3), -0.05, 0.6, 1.1, [0x7a5ad0, 0x5a8ad0, 0x9a6ad8]);
@@ -424,6 +429,11 @@ function lotusGeo() {
 const tuftGeo = memo(function () { const parts: THREE.BufferGeometry[] = []; for (let i = 0; i < 4; i++) { const h = 0.45 + i * 0.09; const g = new THREE.ConeGeometry(0.06, h, 3); g.translate(0, h / 2, 0); g.rotateZ((i - 1.5) * 0.28); g.rotateY(i * 1.7); g.translate((i - 1.5) * 0.05, 0, (i % 2) * 0.06); parts.push(g.toNonIndexed()); } return mergeGeometries(parts)!; });
 const reedGeo = memo(function () { const a = new THREE.CylinderGeometry(0.025, 0.035, 1.5, 4); a.translate(0, 0.75, 0); const b = new THREE.CylinderGeometry(0.07, 0.07, 0.32, 5); b.translate(0, 1.42, 0); const c = a.clone(); c.rotateZ(0.18); c.translate(0.14, 0, 0.05); return mergeGeometries([a.toNonIndexed(), b.toNonIndexed(), c.toNonIndexed()])!; });
 const pebbleGeo = new THREE.DodecahedronGeometry(0.22); pebbleGeo.scale(1, 0.6, 1);
+const flowerGeo = memo(function () { const P: THREE.BufferGeometry[] = []; const st = new THREE.CylinderGeometry(0.015, 0.02, 0.34, 3); st.translate(0, 0.17, 0); P.push(st.toNonIndexed());
+  for (let k = 0; k < 5; k++) { const g = new THREE.SphereGeometry(0.06, 5, 3); g.scale(1, 0.35, 1.6); g.translate(0, 0.35, 0.07); g.rotateY(k * Math.PI * 2 / 5); P.push(g.toNonIndexed()); }
+  const c = new THREE.SphereGeometry(0.045, 5, 3); c.translate(0, 0.37, 0); P.push(c.toNonIndexed()); for (const g of P) { g.deleteAttribute('uv'); } return mergeGeometries(P)!; });
+const mossGeo = memo(function () { const P: THREE.BufferGeometry[] = []; for (let k = 0; k < 4; k++) { const g = new THREE.SphereGeometry(0.16 + 0.05 * (k % 2), 6, 3, 0, Math.PI * 2, 0, Math.PI / 2); g.scale(1, 0.45, 1); g.translate(Math.cos(k * 1.7) * 0.15, 0, Math.sin(k * 1.7) * 0.15); P.push(g.toNonIndexed()); }
+  for (const g of P) g.deleteAttribute('uv'); return mergeGeometries(P)!; });
 const glowShroomGeo = memo(function () { const st = new THREE.CylinderGeometry(0.04, 0.06, 0.3, 5); st.translate(0, 0.15, 0); const cap = new THREE.SphereGeometry(0.16, 7, 4, 0, Math.PI * 2, 0, Math.PI / 2); cap.translate(0, 0.28, 0); return mergeGeometries([st.toNonIndexed(), cap.toNonIndexed()])!; });
 const basaltGeo = new THREE.CylinderGeometry(0.28, 0.34, 0.9, 6); basaltGeo.translate(0, 0.35, 0);
 const crystalGeo = new THREE.OctahedronGeometry(0.16); crystalGeo.scale(0.7, 1.6, 0.7); crystalGeo.translate(0, 0.2, 0);
