@@ -5,6 +5,7 @@
    scenes and sat0 transmissions) and, after the true ending, one far star. Everything here is derived from the save and
    never written to it; the wake scene is a device-local seen flag. */
 import * as THREE from 'three';
+import { telescopeBody, alcoveBody } from './worlddress';
 import type { WorldDef } from './worlds';
 import type { MissionDef } from './missions';
 import { toon, gradeOf, shared } from './gfx';
@@ -138,17 +139,11 @@ export class Observatory {
     // the Telescope seat and the Memory Alcove
     const place = (o: THREE.Object3D, dir: [number, number, number]) => { const { p, n } = hall.spot({ dir }); o.position.copy(p); o.quaternion.setFromUnitVectors(new V(0, 1, 0), n); this.g.add(o); return p; };
     const ts = new THREE.Group(); const brass = toon(0xd8b25a), wood = toon(0x6a4a3a), stone = toon(0x9aa4b8);
-    const seat = new THREE.Mesh(new THREE.CylinderGeometry(0.9, 1.0, 0.25, 16), stone); seat.position.y = 0.12; ts.add(seat);
-    for (let i = 0; i < 3; i++) { const a = i / 3 * Math.PI * 2; const leg = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.07, 1.9, 5), wood); leg.position.set(Math.cos(a) * 0.35, 1.0, Math.sin(a) * 0.35 - 0.6); leg.rotation.set(Math.sin(a) * 0.2, 0, -Math.cos(a) * 0.2); ts.add(leg); }
-    const tube = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.26, 2.4, 12), brass); tube.position.set(0, 2.1, -0.6); tube.rotation.x = -0.9; ts.add(tube);
-    const ringM = new THREE.Mesh(new THREE.TorusGeometry(0.27, 0.04, 6, 16), toon(0x8a6a2a)); ringM.position.set(0, 2.85, -1.15); ringM.rotation.x = -0.9 + Math.PI / 2; ts.add(ringM);
+    ts.add(telescopeBody()); void brass; void wood; /* M9m: carved seat, brass tripod with feet, banded tube with dew cap, eyepiece and finder */
     { const l = this.ctx.label('Telescope', 'stand still to look'); l.position.set(0, 3.9, 0); ts.add(l); }
     this.scope.copy(place(ts, [0.55, 0.8, -0.25]));
     const al = new THREE.Group(); const arch = toon(0xcfd8e6), jade = toon(0x4fae58);
-    for (const sx of [-1, 1]) { const p = new THREE.Mesh(new THREE.BoxGeometry(0.3, 2.6, 0.3), arch); p.position.set(sx * 1.1, 1.3, -0.4); al.add(p); }
-    const top = new THREE.Mesh(new THREE.TorusGeometry(1.1, 0.15, 6, 18, Math.PI), arch); top.position.set(0, 2.6, -0.4); al.add(top);
-    const plinth = new THREE.Mesh(new THREE.CylinderGeometry(0.55, 0.7, 0.5, 10), stone); plinth.position.y = 0.25; al.add(plinth);
-    for (let i = 0; i < 6; i++) { const a = i / 6 * Math.PI * 2; const pet = new THREE.Mesh(new THREE.ConeGeometry(0.14, 0.45, 4), i % 2 ? jade : toon(0xf4ecd8)); pet.position.set(Math.cos(a) * 0.25, 0.68, Math.sin(a) * 0.25); pet.rotation.set(Math.sin(a) * 0.9, 0, -Math.cos(a) * 0.9); al.add(pet); }
+    al.add(alcoveBody()); void arch; void jade; void stone; /* M9m: bevelled pillars with bases and capitals, carved arch with a jade keystone, stepped plinth and lotus */
     { const l = this.ctx.label('Memory Alcove', 'stand still to remember'); l.position.set(0, 3.7, 0); al.add(l); }
     this.alcove.copy(place(al, [-0.6, 0.78, -0.2]));
     this.stageAt.copy(C).add(new V(0, 21, -5));
