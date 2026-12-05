@@ -243,6 +243,23 @@ export class Planet {
   }
   /** M9: how far the surface falls away under a base of radius r (tightest curvature of this shape) */
   sag(r: number) { const d = this.def, R = d.shape === 'torus' ? (d.tube ?? 3) : d.shape === 'cube' || d.shape === 'cylinder' ? Math.max(1, d.round ?? 1.5) * 2 : d.shape === 'sphere' ? d.size : 1e9; return R > 1e8 ? 0 : Math.min(r * 0.8, R - Math.sqrt(Math.max(0, R * R - r * r))); }
+  /** M9f: drape pad meshes over the surface and merge them (group-local) into one vertex-coloured toon mesh */
+  private drapeMerge(list: THREE.Mesh[]) {
+    const parts: THREE.BufferGeometry[] = [], w = new V(), n = new V(), lp = new V(), col = new THREE.Color();
+    for (const m of list) {
+      m.updateMatrix(); const g = (m.geometry.index ? m.geometry.toNonIndexed() : m.geometry.clone()); g.deleteAttribute('uv');
+      const pos = g.attributes.position, ly = new Float32Array(pos.count); for (let i = 0; i < pos.count; i++) ly[i] = pos.getY(i);
+      g.applyMatrix4(m.matrix); col.copy((m.material as THREE.MeshToonMaterial).color);
+      const c = new Float32Array(pos.count * 3);
+      for (let i = 0; i < pos.count; i++) { lp.fromBufferAttribute(pos, i); w.copy(lp).add(this.c);
+        for (let it = 0; it < 4; it++) { const d = this.sdf(w, n); w.addScaledVector(n, -d); }
+        this.sdf(w, n); w.addScaledVector(n, 0.07 + ly[i]).sub(this.c); pos.setXYZ(i, w.x, w.y, w.z);
+        c[i * 3] = col.r; c[i * 3 + 1] = col.g; c[i * 3 + 2] = col.b; }
+      g.setAttribute('color', new THREE.BufferAttribute(c, 3)); g.computeVertexNormals(); parts.push(g);
+      (m.material as THREE.Material).dispose(); m.removeFromParent(); }
+    const mesh = new THREE.Mesh(mergeGeometries(parts), toon(0xffffff, false, { vertexColors: true })); parts.forEach(p => p.dispose());
+    mesh.name = 'drapedPads'; mesh.userData.noGround = true; mesh.raycast = () => {}; this.group.add(mesh);
+  }
   private lambert(hex: number, flat = false) {
     return toon(hex, flat);
   }
@@ -252,18 +269,23 @@ export class Planet {
   private decorate(rnd: () => number) {
     const { decor, theme } = this.def; if (!decor) return;
     const sph = this.def.shape === 'sphere', K = 2.56; /* M9: on spheres the pads are bowed to the surface; the bow is set for a 1.6 pad and the y-scale (s²/K) makes every size hug it */
-    const padGeo = new THREE.CylinderGeometry(1, 1, sph ? 0.1 : 0.12, 14, 1);
+    const sh = this.def.shape, drapeAll = (sh === 'torus' || sh === 'cylinder' || sh === 'cube') && !this.def.hacked && !this.xf, drapePads: THREE.Mesh[] = [];
+    const padGeo = drapeAll ? new THREE.SphereGeometry(1, 20, 10).scale(1, 0.06, 1) : new THREE.CylinderGeometry(1, 1, sph ? 0.1 : 0.12, 14, 1);
+    /* M9f: on rings, cylinders and other non-spheres every pad is draped over the real surface (true-normal projection) and
+     * all of them merge into one vertex-coloured mesh, so none float over the tube's curve (still one draw) */
     if (sph) { const Rg = this.def.size / K, pp = padGeo.attributes.position; for (let i = 0; i < pp.count; i++) { const x = pp.getX(i), z = pp.getZ(i); pp.setY(i, pp.getY(i) + Math.sqrt(Math.max(0, Rg * Rg - x * x - z * z)) - Rg); } padGeo.computeVertexNormals(); }
     for (let i = 0; i < (decor.pads ?? 0); i++) {
       const s = 0.9 + rnd() * 1.4;
       const m = new THREE.Mesh(padGeo, this.lambert(new THREE.Color().setHSL(0.3 + rnd() * 0.06, 0.55, 0.32 + rnd() * 0.1).getHex()));
       m.scale.set(s, sph ? s * s / K : 1, s); m.userData.bake = true; const wp = this.place(m, this.randomSpot(rnd), 0.03); this.track(m, wp);
+      if (drapeAll) { m.userData.bake = false; drapePads.push(m); }
       if (i < (decor.flowers ?? 0)) { // a lotus: two rings of splayed petals around a gold heart
         const pm = this.lambert(0xffa8d8); pm.emissive.setHex(0x3a1028);
         const f = new THREE.Mesh(lotusGeo(), pm); f.position.copy(m.position); f.quaternion.copy(m.quaternion); f.translateY(0.08); f.rotateY(rnd() * 6.28); f.userData.bake = true; f.userData.sway = 0.4; this.group.add(f); this.track(f, wp);
         const heart = new THREE.Mesh(heartGeo, new THREE.MeshBasicMaterial({ color: 0xffd86b })); heart.position.y = 0.22; heart.userData.bake = true; f.add(heart); glow(heart, false);
       }
     }
+    if (drapePads.length) this.drapeMerge(drapePads);
     const stemGeo = new THREE.CylinderGeometry(0.22, 0.3, 1.0, 8), capGeo = new THREE.SphereGeometry(0.85, 12, 6, 0, Math.PI * 2, 0, Math.PI / 2);
     const caps = [0xff7a5a, 0xf0a0ff, 0xffd060, 0x7ae0ff];
     for (let i = 0; i < (decor.mushrooms ?? 0); i++) {

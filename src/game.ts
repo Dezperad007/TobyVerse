@@ -491,7 +491,7 @@ export function startGame(canvas: HTMLCanvasElement) {
     { /* M9e: dressing on the Lily Terrace (stone lanterns) and the Ember Terrace (braziers), between the portals, on the flanks */
       const TA = Math.atan2(0.65, -0.75), dummy = new THREE.Object3D();
       for (const [pi, kind] of [[1, 'lily'], [2, 'ember']] as [number, 'lily' | 'ember'][]) { const tp = planets[pi]; if (!tp || tp.def.shape !== 'torus') continue; const G: THREE.BufferGeometry[] = [];
-        for (let k = 0; k < 6; k++) for (const db of [-0.8, 0.8]) { if ((k + (db > 0 ? 1 : 0)) % 2) continue; const { p, n } = tp.spot({ a: TA + k * Math.PI / 3 + (kind === 'ember' ? 0.12 : 0), b: Math.PI / 2 + db });
+        for (let k = 0; k < 6; k++) for (const db of [-0.45, 0.45]) { if ((k + (db > 0 ? 1 : 0)) % 2) continue; const { p, n } = tp.spot({ a: TA + k * Math.PI / 3 + (kind === 'ember' ? 0.12 : 0), b: Math.PI / 2 + db });
           dummy.position.copy(p).addScaledVector(n, -0.06); dummy.quaternion.setFromUnitVectors(new V(0, 1, 0), n); dummy.rotateY(k * 1.3); dummy.scale.setScalar(1.7); dummy.updateMatrix();
           for (const gg of terraceProp(kind, k)) G.push(gg.applyMatrix4(dummy.matrix)); }
         const m = mergedBody(G); m.userData.noGround = true; m.name = 'terraceDressing'; wg.add(m); } }
