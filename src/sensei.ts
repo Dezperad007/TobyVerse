@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
+import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 
 /**
  * Sensei — built procedurally, flat/unlit materials, front-facing (+Z is forward).
@@ -92,6 +93,57 @@ function mouthShape(): THREE.Shape {
   return s;
 }
 
+
+// ---------- M9: the armoured suit (body only; the head above is untouched) ----------
+const PLATE = '#6e7484', PLATE_D = '#5c6170', UNDER = '#2a2c33', UNDER_L = '#383a42', HAND = '#7c828f', HAND_D = '#5a5e68', TOE = '#c7cbd2', SOLE = '#1f2026', EMBLEM = '#a3a7ae', GLOW = '#2d8b36';
+/** shared suit uniforms: time and a glow boost (moving / dashing / decoding) driven by the game */
+export const SUIT = { uTime: { value: 0 }, uBoost: { value: 0 } };
+/** colour + kind (0 under-suit, 1 plate, 2 glow line) + baked AO: top-lit gradient, darker towards each part's edges / underside */
+function piece(geo: THREE.BufferGeometry, hex: string, kind: number): THREE.BufferGeometry {
+  let g = geo.index ? geo.toNonIndexed() : geo; for (const k of Object.keys(g.attributes)) if (k !== 'position' && k !== 'normal') g.deleteAttribute(k);
+  if (!g.attributes.normal) g.computeVertexNormals();
+  g.computeBoundingBox(); const bb = g.boundingBox!, pos = g.attributes.position, nor = g.attributes.normal, n = pos.count;
+  const col = new Float32Array(n * 3), ak = new Float32Array(n * 2), base = new THREE.Color(hex), c = new THREE.Color();
+  for (let i = 0; i < n; i++) { const t = (pos.getY(i) - bb.min.y) / Math.max(1e-6, bb.max.y - bb.min.y);
+    const ny = nor.getY(i), edge = 1 - Math.abs(nor.getZ(i)) * 0.5 - Math.abs(nor.getX(i)) * 0.5;
+    c.copy(base); if (kind === 1) c.offsetHSL(0, 0.02, (t - 0.5) * 0.08); // a soft gradient across each plate
+    col[i * 3] = c.r; col[i * 3 + 1] = c.g; col[i * 3 + 2] = c.b;
+    const ao = kind === 2 ? 1 : THREE.MathUtils.clamp(0.72 + 0.28 * t + 0.12 * ny - (kind === 1 ? 0.12 * Math.max(0, edge - 0.55) : 0), 0.55, 1.05);
+    ak[i * 2] = kind; ak[i * 2 + 1] = ao; }
+  g.setAttribute('color', new THREE.BufferAttribute(col, 3)); g.setAttribute('aK', new THREE.BufferAttribute(ak, 2)); return g;
+}
+/** bow a plate round the body (z falls off with x²) */
+function curve(g: THREE.BufferGeometry, k: number) { const p = g.attributes.position; for (let i = 0; i < p.count; i++) { const x = p.getX(i); p.setZ(i, p.getZ(i) - k * x * x); } g.computeVertexNormals(); return g; }
+let suitMat: THREE.ShaderMaterial | null = null;
+/** multi-band toon with tinted shadows, a glossy plate highlight, a matte under-suit, baked AO, a soft coloured rim and
+ *  breathing jade glow lines. Lit from a fixed camera-relative key light, so Sensei reads the same on every world
+ *  (no scene lights, no bloom dependency; one program for every part). */
+export function suitMaterial(): THREE.ShaderMaterial {
+  if (suitMat) return suitMat;
+  suitMat = new THREE.ShaderMaterial({ vertexColors: true, toneMapped: false,
+    uniforms: { uTime: SUIT.uTime, uBoost: SUIT.uBoost, uRim: { value: new THREE.Color(0x8fe6c0) } },
+    vertexShader: `attribute vec2 aK; varying vec3 vC; varying vec2 vK; varying vec3 vN; varying vec3 vV; varying float vY;
+      void main(){ vC = color; vK = aK; vN = normalize(normalMatrix * normal); vec4 mv = modelViewMatrix * vec4(position, 1.0); vV = -mv.xyz; vY = position.y; gl_Position = projectionMatrix * mv; }`,
+    fragmentShader: `uniform float uTime, uBoost; uniform vec3 uRim; varying vec3 vC; varying vec2 vK; varying vec3 vN; varying vec3 vV; varying float vY;
+      void main(){ vec3 N = normalize(vN), V = normalize(vV); float kind = vK.x, ao = vK.y;
+        if (kind > 1.5) { float br = 0.55 + 0.45 * sin(uTime * 2.1 + vY * 1.3); float k = clamp(0.45 + 0.4 * br + 0.6 * uBoost, 0.0, 1.6);
+          vec3 g = mix(vec3(0.176, 0.545, 0.212), vec3(0.42, 0.95, 0.62), clamp(k - 0.35, 0.0, 1.0)); gl_FragColor = vec4(g * (0.8 + 0.5 * k), 1.0);
+          #include <colorspace_fragment>
+          return; }
+        vec3 L = normalize(vec3(-0.35, 0.75, 0.55)); float d = dot(N, L);
+        float band = mix(0.5, 0.78, smoothstep(-0.12, -0.02, d)); band = mix(band, 1.0, smoothstep(0.42, 0.52, d)); // three bands
+        vec3 shadow = mix(vec3(0.42, 0.45, 0.66), vec3(1.0), band); // tinted (cool violet) shadows
+        vec3 col = vC * shadow * ao;
+        if (kind > 0.5) { vec3 H = normalize(L + V); float sp = pow(max(dot(N, H), 0.0), 36.0); col += vec3(1.0, 0.98, 0.94) * (smoothstep(0.45, 0.6, sp) * 0.28 + sp * 0.12); }
+        else col *= 0.92; // matte under-suit
+        float fr = pow(1.0 - clamp(dot(N, V), 0.0, 1.0), 3.0); col += uRim * fr * (kind > 0.5 ? 0.32 : 0.18) * (0.85 + 0.3 * uBoost);
+        gl_FragColor = vec4(col, 1.0);
+        #include <colorspace_fragment>
+      }` });
+  return suitMat;
+}
+function suitMesh(parts: THREE.BufferGeometry[], name: string) { const g = mergeGeometries(parts)!; parts.forEach(p => p.dispose()); const m = new THREE.Mesh(g, suitMaterial()); m.name = 'suit-' + name; return m; }
+
 export interface SenseiRig {
   root: THREE.Group; body: THREE.Group; head: THREE.Group;
   armL: THREE.Group; armR: THREE.Group; legL: THREE.Group; legR: THREE.Group;
@@ -124,56 +176,57 @@ export function buildSensei(): SenseiRig {
   const mouth = slab(mouthShape(), mouthTex, D * 0.8, '#2c2c2e');
   mouth.position.set(0, L.mouthBottom, D * 0.1); head.add(mouth);
 
-  // ---------- TORSO (compact, rounded) ----------
-  // flat colours stay the same hexes; a baked top-light / bottom-shade gradient gives the body form without lighting
-  const tg = new RoundedBoxGeometry(1.72, 1.9, 1.15, 5, 0.54); // slight pear taper: a touch narrower at the chest than the hips
-  { const q = tg.attributes.position; for (let i = 0; i < q.count; i++) { const k = 1 - 0.07 * Math.max(0, q.getY(i)) / 0.95; q.setX(i, q.getX(i) * k); q.setZ(i, q.getZ(i) * (0.5 + 0.5 * k)); } tg.computeVertexNormals(); }
-  const torso = new THREE.Mesh(shade(tg, '#2f2e33', 0.1, 0.78), basicV());
-  torso.position.set(0, 2.35, 0); body.add(torso);
-  const collar = new THREE.Mesh(shade(new RoundedBoxGeometry(1.75, 0.32, 1.2, 4, 0.14), '#232226', 0.08, 0.85), basicV());
-  collar.position.set(0, 3.3, 0); body.add(collar);
-  const belt = new THREE.Mesh(new THREE.CylinderGeometry(0.86, 0.86, 0.14, 24, 1, true), basic('#232226')); belt.scale.z = 0.69; belt.position.set(0, 1.52, 0); body.add(belt);
-  const belly = slab(roundRect(-0.5, 0, 1.0, 0.82, [0.38, 0.38, 0.4, 0.4]), tex([['#86898e']]), 0.06, '#6a6d72');
-  belly.position.set(0, 1.66, 0.575); body.add(belly);
+  // ---------- BODY (M9: a sleek armoured suit) ----------
+  // One merged mesh per moving part (torso, each arm, each leg): rounded slate plates over a matte under-suit, thin
+  // dark seams with baked AO, and jade glow lines that breathe (suitMat). Pivots and proportions are as before.
+  const T: THREE.BufferGeometry[] = [];
+  const core = new RoundedBoxGeometry(1.62, 1.86, 1.06, 5, 0.5); // pear taper as before
+  { const q = core.attributes.position; for (let i = 0; i < q.count; i++) { const k = 1 - 0.07 * Math.max(0, q.getY(i)) / 0.93; q.setX(i, q.getX(i) * k); q.setZ(i, q.getZ(i) * (0.5 + 0.5 * k)); } core.computeVertexNormals(); }
+  T.push(piece(core.translate(0, 2.35, 0), UNDER, 0));
+  // chest + back plates (curved round the body), two abdomen bands, collar ring, belt and hip plates
+  T.push(piece(new RoundedBoxGeometry(1.5, 0.92, 0.26, 4, 0.12).translate(0, 2.8, 0.47), PLATE, 1), piece(new RoundedBoxGeometry(1.44, 1.0, 0.24, 4, 0.11).rotateY(Math.PI).translate(0, 2.72, -0.45), PLATE_D, 1));
+  for (const [y, w] of [[2.13, 1.22], [1.88, 1.12]] as [number, number][]) T.push(piece(new RoundedBoxGeometry(w, 0.2, 0.2, 3, 0.08).translate(0, y, 0.5), PLATE_D, 1));
+  T.push(piece(new THREE.TorusGeometry(0.62, 0.1, 8, 28).rotateX(Math.PI / 2).scale(1.22, 0.9, 0.86).translate(0, 3.3, 0), PLATE, 1));
+  T.push(piece(new THREE.CylinderGeometry(0.87, 0.87, 0.16, 28, 1, true).scale(1, 1, 0.69).translate(0, 1.52, 0), UNDER_L, 0));
+  for (const sx of [-1, 1]) T.push(piece(new RoundedBoxGeometry(0.5, 0.42, 0.18, 3, 0.08).rotateY(sx * 1.2).rotateZ(sx * 0.12).translate(sx * 0.7, 1.4, 0.18), PLATE_D, 1));
+  T.push(piece(new RoundedBoxGeometry(0.52, 0.34, 0.12, 3, 0.05).translate(0, 1.45, 0.6), PLATE, 1)); // belt buckle plate
+  // glow lines along the seams: chest/abdomen seam, the collar and the belt, a spine line down the back
+  T.push(piece(new THREE.BoxGeometry(1.3, 0.04, 0.04).translate(0, 2.31, 0.6), GLOW, 2), piece(new THREE.TorusGeometry(0.86, 0.022, 4, 40).rotateX(Math.PI / 2).scale(1, 1, 0.7).translate(0, 1.61, 0), GLOW, 2));
+  T.push(piece(new THREE.TorusGeometry(0.8, 0.02, 4, 36).rotateX(Math.PI / 2).scale(1.05, 1, 0.75).translate(0, 3.14, 0), GLOW, 2), piece(new THREE.BoxGeometry(0.04, 0.8, 0.04).translate(0, 2.7, -0.585), GLOW, 2));
+  // emblem (#939393): slanted block, triangle, circle, half-pill on the upper-right chest plate, inlaid
+  { const add = (sh: THREE.Shape, x: number, y: number) => T.push(piece(new THREE.ShapeGeometry(sh, 6).translate(x, y, 0).scale(0.72, 0.72, 1).translate(0.4, 2.8, 0.612), EMBLEM, 1));
+    const par = new THREE.Shape(); par.moveTo(0, 0); par.lineTo(0.34, 0); par.lineTo(0.46, 0.18); par.lineTo(0.12, 0.18); add(par, -0.35, 0.18);
+    const tri = new THREE.Shape(); tri.moveTo(0, 0); tri.lineTo(0.3, 0); tri.lineTo(0.15, 0.26); add(tri, 0.12, 0.12);
+    const circ = new THREE.Shape(); circ.absarc(0, 0, 0.11, 0, Math.PI * 2, false); add(circ, -0.2, -0.08);
+    const pill = new THREE.Shape(); pill.moveTo(-0.2, 0); pill.lineTo(0.2, 0); pill.absarc(0, 0, 0.2, 0, Math.PI, false); add(pill, 0.2, -0.22); }
+  body.add(suitMesh(T, 'torso'));
 
-  // emblem (#939393): slanted block, triangle, circle, half-pill on upper-right chest
-  const em = new THREE.Group(); em.position.set(0.4, 2.78, 0.585); em.scale.setScalar(0.72); body.add(em);
-  const embMat = basic('#939393');
-  const sh = (s: THREE.Shape, x: number, y: number) => { const m = new THREE.Mesh(new THREE.ShapeGeometry(s), embMat); m.position.set(x, y, 0); em.add(m); };
-  const par = new THREE.Shape(); par.moveTo(0, 0); par.lineTo(0.34, 0); par.lineTo(0.46, 0.18); par.lineTo(0.12, 0.18); sh(par, -0.35, 0.18);
-  const tri = new THREE.Shape(); tri.moveTo(0, 0); tri.lineTo(0.3, 0); tri.lineTo(0.15, 0.26); sh(tri, 0.12, 0.12);
-  const circ = new THREE.Shape(); circ.absarc(0, 0, 0.11, 0, Math.PI * 2, false); sh(circ, -0.2, -0.08);
-  const pill = new THREE.Shape(); pill.moveTo(-0.2, 0); pill.lineTo(0.2, 0); pill.absarc(0, 0, 0.2, 0, Math.PI, false); sh(pill, 0.2, -0.22);
-
-  // ---------- ARMS (slim, natural shoulders) ----------
+  // ---------- ARMS (slim; small soft shoulder plates, forearm guards, gauntlets) ----------
   const mkArm = (sx: number) => {
-    const g = new THREE.Group(); g.position.set(sx * 0.98, 3.0, 0); body.add(g);
-    const cap = new THREE.Mesh(shade(new THREE.SphereGeometry(0.3, 16, 12), '#55545a', 0.12, 0.8), basicV()); cap.scale.set(0.95, 0.82, 0.95); cap.position.x = -sx * 0.03; g.add(cap);
-    const upper = new THREE.Mesh(shade(new THREE.CapsuleGeometry(0.22, 0.4, 4, 14), '#55545a', 0.1, 0.85), basicV()); upper.position.y = -0.42; g.add(upper);
-    const elbow = new THREE.Mesh(new THREE.SphereGeometry(0.2, 12, 8), basic('#4a4950')); elbow.position.y = -0.72; g.add(elbow);
-    const fore = new THREE.Mesh(shade(new THREE.CapsuleGeometry(0.21, 0.32, 4, 14), '#6a696f', 0.1, 0.85), basicV()); fore.position.y = -0.98; g.add(fore);
-    const cuff = new THREE.Mesh(new THREE.CylinderGeometry(0.25, 0.25, 0.18, 16), basic('#2b2a32')); cuff.position.y = -1.22; g.add(cuff);
-    const hand = new THREE.Group(); hand.position.y = -1.42; g.add(hand);
-    const palm = new THREE.Mesh(shade(new RoundedBoxGeometry(0.5, 0.34, 0.42, 3, 0.13), '#858a8d', 0.15, 0.8), basicV()); hand.add(palm);
-    for (let i = 0; i < 4; i++) {
-      const f = new THREE.Mesh(new RoundedBoxGeometry(0.11, 0.3, 0.12, 2, 0.045), basic('#858a8d'));
-      f.position.set(-0.195 + i * 0.13, -0.25, 0.0); hand.add(f);
-    }
-    const thumb = new THREE.Mesh(new RoundedBoxGeometry(0.11, 0.22, 0.12, 2, 0.045), basic('#858a8d')); thumb.position.set(sx * -0.2, -0.08, 0.17); thumb.rotation.x = -0.5; hand.add(thumb);
-    return g;
+    const g = new THREE.Group(); g.position.set(sx * 0.98, 3.0, 0); body.add(g); const A: THREE.BufferGeometry[] = [];
+    A.push(piece(new THREE.SphereGeometry(0.31, 16, 12).scale(0.95, 0.78, 0.95).translate(-sx * 0.03, 0.02, 0), PLATE, 1)); // soft, small shoulder cap
+    A.push(piece(new THREE.CapsuleGeometry(0.2, 0.4, 4, 14).translate(0, -0.42, 0), UNDER, 0), piece(new THREE.SphereGeometry(0.19, 12, 8).translate(0, -0.72, 0), UNDER_L, 0));
+    A.push(piece(new THREE.CapsuleGeometry(0.225, 0.3, 4, 14).translate(0, -0.98, 0), PLATE, 1)); // forearm guard
+    A.push(piece(new THREE.BoxGeometry(0.03, 0.34, 0.03).translate(sx * 0.226, -0.98, 0), GLOW, 2), piece(new THREE.CylinderGeometry(0.25, 0.25, 0.16, 16).translate(0, -1.22, 0), UNDER_L, 0));
+    A.push(piece(new THREE.TorusGeometry(0.255, 0.02, 4, 24).rotateX(Math.PI / 2).translate(0, -1.14, 0), GLOW, 2));
+    A.push(piece(new RoundedBoxGeometry(0.5, 0.34, 0.42, 3, 0.13).translate(0, -1.42, 0), HAND, 1));
+    for (let i = 0; i < 4; i++) A.push(piece(new RoundedBoxGeometry(0.11, 0.3, 0.12, 2, 0.045).translate(-0.195 + i * 0.13, -1.67, 0), HAND_D, 0));
+    A.push(piece(new RoundedBoxGeometry(0.11, 0.22, 0.12, 2, 0.045).rotateX(-0.5).translate(sx * -0.2, -1.5, 0.17), HAND_D, 0));
+    g.add(suitMesh(A, 'arm')); return g;
   };
   const armL = mkArm(-1), armR = mkArm(1);
 
-  // ---------- LEGS + BOOTS (short legs, chunky boots) ----------
+  // ---------- LEGS + BOOTS (short legs; shin plates, rounded armoured boots) ----------
   const mkLeg = (sx: number) => {
-    const g = new THREE.Group(); g.position.set(sx * 0.45, 1.45, 0); body.add(g);
-    const leg = new THREE.Mesh(shade(new RoundedBoxGeometry(0.55, 0.72, 0.62, 3, 0.18), '#858a8d', 0.12, 0.85), basicV()); leg.position.y = -0.32; g.add(leg);
-    const boot = new THREE.Mesh(shade(new RoundedBoxGeometry(0.78, 0.62, 1.12, 4, 0.26), '#55545a', 0.12, 0.85), basicV()); boot.position.set(0, -1.07, 0.15); g.add(boot);
-    const toe = new THREE.Mesh(new THREE.SphereGeometry(0.42, 18, 12), basic('#c2c2c2')); toe.scale.set(0.9, 0.85, 0.9); toe.position.set(0, -1.15, 0.6); g.add(toe);
-    const sole = new THREE.Mesh(new RoundedBoxGeometry(0.82, 0.1, 1.16, 2, 0.04), basic('#2b2a32')); sole.position.set(0, -1.36, 0.17); g.add(sole);
-    const ring = new THREE.Mesh(new THREE.TorusGeometry(0.16, 0.05, 8, 18), basic('#c2c2c2'));
-    ring.rotation.y = Math.PI / 2; ring.position.set(-sx * 0.4, -1.02, -0.1); g.add(ring); // inner side
-    return g;
+    const g = new THREE.Group(); g.position.set(sx * 0.45, 1.45, 0); body.add(g); const B: THREE.BufferGeometry[] = [];
+    B.push(piece(new RoundedBoxGeometry(0.52, 0.72, 0.58, 3, 0.2).translate(0, -0.32, 0), UNDER, 0));
+    B.push(piece(new RoundedBoxGeometry(0.46, 0.5, 0.14, 3, 0.06).translate(0, -0.42, 0.3), PLATE_D, 1)); // shin guard
+    B.push(piece(new RoundedBoxGeometry(0.78, 0.6, 1.1, 4, 0.27).translate(0, -1.07, 0.15), PLATE, 1));
+    B.push(piece(new THREE.SphereGeometry(0.42, 18, 12).scale(0.9, 0.82, 0.9).translate(0, -1.16, 0.62), TOE, 1));
+    B.push(piece(new RoundedBoxGeometry(0.82, 0.1, 1.16, 2, 0.04).translate(0, -1.36, 0.17), SOLE, 0));
+    B.push(piece(new THREE.TorusGeometry(0.4, 0.022, 4, 32).rotateX(Math.PI / 2).scale(1, 1, 1.38).translate(0, -0.8, 0.13), GLOW, 2));
+    B.push(piece(new THREE.TorusGeometry(0.16, 0.045, 8, 18).rotateY(Math.PI / 2).translate(-sx * 0.4, -1.02, -0.1), TOE, 1)); // inner ring
+    g.add(suitMesh(B, 'leg')); return g;
   };
   const legL = mkLeg(-1), legR = mkLeg(1);
 

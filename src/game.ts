@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { buildRichProp, buildRichProp2, cameraPole, cameraHeadDeco, dailyBloomParts } from './propart';
-import { buildSensei, SENSEI_HEIGHT, SENSEI_TOTAL } from './sensei';
+import { buildSensei, SENSEI_HEIGHT, SENSEI_TOTAL, SUIT } from './sensei';
 import { input, initInput, pollAxes, p2, jumpHeld } from './input';
 import { ACT2_IDS, ACT2_STD } from './act2';
 import { ACT3_IDS, ACT3_STD } from './act3';
@@ -107,7 +107,7 @@ export function startGame(canvas: HTMLCanvasElement) {
   spinRing.rotation.x = Math.PI / 2; spinRing.position.y = MID; spinRing.visible = false; senseiRoot.add(spinRing); glow(spinRing, false);
   // graphics polish only: Sensei's sampled colours stay exact (not tone-mapped); a thin silhouette outline + a soft blob shadow
   rig.root.traverse(o => { const m = (o as THREE.Mesh).material; if (m) (Array.isArray(m) ? m : [m]).forEach(x => { x.toneMapped = false; }); });
-  outline(rig.root, 0.085, 0x0b0d18); rimLight(rig.root, 0.12, 4.0);
+  outline(rig.body, 0.026, 0x18221f); rimLight(rig.root, 0.12, 4.0); /* M9: the suit carries a thin slate-tinted line (was a 0.085 black hull) */
   const shSensei = blobShadow(1.45), shComp = blobShadow(1.6), shKeeper = blobShadow(1.1); scene.add(shSensei, shComp, shKeeper);
   const ride = { lean: 0, brace: 0, prevFace: new V(0, 0, -1), sway: 0, airT: 0, vnPrev: 0 };
   /** squash & stretch spring (x > 0 stretches along up) + a small landing camera kick; whole-body scale only, the models are untouched */
@@ -1607,7 +1607,10 @@ export function startGame(canvas: HTMLCanvasElement) {
     save.checkpoint[world.id] = out ? { planet: player.planet, dir: [+d.x.toFixed(4), +d.y.toFixed(4), +d.z.toFixed(4)], out } : { planet: player.planet, dir: [+d.x.toFixed(4), +d.y.toFixed(4), +d.z.toFixed(4)] }; persist();
   }
   /** on foot: the run cycle */
+  /** M9: the suit's jade lines breathe, a touch brighter while moving, dashing / spinning, or decoding */
+  function suitTick(speed: number) { const tg = Math.min(1, speed / RUN) * 0.4 + (player.dashT > 0 || player.spin > 0 ? 0.9 : 0) + (save.decode ? 0.2 : 0); SUIT.uBoost.value += (tg - SUIT.uBoost.value) * 0.12; SUIT.uTime.value = time; }
   function poseRun(speed: number) {
+    suitTick(speed);
     const swing = player.grounded ? Math.min(1, speed / RUN) : 0.0; const bob = Math.sin(time * 2.6) * 0.07;
     rig.body.rotation.set(0, 0, 0); rig.head.rotation.z = 0; rig.legL.rotation.z = rig.legR.rotation.z = 0;
     rig.body.position.y = -0.05 + (swing > 0.05 ? Math.abs(Math.sin(player.anim)) * 0.18 * swing : bob);
@@ -1622,6 +1625,7 @@ export function startGame(canvas: HTMLCanvasElement) {
    *  arms up during a Lotus Flutter, a small brace on landing. */
   function compHop(speed: number) { const moving = player.grounded && speed > 1; return { moving, hop: moving ? Math.abs(Math.sin(time * 11)) * 0.28 : comp.hopT > 0 ? comp.hopT : 0 }; }
   function poseRide(speed: number, turn: number, dt: number) {
+    suitTick(speed);
     const k = Math.min(1, speed / (RUN * RIDE_RUN)); const { moving, hop } = compHop(speed); const br = ride.brace;
     senseiRoot.position.addScaledVector(up, RIDE_H + hop * 0.9 - br * 0.1);
     ride.lean += (THREE.MathUtils.clamp(-turn * 0.09, -0.32, 0.32) * Math.max(0.35, k) - ride.lean) * (1 - Math.exp(-6 * dt));
