@@ -4,6 +4,7 @@ import type { Planet, Spot } from './planets';
 import { buildShadower, buildWarden, buildSentinel, buildForge, type Rig, type KeeperKind } from './models';
 import { buildSensei } from './sensei';
 import { dressRig, toon, PHONE } from './gfx';
+import { maskDeco, tollDeco, rootDeco, rimeHeadDeco, rimeSegDeco, smithDeco, eaterDeco, antiDeco, dimmerDeco } from './bossart';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 /** M8: in-fight copies get the same dressing as the boss itself (so the real one is never given away) */
 const dressed = (r: Rig) => { dressRig(r.g); return r; };
@@ -698,14 +699,14 @@ export class Rimewyrm extends Boss {
   build() { const g = new THREE.Group(), head = new THREE.Group(); g.add(head);
     head.add(mesh(new THREE.ConeGeometry(0.9, 2.2, 6), B(0xcfe8ff), 0, 1.0, 0.4)).rotation.x = Math.PI / 2;
     for (const sx of [-0.35, 0.35]) head.add(mesh(new THREE.OctahedronGeometry(0.16), B(0xff2bd6), sx, 1.35, 1.1));
-    head.add(mesh(new THREE.TorusGeometry(0.7, 0.08, 4, 12), B(0x7fe3ff), 0, 1.0, -0.4));
+    head.add(mesh(new THREE.TorusGeometry(0.7, 0.08, 4, 12), B(0x7fe3ff), 0, 1.0, -0.4)); head.add(rimeHeadDeco()); /* M8c5 */
     return { g, parts: { head } }; }
   init() { super.init(); this.tag = 'WORLD BOSS';
-    for (let k = 0; k < 6; k++) { const m = mesh(new THREE.IcosahedronGeometry(0.85 - k * 0.08, 0), B(k % 2 ? 0xa8d0f0 : 0x7fe3ff)); this.ctx.wg.add(m); this.segs.push(m); }
+    for (let k = 0; k < 6; k++) { const m = mesh(new THREE.IcosahedronGeometry(0.85 - k * 0.08, 0), B(k % 2 ? 0xa8d0f0 : 0x7fe3ff)); m.add(rimeSegDeco(0.85 - k * 0.08)); this.ctx.wg.add(m); this.segs.push(m); }
     this.layBody(); return this; }
   ringAngle(p: THREE.Vector3) { return Math.atan2(p.z - this.pl.c.z, p.x - this.pl.c.x); }
   at(a: number, lift: number, out: THREE.Vector3) { const s = this.pl.spot({ a, b: Math.PI / 2 }); out.copy(s.p).addScaledVector(s.n, lift); return s.n; }
-  layBody() { const nn = new V(); this.segs.forEach((m, k) => { const n = this.at(this.a - (k + 1) * 0.16, 0.7, m.position); nn.copy(n); (m.material as THREE.MeshBasicMaterial).color.setHex(this.exposeT > 0 ? (k % 2 ? 0x3a6a8a : 0x2a4a6a) : (k % 2 ? 0xa8d0f0 : 0x7fe3ff)); }); }
+  layBody() { const nn = new V(); this.segs.forEach((m, k) => { const n = this.at(this.a - (k + 1) * 0.16, 0.7, m.position); nn.copy(n); m.quaternion.setFromUnitVectors(Y, nn); /* M8c5: fins stand up off the ground */ (m.material as THREE.MeshBasicMaterial).color.setHex(this.exposeT > 0 ? (k % 2 ? 0x3a6a8a : 0x2a4a6a) : (k % 2 ? 0xa8d0f0 : 0x7fe3ff)); }); }
   home() { const s = this.pl.spot({ a: this.a, b: Math.PI / 2 }); this.p.copy(s.p); this.n.copy(s.n); if (this.rig) { this.rig.g.position.copy(this.p); } }
   reset() { super.reset(); this.a = Math.PI; this.exposeT = 0; this.boltT = 0; this.layBody(); }
   defeat() { super.defeat(); for (const m of this.segs) this.ctx.wg.remove(m); this.segs = []; }
@@ -795,7 +796,7 @@ export class EchoSmith extends Boss {
     const ham = mesh(new THREE.BoxGeometry(0.5, 0.5, 1.2), B(0xffa04a), 1.0, 1.9, 0); body.add(ham);
     body.add(mesh(new THREE.SphereGeometry(0.42, 10, 8), B(0x7fb8ff, { transparent: true, opacity: 0.8 }), 0, 2.1, 0));
     const eye = mesh(new THREE.SphereGeometry(0.2, 8, 6), B(0xff2bd6), 0, 2.15, 0.38); body.add(eye);
-    const shield = mesh(new THREE.IcosahedronGeometry(1.7, 0), new THREE.MeshBasicMaterial({ color: 0x7fb8ff, wireframe: true })); shield.position.y = 1.1; shield.visible = false; body.add(shield);
+    const shield = mesh(new THREE.IcosahedronGeometry(1.7, 0), new THREE.MeshBasicMaterial({ color: 0x7fb8ff, wireframe: true })); shield.position.y = 1.1; shield.visible = false; body.add(shield); body.add(smithDeco()); /* M8c5 */
     return { g, parts: { body, ham, eye, shield } }; }
   init() { super.init(); this.tag = 'WORLD BOSS'; return this; }
   reset() { super.reset(); this.sub = 'chase'; this.shieldT = 0; this.boltT = 0; this.pHit = this.eHit = -9; }
@@ -840,7 +841,7 @@ export class EpochEater extends Boss {
   build() { const g = new THREE.Group(), body = new THREE.Group(); g.add(body);
     body.add(mesh(new THREE.DodecahedronGeometry(1.2, 0), B(0x2a2a3a), 0, 1.3, 0));
     const jaw = mesh(new THREE.TorusGeometry(1.0, 0.18, 4, 3), B(0xff2bd6), 0, 1.3, 0.6); body.add(jaw);
-    const glyph = mesh(new THREE.OctahedronGeometry(0.4), B(0x4f8cff), 0, 2.7, 0); body.add(glyph);
+    const glyph = mesh(new THREE.OctahedronGeometry(0.4), B(0x4f8cff), 0, 2.7, 0); body.add(glyph); body.add(eaterDeco()); /* M8c5 */
     return { g, parts: { body, jaw, glyph } }; }
   init() { super.init(); this.tag = 'WORLD BOSS'; return this; }
   reset() { super.reset(); this.boltT = 0; this.markT = 0; }
@@ -867,7 +868,7 @@ export class AntiSpiral extends Boss {
   marks2: { m: THREE.Mesh; p: THREE.Vector3; n: THREE.Vector3 }[] = []; lit = 0; pushT = 0; pushV = new V(); stuckT = 0; boltT = 0;
   build() { const g = new THREE.Group(), body = new THREE.Group(); g.add(body); body.position.y = 1.4;
     for (let k = 0; k < 3; k++) { const r = mesh(new THREE.TorusGeometry(0.6 + k * 0.35, 0.08, 4, 20), B(k % 2 ? 0xffffff : 0xff2bd6)); r.rotation.x = Math.PI / 2 + k * 0.3; body.add(r); }
-    body.add(mesh(new THREE.IcosahedronGeometry(0.4, 0), B(0x1a1a3a)));
+    body.add(mesh(new THREE.IcosahedronGeometry(0.4, 0), B(0x1a1a3a))); body.add(antiDeco()); /* M8c5 */
     return { g, parts: { body } }; }
   init() { super.init(); this.tag = 'WORLD BOSS';
     ([[0.9, 0.3, 0.3], [-0.5, 0.35, 0.8], [-0.4, 0.4, -0.85]] as [number, number, number][]).forEach(dv => this.marks2.push(surfMark(this.pl, dv, 0x9ff0ff, this.ctx.wg, 1.5)));
@@ -901,7 +902,7 @@ export class Dimmer extends Boss {
   build() { const g = new THREE.Group(), body = new THREE.Group(); g.add(body);
     const cloak = mesh(new THREE.ConeGeometry(1.0, 2.4, 7), B(0x1a0a2a), 0, 1.2, 0); body.add(cloak);
     body.add(mesh(new THREE.SphereGeometry(0.4, 10, 8), B(0x2a1a3a), 0, 2.5, 0));
-    const lamp = mesh(new THREE.OctahedronGeometry(0.22), B(0xff2bd6), 0, 2.55, 0.35); body.add(lamp);
+    const lamp = mesh(new THREE.OctahedronGeometry(0.22), B(0xff2bd6), 0, 2.55, 0.35); body.add(lamp); body.add(dimmerDeco()); /* M8c5 */
     return { g, parts: { body, lamp } }; }
   init() { super.init(); this.tag = 'WORLD BOSS';
     for (const dv of [[1, 0.25, 0], [0, 0.25, 1], [-1, 0.25, 0], [0, 0.25, -1]] as [number, number, number][]) { const s = this.pl.spot({ dir: dv }); const m = mesh(new THREE.OctahedronGeometry(0.55), B(0x2a2a3a)); m.position.copy(s.p).addScaledVector(s.n, 1.2); this.ctx.wg.add(m); this.posts.push({ m, p: s.p.clone(), hit: -1 }); }
@@ -936,7 +937,7 @@ function buildMask(): Rig {
   const face = mesh(new THREE.SphereGeometry(0.62, 14, 10), B(0xf0e6cc), 0, 2.45, 0.12); face.scale.set(1, 1.25, 0.55); body.add(face);
   for (const sx of [-0.2, 0.2]) body.add(mesh(new THREE.BoxGeometry(0.22, 0.05, 0.05), B(0x140c18), sx, 2.55, 0.46));
   const halo = mesh(new THREE.TorusGeometry(0.95, 0.06, 6, 24), B(0xb08a3a), 0, 2.45, -0.25); body.add(halo);
-  const seam = mesh(new THREE.BoxGeometry(0.04, 1.2, 0.04), B(0xff2bd6), 0.05, 2.45, 0.47); seam.visible = false; body.add(seam);
+  const seam = mesh(new THREE.BoxGeometry(0.04, 1.2, 0.04), B(0xff2bd6), 0.05, 2.45, 0.47); seam.visible = false; body.add(seam); body.add(maskDeco()); /* M8c5: appended last, so face stays children[1] */
   return { g, parts: { body, face, halo, seam } };
 }
 const paint = (o: THREE.Object3D, c: number) => { const m = (o as THREE.Mesh).material as THREE.MeshBasicMaterial; if (m.userData.c !== undefined) m.userData.c = c; else m.color.setHex(c); };
@@ -988,8 +989,8 @@ export class LastToll extends Boss {
   nerves: { m: THREE.Mesh; p: THREE.Vector3; hit: number }[] = []; lit = 0; rootT = 0; masks: Mk[] = []; trueT = 0; spinA = 0; c = new V();
   build() { const g = new THREE.Group(), body = new THREE.Group(); g.add(body);
     const spoof = dressed(buildShadower()); spoof.g.scale.setScalar(0.85); spoof.g.traverse(o => { const m = (o as THREE.Mesh).material as THREE.MeshBasicMaterial | undefined; if (m && m.color) { m.transparent = true; m.opacity = 0.75; } });
-    const toll = new THREE.Group(); toll.add(mesh(new THREE.BoxGeometry(1.8, 2.2, 1.4), B(0x3a3a48), 0, 1.1, 0)); toll.add(mesh(new THREE.BoxGeometry(1.0, 0.6, 0.08), B(0xff6a2a), 0, 1.7, 0.72)); toll.add(mesh(new THREE.BoxGeometry(2.6, 0.16, 0.16), B(0xffd23a), 1.4, 1.9, 0));
-    const root = new THREE.Group(); root.add(mesh(new THREE.IcosahedronGeometry(0.9, 0), B(0x2a1a12), 0, 1.0, 0)); for (let k = 0; k < 6; k++) { const a = k / 6 * Math.PI * 2; const t = mesh(new THREE.ConeGeometry(0.16, 1.6, 4), B(k % 2 ? 0x4a2a1a : 0xff2bd6), Math.cos(a) * 0.9, 0.6, Math.sin(a) * 0.9); t.rotation.set(Math.sin(a) * 0.9, 0, -Math.cos(a) * 0.9); root.add(t); }
+    const toll = new THREE.Group(); toll.add(mesh(new THREE.BoxGeometry(1.8, 2.2, 1.4), B(0x3a3a48), 0, 1.1, 0)); toll.add(mesh(new THREE.BoxGeometry(1.0, 0.6, 0.08), B(0xff6a2a), 0, 1.7, 0.72)); toll.add(mesh(new THREE.BoxGeometry(2.6, 0.16, 0.16), B(0xffd23a), 1.4, 1.9, 0)); toll.add(tollDeco());
+    const root = new THREE.Group(); root.add(mesh(new THREE.IcosahedronGeometry(0.9, 0), B(0x2a1a12), 0, 1.0, 0)); for (let k = 0; k < 6; k++) { const a = k / 6 * Math.PI * 2; const t = mesh(new THREE.ConeGeometry(0.16, 1.6, 4), B(k % 2 ? 0x4a2a1a : 0xff2bd6), Math.cos(a) * 0.9, 0.6, Math.sin(a) * 0.9); t.rotation.set(Math.sin(a) * 0.9, 0, -Math.cos(a) * 0.9); root.add(t); } root.add(rootDeco());
     const mk = dressed(buildMask()).g;
     this.forms = [spoof.g, toll, root, mk]; this.forms.forEach((f, i) => { f.visible = i === 0; body.add(f); });
     return { g, parts: { body, face: (mk.children[0] as THREE.Group).children[1] } }; }
