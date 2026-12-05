@@ -20,19 +20,130 @@ const fern: Recipe = k => { const P: THREE.BufferGeometry[] = [];
 const ruin: Recipe = k => { const P: THREE.BufferGeometry[] = [];
   P.push(part(new THREE.CylinderGeometry(0.32, 0.34, 0.6 + (k % 3) * 0.35, 8).translate(0, 0.3 + (k % 3) * 0.17, 0), 0xa8a294), part(new THREE.BoxGeometry(0.8, 0.14, 0.8).translate(0, 0.07, 0), 0x8a8478));
   P.push(part(new THREE.BoxGeometry(0.5, 0.18, 0.5).rotateY(0.5).rotateZ(0.3).translate(0.75, 0.12, 0.3), 0xa8a294), part(new THREE.SphereGeometry(0.16, 6, 4).scale(1.2, 0.5, 1).translate(-0.35, 0.05, 0.4), 0x5f8a4a)); return P; };
-const RECIPES: Record<string, { planet: number; n: number; r: Recipe; scale: number; torusB?: number }[]> = {
-  waystone: [{ planet: 0, n: 10, r: cairn, scale: 2.0, torusB: 0.5 }],
-  mossmere: [{ planet: 0, n: 12, r: fern, scale: 2.0 }],
-  beyond: [{ planet: 0, n: 9, r: ruin, scale: 2.2 }],
+/* ---- M9k hero set pieces: 3-6 m tall, readable from the gameplay camera ---- */
+const cyl = (rt: number, rb: number, h: number, sg = 8) => new THREE.CylinderGeometry(rt, rb, h, sg);
+const box = (x: number, y: number, z: number) => new THREE.BoxGeometry(x, y, z);
+const cone = (r: number, h: number, sg = 6) => new THREE.ConeGeometry(r, h, sg);
+const sph = (r: number, w = 8, h = 6) => new THREE.SphereGeometry(r, w, h);
+/** a trilithon: two weathered uprights and a lintel, moss on top, rubble */
+const trilithon: Recipe = k => { const P: THREE.BufferGeometry[] = [], c = k % 2 ? 0x8a8f98 : 0x9aa0a8;
+  for (const sx of [-1, 1]) P.push(part(box(0.7, 3.2, 0.6).rotateZ(sx * 0.04).translate(sx * 1.0, 1.55, 0), c));
+  P.push(part(box(3.0, 0.6, 0.7).rotateZ(0.03).translate(0, 3.4, 0), 0x7f858e), part(sph(0.35).scale(1.6, 0.4, 1).translate(0.4, 3.75, 0), 0x5f8a4a));
+  for (let i = 0; i < 3; i++) P.push(part(rock(0.3, k + i).translate(-1.6 + i * 1.5, 0.1, 0.8 - i * 0.5), 0x7c8598)); return P; };
+/** a giant moss boulder with a fern crown and a small waterfall-free pool rim */
+const mossBoulder: Recipe = k => { const P: THREE.BufferGeometry[] = [];
+  P.push(part(rock(1.6, k).translate(0, 0.9, 0), 0x6a7a70), part(sph(1.5, 12, 6).scale(1.1, 0.45, 1.0).translate(0.1, 1.6, 0.05), 0x4f8a4a));
+  for (let i = 0; i < 7; i++) P.push(part(cone(0.18, 1.6, 4).scale(1, 1, 0.3).translate(0, 0.75, 0).rotateZ(0.5 + 0.12 * (i % 3)).rotateY(i * 0.9 + k).translate(0.2, 1.9, 0), i % 2 ? 0x3f8f4e : 0x5aa060));
+  return P; };
+/** a tall wind banner: pole, crossbar, long streamer and a stone foot */
+const banner = (col: number): Recipe => k => { const P: THREE.BufferGeometry[] = [];
+  P.push(part(cyl(0.08, 0.1, 4.6, 6).translate(0, 2.3, 0), 0x6a5030), part(box(1.4, 0.08, 0.08).translate(0.5, 4.3, 0), 0x6a5030), part(cyl(0.4, 0.5, 0.3, 8).translate(0, 0.15, 0), 0x8a8f98));
+  const cl = new THREE.PlaneGeometry(1.1, 2.4, 1, 6); { const q = cl.attributes.position; for (let i = 0; i < q.count; i++) { const y = q.getY(i); q.setZ(i, 0.18 * Math.sin(y * 2.2 + k)); } }
+  P.push(part(cl.translate(0.55, 3.05, 0), col), part(cl.clone().rotateY(Math.PI).translate(1.1, 0, 0), col)); return P; };
+/** a torii gate */
+const torii = (col: number): Recipe => k => { const P: THREE.BufferGeometry[] = []; void k;
+  for (const sx of [-1, 1]) P.push(part(cyl(0.16, 0.2, 3.6, 10).translate(sx * 1.3, 1.8, 0), col), part(cyl(0.26, 0.26, 0.3, 10).translate(sx * 1.3, 0.15, 0), 0x2a2226));
+  const beam = new THREE.BoxGeometry(3.8, 0.24, 0.36, 10, 1, 1); { const q = beam.attributes.position; for (let i = 0; i < q.count; i++) { const x = q.getX(i); q.setY(i, q.getY(i) + 0.04 * x * x); } }
+  P.push(part(beam.translate(0, 3.7, 0), 0x2a2226), part(box(3.1, 0.18, 0.26).translate(0, 3.1, 0), col), part(box(0.24, 0.6, 0.12).translate(0, 3.4, 0.1), col)); return P; };
+/** a cluster of big crystal spires */
+const crystals = (col: number, col2: number): Recipe => k => { const P: THREE.BufferGeometry[] = [];
+  for (let i = 0; i < 5; i++) { const h = 1.6 + ((k + i * 7) % 5) * 0.5, a = i * 1.3 + k; P.push(part(new THREE.OctahedronGeometry(0.5, 0).scale(0.6, h, 0.6).rotateZ((i - 2) * 0.18).translate(Math.cos(a) * 0.6 * (i ? 1 : 0), h * 0.7, Math.sin(a) * 0.6 * (i ? 1 : 0)), i % 2 ? col : col2)); }
+  P.push(part(rock(0.6, k).translate(0, 0.15, 0), 0x5a6070)); return P; };
+/** an obelisk on a stepped base with a glowing cap */
+const obelisk = (col: number, cap: number): Recipe => k => { const P: THREE.BufferGeometry[] = []; void k;
+  P.push(part(box(1.4, 0.3, 1.4).translate(0, 0.15, 0), 0x6a6458), part(box(1.0, 0.25, 1.0).translate(0, 0.42, 0), 0x7a7468), part(cyl(0.3, 0.48, 4.0, 4).rotateY(Math.PI / 4).translate(0, 2.55, 0), col), part(cone(0.32, 0.6, 4).rotateY(Math.PI / 4).translate(0, 4.85, 0), cap));
+  for (const y of [1.6, 3.0]) P.push(part(box(0.62, 0.06, 0.62).translate(0, y, 0), cap)); return P; };
+/** a big tree: twisting trunk, root flares and a layered canopy */
+const tree = (leaf: number): Recipe => k => { const P: THREE.BufferGeometry[] = [];
+  P.push(part(cyl(0.28, 0.5, 3.2, 8).translate(0, 1.6, 0), 0x5a4030));
+  for (let i = 0; i < 4; i++) P.push(part(cyl(0.06, 0.22, 1.1, 5).rotateZ(1.1).translate(0.45, 0.2, 0).rotateY(i * 1.57 + k), 0x5a4030));
+  for (const [x, y, z, r] of [[0, 3.6, 0, 1.6], [0.9, 3.1, 0.4, 1.1], [-0.8, 3.2, -0.3, 1.2], [0.1, 4.4, -0.2, 1.0]]) P.push(part(sph(r, 8, 6).scale(1, 0.75, 1).translate(x, y, z), leaf));
+  return P; };
+/** a giant lotus: notched pad, two rings of petals, a gold heart */
+const giantLotus: Recipe = k => { const P: THREE.BufferGeometry[] = [];
+  P.push(part(new THREE.CylinderGeometry(2.0, 2.0, 0.12, 20, 1, false, 0.3, Math.PI * 2 - 0.6).translate(0, 0.06, 0), 0x3f9a5a));
+  for (let i = 0; i < 8; i++) P.push(part(sph(0.6, 8, 5).scale(0.5, 0.25, 1.3).rotateX(-0.6).translate(0, 0.5, 0.6).rotateY(i * Math.PI / 4 + k), 0xffa8d8));
+  for (let i = 0; i < 6; i++) P.push(part(sph(0.45, 8, 5).scale(0.5, 0.25, 1.1).rotateX(-1.0).translate(0, 0.7, 0.35).rotateY(i * Math.PI / 3 + 0.3), 0xffc8e8));
+  P.push(part(sph(0.3).translate(0, 0.9, 0), 0xffd86b)); return P; };
+/** a forge chimney: stacked stone, an iron band, a glowing mouth */
+const chimney: Recipe = k => { const P: THREE.BufferGeometry[] = []; void k;
+  P.push(part(cyl(0.9, 1.2, 1.0, 8).translate(0, 0.5, 0), 0x3a3036), part(cyl(0.6, 0.85, 3.4, 8).translate(0, 2.7, 0), 0x4a3c40), part(cyl(0.7, 0.7, 0.2, 8).translate(0, 4.4, 0), 0x2a2226));
+  P.push(part(box(0.7, 0.6, 0.2).translate(0, 0.55, 1.05), 0xff7a2a), part(new THREE.TorusGeometry(0.75, 0.06, 4, 16).rotateX(Math.PI / 2).translate(0, 2.2, 0), 0x8a6a4a)); return P; };
+/** a stone lantern, tall (toro) */
+const toro: Recipe = k => { const P: THREE.BufferGeometry[] = []; void k;
+  P.push(part(cyl(0.6, 0.7, 0.3, 6).translate(0, 0.15, 0), 0x7a8088), part(cyl(0.2, 0.26, 1.6, 6).translate(0, 1.1, 0), 0x8a9098), part(cyl(0.55, 0.4, 0.25, 6).translate(0, 2.0, 0), 0x7a8088));
+  P.push(part(box(0.7, 0.6, 0.7).translate(0, 2.42, 0), 0x8a9098), part(box(0.45, 0.4, 0.72).translate(0, 2.42, 0), 0xffe9a8), part(box(0.72, 0.4, 0.45).translate(0, 2.42, 0), 0xffe9a8), part(cone(0.75, 0.55, 6).translate(0, 2.98, 0), 0x6a7078), part(sph(0.12).translate(0, 3.3, 0), 0x8a9098)); return P; };
+/** a broken clock pillar with a tilted ring */
+const clockPillar: Recipe = k => { const P: THREE.BufferGeometry[] = [];
+  P.push(part(cyl(0.45, 0.55, 3.2 + (k % 2) * 0.8, 10).translate(0, 1.6 + (k % 2) * 0.4, 0), 0xa8a294), part(box(1.3, 0.3, 1.3).translate(0, 0.15, 0), 0x8a8478));
+  P.push(part(new THREE.TorusGeometry(1.1, 0.09, 6, 28).rotateX(Math.PI / 2).rotateX(1.2).rotateZ(0.3).translate(0, 3.0, 0), 0xd8b04a));
+  for (let i = 0; i < 12; i++) { const a = i / 12 * Math.PI * 2; P.push(part(box(0.08, 0.22, 0.08).rotateZ(a).translate(Math.cos(a + Math.PI / 2) * 0.92, Math.sin(a + Math.PI / 2) * 0.92, 0).rotateX(Math.PI / 2).rotateX(1.2).rotateZ(0.3).translate(0, 3.0, 0), 0xf0d890)); }
+  return P; };
+/** a wind vane pylon with two static rings */
+const pylonRings: Recipe = k => { const P: THREE.BufferGeometry[] = []; void k;
+  P.push(part(cyl(0.12, 0.3, 4.2, 6).translate(0, 2.1, 0), 0x6a7480), part(cyl(0.6, 0.7, 0.3, 6).translate(0, 0.15, 0), 0x56606b));
+  P.push(part(new THREE.TorusGeometry(0.9, 0.06, 4, 24).rotateX(1.3).translate(0, 3.4, 0), 0x7fe3ff), part(new THREE.TorusGeometry(0.6, 0.05, 4, 20).rotateX(0.4).translate(0, 3.4, 0), 0x4fb4fe), part(sph(0.22).translate(0, 4.3, 0), 0xf4f8ff)); return P; };
+type R = { planet: number; n: number; r: Recipe; scale: number; torusB?: number; top?: boolean; scatter?: boolean; plane?: boolean };
+const RECIPES: Record<string, R[]> = {
+  waystone: [{ planet: 0, n: 5, r: trilithon, scale: 1.4, torusB: 0.25 }, { planet: 0, n: 10, r: cairn, scatter: true, scale: 2.0, torusB: 0.6 }],
+  mossmere: [{ planet: 0, n: 5, r: mossBoulder, scale: 1.3 }, { planet: 1, n: 2, r: tree(0x4f9a5a), scale: 1.2 }, { planet: 0, n: 10, r: fern, scatter: true, scale: 2.0 }],
+  beyond: [{ planet: 0, n: 9, r: ruin, scatter: true, scale: 2.2 }],
+  meadow: [{ planet: 0, n: 5, r: banner(0xffe0a0), scale: 1.2, top: true }, { planet: 1, n: 3, r: banner(0xf2b8d0), scale: 1.0, top: true }, { planet: 0, n: 4, r: tree(0x6fb05a), scale: 1.0, top: true }],
+  reeds: [{ planet: 0, n: 2, r: torii(0xc8402a), scale: 1.3, top: true }, { planet: 0, n: 4, r: toro, scale: 1.0, top: true }],
+  drift: [{ planet: 6, n: 3, r: toro, scale: 1.0 }, { planet: 1, n: 2, r: giantLotus, scale: 1.0 }, { planet: 0, n: 5, r: giantLotus, scale: 1.4, top: true }],
+  frostveil: [{ planet: 0, n: 6, r: crystals(0xbfe8ff, 0x8fd0f0), scale: 1.4 }],
+  // sunfield: held — the lava sheet is not the planet surface; needs its own placement (M9l)
+  vault: [{ planet: 7, n: 3, r: obelisk(0x5a7a6a, 0x5fd6a0), scale: 0.9 }],
+  toll: [{ planet: 0, n: 6, r: banner(0xd84a3a), scale: 1.1, torusB: 0.35 }, { planet: 7, n: 2, r: toro, scale: 0.9, top: true }],
+  root: [{ planet: 0, n: 4, r: tree(0x4f8a4a), scale: 1.1 }, { planet: 5, n: 3, r: mossBoulder, scale: 0.8 }],
+  echoes: [{ planet: 0, n: 4, r: chimney, scale: 1.1 }, { planet: 7, n: 2, r: chimney, scale: 0.9 }],
+  epoch: [{ planet: 0, n: 5, r: clockPillar, scale: 1.2 }],
+  current: [{ planet: 0, n: 5, r: pylonRings, scale: 1.1 }],
+  nebula: [{ planet: 0, n: 6, r: crystals(0xd8a0ff, 0x9a6ad8), scale: 1.3 }, { planet: 7, n: 2, r: crystals(0x6a4ab0, 0x3a2a72), scale: 1.0 }],
+  deeds: [{ planet: 0, n: 3, r: chimney, scale: 0.8, top: true }, { planet: 4, n: 2, r: toro, scale: 0.8 }, { planet: 6, n: 2, r: tree(0x6fb05a), scale: 0.8 }],
+  continent: [{ planet: 0, n: 6, r: torii(0xc8402a), scale: 1.3, torusB: 0.15 }, { planet: 0, n: 12, r: tree(0x5f9a4a), scale: 1.5, torusB: 0.55 }],
 };
-export function dressWorld(id: string, planets: Planet[], wg: THREE.Group): THREE.Mesh | null {
+export function dressWorld(id: string, planets: Planet[], wg: THREE.Group, spawn?: { planet: number; spot: any; look?: any }): THREE.Mesh | null {
   const list = RECIPES[id]; if (!list) return null; const G: THREE.BufferGeometry[] = [], dm = new THREE.Object3D();
-  wg.updateMatrixWorld(true); const busy: THREE.Vector3[] = []; for (const o of wg.children) busy.push(o.getWorldPosition(new V()));
-  for (const rc of list) { const pl = planets[rc.planet]; if (!pl) continue; let placed = 0;
-    for (let k = 0; k < rc.n * 4 && placed < rc.n; k++) { let s;
+  wg.updateMatrixWorld(true); const busy: THREE.Vector3[] = []; for (const o of wg.children) busy.push(o.getWorldPosition(new V())); const nOld = busy.length;
+  /* M9k: hero pieces on the spawn planet go where the opening camera sees them: 6-16 m out, ahead of Sensei first */
+  let sp: THREE.Vector3 | null = null, fw: THREE.Vector3 | null = null, spN = new V(0, 1, 0);
+  if (spawn) { const s0 = planets[spawn.planet]?.spot(spawn.spot); if (s0) { sp = s0.p.clone(); spN = s0.n.clone(); if (spawn.look) { const s1 = planets[spawn.planet].spot(spawn.look); if (s1) { fw = s1.p.clone().sub(sp); fw.addScaledVector(s0.n, -fw.dot(s0.n)); if (fw.lengthSq() > 1e-6) fw.normalize(); else fw = null; } } } }
+  for (const rc of list) { const pl = planets[rc.planet]; if (!pl || pl.moving) continue; let placed = 0; const clear = 2.4 + rc.scale * 1.6;
+    const cands: { s: { p: THREE.Vector3; n: THREE.Vector3 }; k: number }[] = [];
+    for (let k = 0; k < rc.n * (rc.top ? 60 : 30); k++) { let s;
       if (pl.def.shape === 'torus') s = pl.spot({ a: k * 2.399, b: Math.PI / 2 + (k % 2 ? 1 : -1) * (rc.torusB ?? 0.5) });
-      else { const z = 0.97 - ((k * 0.618) % 1) * 1.94, rr = Math.sqrt(1 - z * z), a = k * 2.399; s = pl.spot({ dir: [Math.cos(a) * rr, z, Math.sin(a) * rr] }); }
-      if (!s || busy.some(b => b.distanceTo(s.p) < 3.2)) continue;
+      else { const z = 0.97 - ((k * 0.6180339 + rc.planet * 0.37) % 1) * 1.94, rr = Math.sqrt(1 - z * z), a = k * 2.399; s = pl.spot({ dir: [Math.cos(a) * rr, z, Math.sin(a) * rr] }); }
+      if (!s || (rc.top && s.n.y < 0.85)) continue; /* cylinders and bowls: only the flat floor / top */
+      if (rc.plane || (sp && sp.distanceTo(s.p) < 5.5)) continue;
+      if (sp && fw && sp.distanceTo(s.p) < 13 && s.p.clone().sub(sp).dot(fw) < 0.3) continue; /* keep the camera side of the spawn open */
+      cands.push({ s, k }); }
+    const near0 = !!sp && spawn!.planet === rc.planet && !rc.scatter;
+    if (near0 && pl.def.shape !== 'torus') { /* extra candidates sampled on a ring around the spawn, projected onto the surface */
+      const nUp = spN.clone();
+      const t1 = (fw ?? new V(1, 0, 0).cross(nUp)).clone().normalize(), t2 = nUp.clone().cross(t1).normalize();
+      for (let k = 0; k < 48; k++) { const a = (k * 2.399) % (Math.PI * 2) * (k % 3 ? 0.5 : 1) - (k % 3 ? Math.PI / 4 : Math.PI), d = 7 + (k * 0.618 % 1) * 8;
+        const pt = sp!.clone().addScaledVector(t1, Math.cos(a) * d).addScaledVector(t2, Math.sin(a) * d), dir = pt.sub(pl.c).normalize();
+        let ss: { p: THREE.Vector3; n: THREE.Vector3 };
+        if (rc.plane) ss = { p: sp!.clone().addScaledVector(t1, Math.cos(a) * d).addScaledVector(t2, Math.sin(a) * d), n: nUp.clone() }; /* walkable plane (lava/water sheet) through the spawn */
+        else if (pl.def.shape === 'shell') ss = { p: pl.c.clone().addScaledVector(dir, pl.def.size), n: dir.clone().negate() };
+        else if (pl.def.shape === 'sphere' || pl.def.shape === 'capsule') { ss = { p: new V(), n: new V() }; pl.surfaceAt(dir, ss.p, ss.n); }
+        else { /* flat-topped shapes: drop straight down the spawn normal onto the surface */
+          const top = sp!.clone().addScaledVector(t1, Math.cos(a) * d).addScaledVector(t2, Math.sin(a) * d), q = new V(), nn = new V(); let lo = -4, hi = 6;
+          q.copy(top).addScaledVector(nUp, lo); if (pl.sdf(q, nn) >= 0) continue; q.copy(top).addScaledVector(nUp, hi); if (pl.sdf(q, nn) < 0) continue;
+          for (let i = 0; i < 30; i++) { const m = (lo + hi) / 2; q.copy(top).addScaledVector(nUp, m); if (pl.sdf(q, nn) < 0) lo = m; else hi = m; }
+          q.copy(top).addScaledVector(nUp, lo); pl.sdf(q, nn); ss = { p: q.clone(), n: nn.clone().normalize() }; }
+        if (rc.top && ss.n.y < 0.85) continue; if (ss.p.distanceTo(sp!) < 6.5 || (fw && ss.p.clone().sub(sp!).dot(fw) < 0.3)) continue; cands.unshift({ s: ss, k: 100 + k }); } }
+    /* nothing may sit buried inside another (static) planet */
+    const tq = new V(), tn = new V();
+    for (let i = cands.length - 1; i >= 0; i--) { const c = cands[i]; tq.copy(c.s.p).addScaledVector(c.s.n, 1.0);
+      if (planets.some(o => o !== pl && !o.moving && o.sdf(tq, tn) < 0)) cands.splice(i, 1); }
+    const near = near0;
+    const passes: ((c: { s: { p: THREE.Vector3 } }) => boolean)[] = near ? [
+      c => { const d = c.s.p.distanceTo(sp!); return d < 16 && (!fw || c.s.p.clone().sub(sp!).dot(fw) > 0.25 * d); },
+      c => c.s.p.distanceTo(sp!) < 18, () => true] : [() => true];
+    for (const ok of passes) for (const c of cands) { if (placed >= rc.n) break; const s = c.s, k = c.k;
+      if (!ok(c) || busy.some((b, i) => b.distanceTo(s.p) < (i < nOld ? 2.8 + rc.scale * 0.6 : clear))) continue;
       dm.position.copy(s.p).addScaledVector(s.n, -0.06); dm.quaternion.setFromUnitVectors(new V(0, 1, 0), s.n); dm.rotateY(k * 1.7); dm.scale.setScalar(rc.scale); dm.updateMatrix();
       for (const g of rc.r(k)) G.push(g.applyMatrix4(dm.matrix)); busy.push(s.p.clone()); placed++; } }
   if (!G.length) return null; const m = new THREE.Mesh(mergeGeometries(G)!, toon(0xffffff, true, { vertexColors: true })); G.forEach(g => g.dispose());

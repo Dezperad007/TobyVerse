@@ -362,7 +362,7 @@ export function startGame(canvas: HTMLCanvasElement) {
     portalFace.copy(faceTarget); world.portals.forEach(buildPortal);
 
     if (world.id === "hub") { faceTargetHub.copy(faceTarget); buildHub(faceTarget); }
-    dressWorld(world.id, planets, wg); /* M9j: per-world set dressing (one draw) */
+    dressWorld(world.id, planets, wg, world.spawn); /* M9j: per-world set dressing (one draw) */
     if (world.id === 'rift' && planets[0]) { /* M9g: mirror shards and broken Gate stubs (one merged draw) */
       const pl = planets[0], G: THREE.BufferGeometry[] = [], dm = new THREE.Object3D();
       for (let k = 0; k < 14; k++) { const a = k * 2.399, z = 0.95 - (k + 0.5) / 14 * 1.9, rr = Math.sqrt(1 - z * z); const dir: [number, number, number] = [Math.cos(a) * rr, z, Math.sin(a) * rr];
