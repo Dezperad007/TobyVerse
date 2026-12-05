@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
+import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
 // Flat, unlit geometric models for bosses, Shadower and the Keepers (all original designs).
 const B = (c: number, o: Partial<THREE.MeshBasicMaterialParameters> = {}) => new THREE.MeshBasicMaterial({ color: c, ...o });
 const mesh = (g: THREE.BufferGeometry, m: THREE.Material, x = 0, y = 0, z = 0) => { const o = new THREE.Mesh(g, m); o.position.set(x, y, z); return o; };
@@ -132,7 +133,8 @@ export function animateKeeper(r: Rig, t: number, kind: KeeperKind) {
 // ---------- Phase 5: the seed companion (original design; name is a placeholder — see COMPANION in story.ts) ----------
 // Colour: mostly Taboshi green (sampled from the TABOSHI leaf art; source noted on the plan Page), with light / dark
 // tones for shading and small accents. Unlit + not tone-mapped, so the dominant green shows as the exact hex.
-import { TABOSHI, TABOSHI_L, TABOSHI_D, TABOSHI_DEEP, TABOSHI_PALE } from './gfx';
+import { TABOSHI, TABOSHI_L, TABOSHI_D, TABOSHI_DEEP, TABOSHI_PALE, GQ } from './gfx';
+import { SUIT } from './sensei';
 const T = (c: number, o: Partial<THREE.MeshBasicMaterialParameters> = {}) => new THREE.MeshBasicMaterial({ color: c, toneMapped: false, ...o });
 const CREAM = 0xf1f8e8, INK = 0x0e2412;
 /** paint a geometry with a vertical light→base→dark gradient (fake shading that keeps the base hex dominant) */
@@ -144,44 +146,99 @@ function shade(g: THREE.BufferGeometry, light: number, base: number, dark: numbe
   g.setAttribute('color', new THREE.BufferAttribute(col, 3)); return g;
 }
 const SHADE = (light: number, base: number, dark: number) => new THREE.MeshBasicMaterial({ vertexColors: true, toneMapped: false, color: 0xffffff, userData: { base, light, dark } });
+// ---------- M10: Hasu's glossy "clear-coat" material ----------
+// The old Hasu was flat unlit colour. This is a cheap camera-relative-lit shader (the same key light and jade rim as Sensei's
+// suit, so Hasu reads the same on every world): soft wrap shading with cool tinted shadow (the lit side is the exact green),
+// a crisp clear-coat highlight plus a broad satin lobe, a studio-sky reflection that strengthens at grazing angles, a warm
+// translucent leaf glow along the shadow terminator, and a breathing jade fresnel rim in step with Sensei's glow lines.
+// High: all of that. Low: shading + highlight + rim only (no reflection / translucency), still not flat.
+export const HASU_Q = { value: 1 };
+const HASU_RIM = { value: new THREE.Color(0x8fe6c0) };
+const HASU_VS = `varying vec3 vN; varying vec3 vV; varying vec3 vC; varying vec2 vU;
+  void main(){
+    #ifdef USE_COLOR
+      vC = color;
+    #else
+      vC = vec3(1.0);
+    #endif
+    vU = uv; vN = normalize(normalMatrix * normal); vec4 mv = modelViewMatrix * vec4(position, 1.0); vV = -mv.xyz; gl_Position = projectionMatrix * mv; }`;
+const HASU_FS = `uniform vec3 uC; uniform vec3 uRim; uniform float uGloss, uSheen, uOp, uSoft, uHi, uTime;
+  varying vec3 vN; varying vec3 vV; varying vec3 vC; varying vec2 vU;
+  void main(){
+    vec3 N = normalize(vN), V = normalize(vV); if (!gl_FrontFacing) N = -N;
+    vec3 base = uC * vC; vec3 L = normalize(vec3(-0.35, 0.75, 0.55)); float d = dot(N, L);
+    float lit = smoothstep(-0.30, 0.55, d);
+    vec3 col = base * mix(vec3(0.68, 0.76, 0.88), vec3(1.0), lit);
+    float nv = clamp(dot(N, V), 0.0, 1.0), fr = pow(1.0 - nv, 3.0);
+    vec3 H = normalize(L + V); float nh = max(dot(N, H), 0.0), sp = pow(nh, 56.0);
+    col += vec3(1.0, 0.99, 0.95) * (smoothstep(0.40, 0.62, sp) * 0.42 + sp * 0.2) * uGloss;
+    col += mix(vec3(0.6, 0.95, 0.75), vec3(1.0), 0.3) * pow(nh, 9.0) * 0.10 * uGloss;
+    if (uHi > 0.5) {
+      vec3 R = reflect(-V, N);
+      vec3 env = mix(vec3(0.10, 0.20, 0.16), vec3(0.62, 0.86, 0.78), smoothstep(-0.3, 0.9, R.y));
+      col += env * (0.04 + 0.30 * pow(1.0 - nv, 4.0)) * uGloss;
+      col += vec3(0.9, 1.0, 0.95) * smoothstep(0.80, 0.93, dot(R, normalize(vec3(0.45, 0.55, 0.70)))) * 0.14 * uGloss;
+      col += base * base * smoothstep(-0.25, 0.1, d) * (1.0 - smoothstep(0.1, 0.55, d)) * 0.55 * uSheen; // glowing leaf edge on the terminator
+    }
+    col += mix(base, vec3(1.0), 0.6) * pow(1.0 - nv, 2.0) * 0.22 * uSheen;
+    col += uRim * fr * (0.26 + 0.05 * sin(uTime * 2.1)) * (0.5 + 0.5 * lit);
+    float a = uOp; if (uSoft > 0.5) a *= smoothstep(0.5, 0.18, length(vU - 0.5));
+    gl_FragColor = vec4(col, a);
+    #include <colorspace_fragment>
+  }`;
+interface HOpts { vc?: boolean; gloss?: number; sheen?: number; opacity?: number; soft?: boolean; transparent?: boolean }
+/** Hasu surface: `gloss` = clear-coat strength, `sheen` = satin / translucent edge strength */
+export function hasuMat(color: number, o: HOpts = {}) {
+  const op = o.opacity ?? 1, tr = op < 1 || !!o.soft || !!o.transparent;
+  return new THREE.ShaderMaterial({ vertexColors: !!o.vc, transparent: tr, depthWrite: !tr, toneMapped: false, vertexShader: HASU_VS, fragmentShader: HASU_FS,
+    uniforms: { uC: { value: new THREE.Color(color) }, uRim: HASU_RIM, uGloss: { value: o.gloss ?? 0.8 }, uSheen: { value: o.sheen ?? 0.35 }, uOp: { value: op }, uSoft: { value: o.soft ? 1 : 0 }, uHi: HASU_Q, uTime: SUIT.uTime } });
+}
+/** a crescent stroke (arc of tube) with rounded ends, as one geometry */
+function crescent(r: number, tube: number, arc: number, seg = 20) {
+  const parts: THREE.BufferGeometry[] = [new THREE.TorusGeometry(r, tube, 8, seg, arc)];
+  for (const a of [0, arc]) parts.push(new THREE.SphereGeometry(tube, 8, 6).translate(Math.cos(a) * r, Math.sin(a) * r, 0));
+  const g = mergeGeometries(parts)!; parts.forEach(q => q.dispose()); return g;
+}
 /** Taboshi-green egg-shaped hopper with crescent eyes, a pale lotus-petal saddle and a bright leaf crest. ~1.3 m tall. */
 export function buildCompanion(fledge = false, grown = false, elder = false): Rig {
   const g = new THREE.Group(), body = new THREE.Group(); g.add(body);
-  const dark = T(TABOSHI_D), ink = T(INK);
-  const egg = mesh(shade(new THREE.SphereGeometry(0.62, 22, 14), 0x4fae58, TABOSHI, TABOSHI_D, 0.3, 0.78), SHADE(0x4fae58, TABOSHI, TABOSHI_D), 0, 0.78, 0); egg.scale.set(1, 1.12, 1.05); body.add(egg);
-  const belly = mesh(shade(new THREE.SphereGeometry(0.5, 16, 10), 0xe2f6e0, TABOSHI_PALE, 0x8fcf96, 0.35, 0.8), SHADE(0xe2f6e0, TABOSHI_PALE, 0x8fcf96), 0, 0.66, 0.2); belly.scale.set(0.9, 1, 0.7); body.add(belly);
+  HASU_Q.value = GQ.level === 'high' ? 1 : 0;
+  const T = (c: number, o: HOpts = {}) => hasuMat(c, o), SH = (l: number, b: number, d: number, o: HOpts = {}) => hasuMat(0xffffff, { vc: true, ...o });
+  const dark = T(TABOSHI_D, { gloss: 0.5 }), ink = T(INK, { gloss: 0.55, sheen: 0.1 });
+  const egg = mesh(shade(new THREE.SphereGeometry(0.62, 44, 30), 0x4fae58, TABOSHI, TABOSHI_D, 0.3, 0.78), SH(0x4fae58, TABOSHI, TABOSHI_D, { gloss: 1.0, sheen: 0.45 }), 0, 0.78, 0); egg.scale.set(1, 1.12, 1.05); body.add(egg);
+  const belly = mesh(shade(new THREE.SphereGeometry(0.5, 32, 22), 0xe2f6e0, TABOSHI_PALE, 0x8fcf96, 0.35, 0.8), SH(0xe2f6e0, TABOSHI_PALE, 0x8fcf96, { gloss: 0.45, sheen: 0.7 }), 0, 0.66, 0.2); belly.scale.set(0.9, 1, 0.7); body.add(belly);
   // leaf-vein accent down the back (the Taboshi leaf's bright midrib)
-  const vein = mesh(new THREE.TorusGeometry(0.66, 0.025, 4, 24, Math.PI * 0.9), T(TABOSHI_L), 0, 0.82, -0.02); vein.rotation.y = Math.PI / 2; vein.rotation.z = -Math.PI * 0.3; vein.scale.set(1, 1.1, 1.05); body.add(vein);
+  const vein = mesh(new THREE.TorusGeometry(0.66, 0.025, 8, 56, Math.PI * 0.9), T(TABOSHI_L, { gloss: 1.0 }), 0, 0.82, -0.02); vein.rotation.y = Math.PI / 2; vein.rotation.z = -Math.PI * 0.3; vein.scale.set(1, 1.1, 1.05); body.add(vein);
   // crescent eyes (smile-shaped arcs), low on the face like Sensei's
   const eyes: THREE.Object3D[] = [];
-  for (const sx of [-1, 1]) { const e = mesh(new THREE.TorusGeometry(0.11, 0.032, 4, 12, Math.PI), ink, sx * 0.22, 0.98, 0.6); e.rotation.z = Math.PI; body.add(e); eyes.push(e); }
-  for (const sx of [-1, 1]) { const ch = mesh(new THREE.CircleGeometry(0.07, 10), T(0x9fe0a6, { transparent: true, opacity: 0.8 }), sx * 0.34, 0.86, 0.585); ch.rotation.y = sx * 0.5; body.add(ch); } // soft cheek light
-  const mouth = mesh(new THREE.TorusGeometry(0.14, 0.022, 4, 12, Math.PI), ink, 0, 0.8, 0.64); mouth.rotation.z = Math.PI; body.add(mouth);
+  for (const sx of [-1, 1]) { const e = mesh(crescent(0.11, 0.023, Math.PI), ink, sx * 0.22, 0.98, 0.6); e.rotation.z = Math.PI; body.add(e); eyes.push(e); }
+  for (const sx of [-1, 1]) { const ch = mesh(new THREE.CircleGeometry(0.105, 20), T(0xc4f5b8, { soft: true, opacity: 1, gloss: 0, sheen: 0 }), sx * 0.34, 0.86, 0.585); ch.rotation.y = sx * 0.5; body.add(ch); } // soft cheek light
+  const mouth = mesh(crescent(0.14, 0.017, Math.PI), ink, 0, 0.8, 0.64); mouth.rotation.z = Math.PI; body.add(mouth);
   // lotus saddle: pale petals edged in bright Taboshi
   const saddle = new THREE.Group(); saddle.position.y = 1.32; body.add(saddle);
-  for (let i = 0; i < 8; i++) { const a = i / 8 * Math.PI * 2; const p = mesh(new THREE.ConeGeometry(0.16, 0.5, 4), T(i % 2 ? CREAM : TABOSHI_L), Math.cos(a) * 0.32, 0.02, Math.sin(a) * 0.32); p.rotation.z = -Math.cos(a) * 1.1; p.rotation.x = Math.sin(a) * 1.1; saddle.add(p); }
-  saddle.add(mesh(new THREE.CylinderGeometry(0.34, 0.38, 0.08, 12), T(CREAM)));
-  saddle.add(mesh(new THREE.TorusGeometry(0.36, 0.025, 4, 20), T(TABOSHI_D), 0, 0.04, 0)).rotation.x = Math.PI / 2;
+  for (let i = 0; i < 8; i++) { const a = i / 8 * Math.PI * 2; const p = mesh(new THREE.ConeGeometry(0.16, 0.5, 10), T(i % 2 ? CREAM : TABOSHI_L, { gloss: 0.75, sheen: 0.6 }), Math.cos(a) * 0.32, 0.02, Math.sin(a) * 0.32); p.scale.z = 0.6; p.rotation.z = -Math.cos(a) * 1.1; p.rotation.x = Math.sin(a) * 1.1; saddle.add(p); }
+  saddle.add(mesh(new THREE.CylinderGeometry(0.34, 0.38, 0.08, 32), T(CREAM, { gloss: 0.8, sheen: 0.5 })));
+  saddle.add(mesh(new THREE.TorusGeometry(0.36, 0.025, 8, 40), T(TABOSHI_D, { gloss: 0.9 }), 0, 0.04, 0)).rotation.x = Math.PI / 2;
   // leaf crest at the back: a little Taboshi leaf
-  const crest = mesh(new THREE.SphereGeometry(0.22, 10, 6), T(TABOSHI_L), 0, 1.38, -0.42); crest.scale.set(0.35, 1, 1.4); crest.rotation.x = -0.6; body.add(crest);
+  const crest = mesh(new THREE.SphereGeometry(0.22, 24, 14), T(TABOSHI_L, { gloss: 0.95, sheen: 0.8 }), 0, 1.38, -0.42); crest.scale.set(0.35, 1, 1.4); crest.rotation.x = -0.6; body.add(crest);
   const rib = mesh(new THREE.BoxGeometry(0.02, 0.04, 0.5), T(TABOSHI_DEEP), 0, 1.4, -0.42); rib.rotation.x = -0.6; body.add(rib);
   // short legs + feet
   const legs: THREE.Object3D[] = [];
-  for (const sx of [-1, 1]) { const l = new THREE.Group(); l.position.set(sx * 0.3, 0.3, 0.05); l.add(mesh(new THREE.CylinderGeometry(0.1, 0.12, 0.3, 6), dark, 0, -0.15, 0)); l.add(mesh(new THREE.BoxGeometry(0.26, 0.08, 0.36), T(TABOSHI_DEEP), 0, -0.3, 0.06)); body.add(l); legs.push(l); }
-  const tail = mesh(new THREE.ConeGeometry(0.12, 0.35, 4), T(TABOSHI), 0, 0.55, -0.66); tail.rotation.x = -1.9; body.add(tail);
+  for (const sx of [-1, 1]) { const l = new THREE.Group(); l.position.set(sx * 0.3, 0.3, 0.05); l.add(mesh(new THREE.CylinderGeometry(0.1, 0.12, 0.3, 16), dark, 0, -0.15, 0)); l.add(mesh(new RoundedBoxGeometry(0.26, 0.09, 0.37, 3, 0.04), T(TABOSHI_DEEP, { gloss: 0.7 }), 0, -0.3, 0.06)); body.add(l); legs.push(l); }
+  const tail = mesh(new THREE.ConeGeometry(0.12, 0.35, 14), T(TABOSHI, { gloss: 0.9, sheen: 0.4 }), 0, 0.55, -0.66); tail.rotation.x = -1.9; body.add(tail);
   if (fledge || grown) for (const sx of [-1, 1]) { // M3 Fledgling: two small leaf wings in bright Taboshi; the body stays Taboshi green
-    const w = mesh(new THREE.SphereGeometry(0.3, 10, 6), T(TABOSHI_L), sx * 0.62, 1.0, -0.18); w.scale.set(0.18, 0.7, 1.35); w.rotation.set(-0.35, sx * 0.25, sx * 0.55); w.name = 'wing'; body.add(w);
+    const w = mesh(new THREE.SphereGeometry(0.3, 22, 14), T(TABOSHI_L, { gloss: 0.9, sheen: 0.8 }), sx * 0.62, 1.0, -0.18); w.scale.set(0.18, 0.7, 1.35); w.rotation.set(-0.35, sx * 0.25, sx * 0.55); w.name = 'wing'; body.add(w);
     if (grown) w.scale.set(0.22, 0.95, 1.9); // M4 Hasu Grown: broad leaf wings
     const mid = mesh(new THREE.BoxGeometry(0.02, 0.03, 0.6), T(TABOSHI_DEEP), sx * 0.65, 1.0, -0.18); mid.rotation.set(-0.35, sx * 0.25, sx * 0.55); body.add(mid);
   }
   if (grown) { // M4 Hasu Grown: a three-leaf crown and a sturdier (wider, not taller: the saddle height is unchanged) body
-    for (let i = -1; i <= 1; i++) { const l = mesh(new THREE.SphereGeometry(0.16, 8, 5), T(i ? TABOSHI_L : TABOSHI), i * 0.16, 1.5 - Math.abs(i) * 0.05, -0.28); l.scale.set(0.35, 1.25, 0.6); l.rotation.set(-0.3, 0, -i * 0.5); l.name = 'crown'; body.add(l); }
+    for (let i = -1; i <= 1; i++) { const l = mesh(new THREE.SphereGeometry(0.16, 16, 10), T(i ? TABOSHI_L : TABOSHI, { gloss: 0.9, sheen: 0.8 }), i * 0.16, 1.5 - Math.abs(i) * 0.05, -0.28); l.scale.set(0.35, 1.25, 0.6); l.rotation.set(-0.3, 0, -i * 0.5); l.name = 'crown'; body.add(l); }
     body.scale.set(1.12, 1, 1.1);
   }
   if (elder) { // M6 Hasu Elder: two more crown leaves, long wingtips and a quiet veil ring over the crown. The body stays Taboshi green (#2D8B36)
-    for (const sx of [-1, 1]) { const l = mesh(new THREE.SphereGeometry(0.15, 8, 5), T(TABOSHI_L), sx * 0.3, 1.42, -0.3); l.scale.set(0.32, 1.1, 0.55); l.rotation.set(-0.3, 0, -sx * 0.9); l.name = 'crown'; body.add(l);
-      const tip = mesh(new THREE.SphereGeometry(0.22, 8, 5), T(TABOSHI_PALE), sx * 1.05, 1.18, -0.42); tip.scale.set(0.16, 0.5, 1.2); tip.rotation.set(-0.3, sx * 0.3, sx * 0.8); tip.name = 'wing'; body.add(tip); }
-    const veil = mesh(new THREE.TorusGeometry(0.42, 0.03, 4, 28), T(TABOSHI_PALE, { transparent: true, opacity: 0.75 }), 0, 1.82, -0.28); veil.rotation.x = Math.PI / 2; veil.name = 'veil'; body.add(veil);
+    for (const sx of [-1, 1]) { const l = mesh(new THREE.SphereGeometry(0.15, 16, 10), T(TABOSHI_L, { gloss: 0.9, sheen: 0.8 }), sx * 0.3, 1.42, -0.3); l.scale.set(0.32, 1.1, 0.55); l.rotation.set(-0.3, 0, -sx * 0.9); l.name = 'crown'; body.add(l);
+      const tip = mesh(new THREE.SphereGeometry(0.22, 16, 10), T(TABOSHI_PALE, { gloss: 0.8, sheen: 0.7 }), sx * 1.05, 1.18, -0.42); tip.scale.set(0.16, 0.5, 1.2); tip.rotation.set(-0.3, sx * 0.3, sx * 0.8); tip.name = 'wing'; body.add(tip); }
+    const veil = mesh(new THREE.TorusGeometry(0.42, 0.03, 8, 48), T(TABOSHI_PALE, { opacity: 0.75, gloss: 0.6, sheen: 0.8 }), 0, 1.82, -0.28); veil.rotation.x = Math.PI / 2; veil.name = 'veil'; body.add(veil);
   }
   return { g, parts: { body, egg, saddle, crest, legL: legs[0], legR: legs[1], eyeL: eyes[0], eyeR: eyes[1] } };
 }

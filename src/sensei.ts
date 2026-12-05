@@ -40,6 +40,29 @@ function shade(g: THREE.BufferGeometry, hex: string, light: number, dark: number
   g.setAttribute('color', new THREE.BufferAttribute(col, 3)); return g;
 }
 
+/** M10: face gloss. MATERIAL ONLY: the head's geometry, UVs, textures, colours and transforms are untouched (the head
+ *  fingerprint still matches). The unlit MeshBasic materials get a clear-coat sheen added on top of the exact colour:
+ *  a crisp key-light highlight, a soft broad sheen, a studio-sky reflection that strengthens at grazing angles, and a
+ *  small softbox glint. The front lid of each slab is shaded as if very slightly domed (normal tilt only; no vertices move),
+ *  so the highlight sweeps across the face as the camera moves. Lit from the same camera-relative key light as the suit. */
+function gloss(m: THREE.MeshBasicMaterial, front: boolean) {
+  m.userData.gloss = true;
+  m.onBeforeCompile = sh => {
+    sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vGN; varying vec3 vGV;')
+      .replace('#include <project_vertex>', `#include <project_vertex>
+        vec3 gn = normal; ${front ? 'gn.xy += (uv - 0.5) * 0.36 * step(0.5, normal.z);' : ''} vGN = normalize(normalMatrix * normalize(gn)); vGV = -mvPosition.xyz;`);
+    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vGN; varying vec3 vGV;')
+      .replace('#include <opaque_fragment>', `{ vec3 N = normalize(vGN), V = normalize(vGV); if (!gl_FrontFacing) N = -N;
+        vec3 L = normalize(vec3(-0.35, 0.75, 0.55)), H = normalize(L + V); float nh = max(dot(N, H), 0.0), sp = pow(nh, 90.0);
+        float nv = clamp(dot(N, V), 0.0, 1.0), fr = pow(1.0 - nv, 4.0); vec3 R = reflect(-V, N);
+        vec3 env = mix(vec3(0.10, 0.16, 0.18), vec3(0.62, 0.80, 0.80), smoothstep(-0.3, 0.9, R.y));
+        float box = smoothstep(0.80, 0.93, dot(R, normalize(vec3(0.45, 0.55, 0.70))));
+        outgoingLight += vec3(1.0, 0.98, 0.94) * (smoothstep(0.35, 0.6, sp) * 0.17 + sp * 0.10) + vec3(0.55, 0.85, 0.85) * pow(nh, 7.0) * 0.035 + env * (0.03 + 0.22 * fr) + vec3(0.9, 1.0, 1.0) * box * 0.07; }
+#include <opaque_fragment>`); };
+  m.customProgramCacheKey = () => 'senseiGloss' + (front ? 'F' : 'S'); m.needsUpdate = true;
+}
+function glossSlab(mesh: THREE.Mesh) { const a = mesh.material as THREE.MeshBasicMaterial[]; gloss(a[0], true); gloss(a[1], false); gloss(a[2], false); }
+
 /** Extrude a 2D shape with thin depth; front/back use banded texture mapped across the shape bbox. */
 function slab(shape: THREE.Shape, t: THREE.Texture, depth: number, sideHex: string): THREE.Mesh {
   const geo = new THREE.ExtrudeGeometry(shape, { depth, bevelEnabled: false, curveSegments: 24 });
@@ -167,15 +190,15 @@ export function buildSensei(): SenseiRig {
   const eyeSide = '#4d5051';
   const eL = slab(eyeShape('L'), eyeTex, D, eyeSide); eL.position.set(-1, eyeBottom, 0);
   const eR = slab(eyeShape('R'), eyeTex, D, eyeSide); eR.position.set(0, eyeBottom, 0);
-  head.add(eL, eR);
+  glossSlab(eL); glossSlab(eR); head.add(eL, eR);
 
   const maskTex = tex([['#333333', '#444348', '#444348', '#333333']]);
   const mask = slab(roundRect(-1, 0, 2, L.maskH, [0.12, 0.12, 0.55, 0.55]), maskTex, D, '#26262a');
-  mask.position.set(0, maskBottom, 0); head.add(mask);
+  mask.position.set(0, maskBottom, 0); glossSlab(mask); head.add(mask);
 
   const mouthTex = tex([['#545456', '#3a3c39', '#b4b4b4', '#abacb4']]);
   const mouth = slab(mouthShape(), mouthTex, D * 0.8, '#2c2c2e');
-  mouth.position.set(0, L.mouthBottom, D * 0.1); head.add(mouth);
+  mouth.position.set(0, L.mouthBottom, D * 0.1); glossSlab(mouth); head.add(mouth);
 
   // ---------- BODY (M9: a sleek armoured suit) ----------
   // One merged mesh per moving part (torso, each arm, each leg): rounded slate plates over a matte under-suit, thin
