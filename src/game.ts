@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
+import { buildRichProp } from './propart';
 import { buildSensei, SENSEI_HEIGHT, SENSEI_TOTAL } from './sensei';
 import { input, initInput, pollAxes, p2, jumpHeld } from './input';
 import { ACT2_IDS, ACT2_STD } from './act2';
@@ -1242,9 +1243,7 @@ export function startGame(canvas: HTMLCanvasElement) {
       const coal = new THREE.Mesh(new THREE.CylinderGeometry(0.68, 0.68, 0.12, 10), lamp); coal.position.y = 1.3; g.add(coal);
       { const legs: THREE.BufferGeometry[] = []; for (let k = 0; k < 3; k++) { const a = k * 2.09; legs.push(new THREE.CylinderGeometry(0.07, 0.09, 1.0, 6).translate(Math.cos(a) * 0.45, 0.5, Math.sin(a) * 0.45)); } g.add(new THREE.Mesh(mergeGeometries(legs), toon(0x2a1e1a))); } /* one draw call */
     } else if (pd.kind === 'bell') { /* a temple bell under a small wooden frame; its lip glows when rung */
-      { const posts: THREE.BufferGeometry[] = []; for (const sx of [-1, 1]) posts.push(new THREE.BoxGeometry(0.18, 2.6, 0.18).translate(sx * 0.9, 1.3, 0)); posts.push(new THREE.BoxGeometry(2.2, 0.2, 0.26).translate(0, 2.6, 0)); g.add(new THREE.Mesh(mergeGeometries(posts), toon(0x7a4a2a, true))); }
-      const bell = new THREE.Mesh(new THREE.CylinderGeometry(0.32, 0.6, 0.9, 12, 1, true), toon(0xb08a3a, false, { side: THREE.DoubleSide })); bell.position.y = 1.95; g.add(bell);
-      const lip = new THREE.Mesh(new THREE.TorusGeometry(0.6, 0.07, 6, 18), lamp); lip.rotation.x = Math.PI / 2; lip.position.y = 1.5; g.add(lip);
+      buildRichProp(pd.kind, g, lamp);
     } else if (pd.kind === 'crate') { /* a moss-sealed crate; its seal glows when it opens */
       const box = new THREE.Mesh(new THREE.BoxGeometry(1.2, 1.0, 1.2), toon(0x8a6a44, true)); box.position.y = 0.5; g.add(box);
       const seal = new THREE.Mesh(new THREE.BoxGeometry(1.26, 0.16, 1.26), lamp); seal.position.y = 0.72; g.add(seal);
@@ -1253,17 +1252,12 @@ export function startGame(canvas: HTMLCanvasElement) {
       { const rods: THREE.BufferGeometry[] = []; for (let k = 0; k < 4; k++) rods.push(new THREE.CylinderGeometry(0.05, 0.05, 0.5 + k * 0.12, 6).translate(-0.3 + k * 0.2, 1.9 - k * 0.06, 0)); g.add(new THREE.Mesh(mergeGeometries(rods), lamp)); }
       const top = new THREE.Mesh(new THREE.BoxGeometry(1.0, 0.08, 0.2), toon(0x6a5a4a)); top.position.y = 2.35; g.add(top);
     } else if (pd.kind === 'lotus') { /* the Great Lotus: a wide pad and a closed bud that opens (glows) when the rite is done */
-      const pad = new THREE.Mesh(new THREE.CylinderGeometry(2.2, 2.2, 0.12, 20), toon(0x3f8f4e)); pad.position.y = 0.06; g.add(pad);
-      const bud = new THREE.Mesh(new THREE.SphereGeometry(0.8, 14, 10), lamp); bud.scale.set(1, 1.3, 1); bud.position.y = 1.0; g.add(bud);
+      buildRichProp(pd.kind, g, lamp);
     } else if (pd.kind === 'sundial') { /* M4: a wide stone dial with a bronze gnomon; its rim glows with the hour */
-      const dial = new THREE.Mesh(new THREE.CylinderGeometry(2.0, 2.2, 0.35, 24), toon(0xb8a078, true)); dial.position.y = 0.18; g.add(dial);
-      const gn = new THREE.Mesh(new THREE.ConeGeometry(0.5, 2.4, 3), toon(0x8a5a2a)); gn.position.y = 1.4; gn.scale.set(0.3, 1, 1); g.add(gn);
-      const rim = new THREE.Mesh(new THREE.TorusGeometry(2.0, 0.08, 6, 32), lamp); rim.rotation.x = Math.PI / 2; rim.position.y = 0.38; g.add(rim);
+      buildRichProp(pd.kind, g, lamp);
       g.add(at(lbl('Sundial', '#ffe0b0', 2.6, 'spin to turn the hour'), 0, 3.4, 0));
     } else if (pd.kind === 'chest') { /* M4: the Jade Chest, nine empty slots on its lid (a promise for later) */
-      const box = new THREE.Mesh(new THREE.BoxGeometry(2.2, 1.2, 1.4), toon(0x2f6b4a, true)); box.position.y = 0.6; g.add(box);
-      const lid = new THREE.Mesh(new THREE.BoxGeometry(2.3, 0.22, 1.5), lamp); lid.position.y = 1.3; g.add(lid);
-      { const sl: THREE.BufferGeometry[] = []; for (let k = 0; k < 9; k++) sl.push(new THREE.CylinderGeometry(0.1, 0.1, 0.06, 8).translate(-0.8 + (k % 3) * 0.8, 1.43, -0.4 + Math.floor(k / 3) * 0.4)); g.add(new THREE.Mesh(mergeGeometries(sl), toon(0x1a2a22))); }
+      buildRichProp(pd.kind, g, lamp);
       { const n = grainCount(); if (n) { const lit: THREE.BufferGeometry[] = []; for (let k = 0; k < n; k++) lit.push(new THREE.DodecahedronGeometry(0.12, 0).translate(-0.8 + (k % 3) * 0.8, 1.5, -0.4 + Math.floor(k / 3) * 0.4)); g.add(glow(new THREE.Mesh(mergeGeometries(lit), new THREE.MeshBasicMaterial({ color: 0x5fe6a0 })))); }
         g.add(at(lbl('Jade Chest', '#8fe6c0', 2.6, n ? `${n} of 9 Jade Grains` : 'nine empty slots'), 0, 2.8, 0)); } /* M5: the grains you carry rest in their slots (derived, nothing stored) */
     } else if (pd.kind === 'terminal') { /* M4: an old toll terminal with a voice log */
@@ -1281,22 +1275,17 @@ export function startGame(canvas: HTMLCanvasElement) {
       const ring = new THREE.Mesh(new THREE.TorusGeometry(0.45, 0.09, 6, 16), lamp); ring.position.y = 2.3; g.add(ring);
       anchors.push({ p: p.clone(), planet: pd.planet, g });
     } else if (pd.kind === 'anvil') { /* M5: a blacksmith's anvil on a stone block; its face glows when it rings */
-      const blk = new THREE.Mesh(new THREE.BoxGeometry(1.0, 0.8, 0.8), toon(0x3a2e2a, true)); blk.position.y = 0.4; g.add(blk);
-      const top = new THREE.Mesh(new THREE.BoxGeometry(1.7, 0.36, 0.7), lamp); top.position.y = 1.0; g.add(top);
-      const horn = new THREE.Mesh(new THREE.ConeGeometry(0.22, 0.7, 6), toon(0x4a3e3a)); horn.rotation.z = Math.PI / 2; horn.position.set(1.15, 1.0, 0); g.add(horn);
+      buildRichProp(pd.kind, g, lamp);
     } else if (pd.kind === 'altar') { /* M5: an ash altar holding one ingot */
-      const ped = new THREE.Mesh(new THREE.CylinderGeometry(0.7, 0.9, 1.1, 8), toon(0x4a4440, true)); ped.position.y = 0.55; g.add(ped);
-      const ingot = new THREE.Mesh(new THREE.BoxGeometry(0.7, 0.22, 0.34), lamp); ingot.position.y = 1.25; g.add(ingot);
+      buildRichProp(pd.kind, g, lamp);
     } else if (pd.kind === 'erastone') { /* M5: an era stone: three glyph faces on a turning plinth */
-      const ped = new THREE.Mesh(new THREE.CylinderGeometry(0.6, 0.8, 0.5, 6), toon(0x5a6070, true)); ped.position.y = 0.25; g.add(ped);
-      const tri = new THREE.Mesh(new THREE.CylinderGeometry(0.62, 0.62, 1.3, 3), lamp); tri.position.y = 1.2; g.add(tri);
+      buildRichProp(pd.kind, g, lamp);
       g.add(at(lbl('Era Stone', '#c8d8ff', 2.4, 'spin to shift the era'), 0, 2.9, 0));
     } else if (pd.kind === 'glyph') { /* M5: a carved glyph slab that wakes in its era (or when read) */
       const slab = new THREE.Mesh(new THREE.BoxGeometry(1.1, 1.5, 0.22), toon(0x4a5060, true)); slab.position.y = 0.75; g.add(slab);
       const mark = new THREE.Mesh(new THREE.TorusGeometry(0.32, 0.06, 4, pd.era === 1 ? 3 : 14), lamp); mark.position.set(0, 0.95, 0.13); g.add(mark);
     } else if (pd.kind === 'star') { /* M5: a star stone: Decode beside it to string a ribbon of light to the next isle */
-      const ped = new THREE.Mesh(new THREE.CylinderGeometry(0.35, 0.55, 0.9, 6), toon(0x3a2a4a, true)); ped.position.y = 0.45; g.add(ped);
-      const st = new THREE.Mesh(new THREE.OctahedronGeometry(0.5, 0), lamp); st.position.y = 1.5; g.add(st);
+      buildRichProp(pd.kind, g, lamp);
       g.add(at(lbl('Star Stone', '#f0e0ff', 2.4, 'Decode here: Starstring'), 0, 2.9, 0));
     } else if (pd.kind === 'seam') { /* M6: a counterfeit seam: a crooked crack of light only Decode shows; spin it shut */
       { const parts: THREE.BufferGeometry[] = []; for (let k = 0; k < 4; k++) parts.push(new THREE.BoxGeometry(0.14, 0.55, 0.14).rotateZ((k % 2 ? 0.5 : -0.5)).translate((k % 2 ? 0.12 : -0.12), 0.3 + k * 0.45, 0)); const m = new THREE.Mesh(mergeGeometries(parts), lamp); g.add(m); }
@@ -1310,15 +1299,12 @@ export function startGame(canvas: HTMLCanvasElement) {
       const sh = new THREE.Mesh(new THREE.TorusGeometry(0.34, 0.09, 6, 16, Math.PI), toon(0x3a2a44)); sh.position.y = 1.32; g.add(sh);
       g.add(at(lbl('Relocker', '#ff9ae8', 2.2, 'spin it off'), 0, 2.4, 0));
     } else if (pd.kind === 'camp') { /* M7: a Keeper camp, crossed logs and a small fire */
-      { const parts: THREE.BufferGeometry[] = []; for (let k = 0; k < 3; k++) parts.push(new THREE.CylinderGeometry(0.13, 0.13, 1.5, 6).rotateZ(Math.PI / 2).rotateY(k * Math.PI / 3).translate(0, 0.15, 0)); g.add(new THREE.Mesh(mergeGeometries(parts), toon(0x6a4a2e, true))); }
-      const fire = new THREE.Mesh(new THREE.ConeGeometry(0.38, 0.9, 7), lamp); fire.position.y = 0.6; g.add(fire);
-      const tent = new THREE.Mesh(new THREE.ConeGeometry(1.1, 1.6, 4), toon(0x8a9a6a)); tent.position.set(1.8, 0.8, -0.6); g.add(tent);
+      buildRichProp(pd.kind, g, lamp);
     } else if (pd.kind === 'plate') { /* M7: a memory plate, a round bronze disc set flush in the ground */
       g.add(new THREE.Mesh(new THREE.CylinderGeometry(1.25, 1.35, 0.14, 20).translate(0, 0.07, 0), toon(0x8a6a3e, true)));
       const ring = new THREE.Mesh(new THREE.TorusGeometry(0.9, 0.06, 6, 24), lamp); ring.rotation.x = Math.PI / 2; ring.position.y = 0.16; g.add(ring);
     } else if (pd.kind === 'sign') { /* M7: a Sign Fragment, a leaning slab with a spiral cut into it; Decode reads it */
-      { const parts: THREE.BufferGeometry[] = [new THREE.BoxGeometry(1.3, 1.9, 0.3).translate(0, 1.05, 0), new THREE.CylinderGeometry(0.9, 1.0, 0.18, 8).translate(0, 0.09, 0)]; const m = new THREE.Mesh(mergeGeometries(parts), toon(0x5a5f6e, true)); m.rotation.x = -0.12; g.add(m); }
-      const glyph = new THREE.Mesh(new THREE.TorusGeometry(0.36, 0.07, 6, 18, Math.PI * 1.6), lamp); glyph.position.set(0, 1.2, 0.17); g.add(glyph);
+      buildRichProp(pd.kind, g, lamp);
     } else if (pd.kind === 'gatearch') { /* M6: one of the Nine Gates in the Gate Court */
       { const parts: THREE.BufferGeometry[] = []; for (const sx of [-1, 1]) parts.push(new THREE.BoxGeometry(0.4, 3.4, 0.4).translate(sx * 1.4, 1.7, 0)); parts.push(new THREE.BoxGeometry(3.6, 0.4, 0.5).translate(0, 3.5, 0)); g.add(new THREE.Mesh(mergeGeometries(parts), toon(0x8a8478, true))); }
       const arc = new THREE.Mesh(new THREE.TorusGeometry(1.15, 0.09, 6, 20, Math.PI), lamp); arc.position.y = 2.0; g.add(arc);
