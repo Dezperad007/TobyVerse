@@ -22,7 +22,7 @@ import { IS_IOS, IS_STANDALONE, guardContextLoss, onViewportChange } from './pla
 import { Fields } from './fields';
 import { Missions, DEV_MISSIONS } from './missions';
 import { groundPass, groundLate, groundCheck } from './ground';
-import { relayBase, sporeBasin, satobyPerch, terraceProp, mergedBody, observatoryBody, gateBase, plotBody, pondEdge, pathStones } from './hubart';
+import { riftPiece, relayBase, sporeBasin, satobyPerch, terraceProp, mergedBody, observatoryBody, gateBase, plotBody, pondEdge, pathStones } from './hubart';
 import { Observatory, OBS_ID, obsWakeSeen, markObsWake, orreryWorlds } from './observatory';
 import { musicWorld, musicIntensity, musicState } from './music';
 import { Gfx, GQ, dressRig, counterfeitShimmer, rememberedShader, shared, toon, glow, glowBright, atmosphere, fadeAtmosphere, blobShadow, placeBlob, outline, rimLight, glitchSkin, fireflies, lookOf, TABOSHI_L, type Quality } from './gfx';
@@ -360,6 +360,13 @@ export function startGame(canvas: HTMLCanvasElement) {
     portalFace.copy(faceTarget); world.portals.forEach(buildPortal);
 
     if (world.id === "hub") { faceTargetHub.copy(faceTarget); buildHub(faceTarget); }
+    if (world.id === 'rift' && planets[0]) { /* M9g: mirror shards and broken Gate stubs (one merged draw) */
+      const pl = planets[0], G: THREE.BufferGeometry[] = [], dm = new THREE.Object3D();
+      for (let k = 0; k < 14; k++) { const a = k * 2.399, z = 0.95 - (k + 0.5) / 14 * 1.9, rr = Math.sqrt(1 - z * z); const dir: [number, number, number] = [Math.cos(a) * rr, z, Math.sin(a) * rr];
+        if (Math.abs(dir[1] - 0.94) < 0.12 && Math.abs(dir[2] - 0.33) < 0.3) continue; /* keep the spawn clear */
+        const { p, n } = pl.spot({ dir }); dm.position.copy(p).addScaledVector(n, -0.08); dm.quaternion.setFromUnitVectors(new V(0, 1, 0), n); dm.rotateY(k); dm.scale.setScalar(1.2); dm.updateMatrix();
+        for (const gg of riftPiece(k)) G.push(gg.applyMatrix4(dm.matrix)); }
+      const m = mergedBody(G); m.userData.noGround = true; m.name = 'riftDressing'; wg.add(m); }
     obsHubT = 0; if (world.id === OBS_ID) getObs().build(wg, planets[0], GQ.level !== 'high'); else obs?.close(true);
     sil = null; silWalk = -1; chestBusy = false; tenthT = 0; if (world.id === 'continent' && (!save.flags.epilogue || epi)) buildSil(); /* M6: the far silhouette (gone for good after the epilogue) */
     { const ex = new Set<THREE.Object3D>(preGround); for (const o of orbs) { ex.add(o.m); if (o.m.userData.thread) ex.add(o.m.userData.thread); } for (const gl of glitches) ex.add(gl.g); for (const e of eraGhosts) ex.add(e.m); if (boss) ex.add(boss.rig.g); if (sil) ex.add(sil);

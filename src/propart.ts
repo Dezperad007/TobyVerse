@@ -177,7 +177,7 @@ export function buildRichProp3(kind: string, g: THREE.Group, lamp: THREE.MeshBas
   if (kind === 'stone') { /* echo stone: a chamfered standing stone on a two-step plinth, carved rune cuts, moss on the shoulder, pebbles; the band is the lamp */
     const st = new THREE.DodecahedronGeometry(0.75, 1); st.scale(0.82, 2.0, 0.68); { const q = st.attributes.position; for (let i = 0; i < q.count; i++) { const y = q.getY(i); q.setX(i, q.getX(i) * (1 - 0.12 * Math.max(0, y) / 1.5)); } }
     P.push(part(st.translate(0, 1.25, 0), 0x6f7d8c), part(cyl(0.95, 1.05, 0.18, 8).translate(0, 0.09, 0), 0x56606b), part(cyl(0.78, 0.86, 0.14, 8).translate(0, 0.25, 0), 0x66717e));
-    for (let k = 0; k < 3; k++) P.push(part(box(0.06, 0.32, 0.04).translate(-0.18 + k * 0.18, 1.95 + (k % 2) * 0.08, 0.5), 0x3a4250), part(box(0.22, 0.05, 0.04).translate(0, 1.12, 0.52), 0x3a4250));
+    for (let k = 0; k < 3; k++) P.push(part(box(0.05, 0.26, 0.08).translate(-0.12 + k * 0.12, 1.62 + (k % 2) * 0.06, 0.45), 0x3a4250)); P.push(part(box(0.22, 0.05, 0.08).translate(0, 1.15, 0.47), 0x3a4250));
     P.push(part(new THREE.SphereGeometry(0.34, 8, 5).scale(1, 0.35, 0.8).translate(0.22, 2.55, 0.08), 0x4f8a4a), part(new THREE.SphereGeometry(0.22, 7, 4).scale(1, 0.4, 1).translate(-0.4, 0.38, 0.4), 0x4f8a4a));
     for (let k = 0; k < 4; k++) { const a = k * 1.7 + 0.5; P.push(part(rock(0.13, k + 2).translate(Math.cos(a) * 1.25, 0.04, Math.sin(a) * 1.25), 0x7c8598)); }
     g.add(body(P)); const band = new THREE.Mesh(new THREE.TorusGeometry(0.62, 0.07, 6, 18), lamp); band.rotation.x = Math.PI / 2; band.position.y = 1.5; band.scale.set(1, 0.85, 1); g.add(band); return true;

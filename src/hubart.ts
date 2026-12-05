@@ -111,3 +111,17 @@ export function terraceProp(kind: 'lily' | 'ember', seed: number): THREE.BufferG
   return P;
 }
 export const mergedBody = (P: THREE.BufferGeometry[]) => body(P, true);
+/** M9g Mirror Rift dressing: jagged standing mirror shards (violet glass with a cyan edge) and broken Gate stubs, mirrored from the garden */
+export function riftPiece(seed: number): THREE.BufferGeometry[] {
+  const P: THREE.BufferGeometry[] = []; const r = (k: number) => 0.5 + 0.5 * Math.sin(seed * 12.9898 + k * 78.233);
+  if (seed % 3 === 2) { /* a broken Gate Stone stub on a cracked plinth */
+    P.push(part(cyl(0.95, 1.1, 0.2, 8).translate(0, 0.1, 0), 0x3a2a52), part(new THREE.DodecahedronGeometry(0.6, 0).scale(0.8, 1.2, 0.7).translate(0, 0.75, 0), 0x6a4a9a));
+    for (let k = 0; k < 3; k++) { const a = k * 2.1 + seed; P.push(part(new THREE.TetrahedronGeometry(0.22).translate(Math.cos(a) * 1.2, 0.08, Math.sin(a) * 1.2), 0x8a6ac8)); }
+    return P; }
+  for (let k = 0; k < 3; k++) { const h = 1.0 + r(k) * 1.6, w = 0.35 + r(k + 3) * 0.35; const s = new THREE.Shape(); s.moveTo(-w, 0); s.lineTo(w, 0); s.lineTo(w * (0.3 + r(k + 5) * 0.5), h * (0.6 + r(k + 7) * 0.2)); s.lineTo(-w * 0.1, h); s.lineTo(-w * 0.8, h * 0.5);
+    const g = new THREE.ExtrudeGeometry(s, { depth: 0.06, bevelEnabled: false }).translate(0, 0, -0.03); g.deleteAttribute('uv');
+    const e = new THREE.EdgesGeometry(g); void e; g.rotateZ((r(k + 9) - 0.5) * 0.4).rotateY(k * 2.1 + seed).translate(Math.cos(k * 2.1) * 0.5 * k, -0.08, Math.sin(k * 2.1) * 0.5 * k);
+    P.push(part(g, k % 2 ? 0x9a7ae8 : 0x7a5ad0)); }
+  P.push(part(new THREE.TorusGeometry(0.6, 0.04, 4, 14).rotateX(Math.PI / 2).translate(0, 0.02, 0), 0x5ff0ff));
+  return P;
+}
