@@ -53,6 +53,7 @@ export interface GroundOpts { exclude: Set<THREE.Object3D>; extra?: Set<THREE.Ob
 /** ground every placed object directly under wg; returns stats */
 export function groundPass(wg: THREE.Group, planets: Planet[], opts: GroundOpts) {
   if (!opts.only) { grounded.length = 0; groundSkipped.length = 0; } wg.updateMatrixWorld(true);
+  if (!opts.only) for (const c of wg.children) for (const f of (c.userData.feet ?? []) as { pl: Planet; pts: THREE.Vector3[] }[]) addFootprint(c, f.pl, f.pts);
   type Inst = { pl: Planet; p: THREE.Vector3; n: THREE.Vector3; r: number; collar: boolean };
   const inst: Inst[] = [];
   for (const o of opts.only ?? [...wg.children]) {
@@ -131,6 +132,8 @@ export function groundCheck(eps = 0.03) {
     if (gap > worst) { worst = gap; worstName = nm; } if (gap > eps) bad.push({ name: nm + ' ' + kind + ' ' + g.pl.def.shape + (g.pl.moving ? ' moving' : ''), gap }); }
   return { n: grounded.length, worst, worstName, bad, skipped: groundSkipped.slice() };
 }
+/** M9l: register an already-placed merged object's footprint (world points) so groundCheck measures it too */
+export function addFootprint(o: THREE.Object3D, pl: Planet, pts: THREE.Vector3[]) { o.updateMatrixWorld(true); const inv = o.matrixWorld.clone().invert(); grounded.push({ o, pl, pts: pts.map(p => p.clone().applyMatrix4(inv)), drape: [] } as any); }
 /** M9f: ground one object that was added after the world was built (mission spawns, daily blooms): sink + drape + checked */
 export function groundLate(o: THREE.Object3D, wg: THREE.Group, planets: Planet[], era?: number) {
   return groundPass(wg, planets, { exclude: new Set(), low: true, era, only: [o] });

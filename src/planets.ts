@@ -302,8 +302,8 @@ export class Planet {
     }
     /* M9g: a faceted basalt spire with two leaning side shards (one shared geometry) and a longer ember crystal */
     const rockGeo = (() => { const a = new THREE.CylinderGeometry(0.12, 0.55, 1.5, 6).toNonIndexed(), b = new THREE.CylinderGeometry(0.06, 0.3, 0.8, 5).toNonIndexed(), c = new THREE.CylinderGeometry(0.05, 0.26, 0.6, 5).toNonIndexed();
-      b.rotateZ(0.45).translate(0.45, -0.35, 0.1); c.rotateZ(-0.5).rotateY(2.2).translate(-0.3, -0.45, -0.32); const q = a.attributes.position; for (let i = 0; i < q.count; i++) { const y = q.getY(i); q.setX(i, q.getX(i) + 0.05 * Math.sin(y * 4)); }
-      for (const g of [a, b, c]) g.deleteAttribute('uv'); const m = mergeGeometries([a, b, c])!; m.computeVertexNormals(); return m; })();
+      const f = new THREE.CylinderGeometry(0.5, 0.85, 0.22, 6).toNonIndexed(); f.translate(0, -0.66, 0); b.rotateZ(0.45).translate(0.45, -0.35, 0.1); c.rotateZ(-0.5).rotateY(2.2).translate(-0.3, -0.45, -0.32); const q = a.attributes.position; for (let i = 0; i < q.count; i++) { const y = q.getY(i); q.setX(i, q.getX(i) + 0.05 * Math.sin(y * 4)); }
+      for (const g of [a, b, c, f]) g.deleteAttribute('uv'); const m = mergeGeometries([a, b, c, f])!; m.computeVertexNormals(); return m; })();
     const tipGeo = new THREE.OctahedronGeometry(0.22).scale(0.8, 1.6, 0.8);
     for (let i = 0; i < (decor.rocks ?? 0); i++) {
       const g = new THREE.Group(); const sc = 0.6 + rnd() * 1.0;
@@ -464,7 +464,8 @@ const flowerGeo = memo(function () { const P: THREE.BufferGeometry[] = []; const
 const mossGeo = memo(function () { const P: THREE.BufferGeometry[] = []; for (let k = 0; k < 4; k++) { const g = new THREE.SphereGeometry(0.16 + 0.05 * (k % 2), 6, 3, 0, Math.PI * 2, 0, Math.PI / 2); g.scale(1, 0.45, 1); g.translate(Math.cos(k * 1.7) * 0.15, 0, Math.sin(k * 1.7) * 0.15); P.push(g.toNonIndexed()); }
   for (const g of P) g.deleteAttribute('uv'); return mergeGeometries(P)!; });
 const glowShroomGeo = memo(function () { const st = new THREE.CylinderGeometry(0.04, 0.06, 0.3, 5); st.translate(0, 0.15, 0); const cap = new THREE.SphereGeometry(0.16, 7, 4, 0, Math.PI * 2, 0, Math.PI / 2); cap.translate(0, 0.28, 0); return mergeGeometries([st.toNonIndexed(), cap.toNonIndexed()])!; });
-const basaltGeo = new THREE.CylinderGeometry(0.28, 0.34, 0.9, 6); basaltGeo.translate(0, 0.35, 0);
+/* M9l: the basalt stump gets a flared, cooled-crust footing so it reads as standing on the lava, not pasted over it */
+const basaltGeo = mergeGeometries([new THREE.CylinderGeometry(0.28, 0.34, 0.9, 6).translate(0, 0.35, 0), new THREE.CylinderGeometry(0.36, 0.6, 0.18, 6).translate(0, -0.03, 0)])!;
 const crystalGeo = new THREE.OctahedronGeometry(0.16); crystalGeo.scale(0.7, 1.6, 0.7); crystalGeo.translate(0, 0.2, 0);
 [heartGeo, dotGeo, pebbleGeo, basaltGeo, crystalGeo].forEach(g => { g.userData.keep = true; });
 
