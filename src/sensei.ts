@@ -97,6 +97,7 @@ function mouthShape(): THREE.Shape {
 // ---------- M9: the armoured suit (body only; the head above is untouched) ----------
 const PLATE = '#6e7484', PLATE_D = '#5c6170', UNDER = '#2a2c33', UNDER_L = '#383a42', HAND = '#7c828f', HAND_D = '#5a5e68', TOE = '#c7cbd2', SOLE = '#1f2026', EMBLEM = '#a3a7ae', GLOW = '#2d8b36';
 /** shared suit uniforms: time and a glow boost (moving / dashing / decoding) driven by the game */
+const TEAL = new THREE.Color('#5f9a9c');
 export const SUIT = { uTime: { value: 0 }, uBoost: { value: 0 } };
 /** colour + kind (0 under-suit, 1 plate, 2 glow line) + baked AO: top-lit gradient, darker towards each part's edges / underside */
 function piece(geo: THREE.BufferGeometry, hex: string, kind: number): THREE.BufferGeometry {
@@ -106,7 +107,7 @@ function piece(geo: THREE.BufferGeometry, hex: string, kind: number): THREE.Buff
   const col = new Float32Array(n * 3), ak = new Float32Array(n * 2), base = new THREE.Color(hex), c = new THREE.Color();
   for (let i = 0; i < n; i++) { const t = (pos.getY(i) - bb.min.y) / Math.max(1e-6, bb.max.y - bb.min.y);
     const ny = nor.getY(i), edge = 1 - Math.abs(nor.getZ(i)) * 0.5 - Math.abs(nor.getX(i)) * 0.5;
-    c.copy(base); if (kind === 1) c.offsetHSL(0, 0.02, (t - 0.5) * 0.08); // a soft gradient across each plate
+    c.copy(base); if (kind === 1) { c.offsetHSL(0, 0.02, (t - 0.5) * 0.1); c.lerp(TEAL, 0.08 + 0.3 * t * t); } // cool slate (low) to teal (high) across each plate
     col[i * 3] = c.r; col[i * 3 + 1] = c.g; col[i * 3 + 2] = c.b;
     const ao = kind === 2 ? 1 : THREE.MathUtils.clamp(0.72 + 0.28 * t + 0.12 * ny - (kind === 1 ? 0.12 * Math.max(0, edge - 0.55) : 0), 0.55, 1.05);
     ak[i * 2] = kind; ak[i * 2 + 1] = ao; }
@@ -134,7 +135,7 @@ export function suitMaterial(): THREE.ShaderMaterial {
         float band = mix(0.5, 0.78, smoothstep(-0.12, -0.02, d)); band = mix(band, 1.0, smoothstep(0.42, 0.52, d)); // three bands
         vec3 shadow = mix(vec3(0.42, 0.45, 0.66), vec3(1.0), band); // tinted (cool violet) shadows
         vec3 col = vC * shadow * ao;
-        if (kind > 0.5) { vec3 H = normalize(L + V); float sp = pow(max(dot(N, H), 0.0), 36.0); col += vec3(1.0, 0.98, 0.94) * (smoothstep(0.45, 0.6, sp) * 0.28 + sp * 0.12); }
+        if (kind > 0.5) { vec3 H = normalize(L + V); float sp = pow(max(dot(N, H), 0.0), 36.0); col += vec3(1.0, 0.98, 0.94) * (smoothstep(0.45, 0.6, sp) * 0.26 + sp * 0.12) + vec3(0.55, 0.85, 0.85) * pow(max(dot(N, H), 0.0), 6.0) * 0.07; }
         else col *= 0.92; // matte under-suit
         float fr = pow(1.0 - clamp(dot(N, V), 0.0, 1.0), 3.0); col += uRim * fr * (kind > 0.5 ? 0.32 : 0.18) * (0.85 + 0.3 * uBoost);
         gl_FragColor = vec4(col, 1.0);
@@ -193,6 +194,14 @@ export function buildSensei(): SenseiRig {
   // glow lines along the seams: chest/abdomen seam, the collar and the belt, a spine line down the back
   T.push(piece(new THREE.BoxGeometry(1.3, 0.04, 0.04).translate(0, 2.31, 0.6), GLOW, 2), piece(new THREE.TorusGeometry(0.86, 0.022, 4, 40).rotateX(Math.PI / 2).scale(1, 1, 0.7).translate(0, 1.61, 0), GLOW, 2));
   T.push(piece(new THREE.TorusGeometry(0.8, 0.02, 4, 36).rotateX(Math.PI / 2).scale(1.05, 1, 0.75).translate(0, 3.14, 0), GLOW, 2), piece(new THREE.BoxGeometry(0.04, 0.8, 0.04).translate(0, 2.7, -0.585), GLOW, 2));
+  // neck + gorget: a dark neck column rising into the head, a tilted armoured gorget (higher at the back) with a jade
+  // trim, and a raised back plate, so the head reads as attached from every side (all body-side; the head is untouched)
+  T.push(piece(new THREE.CylinderGeometry(0.4, 0.46, 0.8, 20).scale(1, 1, 0.55).translate(0, 3.7, -0.05), UNDER, 0));
+  { const prof = [[0.76, 0], [0.74, 0.1], [0.66, 0.24], [0.58, 0.36], [0.555, 0.4], [0.5, 0.38], [0.6, 0.02]].map(([r, y]) => new THREE.Vector2(r, y));
+    T.push(piece(new THREE.LatheGeometry(prof, 28).scale(1, 1, 0.72).rotateX(0.25).translate(0, 3.2, -0.02), PLATE, 1));
+    T.push(piece(new THREE.TorusGeometry(0.545, 0.024, 4, 36).rotateX(Math.PI / 2).scale(1, 1, 0.72).translate(0, 0.395, 0).rotateX(0.25).translate(0, 3.2, -0.02), GLOW, 2)); }
+  T.push(piece(new THREE.CylinderGeometry(0.47, 0.5, 0.5, 18, 1, false, Math.PI - 1.15, 2.3).scale(1, 1, 0.62).translate(0, 3.78, -0.06), PLATE_D, 1));
+  T.push(piece(new THREE.TorusGeometry(0.47, 0.018, 4, 18, 2.3).rotateX(Math.PI / 2).rotateY(Math.PI / 2 - 1.15 + Math.PI).scale(1, 1, 0.62).translate(0, 4.03, -0.06), GLOW, 2));
   // emblem (#939393): slanted block, triangle, circle, half-pill on the upper-right chest plate, inlaid
   { const add = (sh: THREE.Shape, x: number, y: number) => T.push(piece(new THREE.ShapeGeometry(sh, 6).translate(x, y, 0).scale(0.72, 0.72, 1).translate(0.4, 2.8, 0.612), EMBLEM, 1));
     const par = new THREE.Shape(); par.moveTo(0, 0); par.lineTo(0.34, 0); par.lineTo(0.46, 0.18); par.lineTo(0.12, 0.18); add(par, -0.35, 0.18);
