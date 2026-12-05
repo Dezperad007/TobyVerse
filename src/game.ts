@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
-import { buildRichProp } from './propart';
+import { buildRichProp, buildRichProp2, cameraPole, cameraHeadDeco, dailyBloomParts } from './propart';
 import { buildSensei, SENSEI_HEIGHT, SENSEI_TOTAL } from './sensei';
 import { input, initInput, pollAxes, p2, jumpHeld } from './input';
 import { ACT2_IDS, ACT2_STD } from './act2';
@@ -162,7 +162,7 @@ export function startGame(canvas: HTMLCanvasElement) {
   const overhead = (i: number) => { const pl = planets[i]; return !!pl && pl.c.y / Math.max(1e-3, pl.c.length()) > 0.86; };
   const flagOn = (f: string) => f === 'tenth' ? tenthOpen() : f.startsWith('door:') ? doorOpen(+f.slice(5)) : f === 'sun:noon' ? sunPhase === 1 : f.startsWith('era:') ? era === +f.slice(4) : f.startsWith('over:') ? overhead(+f.slice(5)) : !!save.flags[f];
   /* M8c: every sealed Door names both halves of its lock and how far along you are (Door IV is 110 spores by design: a gap after Door III's 60) */
-  const PAD_WAIT = new THREE.Color(); let iceSprayT = 0;
+  const PAD_WAIT = new THREE.Color(); let iceSprayT = 0, iceRoll = 0, iceBack = 0; const camTmp = new THREE.Vector3();
   const doorMsg = (n: number) => { const sp = totalSpores();
     return n === 2 ? `Door II is sealed — open the first three Gates (${['pond', 'sporegrove', 'emberreach'].filter(w => save.gates[w]).length}/3) and gather 20 Lotus Spores (${sp}/20)`
       : n === 3 ? `Door III is sealed — open all five Act II Gates (${act2Stones()}/5) and gather 60 Lotus Spores (${sp}/60)` : `Door IV is sealed — open all five Act III Gates (${act3Stones()}/5) and gather 110 Lotus Spores (${sp}/110)`; };
@@ -1169,6 +1169,10 @@ export function startGame(canvas: HTMLCanvasElement) {
     const z = player.face, y = up, x = new V().crossVectors(y, z).normalize();
     const m = new THREE.Matrix4().makeBasis(x, y, new V().crossVectors(x, y).normalize());
     senseiRoot.position.copy(player.p); senseiRoot.quaternion.setFromRotationMatrix(m); rig.root.rotation.y = player.spinAngle;
+    { const on = !!world.ice && player.grounded && !comp.mounted; /* M8c: on ice Sensei leans into a skid (sideways slide) and rocks back while braking against his momentum */
+      const lat = on ? vt.dot(x) : 0, fwd = on ? vt.dot(z) : 0; const tr = THREE.MathUtils.clamp(-lat * 0.045, -0.28, 0.28), tb = on && fwd < -0.5 ? Math.min(0.2, -fwd * 0.03) : on && player.spin > 0 ? 0.12 : 0;
+      iceRoll += (tr - iceRoll) * Math.min(1, dt * 8); iceBack += (tb - iceBack) * Math.min(1, dt * 8);
+      if (Math.abs(iceRoll) > 1e-3 || iceBack > 1e-3) { senseiRoot.rotateZ(iceRoll); senseiRoot.rotateX(-iceBack); } }
     const speed = vt.length(); player.anim += dt * (4 + speed * 1.1);
     const turn = t4.crossVectors(ride.prevFace, player.face).dot(up) / Math.max(dt, 1e-3); ride.prevFace.copy(player.face);
     ride.brace = Math.max(0, ride.brace - dt * 3.5);
@@ -1252,12 +1256,9 @@ export function startGame(canvas: HTMLCanvasElement) {
     } else if (pd.kind === 'bell') { /* a temple bell under a small wooden frame; its lip glows when rung */
       buildRichProp(pd.kind, g, lamp);
     } else if (pd.kind === 'crate') { /* a moss-sealed crate; its seal glows when it opens */
-      const box = new THREE.Mesh(new THREE.BoxGeometry(1.2, 1.0, 1.2), toon(0x8a6a44, true)); box.position.y = 0.5; g.add(box);
-      const seal = new THREE.Mesh(new THREE.BoxGeometry(1.26, 0.16, 1.26), lamp); seal.position.y = 0.72; g.add(seal);
+      buildRichProp2(pd.kind, g, lamp);
     } else if (pd.kind === 'chime') { /* wind chimes on a bent pole */
-      const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.08, 2.4, 6), toon(0x6a5a4a)); pole.position.y = 1.2; g.add(pole);
-      { const rods: THREE.BufferGeometry[] = []; for (let k = 0; k < 4; k++) rods.push(new THREE.CylinderGeometry(0.05, 0.05, 0.5 + k * 0.12, 6).translate(-0.3 + k * 0.2, 1.9 - k * 0.06, 0)); g.add(new THREE.Mesh(mergeGeometries(rods), lamp)); }
-      const top = new THREE.Mesh(new THREE.BoxGeometry(1.0, 0.08, 0.2), toon(0x6a5a4a)); top.position.y = 2.35; g.add(top);
+      buildRichProp2(pd.kind, g, lamp);
     } else if (pd.kind === 'lotus') { /* the Great Lotus: a wide pad and a closed bud that opens (glows) when the rite is done */
       buildRichProp(pd.kind, g, lamp);
     } else if (pd.kind === 'sundial') { /* M4: a wide stone dial with a bronze gnomon; its rim glows with the hour */
@@ -1268,18 +1269,16 @@ export function startGame(canvas: HTMLCanvasElement) {
       { const n = grainCount(); if (n) { const lit: THREE.BufferGeometry[] = []; for (let k = 0; k < n; k++) lit.push(new THREE.DodecahedronGeometry(0.12, 0).translate(-0.8 + (k % 3) * 0.8, 1.5, -0.4 + Math.floor(k / 3) * 0.4)); g.add(glow(new THREE.Mesh(mergeGeometries(lit), new THREE.MeshBasicMaterial({ color: 0x5fe6a0 })))); }
         g.add(at(lbl('Jade Chest', '#8fe6c0', 2.6, n ? `${n} of 9 Jade Grains` : 'nine empty slots'), 0, 2.8, 0)); } /* M5: the grains you carry rest in their slots (derived, nothing stored) */
     } else if (pd.kind === 'terminal') { /* M4: an old toll terminal with a voice log */
-      const post = new THREE.Mesh(new THREE.BoxGeometry(0.8, 1.5, 0.5), toon(0x3a2a2a, true)); post.position.y = 0.75; g.add(post);
-      const scr = new THREE.Mesh(new THREE.BoxGeometry(0.66, 0.46, 0.06), lamp); scr.position.set(0, 1.25, 0.27); g.add(scr);
+      buildRichProp2(pd.kind, g, lamp);
     } else if (pd.kind === 'camera') { /* M4: a toll camera on a pole; its red cone sweeps the road */
-      const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.1, 3.2, 6), toon(0x4a4048)); pole.position.y = 1.6; g.add(pole);
+      g.add(cameraPole()); /* M8c6 */
       const head = new THREE.Group(); head.position.y = 3.3; g.add(head);
       const body = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.4, 0.8), lamp); head.add(body);
       const cone = new THREE.Mesh(new THREE.ConeGeometry(2.2, 5, 18, 1, true), new THREE.MeshBasicMaterial({ color: 0xff3048, transparent: true, opacity: 0.12, side: THREE.DoubleSide, depthWrite: false }));
-      cone.rotation.x = -Math.PI / 2 - 0.55; cone.position.set(0, -1.3, 2.2); head.add(cone);
+      cone.rotation.x = -Math.PI / 2 - 0.55; cone.position.set(0, -1.3, 2.2); head.add(cone); head.add(cameraHeadDeco()); /* after body [0] and cone [1] */
       cams.push({ g, head, cone, p: p.clone(), n: n.clone(), planet: pd.planet, ph: cams.length * 1.9 });
     } else if (pd.kind === 'anchor') { /* M4: a root anchor post for Hasu's Root Tether */
-      const post = new THREE.Mesh(new THREE.CylinderGeometry(0.25, 0.4, 2.2, 7), toon(0x5a3a22, true)); post.position.y = 1.1; g.add(post);
-      const ring = new THREE.Mesh(new THREE.TorusGeometry(0.45, 0.09, 6, 16), lamp); ring.position.y = 2.3; g.add(ring);
+      buildRichProp2(pd.kind, g, lamp);
       anchors.push({ p: p.clone(), planet: pd.planet, g });
     } else if (pd.kind === 'anvil') { /* M5: a blacksmith's anvil on a stone block; its face glows when it rings */
       buildRichProp(pd.kind, g, lamp);
@@ -1289,8 +1288,7 @@ export function startGame(canvas: HTMLCanvasElement) {
       buildRichProp(pd.kind, g, lamp);
       g.add(at(lbl('Era Stone', '#c8d8ff', 2.4, 'spin to shift the era'), 0, 2.9, 0));
     } else if (pd.kind === 'glyph') { /* M5: a carved glyph slab that wakes in its era (or when read) */
-      const slab = new THREE.Mesh(new THREE.BoxGeometry(1.1, 1.5, 0.22), toon(0x4a5060, true)); slab.position.y = 0.75; g.add(slab);
-      const mark = new THREE.Mesh(new THREE.TorusGeometry(0.32, 0.06, 4, pd.era === 1 ? 3 : 14), lamp); mark.position.set(0, 0.95, 0.13); g.add(mark);
+      buildRichProp2(pd.kind, g, lamp, pd.era);
     } else if (pd.kind === 'star') { /* M5: a star stone: Decode beside it to string a ribbon of light to the next isle */
       buildRichProp(pd.kind, g, lamp);
       g.add(at(lbl('Star Stone', '#f0e0ff', 2.4, 'Decode here: Starstring'), 0, 2.9, 0));
@@ -1308,8 +1306,7 @@ export function startGame(canvas: HTMLCanvasElement) {
     } else if (pd.kind === 'camp') { /* M7: a Keeper camp, crossed logs and a small fire */
       buildRichProp(pd.kind, g, lamp);
     } else if (pd.kind === 'plate') { /* M7: a memory plate, a round bronze disc set flush in the ground */
-      g.add(new THREE.Mesh(new THREE.CylinderGeometry(1.25, 1.35, 0.14, 20).translate(0, 0.07, 0), toon(0x8a6a3e, true)));
-      const ring = new THREE.Mesh(new THREE.TorusGeometry(0.9, 0.06, 6, 24), lamp); ring.rotation.x = Math.PI / 2; ring.position.y = 0.16; g.add(ring);
+      buildRichProp2(pd.kind, g, lamp);
     } else if (pd.kind === 'sign') { /* M7: a Sign Fragment, a leaning slab with a spiral cut into it; Decode reads it */
       buildRichProp(pd.kind, g, lamp);
     } else if (pd.kind === 'gatearch') { /* M6: one of the Nine Gates in the Gate Court */
@@ -1354,8 +1351,13 @@ export function startGame(canvas: HTMLCanvasElement) {
     }
     if (cams.length) { camBlind = Math.max(0, camBlind - dt); alarmT = Math.max(0, alarmT - dt);
       for (const c of cams) {
-        c.head.rotation.y = Math.sin(time * 0.6 + c.ph) * 0.9; const cm = c.cone.material as THREE.MeshBasicMaterial; cm.opacity = camBlind > 0 ? 0.03 : alarmT > 0 ? 0.3 : 0.12;
-        if (camBlind > 0 || alarmT > 0 || player.planet !== c.planet) continue;
+        /* M8c: alarm state — while the alarm rings every camera turns to track you, its cone pulses and its body blinks red; then it eases back into the sweep */
+        const cc = c as typeof c & { k?: number; aim?: number }; const sweep = Math.sin(time * 0.6 + c.ph) * 0.9;
+        if (alarmT > 0 && camBlind <= 0) { const lp = c.g.worldToLocal(camTmp.copy(player.p)); cc.aim = Math.atan2(lp.x, lp.z); cc.k = Math.min(1, (cc.k ?? 0) + dt * 4); } else cc.k = Math.max(0, (cc.k ?? 0) - dt * 1.5);
+        c.head.rotation.y = cc.k ? THREE.MathUtils.lerp(sweep, cc.aim ?? sweep, cc.k) : sweep;
+        const cm = c.cone.material as THREE.MeshBasicMaterial; const blink = alarmT > 0 && camBlind <= 0 && Math.sin(time * 14) > 0; cm.opacity = camBlind > 0 ? 0.03 : alarmT > 0 ? (blink ? 0.36 : 0.18) : 0.12;
+        { const bm = (c.head.children[0] as THREE.Mesh).material as THREE.MeshBasicMaterial; if (!bm.userData.c0) bm.userData.c0 = bm.color.getHex(); bm.color.setHex(blink ? 0xff3048 : bm.userData.c0); }
+        if (camBlind > 0 || alarmT > 0 || (cc.k ?? 0) > 0 || player.planet !== c.planet) continue; /* no new catch until the camera has swung back into its sweep */
         const hp = c.head.getWorldPosition(t4), f = c.head.getWorldDirection(nTmp); const to = new V().copy(player.p).sub(hp); const dist = to.length();
         to.addScaledVector(c.n, -to.dot(c.n)); f.addScaledVector(c.n, -f.dot(c.n));
         if (dist < 7.5 && to.lengthSq() > 1e-4 && f.lengthSq() > 1e-4 && to.normalize().dot(f.normalize()) > 0.9) {
@@ -1430,8 +1432,8 @@ export function startGame(canvas: HTMLCanvasElement) {
   /** M7 daily isle: a bloom on today's Landmark Isle in the Archipelago */
   function buildDaily() {
     const pi = dailyIsle(); const pl = planets[pi]; if (!pl) return; const { p, n } = pl.spot({ dir: [0, 1, 0] }); const g = new THREE.Group(); g.position.copy(p); orient(g, n);
-    const parts: THREE.BufferGeometry[] = []; for (let k = 0; k < 6; k++) { const a = k * Math.PI / 3; parts.push(new THREE.SphereGeometry(0.45, 10, 8).scale(0.6, 0.25, 1.2).translate(0, 0, 0.6).rotateY(a).translate(0, 0.35, 0)); }
-    const bloom = new THREE.Mesh(mergeGeometries(parts), new THREE.MeshBasicMaterial({ color: 0xffb8e0 })); g.add(bloom); glow(bloom, false);
+    const dp = dailyBloomParts(); g.add(dp.pad); /* M8c6: a pad, outer petals and a glowing bloom */
+    const bloom = new THREE.Mesh(dp.petals, new THREE.MeshBasicMaterial({ color: 0xffb8e0 })); g.add(bloom); glow(bloom, false);
     g.add(at(lbl('Daily Isle', '#ffd8f0', 2.4, dailyClaimed() ? 'bloomed today' : 'walk into the bloom'), 0, 2.2, 0)); g.name = 'dailyBloom'; g.userData.isle = pi; wg.add(g); dailyG = g;
   }
   /** M7 Lotus Crown: a ring of lotus petals floating over Sensei once 300 spores are home (derived; worn, never stored) */

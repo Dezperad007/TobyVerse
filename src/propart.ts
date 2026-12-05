@@ -16,6 +16,7 @@ const body = (parts: THREE.BufferGeometry[], flat = true) => new THREE.Mesh(merg
 const lampMesh = (parts: THREE.BufferGeometry[], lamp: THREE.Material) => new THREE.Mesh(mergeGeometries(parts.map(bare)), lamp);
 const cyl = (rt: number, rb: number, h: number, s = 10, open = false) => new THREE.CylinderGeometry(rt, rb, h, s, 1, open);
 const box = (x: number, y: number, z: number) => new THREE.BoxGeometry(x, y, z);
+const cone = (r: number, h: number, s = 6) => new THREE.ConeGeometry(r, h, s);
 const lathe = (pts: [number, number][], s = 16) => new THREE.LatheGeometry(pts.map(([r, y]) => new V2(r, y)), s);
 const rock = (r: number, seed: number) => { const g = new THREE.DodecahedronGeometry(r, 0); g.scale(1 + 0.25 * Math.sin(seed * 3.1), 0.6 + 0.2 * Math.cos(seed * 1.7), 1 + 0.2 * Math.sin(seed * 5.3)); return g; };
 
@@ -94,4 +95,63 @@ export function buildRichProp(kind: string, g: THREE.Group, lamp: THREE.MeshBasi
     g.add(body(P)); const fire = lampMesh([new THREE.ConeGeometry(0.3, 0.85, 7).translate(0, 0.6, 0), new THREE.ConeGeometry(0.18, 0.55, 6).translate(0.18, 0.45, 0.1), new THREE.ConeGeometry(0.16, 0.5, 6).translate(-0.16, 0.42, -0.08)], lamp); g.add(fire); return true;
   }
   return false;
+}
+
+/** M8c6: the remaining props. Same rule: one vertex-coloured body plus the lamp mesh as a direct child */
+export function buildRichProp2(kind: string, g: THREE.Group, lamp: THREE.MeshBasicMaterial, era?: number): boolean {
+  const P: THREE.BufferGeometry[] = [];
+  if (kind === 'crate') { /* a plank crate with iron corners, moss on top and a carved seal band (the lamp) */
+    P.push(part(box(1.2, 1.0, 1.2).translate(0, 0.5, 0), 0x8a6a44));
+    for (const y of [0.25, 0.5, 0.75]) for (const sz of [-1, 1]) P.push(part(box(1.24, 0.03, 0.02).translate(0, y, sz * 0.61), 0x5a4228), part(box(0.02, 0.03, 1.24).translate(sz * 0.61, y, 0), 0x5a4228));
+    for (const sx of [-1, 1]) for (const sz of [-1, 1]) P.push(part(box(0.14, 1.04, 0.14).translate(sx * 0.57, 0.5, sz * 0.57), 0x3a3a40));
+    for (let k = 0; k < 5; k++) P.push(part(new THREE.SphereGeometry(0.22, 7, 5).scale(1.4, 0.35, 1.1).translate(-0.35 + (k % 3) * 0.35, 1.02, -0.3 + (k >> 1) * 0.3), 0x4f8a3a));
+    g.add(body(P)); const seal = lampMesh([box(1.26, 0.16, 1.26)], lamp); seal.position.y = 0.72; g.add(seal); return true;
+  }
+  if (kind === 'chime') { /* a bent bamboo pole with a crossbar and a cap; the four chime rods and the clapper are the lamp */
+    const pts = [new THREE.Vector3(0, 0, 0), new THREE.Vector3(0.05, 1.2, 0), new THREE.Vector3(-0.1, 2.35, 0)];
+    P.push(part(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 10, 0.07, 6), 0x8a7a4a)); for (const y of [0.6, 1.2, 1.8]) P.push(part(cyl(0.085, 0.085, 0.05, 6).translate(0.02, y, 0), 0x5a4a2a));
+    P.push(part(box(1.1, 0.08, 0.14).translate(0, 2.35, 0), 0x6a5a3a), part(new THREE.ConeGeometry(0.3, 0.2, 6).translate(0, 2.5, 0), 0x3a2a1a), part(cyl(0.14, 0.18, 0.12, 8).translate(0, 0.06, 0), 0x6a6a70));
+    for (let k = 0; k < 4; k++) P.push(part(cyl(0.006, 0.006, 0.2, 3).translate(-0.3 + k * 0.2, 2.25, 0), 0x2a2a2a));
+    g.add(body(P)); const rods: THREE.BufferGeometry[] = []; for (let k = 0; k < 4; k++) rods.push(cyl(0.05, 0.05, 0.5 + k * 0.12, 6).translate(-0.3 + k * 0.2, 1.9 - k * 0.06, 0)); rods.push(new THREE.SphereGeometry(0.07, 6, 4).translate(0, 1.5, 0.05));
+    g.add(lampMesh(rods, lamp)); return true;
+  }
+  if (kind === 'terminal') { /* an old toll terminal: a sloped housing on a plinth, keypad, a coin slot and a hood over the screen (the lamp) */
+    P.push(part(box(0.95, 0.2, 0.7).translate(0, 0.1, 0), 0x2a2a30), part(box(0.8, 1.5, 0.5).translate(0, 0.85, 0), 0x3a2a2a), part(box(0.86, 0.1, 0.3).translate(0, 1.58, 0.15), 0x2a1e1e));
+    for (let r = 0; r < 3; r++) for (let c = 0; c < 3; c++) P.push(part(box(0.1, 0.07, 0.04).translate(-0.14 + c * 0.14, 0.72 - r * 0.11, 0.27), r === 2 && c === 2 ? 0xff6a2a : 0x8a8a90));
+    P.push(part(box(0.14, 0.04, 0.04).translate(0.24, 0.6, 0.27), 0x0a0a0a), part(cyl(0.02, 0.02, 0.5, 4).translate(0.32, 1.85, -0.1), 0x4a4a50));
+    g.add(body(P)); const scr = lampMesh([box(0.66, 0.46, 0.06)], lamp); scr.position.set(0, 1.25, 0.27); g.add(scr); return true;
+  }
+  if (kind === 'anchor') { /* a root anchor: a gnarled stake with root flares and wraps; the tether ring is the lamp */
+    P.push(part(cyl(0.22, 0.36, 2.2, 7).translate(0, 1.1, 0), 0x5a3a22));
+    for (let k = 0; k < 5; k++) { const a = k / 5 * Math.PI * 2; P.push(part(cone(0.14, 0.9, 5).rotateZ(Math.PI / 2 - 0.35).translate(0.45, 0.12, 0).rotateY(a), 0x4a2e1a)); }
+    for (const y of [0.7, 1.4]) P.push(part(new THREE.TorusGeometry(0.3, 0.05, 4, 12).rotateX(Math.PI / 2 + 0.2).translate(0, y, 0), 0x6a8a3a));
+    P.push(part(new THREE.SphereGeometry(0.16, 6, 4).translate(0.2, 1.9, 0.15), 0x6a8a3a));
+    g.add(body(P)); const ring = lampMesh([new THREE.TorusGeometry(0.45, 0.09, 6, 16)], lamp); ring.position.y = 2.3; g.add(ring); return true;
+  }
+  if (kind === 'plate') { /* a memory plate: a bronze disc in a stone ring, with eight engraved spokes; the inner ring is the lamp */
+    P.push(part(cyl(1.45, 1.5, 0.1, 24).translate(0, 0.05, 0), 0x6a6a70), part(cyl(1.25, 1.35, 0.14, 24).translate(0, 0.08, 0), 0x8a6a3e));
+    for (let k = 0; k < 8; k++) P.push(part(box(0.06, 0.03, 0.5).translate(0, 0.16, 0.45).rotateY(k * Math.PI / 4), 0x5a4220));
+    P.push(part(cyl(0.22, 0.22, 0.04, 12).translate(0, 0.17, 0), 0xb08a4a));
+    g.add(body(P)); const ring = lampMesh([new THREE.TorusGeometry(0.9, 0.06, 6, 24)], lamp); ring.rotation.x = Math.PI / 2; ring.position.y = 0.16; g.add(ring); return true;
+  }
+  if (kind === 'glyph') { /* a carved glyph slab: chamfered top, a base step and a recessed panel; the era mark is the lamp */
+    P.push(part(box(1.1, 1.3, 0.22).translate(0, 0.75, 0), 0x4a5060), part(box(0.78, 0.78, 0.22).rotateZ(Math.PI / 4).scale(1, 0.4, 1).translate(0, 1.4, 0), 0x4a5060), part(box(1.3, 0.16, 0.42).translate(0, 0.08, 0), 0x3a4050), part(box(0.8, 0.8, 0.02).translate(0, 0.95, 0.115), 0x343a48));
+    g.add(body(P)); const mark = lampMesh([new THREE.TorusGeometry(0.32, 0.06, 4, era === 1 ? 3 : 14)], lamp); mark.position.set(0, 0.95, 0.13); g.add(mark); return true;
+  }
+  return false;
+}
+/** the toll camera pole: a mast with a base, a junction box and an arm (the head, body lamp and cone stay as they are) */
+export function cameraPole(): THREE.Mesh {
+  return body([part(cyl(0.08, 0.1, 3.2, 6).translate(0, 1.6, 0), 0x4a4048), part(cyl(0.3, 0.36, 0.2, 8).translate(0, 0.1, 0), 0x3a3440), part(box(0.3, 0.4, 0.2).translate(0, 1.4, 0.12), 0x5a5060), part(cyl(0.03, 0.03, 0.6, 4).translate(0, 2.0, 0.2), 0x2a2a2a)]);
+}
+export function cameraHeadDeco(): THREE.Mesh { /* hood, lens ring and a bracket, on the swinging head */
+  return body([part(box(0.62, 0.08, 0.92).translate(0, 0.25, 0.05), 0x2a2a30), part(cyl(0.16, 0.16, 0.08, 12).rotateX(Math.PI / 2).translate(0, 0, 0.42), 0x1a1a1a), part(box(0.12, 0.3, 0.12).translate(0, -0.3, 0), 0x3a3440)]);
+}
+/** the daily bloom: a lily pad and two rings of petals around a glowing heart */
+export function dailyBloomParts(): { pad: THREE.Mesh; petals: THREE.BufferGeometry } {
+  const P: THREE.BufferGeometry[] = [part(new THREE.CylinderGeometry(1.1, 1.15, 0.06, 20, 1, false, 0.2, Math.PI * 2 - 0.4).translate(0, 0.03, 0), 0x3f8f4e)];
+  for (let k = 0; k < 6; k++) P.push(part(new THREE.SphereGeometry(0.4, 9, 6).scale(0.55, 0.22, 1.25).rotateX(-0.25).translate(0, 0.2, 0.62).rotateY(k * Math.PI / 3 + 0.5), 0xf2a6cc));
+  const pet: THREE.BufferGeometry[] = []; for (let k = 0; k < 6; k++) pet.push(new THREE.SphereGeometry(0.45, 10, 8).scale(0.6, 0.25, 1.2).rotateX(-0.55).translate(0, 0, 0.45).rotateY(k * Math.PI / 3).translate(0, 0.38, 0));
+  pet.push(new THREE.SphereGeometry(0.2, 10, 8).translate(0, 0.45, 0));
+  return { pad: body(P, false), petals: mergeGeometries(pet.map(bare)) };
 }
