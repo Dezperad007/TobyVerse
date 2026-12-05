@@ -60,6 +60,8 @@ body.touch #worldName{font-size:13px;margin-bottom:2px}
 body.touch #spores{font-size:17px}body.touch #spores .ico{width:18px;height:18px}
 body.touch #abil,body.touch #keeperHud,body.touch #compHud,body.touch #missionHud{font-size:11.5px;margin-top:2px}
 @media (orientation:portrait){ body.touch #worldName .ws{display:inline} }
+/* narrow phones: MENU shrinks to its icon so the info card keeps room */
+@media (max-width:380px){ body.touch #hudbtns #bMenu{font-size:0!important;gap:0;padding:0;min-width:44px;justify-content:center} body.touch #hudbtns #bLog{padding:0 10px} body.touch #worldName .ws{display:none} body.touch #abil,body.touch #keeperHud,body.touch #compHud,body.touch #missionHud{font-size:10.5px} }
 
 /* ---- floating joystick: appears under the left thumb; a faint ring marks the default spot ---- */
 body.touch #touch{--sz:112px}
@@ -80,6 +82,7 @@ body.touch #touch #knob{left:50%;top:50%;width:50px;height:50px;margin:-25px 0 0
 @media (max-height:430px) and (orientation:landscape){ #touch #btns{--j:80px;--s:60px;--d:56px;--r:56px;--g:8px} }
 @media (max-height:340px) and (orientation:landscape){ #touch #btns{--j:76px;--s:58px;--d:56px;--r:56px;--g:8px} }
 @media (orientation:portrait){ #touch #btns{--j:88px;--s:66px;--d:60px;--r:58px;--g:10px} }
+@media (orientation:portrait) and (max-width:380px){ #touch #btns{--j:80px;--s:58px;--d:56px;--r:56px;--g:8px;right:max(10px,calc(env(safe-area-inset-right) + 6px))} }
 #touch #btns button{position:absolute;margin:0!important;padding:0;display:flex;align-items:center;justify-content:center;flex-direction:column;border-radius:50%;pointer-events:auto;touch-action:none;
   font:700 13px/1.05 var(--ui)!important;letter-spacing:.8px;color:var(--ink);text-shadow:0 1px 2px rgba(0,0,0,.6);-webkit-tap-highlight-color:transparent;
   border:2px solid rgba(168,255,224,.6);background:radial-gradient(circle at 36% 28%,rgba(200,255,220,.36),rgba(54,214,84,.2) 52%,rgba(4,83,3,.34));
