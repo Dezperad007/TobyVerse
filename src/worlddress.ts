@@ -3,6 +3,7 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { part } from './propart';
 import { toon } from './gfx';
+import { addSolidStatic } from './solids';
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
 import type { Planet } from './planets';
 const V = THREE.Vector3;
@@ -99,25 +100,25 @@ const clockPillar: Recipe = k => { const P: THREE.BufferGeometry[] = [];
 const pylonRings: Recipe = k => { const P: THREE.BufferGeometry[] = []; void k;
   P.push(part(cyl(0.12, 0.3, 4.2, 6).translate(0, 2.1, 0), 0x6a7480), part(cyl(0.6, 0.7, 0.3, 6).translate(0, 0.15, 0), 0x56606b));
   P.push(part(new THREE.TorusGeometry(0.9, 0.06, 4, 24).rotateX(1.3).translate(0, 3.4, 0), 0x7fe3ff), part(new THREE.TorusGeometry(0.6, 0.05, 4, 20).rotateX(0.4).translate(0, 3.4, 0), 0x4fb4fe), part(sph(0.22).translate(0, 4.3, 0), 0xf4f8ff)); return P; };
-type R = { planet: number; n: number; r: Recipe; scale: number; torusB?: number; top?: boolean; scatter?: boolean; plane?: boolean; face?: boolean; near?: boolean; dmin?: number };
+type R = { planet: number; n: number; r: Recipe; scale: number; torusB?: number; top?: boolean; scatter?: boolean; plane?: boolean; face?: boolean; near?: boolean; dmin?: number; col?: number[][] };
 const RECIPES: Record<string, R[]> = {
-  waystone: [{ planet: 0, n: 5, r: trilithon, scale: 1.25, torusB: 0.2, face: true }, { planet: 0, n: 10, r: cairn, scatter: true, scale: 2.0, torusB: 0.6 }],
-  mossmere: [{ planet: 0, n: 5, r: mossBoulder, scale: 1.3 }, { planet: 1, n: 2, r: tree(0x4f9a5a), scale: 1.2 }, { planet: 0, n: 10, r: fern, scatter: true, scale: 2.0 }],
+  waystone: [{ planet: 0, n: 5, r: trilithon, scale: 1.25, col: [[-1.05, 0, 0.42, 2.9], [1.05, 0, 0.42, 2.9]], torusB: 0.2, face: true }, { planet: 0, n: 10, r: cairn, scatter: true, scale: 2.0, torusB: 0.6 }],
+  mossmere: [{ planet: 0, n: 5, r: mossBoulder, scale: 1.3, col: [[0, 0, 1.5, 2.2]] }, { planet: 1, n: 2, r: tree(0x4f9a5a), scale: 1.2, col: [[0, 0, 0.5, 3.0]] }, { planet: 0, n: 10, r: fern, scatter: true, scale: 2.0 }],
   beyond: [{ planet: 0, n: 9, r: ruin, scatter: true, scale: 2.2 }],
-  meadow: [{ planet: 0, n: 3, r: banner(0xffe0a0), scale: 0.9, top: true, face: true, dmin: 6 }, { planet: 0, n: 2, r: tree(0x6fb05a), scale: 0.8, top: true, dmin: 6 }, { planet: 1, n: 3, r: banner(0xf2b8d0), scale: 0.9, top: true, face: true, near: true, dmin: 5 }],
-  reeds: [{ planet: 0, n: 2, r: torii(0xc8402a), scale: 1.1, top: true, face: true, dmin: 6 }, { planet: 0, n: 3, r: toro, scale: 0.9, top: true, dmin: 5 }],
-  drift: [{ planet: 6, n: 3, r: toro, scale: 1.0 }, { planet: 1, n: 2, r: giantLotus, scale: 1.0 }, { planet: 0, n: 5, r: giantLotus, scale: 1.4, top: true }],
-  frostveil: [{ planet: 0, n: 6, r: crystals(0xbfe8ff, 0x8fd0f0), scale: 1.4 }],
-  sunfield: [{ planet: 0, n: 4, r: obelisk(0xc89a5a, 0xffd86b), scale: 0.95 }],
-  vault: [{ planet: 6, n: 3, r: obelisk(0x5a7a6a, 0x5fd6a0), scale: 0.8, top: true, dmin: 5 }, { planet: 7, n: 3, r: obelisk(0x5a7a6a, 0x5fd6a0), scale: 0.9, near: true }],
-  toll: [{ planet: 0, n: 6, r: banner(0xd84a3a), scale: 0.85, torusB: 0.3, face: true }, { planet: 7, n: 2, r: toro, scale: 0.9, top: true }],
-  root: [{ planet: 0, n: 4, r: tree(0x4f8a4a), scale: 1.1 }, { planet: 5, n: 3, r: mossBoulder, scale: 0.8 }],
-  echoes: [{ planet: 0, n: 4, r: chimney, scale: 1.1 }, { planet: 7, n: 2, r: chimney, scale: 0.9 }],
-  epoch: [{ planet: 0, n: 5, r: clockPillar, scale: 1.2 }],
-  current: [{ planet: 0, n: 5, r: pylonRings, scale: 1.1 }],
-  nebula: [{ planet: 0, n: 6, r: crystals(0xd8a0ff, 0x9a6ad8), scale: 1.3 }, { planet: 7, n: 2, r: crystals(0x6a4ab0, 0x3a2a72), scale: 1.0 }],
-  deeds: [{ planet: 0, n: 3, r: chimney, scale: 0.8, top: true }, { planet: 4, n: 2, r: toro, scale: 0.8 }, { planet: 6, n: 2, r: tree(0x6fb05a), scale: 0.8 }],
-  continent: [{ planet: 0, n: 6, r: torii(0xc8402a), scale: 1.3, torusB: 0.15, face: true }, { planet: 0, n: 12, r: tree(0x5f9a4a), scale: 1.5, torusB: 0.55 }],
+  meadow: [{ planet: 0, n: 3, r: banner(0xffe0a0), scale: 0.9, col: [[0, 0, 0.22, 4.6]], top: true, face: true, dmin: 6 }, { planet: 0, n: 2, r: tree(0x6fb05a), scale: 0.8, col: [[0, 0, 0.5, 3.0]], top: true, dmin: 6 }, { planet: 1, n: 3, r: banner(0xf2b8d0), scale: 0.9, col: [[0, 0, 0.22, 4.6]], top: true, face: true, near: true, dmin: 5 }],
+  reeds: [{ planet: 0, n: 2, r: torii(0xc8402a), scale: 1.1, col: [[-1.3, 0, 0.24, 3.8], [1.3, 0, 0.24, 3.8]], top: true, face: true, dmin: 6 }, { planet: 0, n: 3, r: toro, scale: 0.9, col: [[0, 0, 0.65, 3.2]], top: true, dmin: 5 }],
+  drift: [{ planet: 6, n: 3, r: toro, scale: 1.0, col: [[0, 0, 0.65, 3.2]] }, { planet: 1, n: 2, r: giantLotus, scale: 1.0 }, { planet: 0, n: 5, r: giantLotus, scale: 1.4, top: true }],
+  frostveil: [{ planet: 0, n: 6, r: crystals(0xbfe8ff, 0x8fd0f0), scale: 1.4, col: [[0, 0, 0.85, 3.5]] }],
+  sunfield: [{ planet: 0, n: 4, r: obelisk(0xc89a5a, 0xffd86b), scale: 0.95, col: [[0, 0, 0.7, 5]] }],
+  vault: [{ planet: 6, n: 3, r: obelisk(0x5a7a6a, 0x5fd6a0), scale: 0.8, col: [[0, 0, 0.7, 5]], top: true, dmin: 5 }, { planet: 7, n: 3, r: obelisk(0x5a7a6a, 0x5fd6a0), scale: 0.9, col: [[0, 0, 0.7, 5]], near: true }],
+  toll: [{ planet: 0, n: 6, r: banner(0xd84a3a), scale: 0.85, col: [[0, 0, 0.22, 4.6]], torusB: 0.3, face: true }, { planet: 7, n: 2, r: toro, scale: 0.9, col: [[0, 0, 0.65, 3.2]], top: true }],
+  root: [{ planet: 0, n: 4, r: tree(0x4f8a4a), scale: 1.1, col: [[0, 0, 0.5, 3.0]] }, { planet: 5, n: 3, r: mossBoulder, scale: 0.8, col: [[0, 0, 1.5, 2.2]] }],
+  echoes: [{ planet: 0, n: 4, r: chimney, scale: 1.1, col: [[0, 0, 1.15, 4.4]] }, { planet: 7, n: 2, r: chimney, scale: 0.9, col: [[0, 0, 1.15, 4.4]] }],
+  epoch: [{ planet: 0, n: 5, r: clockPillar, scale: 1.2, col: [[0, 0, 0.6, 4]] }],
+  current: [{ planet: 0, n: 5, r: pylonRings, scale: 1.1, col: [[0, 0, 0.55, 4.2]] }],
+  nebula: [{ planet: 0, n: 6, r: crystals(0xd8a0ff, 0x9a6ad8), scale: 1.3, col: [[0, 0, 0.85, 3.5]] }, { planet: 7, n: 2, r: crystals(0x6a4ab0, 0x3a2a72), scale: 1.0, col: [[0, 0, 0.85, 3.5]] }],
+  deeds: [{ planet: 0, n: 3, r: chimney, scale: 0.8, col: [[0, 0, 1.15, 4.4]], top: true }, { planet: 4, n: 2, r: toro, scale: 0.8, col: [[0, 0, 0.65, 3.2]] }, { planet: 6, n: 2, r: tree(0x6fb05a), scale: 0.8, col: [[0, 0, 0.5, 3.0]] }],
+  continent: [{ planet: 0, n: 6, r: torii(0xc8402a), scale: 1.3, col: [[-1.3, 0, 0.24, 3.8], [1.3, 0, 0.24, 3.8]], torusB: 0.15, face: true }, { planet: 0, n: 12, r: tree(0x5f9a4a), scale: 1.5, col: [[0, 0, 0.5, 3.0]], torusB: 0.55 }],
 };
 export function dressWorld(id: string, planets: Planet[], wg: THREE.Group, spawn?: { planet: number; spot: any; look?: any }): THREE.Mesh | null {
   const list = RECIPES[id]; if (!list) return null; const G: THREE.BufferGeometry[] = [], dm = new THREE.Object3D(), feet: { pl: Planet; pts: THREE.Vector3[] }[] = [];
@@ -172,8 +173,8 @@ export function dressWorld(id: string, planets: Planet[], wg: THREE.Group, spawn
         for (let j = 0; j < 12; j++) { const an = j / 12 * Math.PI * 2; fp.push(s.p.clone().addScaledVector(ax, Math.cos(an) * foot * rc.scale).addScaledVector(az, Math.sin(an) * foot * rc.scale)); } }
       let gap = -1e9; for (const f of fp) gap = Math.max(gap, pl.sdf(f, tn)); const sink = Math.max(0.06, gap + 0.06);
       if (sink > 0.9 * rc.scale) continue; /* too steep or too curved for this piece */
-      fp.forEach(f => f.addScaledVector(s.n, -sink)); dm.position.copy(s.p).addScaledVector(s.n, -sink); dm.scale.setScalar(rc.scale); dm.updateMatrix();
-      for (const g of rc.r(k)) G.push(g.applyMatrix4(dm.matrix)); busy.push(s.p.clone()); feet.push({ pl, pts: fp }); placed++; } }
+      fp.forEach(f => f.addScaledVector(s.n, -sink)); if (fp.some(f => pl.sdf(f, tn) > 0.02)) continue; /* overhangs an edge: sinking can't ground it */ dm.position.copy(s.p).addScaledVector(s.n, -sink); dm.scale.setScalar(rc.scale); dm.updateMatrix();
+      for (const g of rc.r(k)) G.push(g.applyMatrix4(dm.matrix)); for (const c of rc.col ?? []) addSolidStatic(new V(c[0], 0, c[1]).applyMatrix4(dm.matrix), s.n, c[2] * rc.scale, c[3] * rc.scale, id + ':piece'); busy.push(s.p.clone()); feet.push({ pl, pts: fp }); placed++; } }
   if (!G.length) return null; const m = new THREE.Mesh(mergeGeometries(G)!, toon(0xffffff, false, { vertexColors: true })); G.forEach(g => g.dispose());
   m.userData.noGround = true; m.name = 'worldDressing'; m.raycast = () => {}; wg.add(m); m.updateMatrixWorld(true);
   m.userData.feet = feet; /* M9l: groundPass registers these, so set pieces are part of the grounding check */
