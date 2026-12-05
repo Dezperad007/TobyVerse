@@ -57,7 +57,7 @@ function gloss(m: THREE.MeshBasicMaterial, front: boolean) {
         float nv = clamp(dot(N, V), 0.0, 1.0), fr = pow(1.0 - nv, 4.0); vec3 R = reflect(-V, N);
         vec3 env = mix(vec3(0.10, 0.16, 0.18), vec3(0.62, 0.80, 0.80), smoothstep(-0.3, 0.9, R.y));
         float box = smoothstep(0.80, 0.93, dot(R, normalize(vec3(0.45, 0.55, 0.70))));
-        outgoingLight += vec3(1.0, 0.98, 0.94) * (smoothstep(0.35, 0.6, sp) * 0.17 + sp * 0.10) + vec3(0.55, 0.85, 0.85) * pow(nh, 7.0) * 0.035 + env * (0.03 + 0.22 * fr) + vec3(0.9, 1.0, 1.0) * box * 0.07; }
+        outgoingLight += vec3(1.0, 0.98, 0.94) * (smoothstep(0.35, 0.6, sp) * 0.17 + sp * 0.10) + vec3(0.55, 0.85, 0.85) * pow(nh, 7.0) * 0.02 + env * (0.015 + 0.14 * fr) + vec3(0.9, 1.0, 1.0) * box * 0.04; }
 #include <opaque_fragment>`); };
   m.customProgramCacheKey = () => 'senseiGloss' + (front ? 'F' : 'S'); m.needsUpdate = true;
 }
