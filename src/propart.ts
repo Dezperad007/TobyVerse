@@ -159,3 +159,54 @@ export function dailyBloomParts(): { pad: THREE.Mesh; petals: THREE.BufferGeomet
   pet.push(new THREE.SphereGeometry(0.2, 10, 8).translate(0, 0.45, 0));
   return { pad: body(P, false), petals: mergeGeometries(pet.map(bare)) };
 }
+/** M9g world-detail pass (Pond, Sporegrove, Emberreach props): one toon body + the lamp mesh, same lamp positions as before */
+export function buildRichProp3(kind: string, g: THREE.Group, lamp: THREE.MeshBasicMaterial): boolean {
+  const P: THREE.BufferGeometry[] = [];
+  if (kind === 'lantern') { /* lily lantern: a notched pad, a ringed curved stalk, two curled leaves, a bud (lamp) under a two-layer petal cap, reeds and pebbles */
+    const pad = cyl(0.78, 0.8, 0.06, 18).translate(0, 0.03, 0); P.push(part(pad, 0x3f8f4e), part(box(0.5, 0.07, 0.12).translate(0.55, 0.035, 0).rotateY(0.4), 0x2f6b3c));
+    const curve = new THREE.QuadraticBezierCurve3(new THREE.Vector3(0, 0, 0), new THREE.Vector3(0.1, 1.4, 0), new THREE.Vector3(0.55, 2.35, 0));
+    P.push(part(new THREE.TubeGeometry(curve, 14, 0.075, 7), 0x2f6b3c));
+    for (const t of [0.25, 0.5, 0.72]) { const q = curve.getPoint(t); P.push(part(new THREE.TorusGeometry(0.085, 0.025, 4, 10).rotateX(Math.PI / 2).translate(q.x, q.y, q.z), 0x24563a)); }
+    for (const [t, s] of [[0.32, 1], [0.55, -1]] as [number, number][]) { const q = curve.getPoint(t); P.push(part(new THREE.SphereGeometry(0.32, 10, 6).scale(0.35, 0.08, 1).rotateX(s * 0.5).translate(q.x, q.y, q.z + s * 0.3), 0x4f9a5a)); }
+    for (let k = 0; k < 3; k++) { const a = k * 2.2 + 1; P.push(part(new THREE.ConeGeometry(0.05, 0.9 - k * 0.15, 4).translate(Math.cos(a) * 0.6, 0.45 - k * 0.07, Math.sin(a) * 0.6), 0x5a8a3a)); }
+    for (let k = 0; k < 3; k++) { const a = k * 2.0 + 0.3; P.push(part(rock(0.1, k + 1).translate(Math.cos(a) * 0.95, 0.03, Math.sin(a) * 0.95), 0x6f7a88)); }
+    for (let k = 0; k < 6; k++) P.push(part(new THREE.SphereGeometry(0.2, 8, 5).scale(0.5, 0.25, 1).rotateX(-0.9).translate(0, 0, 0.2).rotateY(k * Math.PI / 3).translate(0.55, 2.4, 0), k % 2 ? 0xffa8d8 : 0xff8ac8));
+    for (let k = 0; k < 5; k++) P.push(part(new THREE.SphereGeometry(0.14, 6, 4).scale(0.5, 0.25, 1).rotateX(-1.2).translate(0, 0, 0.12).rotateY(k * 1.26 + 0.3).translate(0.55, 2.52, 0), 0xffc8e8));
+    g.add(body(P, false)); const bud = new THREE.Mesh(new THREE.SphereGeometry(0.34, 14, 10), lamp); bud.scale.set(1, 1.25, 1); bud.position.set(0.55, 2.05, 0); g.add(bud); return true;
+  }
+  if (kind === 'stone') { /* echo stone: a chamfered standing stone on a two-step plinth, carved rune cuts, moss on the shoulder, pebbles; the band is the lamp */
+    const st = new THREE.DodecahedronGeometry(0.75, 1); st.scale(0.82, 2.0, 0.68); { const q = st.attributes.position; for (let i = 0; i < q.count; i++) { const y = q.getY(i); q.setX(i, q.getX(i) * (1 - 0.12 * Math.max(0, y) / 1.5)); } }
+    P.push(part(st.translate(0, 1.25, 0), 0x6f7d8c), part(cyl(0.95, 1.05, 0.18, 8).translate(0, 0.09, 0), 0x56606b), part(cyl(0.78, 0.86, 0.14, 8).translate(0, 0.25, 0), 0x66717e));
+    for (let k = 0; k < 3; k++) P.push(part(box(0.06, 0.32, 0.04).translate(-0.18 + k * 0.18, 1.95 + (k % 2) * 0.08, 0.5), 0x3a4250), part(box(0.22, 0.05, 0.04).translate(0, 1.12, 0.52), 0x3a4250));
+    P.push(part(new THREE.SphereGeometry(0.34, 8, 5).scale(1, 0.35, 0.8).translate(0.22, 2.55, 0.08), 0x4f8a4a), part(new THREE.SphereGeometry(0.22, 7, 4).scale(1, 0.4, 1).translate(-0.4, 0.38, 0.4), 0x4f8a4a));
+    for (let k = 0; k < 4; k++) { const a = k * 1.7 + 0.5; P.push(part(rock(0.13, k + 2).translate(Math.cos(a) * 1.25, 0.04, Math.sin(a) * 1.25), 0x7c8598)); }
+    g.add(body(P)); const band = new THREE.Mesh(new THREE.TorusGeometry(0.62, 0.07, 6, 18), lamp); band.rotation.x = Math.PI / 2; band.position.y = 1.5; band.scale.set(1, 0.85, 1); g.add(band); return true;
+  }
+  if (kind === 'shroom') { /* singing toadstool: a fluted, flared stem with a skirt (ring), gills under the cap, root bumps and two baby shrooms; the cap is the lamp */
+    const stem = lathe([[0.42, 0], [0.36, 0.12], [0.26, 0.5], [0.22, 1.0], [0.24, 1.45], [0.3, 1.62], [0, 1.62]], 12); P.push(part(stem, 0xe8dcc8));
+    P.push(part(lathe([[0.24, 1.15], [0.42, 1.05], [0.46, 1.0], [0.25, 1.08]], 14), 0xd8ccb4));
+    P.push(part(cyl(0.9, 0.3, 0.12, 22).translate(0, 1.56, 0), 0xc8b0e0));
+    for (let k = 0; k < 18; k++) P.push(part(box(0.02, 0.06, 0.55).translate(0, 1.55, 0.55).rotateY(k * Math.PI / 9), 0xa890c8));
+    for (let k = 0; k < 4; k++) { const a = k * 1.57 + 0.4; P.push(part(new THREE.SphereGeometry(0.18, 7, 4).scale(1.4, 0.5, 0.8).rotateY(-a).translate(Math.cos(a) * 0.45, 0.04, Math.sin(a) * 0.45), 0xd8ccb4)); }
+    for (const [x, z, s] of [[0.85, 0.3, 0.35], [-0.6, 0.7, 0.26]]) { P.push(part(cyl(0.06 * s / 0.3, 0.08 * s / 0.3, 0.5 * s / 0.3, 6).translate(x, 0.25 * s / 0.3, z), 0xe8dcc8), part(new THREE.SphereGeometry(s, 10, 5, 0, Math.PI * 2, 0, Math.PI / 2).scale(1, 0.6, 1).translate(x, 0.5 * s / 0.3, z), 0x9a6ad8)); }
+    g.add(body(P, false));
+    const cap = new THREE.Mesh(new THREE.SphereGeometry(0.95, 18, 10, 0, Math.PI * 2, 0, Math.PI / 2), lamp); cap.scale.set(1, 0.62, 1); cap.position.y = 1.62; g.add(cap);
+    const dots: THREE.BufferGeometry[] = [], rim: THREE.BufferGeometry[] = [];
+    for (let k = 0; k < 7; k++) { const a = k * 0.9, r = k === 6 ? 0 : 0.55 - (k % 2) * 0.18; dots.push(part(new THREE.SphereGeometry(0.1 + (k % 3) * 0.02, 8, 6).translate(Math.cos(a) * r, k === 6 ? 2.2 : 1.98 + (k % 2) * 0.1, Math.sin(a) * r), 0xfff4e0)); }
+    rim.push(part(new THREE.TorusGeometry(0.92, 0.07, 6, 22).rotateX(Math.PI / 2).translate(0, 1.63, 0), 0x6b4fb0));
+    g.add(body([...dots, ...rim], false)); return true;
+  }
+  if (kind === 'brazier') { /* bellows-brazier: a riveted iron bowl with a lip, three clawed legs on a basalt slab, a bellows, ash and a poker; the coals are the lamp */
+    P.push(part(lathe([[0.45, 0.85], [0.58, 0.95], [0.72, 1.2], [0.8, 1.42], [0.86, 1.46], [0.82, 1.5], [0.7, 1.44], [0.62, 1.22]], 14), 0x3a2a26));
+    for (let k = 0; k < 10; k++) P.push(part(new THREE.SphereGeometry(0.04, 5, 3).translate(0, 1.2, 0.72).rotateY(k * Math.PI / 5), 0x8a6a4a));
+    P.push(part(new THREE.TorusGeometry(0.62, 0.035, 4, 20).rotateX(Math.PI / 2).translate(0, 1.0, 0), 0x8a6a4a));
+    for (let k = 0; k < 3; k++) { const a = k * 2.09; const lg = new THREE.CylinderGeometry(0.07, 0.1, 1.0, 6); lg.rotateZ(-0.2).translate(0.5, 0.5, 0).rotateY(-a); P.push(part(lg, 0x2a1e1a), part(new THREE.SphereGeometry(0.12, 6, 4).scale(1.3, 0.5, 1).translate(0.6, 0.06, 0).rotateY(-a), 0x2a1e1a)); }
+    P.push(part(cyl(1.0, 1.1, 0.14, 7).translate(0, 0.07, 0), 0x2e2428));
+    P.push(part(new THREE.SphereGeometry(0.3, 8, 6).scale(1, 0.45, 0.65).translate(1.05, 0.35, 0.3), 0x6a4a30), part(box(0.5, 0.05, 0.06).translate(1.45, 0.35, 0.3), 0x3a2a20));
+    P.push(part(cyl(0.025, 0.025, 1.3, 5).rotateZ(0.5).translate(-0.6, 0.75, -0.5), 0x5a5a62));
+    for (let k = 0; k < 3; k++) { const a = k * 1.9 + 2.5; P.push(part(new THREE.SphereGeometry(0.16, 6, 4).scale(1, 0.35, 1).translate(Math.cos(a) * 1.05, 0.15, Math.sin(a) * 1.05), 0x6a6264)); }
+    g.add(body(P));
+    const coal = new THREE.Mesh(new THREE.CylinderGeometry(0.68, 0.68, 0.12, 12), lamp); coal.position.y = 1.3; g.add(coal); return true;
+  }
+  return false;
+}

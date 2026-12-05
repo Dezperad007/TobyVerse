@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
-import { buildRichProp, buildRichProp2, cameraPole, cameraHeadDeco, dailyBloomParts } from './propart';
+import { buildRichProp, buildRichProp2, buildRichProp3, cameraPole, cameraHeadDeco, dailyBloomParts } from './propart';
 import { buildSensei, SENSEI_HEIGHT, SENSEI_TOTAL, SUIT } from './sensei';
 import { input, initInput, pollAxes, p2, jumpHeld } from './input';
 import { ACT2_IDS, ACT2_STD } from './act2';
@@ -1255,20 +1255,8 @@ export function startGame(canvas: HTMLCanvasElement) {
   function buildProp(pd: PropDef) {
     const { p, n } = planets[pd.planet].spot(pd.spot); const g = new THREE.Group(); g.position.copy(p); orient(g, n); g.rotateY(((pd.spot.dir?.[0] ?? 0) * 12.9 + (pd.spot.dir?.[2] ?? 0) * 7.3) % 6.28);
     const lamp = new THREE.MeshBasicMaterial({ color: 0x2c5a4c });
-    if (pd.kind === 'lantern') {
-      const stalk = new THREE.Mesh(new THREE.TubeGeometry(new THREE.QuadraticBezierCurve3(new V(0, 0, 0), new V(0.1, 1.4, 0), new V(0.55, 2.35, 0)), 10, 0.07, 6), toon(0x2f6b3c)); g.add(stalk);
-      const leaf = new THREE.Mesh(new THREE.CylinderGeometry(0.7, 0.7, 0.06, 14), toon(0x3f8f4e)); leaf.position.y = 0.03; g.add(leaf);
-      const bud = new THREE.Mesh(new THREE.SphereGeometry(0.34, 14, 10), lamp); bud.scale.set(1, 1.25, 1); bud.position.set(0.55, 2.05, 0); g.add(bud);
-      const cap = new THREE.Mesh(new THREE.ConeGeometry(0.4, 0.34, 8, 1, true), toon(0xffa8d8, false, { side: THREE.DoubleSide })); cap.position.set(0.55, 2.4, 0); g.add(cap);
-    } else if (pd.kind === 'shroom') { /* a tall toadstool whose spotted cap glows when it sings */
-      const stem = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.34, 1.7, 10), toon(0xe8dcc8)); stem.position.y = 0.85; g.add(stem);
-      const cap = new THREE.Mesh(new THREE.SphereGeometry(0.95, 18, 10, 0, Math.PI * 2, 0, Math.PI / 2), lamp); cap.scale.set(1, 0.62, 1); cap.position.y = 1.62; g.add(cap);
-      const rim = new THREE.Mesh(new THREE.TorusGeometry(0.92, 0.07, 6, 22), toon(0x6b4fb0)); rim.rotation.x = Math.PI / 2; rim.position.y = 1.63; g.add(rim);
-      { const dots: THREE.BufferGeometry[] = []; for (let k = 0; k < 5; k++) { const a = k * 1.26; dots.push(new THREE.SphereGeometry(0.11, 8, 6).translate(Math.cos(a) * 0.55, 1.98, Math.sin(a) * 0.55)); } g.add(new THREE.Mesh(mergeGeometries(dots), toon(0xfff4e0))); } /* one draw call */
-    } else if (pd.kind === 'brazier') { /* a squat iron bellows-brazier whose coals light up */
-      const bowl = new THREE.Mesh(new THREE.CylinderGeometry(0.75, 0.45, 0.6, 10, 1, true), toon(0x3a2a26, false, { side: THREE.DoubleSide })); bowl.position.y = 1.15; g.add(bowl);
-      const coal = new THREE.Mesh(new THREE.CylinderGeometry(0.68, 0.68, 0.12, 10), lamp); coal.position.y = 1.3; g.add(coal);
-      { const legs: THREE.BufferGeometry[] = []; for (let k = 0; k < 3; k++) { const a = k * 2.09; legs.push(new THREE.CylinderGeometry(0.07, 0.09, 1.0, 6).translate(Math.cos(a) * 0.45, 0.5, Math.sin(a) * 0.45)); } g.add(new THREE.Mesh(mergeGeometries(legs), toon(0x2a1e1a))); } /* one draw call */
+    if (pd.kind === 'lantern' || pd.kind === 'shroom' || pd.kind === 'brazier') { /* M9g: modelled (lily lantern, singing toadstool, bellows-brazier) */
+      buildRichProp3(pd.kind, g, lamp);
     } else if (pd.kind === 'bell') { /* a temple bell under a small wooden frame; its lip glows when rung */
       buildRichProp(pd.kind, g, lamp);
     } else if (pd.kind === 'crate') { /* a moss-sealed crate; its seal glows when it opens */
@@ -1329,8 +1317,9 @@ export function startGame(canvas: HTMLCanvasElement) {
       { const parts: THREE.BufferGeometry[] = []; for (const sx of [-1, 1]) parts.push(new THREE.BoxGeometry(0.4, 3.4, 0.4).translate(sx * 1.4, 1.7, 0)); parts.push(new THREE.BoxGeometry(3.6, 0.4, 0.5).translate(0, 3.5, 0)); g.add(new THREE.Mesh(mergeGeometries(parts), toon(0x8a8478, true))); }
       const arc = new THREE.Mesh(new THREE.TorusGeometry(1.15, 0.09, 6, 20, Math.PI), lamp); arc.position.y = 2.0; g.add(arc);
     } else {
+      if (pd.kind === 'stone') buildRichProp3('stone', g, lamp); else { /* M9g: the echo stone is modelled */
       const stone = new THREE.Mesh(new THREE.DodecahedronGeometry(0.75, 0), toon(0x6f7d8c, true)); stone.scale.set(0.85, 2.0, 0.7); stone.position.y = 1.2; g.add(stone);
-      const band = new THREE.Mesh(new THREE.TorusGeometry(0.62, 0.07, 6, 18), lamp); band.rotation.x = Math.PI / 2; band.position.y = 1.5; band.scale.set(1, 0.85, 1); g.add(band);
+      const band = new THREE.Mesh(new THREE.TorusGeometry(0.62, 0.07, 6, 18), lamp); band.rotation.x = Math.PI / 2; band.position.y = 1.5; band.scale.set(1, 0.85, 1); g.add(band); }
       const base = new THREE.Mesh(new THREE.CylinderGeometry(1.0, 1.2, 0.2, 9), toon(0x56606b, true)); base.position.y = 0.1; g.add(base);
     }
     if (pd.name) g.add(at(lbl(pd.name, '#f4ecd0', 2.6, pd.sub), 0, pd.kind === 'pylon' ? 6.2 : pd.kind === 'gatearch' ? 4.6 : 3.2, 0)); /* M6 named props */

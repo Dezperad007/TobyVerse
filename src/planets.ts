@@ -270,7 +270,8 @@ export class Planet {
     const { decor, theme } = this.def; if (!decor) return;
     const sph = this.def.shape === 'sphere', K = 2.56; /* M9: on spheres the pads are bowed to the surface; the bow is set for a 1.6 pad and the y-scale (s²/K) makes every size hug it */
     const sh = this.def.shape, drapeAll = (sh === 'torus' || sh === 'cylinder' || sh === 'cube') && !this.def.hacked && !this.xf, drapePads: THREE.Mesh[] = [];
-    const padGeo = drapeAll ? new THREE.SphereGeometry(1, 20, 10).scale(1, 0.06, 1) : new THREE.CylinderGeometry(1, 1, sph ? 0.1 : 0.12, 14, 1);
+    /* M9g: every pad has the lily notch (a wedge cut to the centre) */
+    const padGeo = drapeAll ? new THREE.SphereGeometry(1, 20, 10, 0.25, Math.PI * 2 - 0.5).scale(1, 0.06, 1) : new THREE.CylinderGeometry(1, 1, sph ? 0.1 : 0.12, 16, 1, false, 0.25, Math.PI * 2 - 0.5);
     /* M9f: on rings, cylinders and other non-spheres every pad is draped over the real surface (true-normal projection) and
      * all of them merge into one vertex-coloured mesh, so none float over the tube's curve (still one draw) */
     if (sph) { const Rg = this.def.size / K, pp = padGeo.attributes.position; for (let i = 0; i < pp.count; i++) { const x = pp.getX(i), z = pp.getZ(i); pp.setY(i, pp.getY(i) + Math.sqrt(Math.max(0, Rg * Rg - x * x - z * z)) - Rg); } padGeo.computeVertexNormals(); }
@@ -286,7 +287,9 @@ export class Planet {
       }
     }
     if (drapePads.length) this.drapeMerge(drapePads);
-    const stemGeo = new THREE.CylinderGeometry(0.22, 0.3, 1.0, 8), capGeo = new THREE.SphereGeometry(0.85, 12, 6, 0, Math.PI * 2, 0, Math.PI / 2);
+    /* M9g: a flared, slightly bulging stem and a cap with a rolled lip (shared geometry, still instanced) */
+    const stemGeo = new THREE.LatheGeometry([[0.34, -0.5], [0.3, -0.42], [0.24, -0.2], [0.23, 0.1], [0.26, 0.38], [0.2, 0.5], [0, 0.5]].map(([x, y]) => new THREE.Vector2(x, y)), 10);
+    const capGeo = new THREE.LatheGeometry([[0.22, 0.0], [0.5, 0.02], [0.75, -0.02], [0.9, -0.05], [0.92, 0.04], [0.85, 0.3], [0.72, 0.5], [0.45, 0.73], [0.2, 0.83], [0, 0.86]].map(([x, y]) => new THREE.Vector2(x, y)), 16);
     const caps = [0xff7a5a, 0xf0a0ff, 0xffd060, 0x7ae0ff];
     for (let i = 0; i < (decor.mushrooms ?? 0); i++) {
       const g = new THREE.Group(); const sc = 0.7 + rnd() * 0.9;
@@ -297,7 +300,11 @@ export class Planet {
       g.scale.setScalar(sc); const wp = this.place(g, this.randomSpot(rnd), -0.05 - this.sag(0.3 * sc));
       this.track(st, wp); this.track(cap, wp);
     }
-    const rockGeo = new THREE.ConeGeometry(0.55, 1.5, 5), tipGeo = new THREE.OctahedronGeometry(0.22);
+    /* M9g: a faceted basalt spire with two leaning side shards (one shared geometry) and a longer ember crystal */
+    const rockGeo = (() => { const a = new THREE.CylinderGeometry(0.12, 0.55, 1.5, 6).toNonIndexed(), b = new THREE.CylinderGeometry(0.06, 0.3, 0.8, 5).toNonIndexed(), c = new THREE.CylinderGeometry(0.05, 0.26, 0.6, 5).toNonIndexed();
+      b.rotateZ(0.45).translate(0.45, -0.35, 0.1); c.rotateZ(-0.5).rotateY(2.2).translate(-0.3, -0.45, -0.32); const q = a.attributes.position; for (let i = 0; i < q.count; i++) { const y = q.getY(i); q.setX(i, q.getX(i) + 0.05 * Math.sin(y * 4)); }
+      for (const g of [a, b, c]) g.deleteAttribute('uv'); const m = mergeGeometries([a, b, c])!; m.computeVertexNormals(); return m; })();
+    const tipGeo = new THREE.OctahedronGeometry(0.22).scale(0.8, 1.6, 0.8);
     for (let i = 0; i < (decor.rocks ?? 0); i++) {
       const g = new THREE.Group(); const sc = 0.6 + rnd() * 1.0;
       const rk = new THREE.Mesh(rockGeo, this.lambert(0x2a1d1a, true)); rk.position.y = 0.6; rk.rotation.z = (rnd() - 0.5) * 0.4; rk.userData.bake = true; g.add(rk);
