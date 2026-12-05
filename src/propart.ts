@@ -132,6 +132,10 @@ export function buildRichProp2(kind: string, g: THREE.Group, lamp: THREE.MeshBas
     P.push(part(cyl(1.45, 1.5, 0.1, 24).translate(0, 0.05, 0), 0x6a6a70), part(cyl(1.25, 1.35, 0.14, 24).translate(0, 0.08, 0), 0x8a6a3e));
     for (let k = 0; k < 8; k++) P.push(part(box(0.06, 0.03, 0.5).translate(0, 0.16, 0.45).rotateY(k * Math.PI / 4), 0x5a4220));
     P.push(part(cyl(0.22, 0.22, 0.04, 12).translate(0, 0.17, 0), 0xb08a4a));
+    /* M9e: a bevelled bronze rim, eight set stones round the ring, moss in the joints and a low lotus marker post */
+    P.push(part(new THREE.TorusGeometry(1.3, 0.04, 4, 32).rotateX(Math.PI / 2).translate(0, 0.15, 0), 0xb08a4a));
+    for (let k = 0; k < 8; k++) { const a = k / 8 * Math.PI * 2 + Math.PI / 8; P.push(part(box(0.34, 0.12, 0.2).translate(0, 0.08, 1.56).rotateY(a), k % 2 ? 0x7a7a82 : 0x6a6a72), part(new THREE.SphereGeometry(0.09, 6, 4).scale(1, 0.5, 1).translate(0.2, 0.08, 1.55).rotateY(a), 0x4f8a4a)); }
+    P.push(part(box(0.14, 0.7, 0.14).translate(0, 0.35, -1.85), 0x6a6a72), part(new THREE.SphereGeometry(0.14, 8, 5).scale(1, 0.6, 1).translate(0, 0.74, -1.85), 0xf2b8d0));
     g.add(body(P)); const ring = lampMesh([new THREE.TorusGeometry(0.9, 0.06, 6, 24)], lamp); ring.rotation.x = Math.PI / 2; ring.position.y = 0.16; g.add(ring); return true;
   }
   if (kind === 'glyph') { /* a carved glyph slab: chamfered top, a base step and a recessed panel; the era mark is the lamp */

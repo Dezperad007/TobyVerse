@@ -58,3 +58,56 @@ export function pathStones(pts: { p: THREE.Vector3; n: THREE.Vector3 }[]): THREE
     q.setFromUnitVectors(Y, s.n); m4.compose(s.p.clone().addScaledVector(s.n, -0.045), q, new THREE.Vector3(1, 1, 1)); g.applyMatrix4(m4); P.push(g); });
   const m = body(P, true); m.userData.noGround = true; return m;
 }
+/** sat0's relay base: a stepped hex plinth with carved panels, a banded column, four struts and a cradle ring under the core */
+export function relayBase(): THREE.Mesh {
+  const P: THREE.BufferGeometry[] = [], st = 0x8892a4, dk = 0x5f6a7c, lt = 0xa9b3c4, cy = 0x3f86c8;
+  P.push(part(cyl(1.62, 1.78, 0.24, 6).translate(0, 0.12, 0), dk), part(cyl(1.38, 1.5, 0.42, 6).translate(0, 0.45, 0), st), part(cyl(1.22, 1.32, 0.1, 6).translate(0, 0.71, 0), lt));
+  for (let k = 0; k < 6; k++) { const a = k / 6 * Math.PI * 2 + Math.PI / 6; P.push(part(box(0.9, 0.24, 0.05).translate(0, 0.46, 1.25).rotateY(a), dk), part(box(0.5, 0.05, 0.06).translate(0, 0.46, 1.28).rotateY(a), cy)); }
+  P.push(part(cyl(0.3, 0.42, 1.7, 6).translate(0, 1.6, 0), st));
+  for (const y of [1.0, 1.65, 2.3]) P.push(part(cyl(0.38 - (y - 1) * 0.05, 0.4 - (y - 1) * 0.05, 0.1, 6).translate(0, y, 0), dk));
+  for (let k = 0; k < 4; k++) { const a = k * Math.PI / 2 + Math.PI / 4; const s = box(0.1, 1.3, 0.1); s.rotateZ(0.5).translate(0.55, 2.0, 0).rotateY(a); P.push(part(s, dk)); }
+  P.push(part(new THREE.TorusGeometry(0.95, 0.07, 6, 24).rotateX(Math.PI / 2).translate(0, 2.42, 0), lt), part(cyl(0.5, 0.36, 0.16, 12).translate(0, 2.5, 0), dk));
+  for (let k = 0; k < 3; k++) { const a = k * 2.1 + 0.6; P.push(part(rock(0.18, k + 3).translate(Math.cos(a) * 2.0, 0.05, Math.sin(a) * 2.0), 0x6f7a8c)); }
+  return body(P, true);
+}
+/** the spore-total area: a stone basin with a lotus fountain and glowing spore beads in the water */
+export function sporeBasin(): THREE.Mesh {
+  const P: THREE.BufferGeometry[] = [], st = 0x8892a4, dk = 0x5f6a7c;
+  P.push(part(cyl(1.3, 1.4, 0.22, 20).translate(0, 0.11, 0), dk), part(new THREE.TorusGeometry(1.08, 0.16, 6, 28).rotateX(Math.PI / 2).translate(0, 0.42, 0), st), part(cyl(1.0, 1.08, 0.3, 20).translate(0, 0.3, 0), st));
+  P.push(part(cyl(0.98, 0.98, 0.04, 20).translate(0, 0.44, 0), 0x2f86b8), part(cyl(0.16, 0.22, 0.5, 8).translate(0, 0.66, 0), st));
+  for (let k = 0; k < 6; k++) { const a = k / 6 * Math.PI * 2; const pt = new THREE.SphereGeometry(0.2, 8, 5).scale(0.5, 0.25, 1).translate(0, 0.95, 0.18).rotateY(a); P.push(part(pt, k % 2 ? 0xf2b8d0 : 0xffd0e0)); }
+  P.push(part(new THREE.SphereGeometry(0.12, 8, 6).translate(0, 1.0, 0), 0xffd86b));
+  for (let k = 0; k < 7; k++) { const a = k * 2.4, r = 0.35 + 0.4 * ((k * 37) % 10) / 10; P.push(part(new THREE.SphereGeometry(0.07, 6, 4).translate(Math.cos(a) * r, 0.49, Math.sin(a) * r), 0xffe48a)); }
+  for (let k = 0; k < 3; k++) { const a = k * 2.2 + 0.3; P.push(part(new THREE.CircleGeometry(0.22, 8).rotateX(-Math.PI / 2).translate(Math.cos(a) * 0.6, 0.47, Math.sin(a) * 0.6), 0x3f9a5a)); }
+  return body(P, true);
+}
+/** Satoby's spot: a low gold-trimmed stone perch with a lotus cushion, a spore basket and a little lantern */
+export function satobyPerch(): THREE.Mesh {
+  const P: THREE.BufferGeometry[] = [], st = 0x8892a4, gold = 0xd8b04a;
+  P.push(part(cyl(0.62, 0.7, 0.36, 10).translate(0, 0.18, 0), st), part(new THREE.TorusGeometry(0.6, 0.04, 4, 24).rotateX(Math.PI / 2).translate(0, 0.36, 0), gold));
+  P.push(part(cyl(0.5, 0.56, 0.12, 14).translate(0, 0.42, 0), 0x4f9a6a));
+  for (let k = 0; k < 8; k++) { const a = k / 8 * Math.PI * 2; P.push(part(new THREE.SphereGeometry(0.16, 8, 5).scale(0.6, 0.3, 1).translate(0, 0.5, 0.42).rotateY(a), k % 2 ? 0xf2b8d0 : 0xffd0e0)); }
+  P.push(part(cyl(0.2, 0.15, 0.22, 8, true).translate(0.95, 0.11, 0.2), 0x9a7a4a), part(new THREE.TorusGeometry(0.2, 0.025, 4, 12).rotateX(Math.PI / 2).translate(0.95, 0.22, 0.2), 0x7a5a2a));
+  for (let k = 0; k < 3; k++) P.push(part(new THREE.SphereGeometry(0.07, 6, 4).translate(0.9 + k * 0.06, 0.25, 0.16 + k * 0.05), 0xffe48a));
+  P.push(part(box(0.06, 0.8, 0.06).translate(-0.9, 0.4, -0.2), 0x6a5030), part(box(0.24, 0.24, 0.24).translate(-0.9, 0.9, -0.2), 0xffd86b), part(cone(0.2, 0.16, 4).rotateY(Math.PI / 4).translate(-0.9, 1.1, -0.2), gold));
+  return body(P, true);
+}
+const cone = (r: number, h: number, s = 6) => new THREE.ConeGeometry(r, h, s);
+/** terrace dressing: lily stone lanterns (Lily Terrace) or basalt braziers with embers (Ember Terrace), one merged body */
+export function terraceProp(kind: 'lily' | 'ember', seed: number): THREE.BufferGeometry[] {
+  const P: THREE.BufferGeometry[] = [];
+  if (kind === 'lily') {
+    const st = 0x9aa8b0, dk = 0x6a7880;
+    P.push(part(cyl(0.34, 0.42, 0.16, 8).translate(0, 0.08, 0), dk), part(cyl(0.12, 0.16, 0.7, 8).translate(0, 0.5, 0), st), part(box(0.5, 0.42, 0.5).translate(0, 1.05, 0), st));
+    P.push(part(box(0.3, 0.26, 0.52).translate(0, 1.06, 0), 0xffe9a8), part(box(0.52, 0.26, 0.3).translate(0, 1.06, 0), 0xffe9a8));
+    P.push(part(cone(0.5, 0.32, 4).rotateY(Math.PI / 4).translate(0, 1.42, 0), dk), part(new THREE.SphereGeometry(0.07, 6, 4).translate(0, 1.6, 0), st));
+    P.push(part(new THREE.CircleGeometry(0.34, 10).rotateX(-Math.PI / 2).translate(0.5, 0.02, 0.2), 0x3f9a5a));
+  } else {
+    const st = 0x3a3036, dk = 0x2a2226;
+    P.push(part(cyl(0.38, 0.48, 0.2, 7).translate(0, 0.1, 0), dk), part(cyl(0.18, 0.28, 0.6, 7).translate(0, 0.5, 0), st), part(cyl(0.5, 0.26, 0.3, 9).translate(0, 0.95, 0), st));
+    P.push(part(cyl(0.44, 0.44, 0.04, 9).translate(0, 1.09, 0), 0xff7a2a), part(new THREE.SphereGeometry(0.16, 6, 4).scale(1, 0.6, 1).translate(0.1, 1.12, 0), 0xffb84a), part(cone(0.14, 0.4, 5).translate(-0.06, 1.3, 0.04), 0xffd86b));
+    for (let k = 0; k < 3; k++) { const a = seed + k * 2.1; P.push(part(new THREE.CylinderGeometry(0.06, 0.12, 0.7 - k * 0.15, 5).rotateZ(0.2).translate(Math.cos(a) * 0.75, 0.3, Math.sin(a) * 0.75), 0x2a2026)); }
+  }
+  return P;
+}
+export const mergedBody = (P: THREE.BufferGeometry[]) => body(P, true);

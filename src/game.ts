@@ -22,7 +22,7 @@ import { IS_IOS, IS_STANDALONE, guardContextLoss, onViewportChange } from './pla
 import { Fields } from './fields';
 import { Missions, DEV_MISSIONS } from './missions';
 import { groundPass, groundCheck } from './ground';
-import { observatoryBody, gateBase, plotBody, pondEdge, pathStones } from './hubart';
+import { relayBase, sporeBasin, satobyPerch, terraceProp, mergedBody, observatoryBody, gateBase, plotBody, pondEdge, pathStones } from './hubart';
 import { Observatory, OBS_ID, obsWakeSeen, markObsWake, orreryWorlds } from './observatory';
 import { musicWorld, musicIntensity, musicState } from './music';
 import { Gfx, GQ, dressRig, counterfeitShimmer, rememberedShader, shared, toon, glow, glowBright, atmosphere, fadeAtmosphere, blobShadow, placeBlob, outline, rimLight, glitchSkin, fireflies, lookOf, TABOSHI_L, type Quality } from './gfx';
@@ -485,13 +485,21 @@ export function startGame(canvas: HTMLCanvasElement) {
       g.userData.gate = gt.world;
     });
     hubTotalLabel = lbl(`Total Lotus Spores: ${totalSpores()}`, '#ffd86b', 4);
-    const grp = new THREE.Group(); grp.add(hubTotalLabel); hubTotalLabel.position.y = 3.5; place(grp, { dir: HUB.total });
+    const grp = new THREE.Group(); grp.add(hubTotalLabel); hubTotalLabel.position.y = 3.5; grp.add(sporeBasin()); place(grp, { dir: HUB.total }); /* M9e: a lotus basin under the total */
+    { const perch = new THREE.Group(); perch.add(satobyPerch()); perch.scale.setScalar(1.3); const pd = new V(...HUB.plot).normalize(), side = new V().crossVectors(pd, new V(0, 1, 0)).normalize(); /* M9e: Satoby's spot beside the tend-plot */
+      const { n } = place(perch, { dir: pd.addScaledVector(side, 0.16).normalize().toArray() as [number, number, number] }); faceToward(perch, n, faceTarget); }
+    { /* M9e: dressing on the Lily Terrace (stone lanterns) and the Ember Terrace (braziers), between the portals, on the flanks */
+      const TA = Math.atan2(0.65, -0.75), dummy = new THREE.Object3D();
+      for (const [pi, kind] of [[1, 'lily'], [2, 'ember']] as [number, 'lily' | 'ember'][]) { const tp = planets[pi]; if (!tp || tp.def.shape !== 'torus') continue; const G: THREE.BufferGeometry[] = [];
+        for (let k = 0; k < 6; k++) for (const db of [-0.8, 0.8]) { if ((k + (db > 0 ? 1 : 0)) % 2) continue; const { p, n } = tp.spot({ a: TA + k * Math.PI / 3 + (kind === 'ember' ? 0.12 : 0), b: Math.PI / 2 + db });
+          dummy.position.copy(p).addScaledVector(n, -0.06); dummy.quaternion.setFromUnitVectors(new V(0, 1, 0), n); dummy.rotateY(k * 1.3); dummy.scale.setScalar(1.7); dummy.updateMatrix();
+          for (const gg of terraceProp(kind, k)) G.push(gg.applyMatrix4(dummy.matrix)); }
+        const m = mergedBody(G); m.userData.noGround = true; m.name = 'terraceDressing'; wg.add(m); } }
     // sat0's spiral relay
     {
       const g = new THREE.Group(); const awake = !!save.gates.pond;
       const stone = toon(0x8892a4, true);
-      const ped = new THREE.Mesh(new THREE.CylinderGeometry(1.3, 1.7, 0.8, 6), stone); ped.position.y = 0.4; g.add(ped);
-      const col = new THREE.Mesh(new THREE.CylinderGeometry(0.25, 0.4, 1.6, 6), stone); col.position.y = 1.5; g.add(col);
+      void stone; g.add(relayBase()); /* M9e: stepped hex plinth, carved panels, banded column, struts and a cradle ring */
       const core = new THREE.Mesh(new THREE.IcosahedronGeometry(0.9, 1), new THREE.MeshBasicMaterial({ color: awake ? 0xf4f8ff : 0x555a66 })); core.position.y = 3.3; g.add(core);
       const face = new THREE.Sprite(new THREE.SpriteMaterial({ map: spiralTex('#4fb4fe', '#f4f8ff'), transparent: true, depthWrite: false, depthTest: false, color: awake ? 0xffffff : 0x666b78 })); face.renderOrder = 3; face.scale.setScalar(2.1); face.position.y = 3.3; g.add(face);
       const rings = [new THREE.Mesh(new THREE.TorusGeometry(1.5, 0.06, 6, 40), new THREE.MeshBasicMaterial({ color: 0x4fb4fe })), new THREE.Mesh(new THREE.TorusGeometry(1.9, 0.04, 6, 40), new THREE.MeshBasicMaterial({ color: 0x7fe3ff }))];
