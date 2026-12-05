@@ -21,6 +21,7 @@ import { sfx, toggleMute, isMuted, initAudioLifecycle, audioState, audioError } 
 import { IS_IOS, IS_STANDALONE, guardContextLoss, onViewportChange } from './platform';
 import { Fields } from './fields';
 import { Missions, DEV_MISSIONS } from './missions';
+import { groundPass, groundCheck } from './ground';
 import { Observatory, OBS_ID, obsWakeSeen, markObsWake, orreryWorlds } from './observatory';
 import { musicWorld, musicIntensity, musicState } from './music';
 import { Gfx, GQ, dressRig, counterfeitShimmer, rememberedShader, shared, toon, glow, glowBright, atmosphere, fadeAtmosphere, blobShadow, placeBlob, outline, rimLight, glitchSkin, fireflies, lookOf, TABOSHI_L, type Quality } from './gfx';
@@ -252,6 +253,7 @@ export function startGame(canvas: HTMLCanvasElement) {
       gm.position.copy(pl.c); gm.quaternion.copy(pl.q).multiply(new THREE.Quaternion().setFromAxisAngle(new V(1, 0, 0), Math.PI / 2)); wg.add(gm); eraGhosts.push({ pl, m: gm }); }
     planets.forEach(pl => { wg.add(pl.group); if (pl.def.shape === 'sphere') { const a = atmosphere(pl.def.size * 1.06 + 0.5, pl.hackedActive ? 0xff2bd6 : look.atm, pl.def.size < 5 ? 0.7 : 0.95); a.position.copy(pl.c); wg.add(a); pl.group.userData.atm = a; } });
     buildAmbience();
+    const preGround = new Set(wg.children); /* M9: planets, atmospheres, fields and ambience are not grounded */
     const faceTarget = planets.length ? planets[world.spawn.planet].spot(world.spawn.spot).p : new V();
 
     // collectibles
@@ -359,6 +361,8 @@ export function startGame(canvas: HTMLCanvasElement) {
     if (world.id === "hub") { faceTargetHub.copy(faceTarget); buildHub(faceTarget); }
     obsHubT = 0; if (world.id === OBS_ID) getObs().build(wg, planets[0], GQ.level !== 'high'); else obs?.close(true);
     sil = null; silWalk = -1; chestBusy = false; tenthT = 0; if (world.id === 'continent' && (!save.flags.epilogue || epi)) buildSil(); /* M6: the far silhouette (gone for good after the epilogue) */
+    { const ex = new Set<THREE.Object3D>(preGround); for (const o of orbs) { ex.add(o.m); if (o.m.userData.thread) ex.add(o.m.userData.thread); } for (const gl of glitches) ex.add(gl.g); for (const e of eraGhosts) ex.add(e.m); if (boss) ex.add(boss.rig.g); if (sil) ex.add(sil);
+      const gs = groundPass(wg, planets, { exclude: ex, extra: new Set(portals.map(pt => pt.group)), low: GQ.level !== 'high' }); (window as any).__ground = gs; } /* M9: everything placed sits flush on its world */
 
     // spawn
     const forced = arriveAt && arriveAt.world === world.id ? arriveAt : null; arriveAt = null; /* M6: the epilogue lands on the Tenth Gate isle */
@@ -1712,6 +1716,7 @@ export function startGame(canvas: HTMLCanvasElement) {
     get m4() { return { anchors, cams, sunPhase, slowF, alarmT, camBlind, motionT, bubble: !!bubble?.visible }; }, /* M4 test hook */
     get m5() { return { era, echoes: echoes.length, strings: strings.length, grains: grainCount(), rhythmN, segs: fields.segs.length }; }, setEra: (k: number) => setEra(k, false), /* M5 test hook */
     get missions() { return missions; }, get props() { return props; }, get heat() { return G$.heatLevel; }, get obs() { return obs?.state ?? null; }, obsScope: () => getObs().openScope(), obsAlcove: () => getObs().openAlcove(), obsView: (id: string) => getObs().view(id), obsFar: () => getObs().farStar(), obsList: () => getObs().showList(), obsClose: () => obs?.close(), doorMsg: (n: number) => doorMsg(n), jumpHeld: () => jumpHeld(), obsBossKeys: () => [...orreryWorlds(WORLDS).filter(w => w.boss).map(w => w.id === 'rift' ? 'riftDone' : bossKey(w.id)), ...GRAIN_WORLDS.map(w => 'grain:' + w), ...SIGNS.map((_, k) => 'sign' + k), ...PLATES.map((_, k) => PLATE_FLAG(k))], worldKnown, worldLock: (id: string) => WORLDS[id] ? worldLock(WORLDS[id]) : null, rune1, get lod() { return { n: lodSet.length, off: lodSet.filter(e => e.off).length, open: !!world.open }; }, currentPts: (i: number) => world.currents?.[i]?.pts ?? null, get m7() { return { daily: dailyG ? { isle: dailyG.userData.isle, claimed: dailyClaimed(), info: dailyInfo, pos: dailyG.position.toArray() } : null, crown: !!crown, crownParent: crown?.parent === rig.root, signs: signCount(save.flags), plates: PLATES.filter((_, j) => save.flags[PLATE_FLAG(j)]).length, spores: totalSpores() }; }, get m6() { return { tenthOpen: tenthOpen(), placed: placed(), act4All: act4All(), elder: elder(), rune4: rune4(), epi, chestBusy, sil: sil ? { yaw: silYaw, walk: silWalk, visible: sil.visible, pos: sil.position.toArray() } : null }; }, musicState, playTitle, get titleOn() { return titleOn; }, say, transmit, layoutHud, clearMessages, play, gfx: G$, rig, renderer, audioState, audioError, setQuality: (q: Quality) => setQuality(q), ride,
+    groundCheck: (eps?: number) => groundCheck(eps), worldIds: () => Object.keys(WORLDS), /* M9 test hooks */
     lookAt: (x: number, y: number, z: number) => { camFwd.set(x, y, z).sub(player.p); camFwd.addScaledVector(up, -camFwd.dot(up)).normalize(); player.face.copy(camFwd); camInit = false; },
   };
   const clock = new THREE.Clock();

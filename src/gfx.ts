@@ -206,6 +206,7 @@ export function atmosphere(radius: number, color: number, strength = 1): THREE.M
 
 // ---------------- blob shadow ----------------
 let blobTex: THREE.Texture | null = null; // shared; tagged keep
+export function blobTexture() { if (!blobTex) blobShadow(1).geometry.dispose(); return blobTex!; }
 export function blobShadow(size = 1.6): THREE.Mesh {
   if (!blobTex) { const c = document.createElement('canvas'); c.width = c.height = 64; const g = c.getContext('2d')!; const gr = g.createRadialGradient(32, 32, 2, 32, 32, 31); gr.addColorStop(0, 'rgba(0,0,0,.72)'); gr.addColorStop(0.3, 'rgba(0,0,0,.5)'); gr.addColorStop(0.62, 'rgba(0,0,0,.2)'); gr.addColorStop(0.85, 'rgba(0,0,0,.06)'); gr.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = gr; g.fillRect(0, 0, 64, 64); blobTex = new THREE.CanvasTexture(c); blobTex.userData.keep = true; }
   const m = new THREE.Mesh(new THREE.PlaneGeometry(size, size), new THREE.MeshBasicMaterial({ map: blobTex, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2, toneMapped: false }));
@@ -657,7 +658,7 @@ export class Gfx {
             if (r2 > 1.0 - 0.05 * uStar) { vec3 o2 = vec3(gh(c2+3.1), gh(c2+4.7), gh(c2+8.3)); vec3 q = fract(sp2) - (o2 * 0.5 + 0.25);
               vec3 t1 = normalize(cross(d, vec3(0.0, 1.0, 0.0001))), t2 = cross(d, t1); float x = abs(dot(q, t1)), y = abs(dot(q, t2)), rr = length(vec2(x, y));
               float tw = 0.65 + 0.35 * sin(uTime * (0.8 + r2 * 3.0) + r2 * 40.0);
-              float fl = (exp(-x * 90.0) * exp(-y * 9.0) + exp(-y * 90.0) * exp(-x * 9.0)) * 0.8 + exp(-rr * rr * 2200.0) * 1.6;
+              float fl = (exp(-x * 90.0) * exp(-y * 9.0) + exp(-y * 90.0) * exp(-x * 9.0)) * 0.8 + exp(-rr * rr * 2200.0) * 1.6; vec3 aq = abs(q); fl *= 1.0 - smoothstep(0.12, 0.23, max(aq.x, max(aq.y, aq.z))); /* M9: flare arms fade out inside their star cell (they were cut off square at the cell edge) */
               vec3 sc = mix(vec3(0.7, 0.85, 1.0), vec3(1.0, 0.85, 0.6), o2.y); col += mix(sc, uA + 0.4, 0.25) * fl * tw; } }
           // sun corona
           float sd = max(dot(d, uSun), 0.0); col += uHi > 0.5 ? uSunC * (pow(sd, 900.0) * 1.4 + pow(sd, 60.0) * 0.22 + pow(sd, 8.0) * 0.05) : uSunC * pow(sd, 60.0) * 0.3;
@@ -720,7 +721,7 @@ export class Gfx {
       transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, fog: false, toneMapped: false, side: THREE.DoubleSide, forceSinglePass: true,
       vertexShader: `attribute vec3 aK; varying vec3 vK; void main(){ vK = aK; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`,
       fragmentShader: `uniform vec3 uC; uniform float uK, uTime; varying vec3 vK; void main(){ float a;
-        if (vK.z < 0.0) { float r = length(vK.xy); a = exp(-r * r * 9.0) * 1.1 + exp(-r * 3.5) * 0.25; }
+        if (vK.z < 0.0) { float r = length(vK.xy); a = (exp(-r * r * 9.0) * 1.1 + exp(-r * 3.5) * 0.25) * (1.0 - smoothstep(0.55, 0.98, r)); /* M9: fades to exactly 0 before the quad edge (no glare box) */ }
         else { float t = vK.x; float s = abs(vK.y); a = pow(1.0 - t, 1.7) * pow(1.0 - s, 1.6) * smoothstep(0.0, 0.08, t);
           a *= 0.25 + 0.2 * sin(uTime * 0.35 + vK.z * 1.9) + 0.12 * sin(uTime * 0.9 + vK.z * 3.7); a = max(a, 0.0); }
         vec3 c = uC * a * uK; gl_FragColor = vec4(c, 1.0);\n#include <colorspace_fragment>\n }` });

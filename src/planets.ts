@@ -182,7 +182,8 @@ export class Planet {
       /* M2: macro worlds get the same lily pads, flowers and foliage as small planets, baked to instanced meshes */
       this.decorate(hashRnd(def.id)); this.bake(); this.decor.length = 0; this.group.add(this.flora); this.foliage(hashRnd(def.id + ':flora')); return;
     }
-    if (def.shape === 'sphere') geo = new THREE.IcosahedronGeometry(def.size, 4);
+    let rngN = -1; /* M9: finer bodies (the visible faceted surface sat up to 0.8% of the radius below the true one, so things looked afloat); the decor RNG still steps as the old meshes did */
+    if (def.shape === 'sphere') { geo = new THREE.IcosahedronGeometry(def.size, def.size > 40 ? 18 : def.size > 8 ? 12 : 8); rngN = 1500; }
     else if (def.shape === 'cube') geo = new RoundedBoxGeometry(def.size * 2, def.size * 2, def.size * 2, 5, def.round ?? 2);
     else if (def.shape === 'cylinder') {
       const R = def.size, H = def.height ?? def.size, r = def.round ?? 1.5, pts: THREE.Vector2[] = [new THREE.Vector2(0, -H)];
@@ -199,14 +200,14 @@ export class Planet {
       for (let i = 0; i <= N; i++) { const t = tH + (Math.PI - tH) * i / N; pts.push(new THREE.Vector2(Math.max(0, Ri * Math.sin(t)), Ri * Math.cos(t))); }
       geo = new THREE.LatheGeometry(pts, Math.max(40, Math.round(def.size * 1.4)));
     }
-    else { geo = new THREE.TorusGeometry(def.size, def.tube ?? 3, 14, 40); geo.rotateX(Math.PI / 2); }
+    else { geo = new THREE.TorusGeometry(def.size, def.tube ?? 3, 24, 96); geo.rotateX(Math.PI / 2); rngN = 14 * 40 * 6; }
     if (geo.index) geo = geo.toNonIndexed();
     const pos = geo.attributes.position, col = new Float32Array(pos.count * 3), rnd = hashRnd(def.id), cc = new THREE.Color();
     const base = new THREE.Color(def.color), warm = base.clone().offsetHSL(0.03, 0.05, 0.06), cool = base.clone().offsetHSL(-0.04, -0.05, -0.08), q = new V();
     // smooth per-vertex colour (shared vertices get the same colour, so the soft-toon shading stays smooth):
     // low-frequency warm / cool patches + a gentle position-hashed jitter
     const jit = (x: number, y: number, z: number) => { const h = Math.sin(Math.round(x * 2) * 12.9898 + Math.round(y * 2) * 78.233 + Math.round(z * 2) * 37.719) * 43758.5453; return h - Math.floor(h); };
-    for (let i = 0; i < pos.count; i += 3) { rnd(); rnd(); }
+    for (let i = 0, N = rngN >= 0 ? rngN : pos.count; i < N; i += 3) { rnd(); rnd(); }
     const rg = def.regions?.map(h => new THREE.Color(h)), rB = new THREE.Color(), rW = new THREE.Color(), rC = new THREE.Color(); // keep the decor RNG stream (and so every world layout) identical
     for (let i = 0; i < pos.count; i++) {
       q.set(pos.getX(i), pos.getY(i), pos.getZ(i));
@@ -248,11 +249,13 @@ export class Planet {
   }
   private decorate(rnd: () => number) {
     const { decor, theme } = this.def; if (!decor) return;
-    const padGeo = new THREE.CylinderGeometry(1, 1, 0.12, 14);
+    const sph = this.def.shape === 'sphere', K = 2.56; /* M9: on spheres the pads are bowed to the surface; the bow is set for a 1.6 pad and the y-scale (s²/K) makes every size hug it */
+    const padGeo = new THREE.CylinderGeometry(1, 1, sph ? 0.1 : 0.12, 14, 1);
+    if (sph) { const Rg = this.def.size / K, pp = padGeo.attributes.position; for (let i = 0; i < pp.count; i++) { const x = pp.getX(i), z = pp.getZ(i); pp.setY(i, pp.getY(i) + Math.sqrt(Math.max(0, Rg * Rg - x * x - z * z)) - Rg); } padGeo.computeVertexNormals(); }
     for (let i = 0; i < (decor.pads ?? 0); i++) {
       const s = 0.9 + rnd() * 1.4;
       const m = new THREE.Mesh(padGeo, this.lambert(new THREE.Color().setHSL(0.3 + rnd() * 0.06, 0.55, 0.32 + rnd() * 0.1).getHex()));
-      m.scale.set(s, 1, s); m.userData.bake = true; const wp = this.place(m, this.randomSpot(rnd), 0.03); this.track(m, wp);
+      m.scale.set(s, sph ? s * s / K : 1, s); m.userData.bake = true; const wp = this.place(m, this.randomSpot(rnd), 0.03); this.track(m, wp);
       if (i < (decor.flowers ?? 0)) { // a lotus: two rings of splayed petals around a gold heart
         const pm = this.lambert(0xffa8d8); pm.emissive.setHex(0x3a1028);
         const f = new THREE.Mesh(lotusGeo(), pm); f.position.copy(m.position); f.quaternion.copy(m.quaternion); f.translateY(0.08); f.rotateY(rnd() * 6.28); f.userData.bake = true; f.userData.sway = 0.4; this.group.add(f); this.track(f, wp);
