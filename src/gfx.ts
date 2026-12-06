@@ -227,7 +227,7 @@ export function outline(root: THREE.Object3D, width: number, color = 0x0b0d18, s
     fragmentShader: `uniform vec3 uC; void main(){ gl_FragColor = vec4(uC, 1.0);\n#include <colorspace_fragment>\n }`,
   });
   const list: THREE.Mesh[] = [];
-  root.traverse(o => { const m = o as THREE.Mesh; if (!m.isMesh || m.userData.hull || (skip && skip(o))) return; const t = m.geometry.type; if (t === 'ExtrudeGeometry' || t === 'ShapeGeometry' || t === 'CircleGeometry' || t === 'PlaneGeometry' || t === 'TorusGeometry') return; list.push(m); });
+  root.traverse(o => { const m = o as THREE.Mesh; if (!m.isMesh || m.userData.hull || m.userData.ink || m.userData.noOutline || (skip && skip(o))) return; const t = m.geometry.type; if (t === 'ExtrudeGeometry' || t === 'ShapeGeometry' || t === 'CircleGeometry' || t === 'PlaneGeometry' || t === 'TorusGeometry') return; list.push(m); });
   for (const m of list) { const h = new THREE.Mesh(m.geometry, mat); h.userData.hull = true; h.raycast = () => {}; m.add(h); }
   return mat;
 }
@@ -359,7 +359,7 @@ export const heroRim = { value: new THREE.Color(0x8fd8ff) };
 /** adds a soft view-dependent rim (tinted by the world's rim light) to the lit materials under root */
 export function rimLight(root: THREE.Object3D, k = 0.35, pow = 3.0, skip?: (m: THREE.Mesh) => boolean) {
   const done = new Set<THREE.Material>();
-  root.traverse(o => { const m = o as THREE.Mesh; if (!m.isMesh || m.userData.hull || (skip && skip(m))) return;
+  root.traverse(o => { const m = o as THREE.Mesh; if (!m.isMesh || m.userData.hull || m.userData.ink || m.userData.noOutline || (skip && skip(m))) return;
     const t = m.geometry.type; if (t === 'ExtrudeGeometry' || t === 'ShapeGeometry' || t === 'PlaneGeometry' || t === 'CircleGeometry') return;
     const mats = Array.isArray(m.material) ? m.material : [m.material];
     for (const mt of mats) { if (done.has(mt) || (mt as THREE.ShaderMaterial).isShaderMaterial || mt.onBeforeCompile !== THREE.Material.prototype.onBeforeCompile) continue; done.add(mt);
