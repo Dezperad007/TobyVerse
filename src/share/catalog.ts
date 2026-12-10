@@ -10,7 +10,7 @@ import { ACT3_MISSIONS } from '../act3';
 import { ACT4_MISSIONS } from '../act4';
 import { ACT6_MISSIONS } from '../act6';
 import { ACT7_MISSIONS } from '../act7';
-import { save, totalSpores } from '../save';
+import { save, totalSpores, bestKey } from '../save';
 import type { CardSpec } from './art';
 import { plain } from './art';
 import { LOG_ART, TX_ART, MEM_ART, lookOf, guessArt } from './recipes';
@@ -103,7 +103,7 @@ export function worldItems(): ShareItem[] {
 }
 
 // ---------- race records ----------
-export function raceBest(key: string) { try { return +(localStorage.getItem('tobyverse.best.' + key) || 0); } catch { return 0; } }
+export function raceBest(key: string) { try { return +(localStorage.getItem(bestKey(key)) || 0); } catch { return 0; } }
 export function raceItems(): ShareItem[] {
   const out: ShareItem[] = [];
   for (const d of allMissions()) d.objectives.forEach((o, i) => {

@@ -71,6 +71,8 @@ export const activeSaveSlot = (uid: string | null): number => { try { const n = 
 export function setActiveSaveSlot(uid: string | null, n: number) { try { if (n === 1) localStorage.removeItem(pickKey(uid)); else localStorage.setItem(pickKey(uid), String(n)); } catch { /* ignore */ } }
 /** the save slot this page session plays (fixed at boot; switching slots reloads the page) */
 export const SAVE_N = activeSaveSlot(SLOT);
+/** device-only race bests are kept per save slot (Slot 1 keeps the original key, so nothing is lost) */
+export const bestKey = (k: string) => 'tobyverse.best.' + (SAVE_N > 1 ? `s${SAVE_N}.` : '') + k;
 /** the next page load goes straight into play (no start menu): used after picking a slot or a login reload */
 let menuFlag = false;
 /** is the start menu up? (cloud + account avoid reloading underneath it) */
