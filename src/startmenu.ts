@@ -1,4 +1,5 @@
 import './startmenu.css';
+import { trackPlay } from './track';
 // Start menu: the title screen over the live Hub, with three save slots (Continue / New Journey / guarded Delete),
 // the account + cloud pill, and quick sound / graphics toggles. Opening it never writes anything: the boot game
 // behind it is held (no persist) until the player continues, and picking another slot reloads into that slot.
@@ -125,7 +126,9 @@ function render() {
   const q = root.querySelector('.smQuick')!;
   q.innerHTML = `<button id="smSnd" class="smChip${muted ? ' off' : ''}" aria-pressed="${!muted}"><i class="ci snd" aria-hidden="true"></i><span>Sound ${muted ? 'off' : 'on'}</span></button>
     <button id="smGfx" class="smChip"><i class="ci gfx" aria-hidden="true"></i><span><span class="gl">Graphics · </span>${esc(host.gfxLabel())}</span></button>`;
-  root.querySelector('.smNote')!.textContent = note || (SLOT ? 'Your three slots sync to your account.' : 'Progress saves automatically on this device.');
+  { const n = root.querySelector('.smNote')!;
+    n.textContent = note || (SLOT ? 'Your three slots sync to your account.' : 'Progress saves automatically on this device.');
+    n.insertAdjacentHTML('beforeend', '<span class="smLegal"><a href="/privacy" target="_blank" rel="noopener">Privacy</a> · <a href="/terms" target="_blank" rel="noopener">Terms</a></span>'); }
   if (confirmN) { const b = root.querySelector('.smErase') as HTMLButtonElement | null; if (b) { b.disabled = true; clearTimeout(armT); armT = window.setTimeout(() => { b.disabled = false; b.classList.remove('arming'); }, 900); } }
 }
 function build() {
@@ -182,11 +185,11 @@ function newJourney(n: number) {
 function resumeHere() {
   if (!host) return;
   root?.classList.remove('show'); document.body.classList.remove('startmenu'); setMenuOpen(false); confirmN = 0; note = '';
-  markPlaying(); holdPersist(false); host.resume();
+  markPlaying(); trackPlay(); holdPersist(false); host.resume();
 }
 export function initStartMenu(h: MenuHost, show: boolean) {
   host = h; build();
-  if (show) openStartMenu(false); else markPlaying();
+  if (show) openStartMenu(false); else { markPlaying(); trackPlay(); }
   (window as any).__startMenu = { open: () => openStartMenu(true), get on() { return menuIsOpen(); }, pick, newJourney, slots: () => SLOT_NUMS.map(n => { const r = readRec(SLOT, n); return { n, gen: r.gen, data: r.data ? slotSummary(r.data) : null }; }), active: SAVE_N };
 }
 /** show the start menu (boot, or the in-game SAVES button) */

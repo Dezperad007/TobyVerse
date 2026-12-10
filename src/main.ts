@@ -4,6 +4,8 @@ import './touch.css';
 /* the UI font: wait briefly so the first world labels draw in it (never blocks boot for long) */
 const fontReady: Promise<unknown> = Promise.race([document.fonts?.load('600 40px Fredoka').catch(() => null) ?? Promise.resolve(), new Promise(r => setTimeout(r, 700))]);
 import { webgl2Support, showNotice, installTouchGuards } from './platform';
+import { inject as injectAnalytics } from '@vercel/analytics';
+import { initInstallTracking, trackingOn } from './track';
 const params = new URLSearchParams(location.search);
 const canvas = document.getElementById('c') as HTMLCanvasElement;
 const view = (params.get('view') || '').toLowerCase();
@@ -12,6 +14,9 @@ if (view === 'sensei' || view === 'toby') {
   import('./viewer').then(m => m.startViewer(canvas, params));
 } else {
   installTouchGuards();
+  // page-view analytics + anonymous install tracking: never on automated browsers or localhost (see track.ts)
+  if (trackingOn() && !(window as any).__trackForce) { try { injectAnalytics(); } catch { /* analytics must never break the game */ } }
+  initInstallTracking();
   const gl = webgl2Support();
   if (!gl.ok) {
     document.getElementById('chrome')!.style.display = 'none';

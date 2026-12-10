@@ -306,3 +306,5 @@ body.compact #missionHud{font-size:11px;margin-top:2px}
 #obsList button.dark,#obsList button:disabled{opacity:.45;cursor:default;border-color:#3a4a66}
 .obsCard p{margin:4px 0;font:400 14px/1.45 var(--ui,inherit);color:#d6e6ee}.obsCard b{color:#bfe8ff;margin-right:6px}
 body.obsui #touch{display:none!important}
+
+#acctBox .alegal{margin:8px 0 0;font-size:10.5px;text-align:center;opacity:.55}#acctBox .alegal a{color:inherit;text-decoration:none;padding:2px 3px}#acctBox .alegal a:hover,#acctBox .alegal a:focus-visible{opacity:1;text-decoration:underline}

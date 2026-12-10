@@ -1,10 +1,29 @@
 {
   "functions": {
-    "api/card.js": { "includeFiles": "api/_cards/**" }
+    "api/card.js": {
+      "includeFiles": "api/_cards/**"
+    }
   },
   "rewrites": [
-    { "source": "/s/:kind/:id/", "destination": "/api/share?kind=:kind&id=:id" },
-    { "source": "/s/:kind/:id", "destination": "/api/share?kind=:kind&id=:id" },
-    { "source": "/cards/:kind/:file", "destination": "/api/card?kind=:kind&id=:file" }
+    {
+      "source": "/privacy",
+      "destination": "/privacy.html"
+    },
+    {
+      "source": "/terms",
+      "destination": "/terms.html"
+    },
+    {
+      "source": "/s/:kind/:id/",
+      "destination": "/api/share?kind=:kind&id=:id"
+    },
+    {
+      "source": "/s/:kind/:id",
+      "destination": "/api/share?kind=:kind&id=:id"
+    },
+    {
+      "source": "/cards/:kind/:file",
+      "destination": "/api/card?kind=:kind&id=:file"
+    }
   ]
 }

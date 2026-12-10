@@ -1,6 +1,7 @@
 /* The Share Card modal: art card preview + Post to X, Share (OS sheet), Copy image, Copy text, Save image.
    Full-res PNGs are painted on demand (never at boot) and cached in memory for the session. */
 import './share.css';
+import { track } from '../track';
 import { CW, CH } from './paint';
 import { paintCard, type CardSpec } from './art';
 import { findItem, allItems, staticItems, cardMeta, cardUrl, type ShareItem } from './catalog';
@@ -72,12 +73,12 @@ function build() {
   m.addEventListener('click', e => { if (e.target === m) closeShareModal(); });
   for (const ev of ['pointerdown', 'touchstart', 'keydown'] as const) m.addEventListener(ev, e => e.stopPropagation());
   $('shClose').onclick = () => closeShareModal();
-  $('shX').onclick = () => { if (cur) postToX(cur); };
-  $('shCopyImg').onclick = () => { const it = cur; if (!it) return; if (!canImgClip()) { download(it).then(() => toast('Your browser can’t copy images, so the art card was saved instead.')); return; }
+  $('shX').onclick = () => { if (cur) { track('card_share_x', cur.ref); postToX(cur); } };
+  $('shCopyImg').onclick = () => { const it = cur; if (!it) return; track('card_copy', it.ref); if (!canImgClip()) { download(it).then(() => toast('Your browser can’t copy images, so the art card was saved instead.')); return; }
     copyImage(it).then(ok => ok ? toast('Art card copied ✓') : download(it).then(() => toast('Image copy was blocked, so the art card was saved instead.'))); };
   $('shCopyTxt').onclick = () => { if (cur) copyText(cur).then(ok => toast(ok ? 'Text and link copied ✓' : 'Couldn’t reach the clipboard. Long-press the text above to copy it.')); };
-  $('shSave').onclick = () => { if (cur) download(cur).then(() => toast('Art card saved ✓')); };
-  $('shShare').onclick = async () => { const it = cur; if (!it) return; try { const f = await fileOf(it); if (canShareFiles(f)) await navigator.share({ files: [f], title: 'TobyVerse', text: fullText(it) }); else await navigator.share({ title: 'TobyVerse', text: it.text, url: cardUrl(it.ref) }); (window as any).__shareLast = { action: 'share', file: it.file }; }
+  $('shSave').onclick = () => { if (cur) track('card_save', cur.ref); if (cur) download(cur).then(() => toast('Art card saved ✓')); };
+  $('shShare').onclick = async () => { const it = cur; if (!it) return; track('card_share_native', it.ref); try { const f = await fileOf(it); if (canShareFiles(f)) await navigator.share({ files: [f], title: 'TobyVerse', text: fullText(it) }); else await navigator.share({ title: 'TobyVerse', text: it.text, url: cardUrl(it.ref) }); (window as any).__shareLast = { action: 'share', file: it.file }; }
     catch (e) { if ((e as Error)?.name !== 'AbortError') toast('Sharing isn’t available here. Try Copy image or Save image.'); } };
   window.addEventListener('keydown', e => { if (!document.body.classList.contains('sharing')) return; if (e.code === 'Escape') { e.stopImmediatePropagation(); e.preventDefault(); closeShareModal(); } }, true);
 }

@@ -192,7 +192,8 @@ function renderPanel() {
     <h4>Linked accounts</h4><ul class="alink">${linked || (phase === 'error' ? '<li class="dim">Can’t reach login right now. Your progress is safe on this device.</li>' : '<li class="dim">Connecting…</li>')}</ul>
     <h4>Your journey</h4>${progressHtml()}
     <div class="arow">${ok && !hasG ? '<button id="aLinkG">LINK GOOGLE</button>' : ''}${ok && WALLET_LOGIN ? '<button id="aLinkW">LINK A WALLET</button>' : ''}${ok && (cloud === 'error' || cloud === 'offline') ? '<button id="aRetry" class="pri">RETRY SYNC</button>' : ''}<button id="aOut" class="warn">LOG OUT</button></div>
-    <p class="anote">${cloudNote()}</p>`;
+    <p class="anote">${cloudNote()}</p>
+    <p class="alegal"><a href="/privacy" target="_blank" rel="noopener">Privacy</a> · <a href="/terms" target="_blank" rel="noopener">Terms</a></p>`;
   if (html === lastHtml && $('acctBox').firstElementChild) return;   // nothing changed: leave the card (and any button being pressed) alone
   lastHtml = html; $('acctBox').innerHTML = html;
 

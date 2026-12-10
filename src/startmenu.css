@@ -104,6 +104,9 @@ body.startmenu #chrome,body.startmenu #touch,body.startmenu #titleCard,body.star
 #startMenu .smChip .ci{width:17px;height:17px;background:center/contain no-repeat}
 #startMenu .smChip .ci.snd{background-image:var(--i-snd)}#startMenu .smChip.off .ci.snd{background-image:var(--i-mute)}
 #startMenu .smChip .ci.gfx{background-image:var(--i-gfx)}
+#startMenu .smLegal{display:block;margin-top:3px;font-size:10.5px;line-height:1.3;opacity:.62}
+#startMenu .smLegal a{color:inherit;text-decoration:none;padding:2px 3px}
+#startMenu .smLegal a:hover,#startMenu .smLegal a:focus-visible{opacity:1;text-decoration:underline;color:#cfeedd}
 #startMenu .smNote{margin:-6px 0 0;font-size:12.5px;color:#9dbfae;text-align:center;min-height:1em;text-shadow:0 1px 6px rgba(0,0,0,.8)}
 
 /* ---- tablets / narrow desktop ---- */
