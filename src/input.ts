@@ -3,7 +3,7 @@ export const input: InputState = { x: 0, y: 0, jump: false, spin: false, decode:
 /** Player 2 (Keeper co-op): arrow keys + Enter / Numpad0 / '/', or a click / tap on the world. */
 export const p2 = { x: 0, y: 0, act: false, tap: null as null | { x: number; y: number }, toggle: false, cycle: false };
 const coop = () => document.body.classList.contains('coop');
-const blocked = () => document.body.classList.contains('dlg') || document.body.classList.contains('journal') || document.body.classList.contains('acct');
+const blocked = () => document.body.classList.contains('dlg') || document.body.classList.contains('journal') || document.body.classList.contains('acct') || document.body.classList.contains('startmenu');
 
 const keys = new Set<string>();
 let bJumpHeld = false;
@@ -14,7 +14,7 @@ export function initInput() {
   if (coarse) document.body.classList.add('touch');
   addEventListener('keydown', e => {
     const tg = e.target as HTMLElement | null; if (tg && (tg.tagName === 'INPUT' || tg.tagName === 'TEXTAREA' || tg.isContentEditable)) return; // typing in the login modal
-    if (document.body.classList.contains('acct')) return;
+    if (document.body.classList.contains('acct') || document.body.classList.contains('startmenu')) return;
     if (['Space', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(e.code)) e.preventDefault();
     if (e.repeat) return; keys.add(e.code);
     if (blocked()) return;
@@ -70,7 +70,7 @@ export function initInput() {
   // camera drag (mouse or touch, anywhere not on controls)
   // a quick click / tap that barely moves = Player 2 sends the Keeper there (co-op only)
   let cid = -1, lx = 0, sx = 0, sy = 0, st = 0, moved = 0;
-  addEventListener('pointerdown', e => { const t = e.target as HTMLElement; if (t.closest('#stickZone,#stick,#btns,#hudbtns,#menuSheet,#menuScrim,#dlg,#journal,#acct,#tx,#credits,#boss')) return; cid = e.pointerId; lx = sx = e.clientX; sy = e.clientY; st = performance.now(); moved = 0; });
+  addEventListener('pointerdown', e => { const t = e.target as HTMLElement; if (t.closest('#stickZone,#stick,#btns,#hudbtns,#menuSheet,#menuScrim,#dlg,#journal,#acct,#tx,#credits,#boss,#startMenu')) return; cid = e.pointerId; lx = sx = e.clientX; sy = e.clientY; st = performance.now(); moved = 0; });
   addEventListener('pointermove', e => { if (e.pointerId === cid) { const dx = e.clientX - lx; moved = Math.max(moved, Math.hypot(e.clientX - sx, e.clientY - sy)); if (!coop() || moved > 10) input.camYaw += dx * 0.006; lx = e.clientX; } });
   addEventListener('pointerup', e => { if (e.pointerId !== cid) return; cid = -1; if (coop() && !blocked() && moved < 10 && performance.now() - st < 350) p2.tap = { x: e.clientX, y: e.clientY }; });
 }

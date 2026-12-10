@@ -103,7 +103,7 @@ function initMenu() {
   $('bMenu').addEventListener('click', () => setMenu(!menuOpen));
   $('menuClose').addEventListener('click', () => setMenu(false));
   $('menuScrim').addEventListener('click', () => setMenu(false));
-  for (const id of ['bHub', 'b2P', 'bKeeper', 'bAcct']) $(id).addEventListener('click', () => setMenu(false)); // the button's own action still runs; SFX and GFX stay open so you see them change
+  for (const id of ['bHub', 'b2P', 'bKeeper', 'bAcct', 'bTitle']) $(id).addEventListener('click', () => setMenu(false)); // the button's own action still runs; SFX and GFX stay open so you see them change
   addEventListener('keydown', e => { if (e.code === 'Escape' && menuOpen) setMenu(false); });
 }
 

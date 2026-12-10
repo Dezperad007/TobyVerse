@@ -13,6 +13,8 @@ import { buildKeeper, animateKeeper, KEEPER_INFO, buildCompanion, buildSilhouett
 import { WORLDS, GATES, type WorldDef, type PortalDef, type PropDef } from './worlds';
 import { Planet, makeLabel, type Spot } from './planets';
 import { initAccount, accountOpen } from './account';
+import { wantStartMenu, initStartMenu, openStartMenu } from './startmenu';
+import { menuIsOpen, setMenuOpen, holdPersist } from './save';
 import { save, persist, totalSpores, unlock } from './save';
 import { play, tickDialogue, advance, skipAll, dlgActive, dlgState, openJournal, closeJournal, journalOpen, journalBadge } from './dialogue';
 import { say, transmit, tickHud, layoutHud, clearMessages, initHud, num, iconText } from './hud';
@@ -86,6 +88,9 @@ function runeTex(i: number) {
 
 export function startGame(canvas: HTMLCanvasElement) {
   initInput();
+  /* start menu: decided before the first world loads so the arrival beats wait behind it and nothing is written */
+  const bootMenu = wantStartMenu(); if (bootMenu) { setMenuOpen(true); holdPersist(true); document.body.classList.add('startmenu'); }
+  let pendingArrive: (() => void) | null = null; let menuT = 0;
   const $ = (id: string) => document.getElementById(id)!;
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
   renderer.setPixelRatio(Math.min(devicePixelRatio, 2)); // replaced by Gfx (quality + pixel budget)
@@ -139,7 +144,7 @@ export function startGame(canvas: HTMLCanvasElement) {
   const anchors: { p: THREE.Vector3; planet: number; g: THREE.Group }[] = [];
   const cams: { g: THREE.Group; head: THREE.Object3D; cone: THREE.Mesh; p: THREE.Vector3; n: THREE.Vector3; planet: number; ph: number }[] = [];
   let time = 0, portalCd = 0, loading = false, camInit = false, hubTotalLabel: THREE.Sprite | null = null, faceTargetHub = new V();
-  const isPaused = () => dlgActive() || journalOpen() || creditsOn || accountOpen() || !!missions?.open || !!obs?.open;
+  const isPaused = () => menuIsOpen() || dlgActive() || journalOpen() || creditsOn || accountOpen() || !!missions?.open || !!obs?.open;
   let solidGuard: { p: THREE.Vector3; r: number; k: string }[] = []; /* M9l: points solids must keep clear */
   let obs: Observatory | null = null; let obsHubT = 0; /* M8: the Observatory (built on first visit; derived state only) */
   let missions: Missions | null = null; let cpT = 0; // mission engine + open-world checkpoint timer
@@ -408,6 +413,7 @@ export function startGame(canvas: HTMLCanvasElement) {
     $('tx').classList.remove('show');
     document.body.classList.toggle('decode', save.decode); journalBadge();
     if (world.id === 'hub' && save.gates.beyond && !rune4() && !relockTold) relockAt = time + 9; /* M6 re-lock: told once per session, never written */
+    const arrival = () => {
     if (epi && world.id === 'continent') startEpilogue();
     else if (world.id === 'hub') {
       save.keepers.forEach(k => learn(KEEPER_J[k as KeeperKind]));
@@ -428,6 +434,8 @@ export function startGame(canvas: HTMLCanvasElement) {
     else if (world.boss && !bossBeaten(world) && world.keyHint) say(world.keyHint + ' Find it.', 6000);
     else if (isTouchUI()) say('Move: left thumb • Jump / Spin' + (save.decode ? ' / Decode' : '') + ': buttons • Camera: drag the right side • MENU: top right', 6000);
     else say('Move: WASD/Arrows or stick • Jump: Space • Spin: Shift/J' + (save.decode ? ' • Decode: F' : '') + ' • Camera: drag or Q/E • Hub: P', 6000);
+      };
+    if (menuIsOpen()) pendingArrive = arrival; else arrival(); /* start menu up: the arrival beats play once the player continues */
   }
 
   /** M4: portal labels have room for ~34 characters; long lock reasons get a short form there (the full text still shows when you walk in) */
@@ -1247,6 +1255,7 @@ export function startGame(canvas: HTMLCanvasElement) {
   const markAct = (n: number) => { try { if (actSeen() < n) localStorage.setItem(ACT_KEY, String(n)); } catch { /* private mode: it may show again */ } };
   if (actSeen() < 1 && !save.flags['act:1'] && !titleWant) playTitle('Act I · The Pond Remembers'); /* returning players: the Act I release unlocks with the title, once */
   function titleTick() {
+    if (menuIsOpen()) return;
     if (titleOn && (dlgActive() || journalOpen() || document.body.classList.contains('bossui'))) { endTitle(false); return; } // never restarts behind a dialogue
     if (!titleWant || titleOn || dlgActive() || journalOpen()) return;
     let el = document.getElementById('titleCard'); if (!el) { el = titleEl?.cloneNode(true) as HTMLElement | null; if (!el) { titleWant = false; return; } document.body.appendChild(el); }
@@ -1691,6 +1700,11 @@ export function startGame(canvas: HTMLCanvasElement) {
     const cf = t1.copy(camFwd).addScaledVector(camUp, -camFwd.dot(camUp)).normalize();
     const focus = t2.copy(player.p).addScaledVector(camUp, PH * 0.66); // camera frames the compact body a touch closer
     if (shotCam) { camera.position.copy(shotCam.from); camera.up.copy(shotCam.up); camera.lookAt(shotCam.to); return; }
+    if (menuIsOpen() && planets[0]) { // start menu: a slow, high orbit around the current world's home body
+      menuT += dt; const pc = planets[0].c, R = planets[0].def.size + (planets[0].def.tube ?? 0), a = 0.6 + menuT * 0.045;
+      const d = R * 2.35 + 14; camera.position.set(pc.x + Math.cos(a) * d, pc.y + R * 0.95 + 6, pc.z + Math.sin(a) * d);
+      camera.up.set(0, 1, 0); camera.lookAt(pc.x, pc.y + R * 0.18, pc.z); camInit = false; return;
+    }
     if (overviewOn) { // test / screenshot hook: frame the whole world from outside
       const c = new V(); let R = 0; planets.forEach(pl => c.add(pl.c)); c.divideScalar(Math.max(1, planets.length));
       planets.forEach(pl => { R = Math.max(R, pl.c.distanceTo(c) + pl.def.size + (pl.def.tube ?? 0)); });
@@ -1710,7 +1724,7 @@ export function startGame(canvas: HTMLCanvasElement) {
   $('jClose').addEventListener('click', closeJournal);
   initAudioLifecycle();
   addEventListener('keydown', e => {
-    if (accountOpen()) return;
+    if (accountOpen() || menuIsOpen()) return;
     if (creditsOn) { if (e.code === 'Escape' || e.code === 'Enter') closeCredits(); return; }
     if (dlgActive()) { if (e.code === 'Enter' || e.code === 'Space' || e.code === 'KeyZ') advance(); if (e.code === 'Escape') skipAll(); return; }
     if (journalOpen()) { if (e.code === 'Escape' || e.code === 'KeyL') closeJournal(); return; }
@@ -1731,6 +1745,7 @@ export function startGame(canvas: HTMLCanvasElement) {
   $('credClose').addEventListener('click', () => closeCredits());
   $('credRoll').addEventListener('animationend', () => closeCredits());
   $('bHub').addEventListener('click', () => { if (world.id !== 'hub') go('hub'); });
+  $('bTitle').addEventListener('click', () => { if (creditsOn || dlgActive() || loading) return; closeJournal(); openStartMenu(true); });
 
   initHud(); initAccount({ toast: (m, ms) => say(m, ms ?? 2600) });
   missions = new Missions({ world: () => world.id, player: () => player.p, riding: () => comp.mounted, coop: () => !!save.coop && !!keeper.rig, orbGot: i => !!orbs.find(o => o.idx === i)?.got, orbPos: i => orbs.find(o => o.idx === i)?.p ?? null,
@@ -1752,6 +1767,12 @@ export function startGame(canvas: HTMLCanvasElement) {
     groundCheck: (eps?: number) => groundCheck(eps), solids: () => solidList(), solidGuard: () => solidGuard.map(q => ({ p: q.p.toArray(), r: q.r, k: q.k })), worldIds: () => Object.keys(WORLDS), /* M9 test hooks */
     lookAt: (x: number, y: number, z: number) => { camFwd.set(x, y, z).sub(player.p); camFwd.addScaledVector(up, -camFwd.dot(up)).normalize(); player.face.copy(camFwd); camInit = false; },
   };
+  initStartMenu({
+    resume: () => { camInit = false; const f = pendingArrive; pendingArrive = null; f?.(); },
+    gfxLabel: () => { const st = GQ.setting; return st === 'auto' ? `Auto (${GQ.level === 'high' ? 'High' : 'Low'})` : st === 'high' ? 'High' : 'Low'; },
+    cycleGfx: () => { const order: Quality[] = ['auto', 'high', 'low']; setQuality(order[(order.indexOf(GQ.setting) + 1) % 3]); },
+    muted: () => !!save.muted, toggleMute: () => { toggleMute(); updateHud(); },
+  }, bootMenu);
   const clock = new THREE.Clock();
   // one-time iOS tip (Safari tab only): sound follows the silent switch; Home Screen gives full screen (no Fullscreen API on iPhone)
   let iosTip = IS_IOS && !IS_STANDALONE && !save.flags.iosTip;

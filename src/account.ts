@@ -1,11 +1,10 @@
 // Optional account login (Google or a wallet, via Privy). Guests play exactly as before; nothing is gated.
 // The Privy SDK is a separate lazy chunk: guests never download it unless they tap LOGIN, and returning
 // account holders get it in the background a few seconds after the game is already running.
-import { save, persist, SLOT, setActiveSlot, slotExists, readSlot, writeSlot, blankSave, totalSpores, type Save } from './save';
+import { save, persist, SLOT, SAVE_N, setActiveSlot, anySlot, writeRec, readRec, blankSave, totalSpores, menuIsOpen, playNextLoad, setActiveSaveSlot, activeSaveSlot, SLOT_NUMS, type Save } from './save';
 import { WORLDS, GATES } from './worlds';
 import type { PrivyState } from './privy-island';
-import { startCloud, peekCloud, markSynced, resetMeta, retryCloud, covers, flushCloud, stopCloud, cloudState, journeyOf, type CloudStatus, type Summary } from './cloud';
-import { DEVICE_FIELDS, migrate } from './save';
+import { startCloud, peekCloud, markSynced, resetMeta, retryCloud, covers, flushCloud, stopCloud, cloudState, localDoc, writeDoc, type CloudStatus, type Summary } from './cloud';
 import type { User } from '@privy-io/react-auth';
 
 export const PRIVY_APP_ID = 'cmx8g2yzx020b0hjyrwff0enc';
@@ -48,7 +47,15 @@ function paint() {
     b.title = `${p.name} · profile${cloud === 'off' ? '' : ' · ' + c.title}`;
   }
   else { b.textContent = phase === 'loading' ? 'LOGIN…' : 'LOGIN'; b.title = phase === 'error' ? 'Login is unavailable right now. You can keep playing as a guest.' : `Log in with Google or email${WALLET_LOGIN ? ' or a wallet' : ''} (optional)`; }
+  dispatchEvent(new Event('tv:acct'));
 }
+/** what the start menu's account pill shows */
+export function acctView(): { name: string | null; via: string; cloud: CloudStatus; phase: typeof phase; title: string } {
+  const p = (st?.ready && st.authenticated && st.user) ? profileOf(st.user) : SLOT ? cached() : null;
+  return { name: p?.name ?? null, via: p?.via ?? '', cloud, phase, title: $('bAcct').title };
+}
+/** the start menu's account pill: the same as pressing the LOGIN / profile button */
+export const openAccount = () => $('bAcct').click();
 
 const CLOUD_LABEL: Record<CloudStatus, { text: string; title: string }> = {
   off: { text: '', title: '' }, syncing: { text: 'Saving', title: 'Saving to the cloud…' }, saved: { text: 'Saved', title: 'Saved to the cloud' },
@@ -59,15 +66,16 @@ export const fmtWhen = (iso: string | null | undefined) => { if (!iso) return 'j
   return d.toLocaleString(undefined, { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }); };
 const cloudUi = {
   status(c: CloudStatus, info: { at?: string }) { const was = cloud; cloud = c; cloudAt = info.at; if (c === 'saved' && was !== 'saved') { savedFlash = Date.now() + 2600; setTimeout(paint, 2700); } paint(); if (panelOpen && !choosing && !switching) renderPanel(); },
-  choose: (c: Summary, d: Summary) => openChoose(c, d),
+  choose: (c: Summary, d: Summary, slot?: number) => openChoose(c, d, slot),
   toast: (m: string, ms?: number) => toast(m, ms),
+  slots: () => dispatchEvent(new Event('tv:slots')),
 };
 const pl = (n: number, one: string, many: string) => (n === 1 ? one : many);
 const sum = (x: Summary) => `<b>${x.spores}</b> ${pl(x.spores, 'spore', 'spores')} · <b>${x.gates}</b> of ${GATES.length} Gates · <b>${x.keepers}</b> ${pl(x.keepers, 'Keeper', 'Keepers')}`;
-function openChoose(c: Summary, d: Summary): Promise<'cloud' | 'device'> {
+function openChoose(c: Summary, d: Summary, slot?: number): Promise<'cloud' | 'device'> {
   choosing = true;
-  showPanel(`<div id="acctTop"><b>Two saves found</b></div>
-    <p class="aq">Your journey moved on in two places. Which one should continue?</p>
+  showPanel(`<div id="acctTop"><b>Two saves found${slot ? ` · Slot ${slot}` : ''}</b></div>
+    <p class="aq">${slot ? `Your Slot ${slot} journey` : 'Your journey'} moved on in two places. Which one should continue?</p>
     <div class="achoose"><button id="aKeepCloud" class="opt"><span class="ot">☁ Cloud save from ${esc(fmtWhen(c.at))}</span><span class="os">${sum(c)}</span></button>
     <button id="aKeepDev" class="opt"><span class="ot">This device</span><span class="os">${sum(d)}</span></button></div>
     <p class="anote">The one you don't pick is replaced.</p>`);
@@ -103,32 +111,40 @@ function onState(s: PrivyState) {
 }
 
 // ---------- slots ----------
-const hasProgress = (s: Save) => totalSpores() > 0 || Object.values(s.gates).some(Boolean) || !!s.decode || s.keepers.length > 0 || Object.keys(s.flags).some(k => k.startsWith('enter:'));
+const sporesIn = (s: Save) => Object.entries(s.spores).reduce((a, [k, b]) => k === 'lab' ? a : a + b.length, 0);
+const hasProgress = (s: Save) => sporesIn(s) > 0 || Object.values(s.gates).some(Boolean) || !!s.decode || s.keepers.length > 0 || Object.keys(s.flags).some(k => k.startsWith('enter:'));
+/** any of the guest save slots on this device holds progress */
+const guestProgress = () => SLOT === null && SLOT_NUMS.some(n => { const r = readRec(null, n).data; return !!r && hasProgress(r); });
 function reloadInto(uid: string | null, msg: string) {
-  switching = true; persist(); setActiveSlot(uid); toast(msg, 4000);
+  switching = true; persist();
+  // the account starts in the same save slot number unless it already remembers one
+  if (uid && activeSaveSlot(uid) === 1 && SAVE_N !== 1 && !anySlot(uid)) setActiveSaveSlot(uid, SAVE_N);
+  setActiveSlot(uid); toast(msg, 4000);
+  if (!menuIsOpen()) playNextLoad();   // logged in from inside the game: come back to the game, not the start menu
   setTimeout(() => location.reload(), 650);
 }
 function freshFor(): Save { const f = blankSave(); f.muted = save.muted; f.quality = save.quality; return f; }
+/** copy every guest save slot into an account (the guest copies stay on this device too) */
+function copyGuestTo(uid: string) { persist(); writeDoc(uid, localDoc(null)); if (!SLOT_NUMS.some(n => readRec(uid, n).data)) writeRec(uid, 1, { gen: 0, data: freshFor() }); }
 async function beginSwitch(u: User, tokenFn: () => Promise<string | null>) {
   const p = profileOf(u); switching = true; cache(p);
-  if (slotExists(p.id)) { reloadInto(p.id, `Welcome back, ${p.name}. Loading your progress…`); return; }
+  if (anySlot(p.id)) { reloadInto(p.id, `Welcome back, ${p.name}. Loading your progress…`); return; }
   // first time on this device: look for a cloud save, and always bring this device's progress along (nothing is ever lost)
   toast('Setting up your account…', 2500);
   const c = await peekCloud(tokenFn);
   persist();
-  const guest = SLOT === null && hasProgress(save) ? migrate(JSON.parse(JSON.stringify(readSlot(null) ?? save))) : null;
+  const guest = guestProgress() ? localDoc(null) : null;
   resetMeta(p.id);
   if (c) {
     if (guest && !covers(c.save, guest)) {
-      // this device has progress the cloud lacks: start the account from this device; the first sync merges or asks which to keep
-      writeSlot(p.id, guest); reloadInto(p.id, `Welcome back, ${p.name}. Combining this device with your cloud save…`); return;
+      // this device has progress the cloud lacks: start the account from this device; the first sync merges slot by slot or asks
+      copyGuestTo(p.id); reloadInto(p.id, `Welcome back, ${p.name}. Combining this device with your cloud save…`); return;
     }
-    const next = migrate({ ...journeyOf(c.save), ...Object.fromEntries(DEVICE_FIELDS.map(k => [k, (save as any)[k]])) } as Partial<Save>);
-    writeSlot(p.id, next); markSynced(p.id, c, next);
+    writeDoc(p.id, c.save); markSynced(p.id, c);   // a v3 cloud save lands in Slot 1; slotted cloud saves fill all three
     reloadInto(p.id, `Welcome back, ${p.name}. Loading your cloud save…`); return;
   }
-  if (guest) { writeSlot(p.id, guest); reloadInto(p.id, `Welcome, ${p.name}. Your progress is now saving to this account.`); return; }
-  writeSlot(p.id, freshFor()); reloadInto(p.id, `Welcome, ${p.name}. Your journey now saves to this account.`);
+  if (guest) { copyGuestTo(p.id); reloadInto(p.id, `Welcome, ${p.name}. Your progress is now saving to this account.`); return; }
+  writeRec(p.id, 1, { gen: 0, data: freshFor() }); setActiveSaveSlot(p.id, 1); reloadInto(p.id, `Welcome, ${p.name}. Your journey now saves to this account.`);
 }
 function openCarry(p: Profile) {
   const gates = GATES.filter(g => save.gates[g.world]).length;
@@ -137,8 +153,8 @@ function openCarry(p: Profile) {
     <ul class="asum"><li><b>${totalSpores()}</b> Lotus ${pl(totalSpores(), 'Spore', 'Spores')}</li><li><b>${gates}</b> of ${GATES.length} Gates</li><li><b>${save.keepers.length}</b> ${pl(save.keepers.length, 'Keeper', 'Keepers')} met</li></ul>
     <div class="arow"><button id="aCarry" class="pri">CARRY IT OVER</button><button id="aFresh">START FRESH</button></div>
     <p class="anote">Either way, the guest progress stays on this device too.</p>`);
-  $('aCarry').addEventListener('click', () => { persist(); writeSlot(p.id, readSlot(null) ?? save); reloadInto(p.id, `Progress carried over, ${p.name}.`); });
-  $('aFresh').addEventListener('click', () => { persist(); writeSlot(p.id, freshFor()); reloadInto(p.id, `Fresh start, ${p.name}.`); });
+  $('aCarry').addEventListener('click', () => { copyGuestTo(p.id); reloadInto(p.id, `Progress carried over, ${p.name}.`); });
+  $('aFresh').addEventListener('click', () => { persist(); writeRec(p.id, 1, { gen: 0, data: freshFor() }); setActiveSaveSlot(p.id, 1); reloadInto(p.id, `Fresh start, ${p.name}.`); });
 }
 function sessionEnded() {
   cache(null); switching = true; persist(); setActiveSlot(null);
