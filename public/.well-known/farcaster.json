@@ -1,4 +1,9 @@
 {
+  "accountAssociation": {
+    "header": "eyJmaWQiOjkwMTgyMywidHlwZSI6ImN1c3RvZHkiLCJrZXkiOiIweEE3YTUyMzg5MzYxQzU5MTUwOTQ1NUU5NzQ3NDdFODFhMDlhQ2Y3NzcifQ",
+    "payload": "eyJkb21haW4iOiJ0b2J5dmVyc2UuZnVuIn0",
+    "signature": "sNMDezp3S+/85Hdzh8SBRnwnGuVMDo+tLnfAi6kbveokq4yASDZlbE7pvdEfwzAhxw4FoTgjCmSXMtAd2NaxXhs="
+  },
   "miniapp": {
     "version": "1",
     "name": "TobyVerse",
