@@ -3,7 +3,7 @@
 import './share.css';
 import { CW, CH } from './paint';
 import { paintCard, type CardSpec } from './art';
-import { findItem, allItems, SITE, type ShareItem } from './catalog';
+import { findItem, allItems, staticItems, cardMeta, cardUrl, type ShareItem } from './catalog';
 import type { ShareRef } from '../sharehook';
 
 const $ = (id: string) => document.getElementById(id)!;
@@ -28,8 +28,9 @@ export function png(spec: CardSpec): Promise<Png> {
 export function thumb(spec: CardSpec): string { let u = thumbs.get(spec.key); if (!u) { u = paint(spec, 1 / 3).toDataURL('image/jpeg', 0.82); thumbs.set(spec.key, u); } return u; }
 
 // ---------- actions ----------
-export const intentUrl = (it: ShareItem) => `https://x.com/intent/tweet?text=${encodeURIComponent(it.text)}&url=${encodeURIComponent(SITE)}`;
-const fullText = (it: ShareItem) => `${it.text}\n${SITE}`;
+/** the card's own link: X, iMessage, Discord, Telegram and Farcaster unfurl it into the big art card, and a tap opens the game */
+export const intentUrl = (it: ShareItem) => `https://x.com/intent/tweet?text=${encodeURIComponent(it.text)}&url=${encodeURIComponent(cardUrl(it.ref))}`;
+const fullText = (it: ShareItem) => `${it.text}\n${cardUrl(it.ref)}`;
 const canImgClip = () => typeof (window as any).ClipboardItem !== 'undefined' && !!navigator.clipboard?.write;
 /** start the clipboard write synchronously inside the tap (Safari needs the promise form) */
 function copyImage(it: ShareItem): Promise<boolean> {
@@ -76,22 +77,21 @@ function build() {
     copyImage(it).then(ok => ok ? toast('Art card copied ✓') : download(it).then(() => toast('Image copy was blocked, so the art card was saved instead.'))); };
   $('shCopyTxt').onclick = () => { if (cur) copyText(cur).then(ok => toast(ok ? 'Text and link copied ✓' : 'Couldn’t reach the clipboard. Long-press the text above to copy it.')); };
   $('shSave').onclick = () => { if (cur) download(cur).then(() => toast('Art card saved ✓')); };
-  $('shShare').onclick = async () => { const it = cur; if (!it) return; try { const f = await fileOf(it); if (canShareFiles(f)) await navigator.share({ files: [f], title: 'TobyVerse', text: fullText(it) }); else await navigator.share({ title: 'TobyVerse', text: it.text, url: SITE }); (window as any).__shareLast = { action: 'share', file: it.file }; }
+  $('shShare').onclick = async () => { const it = cur; if (!it) return; try { const f = await fileOf(it); if (canShareFiles(f)) await navigator.share({ files: [f], title: 'TobyVerse', text: fullText(it) }); else await navigator.share({ title: 'TobyVerse', text: it.text, url: cardUrl(it.ref) }); (window as any).__shareLast = { action: 'share', file: it.file }; }
     catch (e) { if ((e as Error)?.name !== 'AbortError') toast('Sharing isn’t available here. Try Copy image or Save image.'); } };
   window.addEventListener('keydown', e => { if (!document.body.classList.contains('sharing')) return; if (e.code === 'Escape') { e.stopImmediatePropagation(); e.preventDefault(); closeShareModal(); } }, true);
 }
 function postToX(it: ShareItem) {
   const url = intentUrl(it); (window as any).__shareLast = { action: 'x', url };
-  const clip = copyImage(it);   // begins inside the tap, before the new tab steals focus
+  // the link carries the art: X pulls the big card from it, and tapping the card opens TobyVerse (no image to attach)
   const w = window.open(url, '_blank'); if (w) { try { w.opener = null; } catch { /* cross-origin */ } }
-  clip.then(ok => { if (ok) toast('Art card copied — paste it into your X post!'); else download(it).then(() => toast('Art card saved — attach it to your X post!')); });
-  if (!w) toast('Pop-up blocked. Allow pop-ups for tobyverse.fun, or use Copy text.');
+  toast(w ? 'Your art card rides on the link. X shows it as a big card that opens the game ✓' : 'Pop-up blocked. Allow pop-ups for tobyverse.fun, or use Copy text.');
 }
 function toast(msg: string) { const t = $('shToast'); t.textContent = msg; t.classList.add('show'); clearTimeout(toastT); toastT = window.setTimeout(() => t.classList.remove('show'), 4200); (window as any).__shareToast = msg; }
 export async function openShareModal(ref: ShareRef) {
   build(); const it = findItem(ref); if (!it) return false; cur = it;
   prevFocus = document.activeElement as HTMLElement | null;
-  $('shKick').textContent = it.spec.kicker; $('shTitle').textContent = it.spec.title.replace(/[\p{Extended_Pictographic}\uFE0F]/gu, '').trim(); $('shText').textContent = `${it.text}\n${SITE}`;
+  $('shKick').textContent = it.spec.kicker; $('shTitle').textContent = it.spec.title.replace(/[\p{Extended_Pictographic}\uFE0F]/gu, '').trim(); $('shText').textContent = fullText(it);
   $('shToast').classList.remove('show'); $('shShare').hidden = !navigator.share; const img = $('shImg') as HTMLImageElement; img.alt = `TobyVerse art card: ${it.spec.title}`;
   document.body.classList.add('sharing'); $('shareModal').classList.add('show'); ($('shBox') as HTMLElement).focus({ preventScroll: true });
   $('shArt').classList.add('loading'); await fonts(); if (cur !== it) return true;
@@ -115,6 +115,10 @@ export function closeShareModal() { cur = null; $('shareModal')?.classList.remov
     const cv = document.createElement('canvas'); cv.width = cols * cellW + (cols + 1) * pad; cv.height = rows * cellH + (rows + 1) * pad; const c = cv.getContext('2d')!; c.fillStyle = '#0b0f14'; c.fillRect(0, 0, cv.width, cv.height);
     refs.forEach(([k, id], i) => { const it = findItem({ kind: k, id } as ShareRef); if (!it) return; const card = paint(it.spec, cellW / CW); c.drawImage(card, pad + (i % cols) * (cellW + pad), pad + Math.floor(i / cols) * (cellH + pad)); });
     return cv.toDataURL('image/png'); },
+  /** player-neutral art behind the /s/ links, as a JPEG data URL (export tooling) */
+  staticList: () => staticItems().map(i => ({ kind: i.ref.kind, id: i.ref.id, ...cardMeta(i) })),
+  jpeg: async (kind: string, id: string, q = 0.9) => { await fonts(); const it = staticItems().find(i => i.ref.kind === kind && i.ref.id === id); return it ? paint(it.spec, 1).toDataURL('image/jpeg', q) : null; },
+  url: (kind: string, id: string) => { const it = findItem({ kind, id } as ShareRef); return it ? cardUrl(it.ref) : null; },
   intent: (kind: string, id: string) => { const it = findItem({ kind, id } as ShareRef); return it ? intentUrl(it) : null; },
   close: closeShareModal,
 };

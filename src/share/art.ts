@@ -88,11 +88,12 @@ function wrap(c: C2, text: string, maxW: number, maxLines: number): string[] {
   const used = lines.join(' ').split(/\s+/).length; if (used < words.length && lines.length) { let l = lines[lines.length - 1]; while (c.measureText(l + '…').width > maxW && l.includes(' ')) l = l.slice(0, l.lastIndexOf(' ')); lines[lines.length - 1] = l.replace(/[,;:.\s]+$/, '') + '…'; }
   return lines;
 }
+const BADGE = 'Play at tobyverse.fun';
 function badge(c: C2, x: number, y: number) {
-  c.font = '600 22px Fredoka, sans-serif'; const tw = c.measureText('tobyverse.fun').width, w = tw + 64, h = 42;
+  c.font = '600 22px Fredoka, sans-serif'; const tw = c.measureText(BADGE).width, w = tw + 64, h = 42;
   rrect(c, x, y, w, h, 21); c.fillStyle = rgba('#03140a', 0.72); c.fill(); c.strokeStyle = lin(c, x, y, x + w, y, [[0, '#36d654'], [0.5, '#a66bff'], [1, '#7fe3ff']]); c.lineWidth = 2; c.stroke();
   c.strokeStyle = '#7fe3ff'; c.lineWidth = 2.6; c.lineCap = 'round'; spiralPath(c, x + 24, y + h / 2, 12, 2.2); c.stroke();
-  c.fillStyle = '#eafff0'; c.textBaseline = 'middle'; c.fillText('tobyverse.fun', x + 44, y + h / 2 + 1); c.textBaseline = 'alphabetic';
+  c.fillStyle = '#eafff0'; c.textBaseline = 'middle'; c.fillText(BADGE, x + 44, y + h / 2 + 1); c.textBaseline = 'alphabetic';
 }
 function frame(c: C2, kind: CardKind, R: () => number) {
   const acc = KC[kind];
@@ -126,7 +127,7 @@ function textPanel(c: C2, spec: CardSpec) {
     c.fillStyle = rgba('#e6f5ee', 0.94); for (const l of ql) { y += 36; c.fillText(l, x + 24, y); } }
   if (spec.meta) { y += 40; c.font = '600 17px Fredoka, sans-serif'; c.fillStyle = rgba(acc, 0.85); (c as any).letterSpacing = '1.5px'; c.fillText(plain(spec.meta).toUpperCase(), x, Math.min(y, CH - 104)); (c as any).letterSpacing = '0px'; }
   badge(c, x - 4, CH - 90);
-  c.font = '600 16px Fredoka, sans-serif'; c.fillStyle = rgba('#ffffff', 0.55); c.textAlign = 'right'; c.fillText('#TobyVerse', CW - 52, CH - 50); c.textAlign = 'left';
+  c.font = '600 16px Fredoka, sans-serif'; c.fillStyle = rgba('#ffffff', 0.55); c.textAlign = 'right'; c.fillText('#TobyWorld', CW - 52, CH - 50); c.textAlign = 'left';
 }
 function statIcon(c: C2, ic: string, x: number, y: number) {
   if (ic === 'spore') { c.save(); c.translate(x, y); c.rotate(Math.PI / 4); c.fillStyle = '#a8ffe0'; c.fillRect(-11, -11, 22, 22); c.restore(); glow(c, x, y, 30, '#a8ffe0', 0.6); }

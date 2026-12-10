@@ -22,9 +22,24 @@ const ROMAN = ['', 'I', 'II', 'III', 'IV'];
 const slug = (s: string) => s.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
 /** game text → share text: no key hints, no emoji-only noise, one line */
 export const clean = (s: string) => s.replace(/\s*\((?:[A-Z]|Esc|Space|Shift|Tab)\)/g, '').replace(/\s*\n\s*/g, ' ').replace(/\s{2,}/g, ' ').trim();
-const clip = (s: string, n: number) => { s = clean(s); if (s.length <= n) return s; const cut = s.slice(0, n - 1); return cut.slice(0, Math.max(cut.lastIndexOf(' '), n * 0.6)).replace(/[,;:.\s]+$/, '') + '…'; };
+/** shorten to at most n chars: whole sentences when they carry enough of it, else a clean word cut with an ellipsis */
+export const clip = (s: string, n: number, minFrac = 0.45) => { s = clean(s); if (s.length <= n) return s;
+  const sents = s.match(/[^.!?…]+(?:[.!?…]+[”"’)]*|$)/g) ?? [s]; let acc = '';
+  for (const t of sents) { const nx = (acc + t).trim(); if (nx.length > n) break; acc = nx + ' '; }
+  acc = acc.trim(); if (acc.length >= n * minFrac) return acc;
+  const cut = s.slice(0, n - 1), comma = Math.max(cut.lastIndexOf(', '), cut.lastIndexOf('; '));
+  let out = cut.slice(0, comma >= n * 0.6 ? comma : Math.max(cut.lastIndexOf(' '), n * 0.6)).replace(/[,;:.\s]+$/, '');
+  while (/\s(?:a|an|the|on|of|to|in|and|or|at|for|with|by|from|is|it|its|as|so|but)$/i.test(out)) out = out.replace(/\s+\S+$/, '');
+  return out.replace(/[,;:\s]+$/, '') + '…'; };
 /** X counts every URL as 23; keep the whole post well under 280 */
-export function fitTweet(t: string) { const lim = 280 - 24; return t.length <= lim ? t : t.slice(0, lim - 1) + '…'; }
+const TWEET = 280 - 24 - 8;   // X counts the link as 23 and each emoji as 2: keep a safe margin
+export function fitTweet(t: string) { return t.length <= TWEET ? t : t.slice(0, TWEET - 1) + '…'; }
+
+// ---------- per-card links: https://tobyverse.fun/s/<kind>/<id> (a big image card on X, iMessage, Discord, Telegram, Farcaster) ----------
+export const URL_KIND: Record<string, string> = { memory: 'memory', log: 'journal', world: 'world', race: 'race', journey: 'journey' };
+export const cardSlug = (ref: ShareRef) => ref.kind === 'journey' ? 'sensei-hasu' : slug(ref.id);
+export const cardPath = (ref: ShareRef) => `${URL_KIND[ref.kind]}/${cardSlug(ref)}`;
+export const cardUrl = (ref: ShareRef) => `${SITE}/s/${cardPath(ref)}`;
 
 const allMissions = () => [...MISSIONS, ...ACT2_MISSIONS, ...ACT3_MISSIONS, ...ACT4_MISSIONS, ...ACT6_MISSIONS, ...ACT7_MISSIONS];
 const ctx = () => { const e = shareEnv(); return { worlds: WORLDS, save, bossBeaten: (id: string) => e?.bossBeaten(id) ?? !!save.flags['boss:' + id], elder: () => e?.elder() ?? false, known: (id: string) => e?.known(id) ?? true, gateOpen: (id: string) => e?.gateOpen(id) ?? !!save.gates[id] } as any; };
@@ -63,13 +78,13 @@ export function memoryItems(): ShareItem[] {
     const title = s.title; const act = inf?.act;
     const spec: CardSpec = { key: 'memory:' + s.key, kind: 'memory', kicker: `Memory${act ? ' · Act ' + ROMAN[act] : ''}`, title, quote, recipe: memRecipe(s.key, inf), mood: inf?.mood === 'guardian' || inf?.mood === 'victory' ? inf.mood : undefined,
       witness: !/\b(sensei|hasu|duo)\b/.test(memRecipe(s.key, inf)), meta: inf?.world ? WORLDS[inf.world]?.subtitle?.replace(/^World \d · |^Act [IV]+ · /, '') : 'the Memory Alcove' };
-    const text = fitTweet(`A memory from TobyVerse: ${plain(title)} 🌀\n\n“${clip(quote, 150)}”\n\n#TobyVerse`);
+    const text = fitTweet(`A memory from TobyVerse: ${plain(title)} 🌀\n\n#TobyWorld`);   // the scene's words are on the card itself
     out.push({ ref: { kind: 'memory', id: s.key }, spec, text, file: `tobyverse-memory-${slug(s.key)}.png`, on: s.on });
   }
   for (const t of memoryTx(ctx())) {
     const [title, recipe] = TX_ART[t.key] ?? [t.key, 'sat0 void | spiral'];
     const spec: CardSpec = { key: 'memory:tx-' + t.key, kind: 'memory', kicker: 'sat0 Transmission', title, quote: t.text.replace(/\n/g, ' · '), recipe, meta: 'heard on the relay' };
-    const text = fitTweet(`sat0 // transmission 🌀\n\n“${clip(t.text.replace(/\n/g, ' '), 150)}”\n\nHeard in TobyVerse. #TobyVerse`);
+    const text = fitTweet(`sat0 // transmission: ${plain(title)} 🌀\n\nHeard in TobyVerse. #TobyWorld`);
     out.push({ ref: { kind: 'memory', id: 'tx-' + t.key }, spec, text, file: `tobyverse-memory-tx-${slug(t.key)}.png`, on: t.on });
   }
   return out;
@@ -82,52 +97,62 @@ export function logItems(): ShareItem[] {
   return JOURNAL.map(e => {
     const w = worldOfLog[e.id] ?? (WORLDS[e.id] ? e.id : undefined); const act = w ? Math.min(4, WORLDS[w]?.act ?? 1) : undefined;
     const spec: CardSpec = { key: 'log:' + e.id, kind: 'log', kicker: `Journal${act && w !== 'hub' ? ' · Act ' + ROMAN[act] : ''}`, title: e.title, quote: clean(e.body), recipe: LOG_ART[e.id] ?? guessArt(e.title + ' ' + e.body), meta: w && WORLDS[w] && WORLDS[w].name !== e.title && w !== e.id ? WORLDS[w].name : undefined };
-    const text = fitTweet(`New journal entry in TobyVerse 📜 ${plain(e.title)}\n\n“${clip(e.body, 160)}”\n\n#TobyVerse`);
+    const text = fitTweet(`New journal entry in TobyVerse 📜 ${plain(e.title)}\n\n#TobyWorld`);
     return { ref: { kind: 'log', id: e.id }, spec, text, file: `tobyverse-log-${slug(e.id)}.png`, on: have.has(e.id) } as ShareItem;
   });
 }
 
 // ---------- worlds / Gates ----------
-export function worldItems(): ShareItem[] {
+export function worldItems(generic = false): ShareItem[] {
   const c = ctx();
   return orreryWorlds(WORLDS).filter(w => w.id !== 'beyond' || true).map(w => {
-    const L = lookOf(w.id); const got = (save.spores[w.id] || []).length, tot = w.orbs.filter(o => o.kind === 'spore').length; const open = !!c.gateOpen(w.id);
+    const L = lookOf(w.id); const tot = w.orbs.filter(o => o.kind === 'spore').length, got = generic ? 0 : (save.spores[w.id] || []).length; const open = !generic && !!c.gateOpen(w.id);
     const gate = GATES.find(g => g.world === w.id); const act = Math.min(4, w.act ?? 1);
     const lore = JOURNAL.find(j => j.id === w.id);
-    const spec: CardSpec = { key: `world:${w.id}:${open ? 1 : 0}:${got}`, kind: 'world', kicker: open ? 'Gate opened' : 'World discovered', title: w.name, quote: lore ? clean(lore.body) : clean(w.subtitle),
-      meta: `Act ${ROMAN[act]} · ${got} / ${tot} Lotus Spores${open && w.keyName ? ' · ' + w.keyName + ' found' : ''}`, recipe: `${L.pal} ${L.fg === 'interior' ? 'void' : L.fg} | planet:${L.planet} ${L.land.replace(/@[\d.]+/, '')}@0.45 | ${L.ov ?? ''}` };
-    const text = fitTweet(open ? `${gate?.name ?? w.name} is open ✦ ${w.name} in TobyVerse, ${got}/${tot} Lotus Spores gathered.\n\nSensei and Hasu keep walking. #TobyVerse`
-      : `Found a new world in TobyVerse: ${w.name} 🪐 ${clean(w.subtitle.replace(/^World \d · |^Act [IV]+ · /, ''))}.\n\n#TobyVerse`);
+    const spec: CardSpec = { key: `world:${w.id}:${open ? 1 : 0}:${got}`, kind: 'world', kicker: generic ? `World · Act ${ROMAN[act]}` : open ? 'Gate opened' : 'World discovered', title: w.name, quote: lore ? clean(lore.body) : clean(w.subtitle),
+      meta: generic ? `${tot} Lotus Spores to find${w.keyName ? ' · ' + w.keyName : ''}` : `Act ${ROMAN[act]} · ${got} / ${tot} Lotus Spores${open && w.keyName ? ' · ' + w.keyName + ' found' : ''}`, recipe: `${L.pal} ${L.fg === 'interior' ? 'void' : L.fg} | planet:${L.planet} ${L.land.replace(/@[\d.]+/, '')}@0.45 | ${L.ov ?? ''}` };
+    const text = fitTweet(open ? `${gate?.name ?? w.name} is open ✦ ${w.name} in TobyVerse, ${got}/${tot} Lotus Spores gathered.\n\nSensei and Hasu keep walking. #TobyWorld`
+      : `Found a new world in TobyVerse: ${w.name} 🪐 ${clean(w.subtitle.replace(/^World \d · |^Act [IV]+ · /, ''))}.\n\n#TobyWorld`);
     return { ref: { kind: 'world', id: w.id }, spec, text, file: `tobyverse-world-${slug(w.id)}.png`, on: !!c.known(w.id) } as ShareItem;
   });
 }
 
 // ---------- race records ----------
 export function raceBest(key: string) { try { return +(localStorage.getItem(bestKey(key)) || 0); } catch { return 0; } }
-export function raceItems(): ShareItem[] {
+export function raceItems(generic = false): ShareItem[] {
   const out: ShareItem[] = [];
   for (const d of allMissions()) d.objectives.forEach((o, i) => {
-    if (o.kind !== 'race') return; const key = `${d.id}:${i}`; const best = raceBest(key); const w = WORLDS[d.world]; const L = lookOf(d.world);
+    if (o.kind !== 'race') return; const key = `${d.id}:${i}`; const best = generic ? 0 : raceBest(key); const w = WORLDS[d.world]; const L = lookOf(d.world);
     const spec: CardSpec = { key: `race:${key}:${best}`, kind: 'race', kicker: best ? 'Race record' : 'Race', title: d.title, big: best ? `${best.toFixed(1)} s` : undefined, quote: best ? `${o.label} · ${w?.name ?? ''}` : clean(d.blurb),
       meta: `${w?.name ?? ''} · ${o.spots.length} rings · ${o.time} s clock`, recipe: `${L.pal} ${L.fg === 'void' ? 'void' : L.fg} | raceRings ${L.land.replace(/@[\d.]+/, '')}@0.5 | speed` };
-    const text = fitTweet(best ? `${best.toFixed(1)} s on “${d.title}” in ${w?.name ?? 'TobyVerse'} 🏁 Can you beat my time?\n\n#TobyVerse` : `Racing the rings of “${d.title}” in ${w?.name ?? 'TobyVerse'} 🏁\n\n#TobyVerse`);
+    const text = fitTweet(best ? `${best.toFixed(1)} s on “${d.title}” in ${w?.name ?? 'TobyVerse'} 🏁 Can you beat my time?\n\n#TobyWorld` : `Racing the rings of “${d.title}” in ${w?.name ?? 'TobyVerse'} 🏁\n\n#TobyWorld`);
     out.push({ ref: { kind: 'race', id: key }, spec, text, file: `tobyverse-race-${slug(key)}.png`, on: best > 0 || !!save.missions.done[d.id] });
   });
   return out;
 }
 
 // ---------- the journey ----------
-export function journeyItem(): ShareItem {
+export function journeyItem(generic = false): ShareItem {
   const ws = Object.values(WORLDS).filter(w => w.id !== 'hub' && !w.soon && !w.dev);
   const visited = ws.filter(w => save.flags['enter:' + w.id] || save.spores[w.id]?.length || save.gates[w.id]).length;
   const gates = GATES.filter(g => save.gates[g.world]).length, sp = totalSpores(), keepers = save.keepers.length, logs = save.journal.length;
   const spec: CardSpec = { key: `journey:${sp}:${gates}:${visited}:${keepers}:${logs}`, kind: 'journey', kicker: 'My journey', title: 'Sensei & Hasu', recipe: 'jade curve | duo | fireflies sporesFloat',
     stats: [['spore', String(sp), sp === 1 ? 'Lotus Spore' : 'Lotus Spores'], ['gate', `${gates} / ${GATES.length}`, 'Gates open'], ['world', `${visited} / ${ws.length}`, 'worlds explored'], ['keeper', String(keepers), keepers === 1 ? 'Keeper met' : 'Keepers met'], ['log', `${logs} / ${JOURNAL.length}`, 'journal entries']] };
-  const text = fitTweet(`My TobyVerse journey so far 🌀🍃\n\n✦ ${sp} Lotus Spores\n◆ ${gates}/${GATES.length} Gates open\n🪐 ${visited} worlds explored\n\nSensei and Hasu keep walking. #TobyVerse`);
+  if (generic) spec.stats = undefined, spec.kicker = 'TobyVerse · The Quantum Spiral', spec.quote = 'A bushido toad and a lotus-born companion, hopping planet to planet across the Quantum Spiral. Gather Lotus Spores, open the Gates and remember what the pond forgot.';
+  const text = fitTweet(`My TobyVerse journey so far 🌀🍃\n\n✦ ${sp} Lotus Spores\n◆ ${gates}/${GATES.length} Gates open\n🪐 ${visited} worlds explored\n\nSensei and Hasu keep walking. #TobyWorld`);
   return { ref: { kind: 'journey', id: 'me' }, spec, text, file: 'tobyverse-journey.png', on: true };
 }
 
 export function allItems(): ShareItem[] { return [...memoryItems(), ...logItems(), ...worldItems(), ...raceItems(), journeyItem()]; }
+/** the player-neutral version of every card: the art behind each /s/<kind>/<id> link (no personal times or counts) */
+export function staticItems(): ShareItem[] { return [...memoryItems(), ...logItems(), ...worldItems(true), ...raceItems(true), journeyItem(true)]; }
+/** link-preview copy for a card: its title and a clean one-or-two sentence description */
+export function cardMeta(it: ShareItem) {
+  const q = it.spec.quote ? clip(it.spec.quote, 190, 0.12) : '';
+  const k = it.ref.kind; const title = `${plain(it.spec.title)} · TobyVerse`;
+  const description = (q ? (/[.!?…”"’)]$/.test(q) ? q : q + '.') : k === 'race' ? 'A ring race in TobyVerse.' : 'Play TobyVerse, the Quantum Spiral.');
+  return { path: cardPath(it.ref), title, description, alt: `TobyVerse art card: ${plain(it.spec.title)}` };
+}
 export function findItem(ref: ShareRef): ShareItem | null {
   const list = ref.kind === 'memory' ? memoryItems() : ref.kind === 'log' ? logItems() : ref.kind === 'world' ? worldItems() : ref.kind === 'race' ? raceItems() : [journeyItem()];
   return list.find(i => i.ref.id === ref.id) ?? (ref.kind === 'journey' ? list[0] : null);

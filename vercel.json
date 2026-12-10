@@ -1,0 +1,9 @@
+{
+  "rewrites": [
+    { "source": "/s/:kind/:id/", "destination": "/api/share?kind=:kind&id=:id" },
+    { "source": "/s/:kind/:id", "destination": "/api/share?kind=:kind&id=:id" }
+  ],
+  "headers": [
+    { "source": "/cards/(.*)", "headers": [{ "key": "Cache-Control", "value": "public, max-age=86400, s-maxage=604800, stale-while-revalidate=604800" }] }
+  ]
+}
