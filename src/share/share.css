@@ -1,0 +1,45 @@
+#shareModal{display:none;position:fixed;inset:0;z-index:60;background:rgba(2,6,10,.78);backdrop-filter:blur(4px);-webkit-backdrop-filter:blur(4px);align-items:center;justify-content:center;
+  padding:calc(12px + env(safe-area-inset-top,0px)) calc(12px + env(safe-area-inset-right,0px)) calc(12px + env(safe-area-inset-bottom,0px)) calc(12px + env(safe-area-inset-left,0px))}
+#shareModal.show{display:flex}
+#shBox{width:min(860px,100%);max-height:100%;overflow:auto;box-sizing:border-box;padding:16px 18px 18px;border-radius:18px;color:var(--ink,#eafff0);outline:none;position:relative;
+  background:linear-gradient(160deg,rgba(24,72,38,.55),rgba(8,26,22,.4) 52%,rgba(24,12,46,.5)),#07110e;border:1.5px solid rgba(54,214,84,.85);box-shadow:var(--bevel,0 6px 18px rgba(0,0,0,.45));
+  animation:shIn .22s ease-out}
+@keyframes shIn{from{opacity:0;transform:translateY(10px) scale(.98)}to{opacity:1;transform:none}}
+#shTop{display:flex;align-items:center;gap:12px;margin-bottom:12px}
+.shHead{display:flex;flex-direction:column;gap:3px;min-width:0}
+#shKick{font:700 11px/1 var(--ui);letter-spacing:2.2px;text-transform:uppercase;color:#a8ffe0;opacity:.9}
+#shTitle{font:700 20px/1.2 var(--ui);color:#fff;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#shClose{margin-left:auto;flex:none;font:700 12.5px/1 var(--ui)!important;letter-spacing:.6px;border-radius:11px;padding:9px 13px;color:var(--ink,#eafff0);cursor:pointer;background:rgba(255,255,255,.06);border:1px solid rgba(54,214,84,.6)}
+#shArt{position:relative;border-radius:14px;overflow:hidden;aspect-ratio:16/9;background:#05090c;box-shadow:0 0 0 1px rgba(255,231,163,.35),0 10px 30px rgba(0,0,0,.5)}
+#shImg{display:block;width:100%;height:100%;object-fit:cover}
+#shLoad{position:absolute;inset:0;display:none;align-items:flex-end;justify-content:flex-end;padding:12px;pointer-events:none}
+#shArt.loading #shLoad{display:flex}
+#shLoad i{width:18px;height:18px;border-radius:50%;border:2.5px solid rgba(168,255,224,.25);border-top-color:#a8ffe0;animation:shSpin .8s linear infinite}
+@keyframes shSpin{to{transform:rotate(360deg)}}
+#shText{margin:12px 2px 0;font:400 13.5px/1.45 var(--ui);color:#cfe3dc;white-space:pre-line;max-height:4.4em;overflow:auto;user-select:text;-webkit-user-select:text}
+#shActs{display:flex;flex-wrap:wrap;gap:8px;margin-top:14px}
+#shActs button{flex:1 1 0;min-width:120px;display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:46px;padding:0 14px;border-radius:12px;cursor:pointer;
+  font:700 14px/1 var(--ui)!important;letter-spacing:.3px;color:#eafff0;background:linear-gradient(180deg,rgba(255,255,255,.09),rgba(0,0,0,.18));border:1px solid rgba(54,214,84,.55);
+  box-shadow:inset 0 1px 0 rgba(200,255,210,.18);-webkit-tap-highlight-color:transparent;touch-action:manipulation}
+#shActs button:hover{border-color:#a8ffe0;box-shadow:0 0 12px rgba(168,255,224,.3)}
+#shActs button svg{width:18px;height:18px;flex:none}
+#shActs button.pri{background:#f4f7f9;color:#0b0f14;border-color:#fff;flex-grow:1.4}
+#shActs button.pri:hover{background:#fff;box-shadow:0 0 16px rgba(255,255,255,.35)}
+#shActs button[hidden]{display:none}
+#shToast{position:absolute;left:50%;bottom:16px;transform:translate(-50%,8px);opacity:0;pointer-events:none;transition:opacity .2s,transform .2s;max-width:calc(100% - 32px);
+  background:#0b1a12;border:1px solid #36d654;color:#eafff0;border-radius:12px;padding:10px 14px;font:600 13.5px/1.35 var(--ui);box-shadow:0 8px 24px rgba(0,0,0,.5);text-align:center}
+#shToast.show{opacity:1;transform:translate(-50%,0)}
+@media (max-width:640px){
+  #shBox{padding:12px 12px 14px;border-radius:16px}
+  #shTitle{font-size:17px}
+  #shActs{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+  #shActs button{min-width:0;min-height:48px;font-size:13.5px!important;padding:0 10px}
+  #shActs button.pri{grid-column:1/-1}
+  #shShare[hidden] ~ #shSave{grid-column:1/-1}
+  #shText{font-size:12.5px}
+}
+@media (max-height:520px) and (orientation:landscape){
+  #shBox{width:min(880px,100%);display:grid;grid-template-columns:minmax(0,1.35fr) minmax(0,1fr);column-gap:14px;align-items:start}
+  #shTop{grid-column:1/-1;margin-bottom:8px}#shArt{grid-row:2/5}#shText{margin-top:0;max-height:3.2em}
+  #shActs{display:grid;grid-template-columns:1fr 1fr;margin-top:8px}#shActs button{min-height:40px;min-width:0}#shActs button.pri{grid-column:1/-1}
+}

@@ -11,6 +11,7 @@ import type { MissionDef } from './missions';
 import { toon, gradeOf, shared } from './gfx';
 import { SCRIPTS, TX, epilogueLines, type Line } from './story';
 import { buildSilhouette } from './models';
+import { shareButtonHtml, wireShare, shareOpen } from './sharehook';
 
 export const OBS_ID = 'observatory';
 export const OBS_WAKE_KEY = 'tobyverse.obsWake';
@@ -94,7 +95,7 @@ export class Observatory {
     this.ui.innerHTML = `<div id="obsBox"><div id="obsTop"><b id="obsTitle">Telescope</b> <span id="obsSub"></span><button id="obsClose">CLOSE ✕</button></div><div id="obsList"></div></div>`;
     document.body.appendChild(this.ui); this.box = $('obsBox');
     $('obsClose').onclick = () => this.close(); this.ui.addEventListener('click', e => { if (e.target === this.ui && this.mode !== 'view') this.close(); });
-    window.addEventListener('keydown', e => { if (this.open && e.code === 'Escape') { e.stopPropagation(); if (this.mode === 'view') this.showList(); else this.close(); } }, true);
+    window.addEventListener('keydown', e => { if (this.open && e.code === 'Escape' && !shareOpen()) { e.stopPropagation(); if (this.mode === 'view') this.showList(); else this.close(); } }, true);
   }
   /** the starry, slowly turning ceiling; at 100% it fills with light */
   private domeMat() {
@@ -204,7 +205,8 @@ export class Observatory {
     $('obsTitle').textContent = w.name; $('obsSub').textContent = w.subtitle;
     $('obsList').innerHTML = `<div class="obsCard"><p><b>Gate</b> ${esc(gate || (this.ctx.gateOpen(id) ? 'open' : '—'))}</p><p><b>Lotus Spores</b> ${got} / ${tot}</p>`
       + `<p><b>Open missions</b> ${ms.length ? ms.slice(0, 3).map(d => esc(d.title)).join(' · ') + (ms.length > 3 ? ` · +${ms.length - 3} more` : '') : 'none'}</p></div>`
-      + `<div class="obsRow">${lock ? `<button disabled>${esc(lock.length > 40 ? 'Sealed' : lock)}</button>` : here ? '' : `<button data-warp="${id}">WARP ✦</button>`}<button data-back="1">BACK</button></div>`;
+      + `<div class="obsRow">${lock ? `<button disabled>${esc(lock.length > 40 ? 'Sealed' : lock)}</button>` : here ? '' : `<button data-warp="${id}">WARP ✦</button>`}<button data-back="1">BACK</button>${shareButtonHtml({ kind: 'world', id }, 'SHARE')}</div>`;
+    wireShare($('obsList'));
     $('obsList').querySelector<HTMLButtonElement>('[data-warp]')?.addEventListener('click', () => this.warp(id));
     $('obsList').querySelector<HTMLButtonElement>('[data-back]')!.onclick = () => this.showList();
     this.show('view');
@@ -223,9 +225,9 @@ export class Observatory {
     const sc = memoryScenes(this.ctx), tx = memoryTx(this.ctx); const on = sc.filter(s => s.on).length + tx.filter(t => t.on).length;
     $('obsTitle').textContent = 'Memory Alcove'; $('obsSub').textContent = `${on} of ${sc.length + tx.length} remembered`;
     const scOff = sc.filter(s => !s.on).length, txOff = tx.filter(t => !t.on).length;
-    let h = '<h4>Scenes</h4><div class="obsMem">'; sc.forEach((s, i) => { if (s.on) h += `<button data-s="${i}">${esc(s.title)}</button>`; }); if (scOff) h += `<button class="dark" disabled>${scOff} not yet remembered</button>`;
-    h += '</div><h4>sat0 transmissions</h4><div class="obsMem">'; tx.forEach((t, i) => { if (t.on) h += `<button data-t="${i}">🌀 ${esc(t.text.split('\n')[0].slice(0, 38))}</button>`; }); if (txOff) h += `<button class="dark" disabled>${txOff} still static</button>`; h += '</div>';
-    $('obsList').innerHTML = h;
+    let h = '<h4>Scenes</h4><div class="obsMem">'; sc.forEach((s, i) => { if (s.on) h += `<span class="memPair"><button data-s="${i}">${esc(s.title)}</button>${shareButtonHtml({ kind: 'memory', id: s.key })}</span>`; }); if (scOff) h += `<button class="dark" disabled>${scOff} not yet remembered</button>`;
+    h += '</div><h4>sat0 transmissions</h4><div class="obsMem">'; tx.forEach((t, i) => { if (t.on) h += `<span class="memPair"><button data-t="${i}">🌀 ${esc(t.text.split('\n')[0].slice(0, 38))}</button>${shareButtonHtml({ kind: 'memory', id: 'tx-' + t.key })}</span>`; }); if (txOff) h += `<button class="dark" disabled>${txOff} still static</button>`; h += '</div>';
+    $('obsList').innerHTML = h; wireShare($('obsList'));
     $('obsList').querySelectorAll<HTMLButtonElement>('button[data-s]').forEach(b => b.onclick = () => { const s = sc[+b.dataset.s!]; this.replay(s.lines()); });
     $('obsList').querySelectorAll<HTMLButtonElement>('button[data-t]').forEach(b => b.onclick = () => { const t = tx[+b.dataset.t!]; this.replay([{ who: 'sat0', text: t.text }]); });
     this.show('mem');

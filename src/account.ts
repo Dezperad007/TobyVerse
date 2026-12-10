@@ -6,6 +6,7 @@ import { WORLDS, GATES } from './worlds';
 import type { PrivyState } from './privy-island';
 import { startCloud, peekCloud, markSynced, resetMeta, retryCloud, covers, flushCloud, stopCloud, cloudState, localDoc, writeDoc, type CloudStatus, type Summary } from './cloud';
 import type { User } from '@privy-io/react-auth';
+import { shareButton, shareOpen } from './sharehook';
 
 export const PRIVY_APP_ID = 'cmx8g2yzx020b0hjyrwff0enc';
 /** External wallet login/linking is switched off for now (Google and email only). Flip to true to bring it back; the Privy dashboard must allow it too. */
@@ -196,6 +197,7 @@ function renderPanel() {
   lastHtml = html; $('acctBox').innerHTML = html;
 
   $('aClose').addEventListener('click', closePanel);
+  { const row = $('acctBox').querySelector('.asum'); if (row && !document.getElementById('aShare')) { const b = shareButton({ kind: 'journey', id: 'me' }, 'SHARE MY JOURNEY'); b.id = 'aShare'; row.after(b); } }
   document.getElementById('aLinkG')?.addEventListener('click', () => st?.linkGoogle());
   document.getElementById('aLinkW')?.addEventListener('click', () => st?.linkWallet());
   document.getElementById('aRetry')?.addEventListener('click', () => { retryCloud(); });
@@ -222,7 +224,7 @@ export function initAccount(opts: { toast: (m: string, ms?: number) => void }) {
     wantLogin = true; phase = phase === 'error' ? 'idle' : phase; load();
   });
   $('acct').addEventListener('click', e => { if (e.target === $('acct')) closePanel(); });
-  addEventListener('keydown', e => { if (panelOpen && e.code === 'Escape') closePanel(); }, true);
+  addEventListener('keydown', e => { if (panelOpen && e.code === 'Escape' && !shareOpen()) closePanel(); }, true);
   paint();
   (window as any).__acct = { get phase() { return phase; }, slot: SLOT, previewCarry: (p: Profile) => openCarry(p), openProfile, cloud: cloudState, previewChoose: openChoose,
     /** test hook: start cloud sync with a supplied token source (used by the local suites; real logins go through Privy) */

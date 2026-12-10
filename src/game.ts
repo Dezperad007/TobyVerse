@@ -16,6 +16,7 @@ import { initAccount, accountOpen } from './account';
 import { wantStartMenu, initStartMenu, openStartMenu } from './startmenu';
 import { menuIsOpen, setMenuOpen, holdPersist } from './save';
 import { save, persist, totalSpores, unlock } from './save';
+import { initShare, shareOpen, shareChip } from './sharehook';
 import { play, tickDialogue, advance, skipAll, dlgActive, dlgState, openJournal, closeJournal, journalOpen, journalBadge } from './dialogue';
 import { say, transmit, tickHud, layoutHud, clearMessages, initHud, num, iconText } from './hud';
 import { SCRIPTS, TX, TX_SRC, sat0Hint, COMPANION, JOURNAL, epilogueLines } from './story';
@@ -28,7 +29,7 @@ import { groundPass, groundLate, groundCheck } from './ground';
 import { dressWorld } from './worlddress';
 import { clearSolids, addSolidObj, addSolidBounds, addSolidStatic, protectSolids, refreshSolids, collide, solidList } from './solids';
 import { riftPiece, relayBase, sporeBasin, satobyPerch, terraceProp, mergedBody, observatoryBody, gateBase, plotBody, pondEdge, pathStones } from './hubart';
-import { Observatory, OBS_ID, obsWakeSeen, markObsWake, orreryWorlds } from './observatory';
+import { Observatory, OBS_ID, obsWakeSeen, markObsWake, orreryWorlds, memoryScenes } from './observatory';
 import { musicWorld, musicIntensity, musicState } from './music';
 import { Gfx, GQ, dressRig, counterfeitShimmer, rememberedShader, shared, toon, glow, glowBright, atmosphere, fadeAtmosphere, blobShadow, placeBlob, outline, rimLight, glitchSkin, fireflies, lookOf, TABOSHI_L, type Quality } from './gfx';
 
@@ -144,14 +145,16 @@ export function startGame(canvas: HTMLCanvasElement) {
   const anchors: { p: THREE.Vector3; planet: number; g: THREE.Group }[] = [];
   const cams: { g: THREE.Group; head: THREE.Object3D; cone: THREE.Mesh; p: THREE.Vector3; n: THREE.Vector3; planet: number; ph: number }[] = [];
   let time = 0, portalCd = 0, loading = false, camInit = false, hubTotalLabel: THREE.Sprite | null = null, faceTargetHub = new V();
-  const isPaused = () => menuIsOpen() || dlgActive() || journalOpen() || creditsOn || accountOpen() || !!missions?.open || !!obs?.open;
+  const isPaused = () => menuIsOpen() || dlgActive() || journalOpen() || shareOpen() || creditsOn || accountOpen() || !!missions?.open || !!obs?.open;
   let solidGuard: { p: THREE.Vector3; r: number; k: string }[] = []; /* M9l: points solids must keep clear */
   let obs: Observatory | null = null; let obsHubT = 0; /* M8: the Observatory (built on first visit; derived state only) */
   let missions: Missions | null = null; let cpT = 0; // mission engine + open-world checkpoint timer
   const lbl = (text: string, color?: string, scale?: number, sub?: string) => { const s = makeLabel(text, color, scale, sub); labels.push(s); return s; };
   const flag = (k: string) => { if (save.flags[k]) return false; save.flags[k] = true; persist(); return true; };
-  const learn = (...ids: string[]) => { let any = false; ids.forEach(i => { if (unlock(i)) any = true; }); if (any) { journalBadge(); say('Journal updated (L)', 2500); } };
-  const runScript = (k: string, cb?: () => void) => { const lines = SCRIPTS[k]; if (lines) play(lines, cb); };
+  const learn = (...ids: string[]) => { let first = ''; ids.forEach(i => { if (unlock(i) && !first) first = i; }); if (first) { journalBadge(); say('Journal updated (L)', 2500); const e = JOURNAL.find(j => j.id === first); if (e) shareChip({ kind: 'log', id: first }, `Journal · ${e.title}`); } };
+  let memTitles: Map<string, string> | null = null;   /* Memory Alcove scenes by script key (for the share chip after a scene first plays) */
+  const memTitle = (k: string) => (memTitles ??= new Map(memoryScenes({ worlds: WORLDS, save, bossBeaten: () => false, elder: () => false } as any).map(s => [s.key, s.title] as [string, string]))).get(k);
+  const runScript = (k: string, cb?: () => void) => { const lines = SCRIPTS[k]; if (lines) play(lines, () => { cb?.(); const t = memTitle(k); if (t && !dlgActive()) shareChip({ kind: 'memory', id: k }, `Memory · ${t}`); }); };
   const camFwd = new V(0, 0, -1), camUp = new V(0, 1, 0), camPos = new V(), up = new V();
   const t1 = new V(), t2 = new V(), t3 = new V(), t4 = new V(), nTmp = new V(), qUp = new THREE.Quaternion();
   player.upv = up;
@@ -1106,6 +1109,7 @@ export function startGame(canvas: HTMLCanvasElement) {
         if (world.act === 3) { const n = act3Stones(); learn(world.id);
           if (n >= ACT3_IDS.length) { learn('runeIII'); setTimeout(() => say('Rune III wakes. The Pond in the garden ascends.', 7000), 3500); }
           else if (n === 2 && !save.gates.root && ACT3_STD.some(id => id === world.id)) setTimeout(() => say('Two Act III Gate Stones! The Rootwalker opens on the Ember Terrace.', 6000), 3500); }
+        { const wid = world.id, gn = GATES.find(g => g.world === wid)?.name ?? world.name; setTimeout(() => shareChip({ kind: 'world', id: wid }, `${gn} · open`), 0); }
       }
     }
 
@@ -1724,7 +1728,7 @@ export function startGame(canvas: HTMLCanvasElement) {
   $('jClose').addEventListener('click', closeJournal);
   initAudioLifecycle();
   addEventListener('keydown', e => {
-    if (accountOpen() || menuIsOpen()) return;
+    if (accountOpen() || menuIsOpen() || shareOpen()) return;
     if (creditsOn) { if (e.code === 'Escape' || e.code === 'Enter') closeCredits(); return; }
     if (dlgActive()) { if (e.code === 'Enter' || e.code === 'Space' || e.code === 'KeyZ') advance(); if (e.code === 'Escape') skipAll(); return; }
     if (journalOpen()) { if (e.code === 'Escape' || e.code === 'KeyL') closeJournal(); return; }
@@ -1748,6 +1752,7 @@ export function startGame(canvas: HTMLCanvasElement) {
   $('bTitle').addEventListener('click', () => { if (creditsOn || dlgActive() || loading) return; closeJournal(); openStartMenu(true); });
 
   initHud(); initAccount({ toast: (m, ms) => say(m, ms ?? 2600) });
+  initShare({ bossBeaten: id => !!WORLDS[id] && bossBeaten(WORLDS[id]), elder, known: id => worldKnown(id), gateOpen: id => id === 'beyond' ? rune4() : !!save.gates[id] });
   missions = new Missions({ world: () => world.id, player: () => player.p, riding: () => comp.mounted, coop: () => !!save.coop && !!keeper.rig, orbGot: i => !!orbs.find(o => o.idx === i)?.got, orbPos: i => orbs.find(o => o.idx === i)?.p ?? null,
     spot: (pl, sp) => planets[pl].spot(sp).p, camera: () => camera, say: m => say(m, 2600), sfx: k => sfx(k),
     spotPN: (pl, sp) => planets[pl].spot(sp), group: () => wg, time: () => time, spinning: () => player.spin > 0, stillT: () => stillT }, DEV_MISSIONS);

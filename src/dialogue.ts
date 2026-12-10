@@ -1,6 +1,7 @@
 import { JOURNAL, COMPANION, type Line, type Who } from './story';
 import { save, persist } from './save';
 import { touchify } from './hints';
+import { shareButton } from './sharehook';
 
 const SP: Record<Who, { name: string; cls: string }> = {
   sensei: { name: 'SENSEI', cls: 'w-sensei' }, sat0: { name: 'sat0', cls: 'w-sat0' }, shadower: { name: 'SHADOWER', cls: 'w-shadow' },
@@ -58,10 +59,12 @@ export function openJournal() {
     const art = document.createElement('article'); if (i >= save.seen) art.classList.add('new');
     const h = document.createElement('h3'); h.textContent = e.title; art.append(h);
     const p = document.createElement('p'); p.textContent = touchify(e.body); art.append(p);
+    art.append(shareButton({ kind: 'log', id: e.id }));
     list.append(art);
   });
   if (!ids.length) list.textContent = 'Nothing yet. Explore.';
   for (let k = ids.length; k < JOURNAL.length; k++) { const a = document.createElement('article'); a.className = 'locked'; a.textContent = '— undiscovered —'; list.append(a); }
+  if (!document.getElementById('jShareMe')) { const b = shareButton({ kind: 'journey', id: 'me' }, 'MY JOURNEY'); b.id = 'jShareMe'; $('jClose').before(b); }
   save.seen = ids.length; persist(); journalBadge();
   $('journal').classList.add('show'); document.body.classList.add('journal');
 }
