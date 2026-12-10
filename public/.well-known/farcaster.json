@@ -1,0 +1,22 @@
+{
+  "miniapp": {
+    "version": "1",
+    "name": "TobyVerse",
+    "homeUrl": "https://tobyverse.fun",
+    "iconUrl": "https://tobyverse.fun/fc/icon.png",
+    "splashImageUrl": "https://tobyverse.fun/fc/s.png",
+    "splashBackgroundColor": "#070d14",
+    "subtitle": "Planet hopping 3D adventure",
+    "description": "Hop from planet to planet as Sensei and Hasu. Gather Lotus Spores, open the Gates and uncover the story of the Quantum Spiral.",
+    "primaryCategory": "games",
+    "tags": ["game", "3d", "adventure", "tobyworld", "arcade"],
+    "heroImageUrl": "https://tobyverse.fun/fc/hero.png",
+    "tagline": "Hop the Quantum Spiral",
+    "ogTitle": "TobyVerse The Quantum Spiral",
+    "ogDescription": "A planet hopping 3D adventure with Sensei and Hasu. Play free in your browser.",
+    "ogImageUrl": "https://tobyverse.fun/fc/hero.png",
+    "canonicalDomain": "tobyverse.fun",
+    "imageUrl": "https://tobyverse.fun/fc/embed.png",
+    "buttonTitle": "Play TobyVerse"
+  }
+}

@@ -10,6 +10,7 @@
     "test:api": "node --test tests/api-save.test.mjs"
   },
   "dependencies": {
+    "@farcaster/miniapp-sdk": "^0.4.0",
     "@privy-io/react-auth": "^3.52.2",
     "@vercel/analytics": "^2.0.1",
     "jose": "^6.2.19",

@@ -6,6 +6,7 @@ const fontReady: Promise<unknown> = Promise.race([document.fonts?.load('600 40px
 import { webgl2Support, showNotice, installTouchGuards } from './platform';
 import { inject as injectAnalytics } from '@vercel/analytics';
 import { initInstallTracking, trackingOn } from './track';
+import { initFarcaster } from './farcaster';
 const params = new URLSearchParams(location.search);
 const canvas = document.getElementById('c') as HTMLCanvasElement;
 const view = (params.get('view') || '').toLowerCase();
@@ -17,6 +18,7 @@ if (view === 'sensei' || view === 'toby') {
   // page-view analytics + anonymous install tracking: never on automated browsers or localhost (see track.ts)
   if (trackingOn() && !(window as any).__trackForce) { try { injectAnalytics(); } catch { /* analytics must never break the game */ } }
   initInstallTracking();
+  initFarcaster();     // no-op outside a Farcaster client
   const gl = webgl2Support();
   if (!gl.ok) {
     document.getElementById('chrome')!.style.display = 'none';
