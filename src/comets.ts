@@ -36,7 +36,7 @@ export class Comets {
     this.e.say(`${NAME[kind]}! ${kind === 'shadow' ? 'Grab all 6 sparks before your shadow does.' : kind === 'safe' ? 'Grab all 6 sparks. One hit and it is over.' : `Grab all 6 sparks in ${LIMIT[kind]} s.`}`, 3500); this.paint(); return true;
   }
   private end(win: boolean | null, why = '') {
-    const r = this.run; if (r) { for (const s of r.sparks) this.e.wg().remove(s.m); if (r.ghost) this.e.wg().remove(r.ghost); this.run = null; this.cool = 2.5;
+    const r = this.run; if (r) { for (const s of r.sparks) this.e.wg().remove(s.m); if (r.ghost) this.e.wg().remove(r.ghost); this.run = null; this.cool = 2.5; if (this.comet) this.comet.visible = true;
       if (win !== null) { this.last = { kind: r.kind, win, t: r.t, why }; const w = this.e.world();
         if (win) { this.e.mark(`nb29:comet:${w}:${r.kind}`); const k = `comet.${w}.${r.kind}`, b = this.e.best(k); const nb = b === null || r.t < b; if (nb) this.e.setBest(k, +r.t.toFixed(2)); this.e.sfx('key'); this.e.say(`${NAME[r.kind]} cleared in ${r.t.toFixed(1)} s${nb ? ' · new best!' : ` · best ${b!.toFixed(1)} s`}`, 4000); }
         else { this.e.sfx('hit'); this.e.say(`${NAME[r.kind]} failed${why ? ': ' + why : ''}. Touch the comet to try again.`, 3500); } } }
@@ -48,7 +48,7 @@ export class Comets {
     if (this.comet) { this.comet.children[0].rotation.y += dt * 1.4; this.comet.position.addScaledVector(this.cn!, Math.sin(time * 2) * 0.004); }
     this.cool = Math.max(0, this.cool - dt); const pp = this.e.player();
     if (!this.run) { if (this.comet && this.cool <= 0 && this.comet.position.distanceTo(pp) < 2.0) this.start(); return; }
-    const r = this.run; r.t += dt;
+    const r = this.run; r.t += dt; if (this.comet) this.comet.visible = false;
     for (const s of r.sparks) { s.m.rotation.y += dt * 2; if (!s.got && s.p.distanceTo(pp) < 1.5) { s.got = true; s.m.visible = false; r.got++; this.e.burst(s.p, s.n, 0xfff0c8, GQ.level === 'low' ? 6 : 14); this.e.sfx('collect'); } }
     if (r.ghost) { const spd = (() => { let L = 0; for (let i = 1; i < r.route.length; i++) L += r.route[i].distanceTo(r.route[i - 1]); return L / (LIMIT.shadow * 0.92); })();
       let mv = spd * dt; while (mv > 0 && r.gk < r.route.length - 1) { const tgt = r.route[r.gk + 1], d = r.ghost.position.distanceTo(tgt); if (d <= mv) { r.ghost.position.copy(tgt); r.gk++; mv -= d; } else { r.ghost.position.addScaledVector(tgt.clone().sub(r.ghost.position).normalize(), mv); mv = 0; } } }

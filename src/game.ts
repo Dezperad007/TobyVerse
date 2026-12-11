@@ -40,6 +40,7 @@ import { Abilities } from './abilities'; /* NB29 #1 */
 import { Purify } from './purify'; /* NB29 #2 */
 import { Shrines } from './shrines'; /* NB29 #4 */
 import { Comets } from './comets'; /* NB29 #3 */
+import { Garden } from './garden'; /* NB29 #6 */
 import { Gfx, GQ, dressRig, counterfeitShimmer, rememberedShader, shared, toon, glow, glowBright, atmosphere, fadeAtmosphere, blobShadow, placeBlob, outline, rimLight, glitchSkin, fireflies, lookOf, TABOSHI_L, type Quality } from './gfx';
 
 const V = THREE.Vector3;
@@ -157,7 +158,7 @@ export function startGame(canvas: HTMLCanvasElement) {
   let time = 0, portalCd = 0, loading = false, camInit = false, hubTotalLabel: THREE.Sprite | null = null, faceTargetHub = new V();
   const isPaused = () => !!cut || menuIsOpen() || dlgActive() || journalOpen() || shareOpen() || creditsOn || accountOpen() || !!missions?.open || !!obs?.open || !!summer?.open || !!photo?.on;
   let solidGuard: { p: THREE.Vector3; r: number; k: string }[] = []; /* M9l: points solids must keep clear */
-  let photo: Photo | null = null; /* NB29 */ let pur: Purify | null = null; let shr: Shrines | null = null; let com: Comets | null = null, nbHits = 0, nbStun = false; let ab: Abilities | null = null, poundReq = false, pounding = false; /* NB29 #1 */
+  let photo: Photo | null = null; /* NB29 */ let pur: Purify | null = null; let shr: Shrines | null = null; let gdn: Garden | null = null; let com: Comets | null = null, nbHits = 0, nbStun = false; let ab: Abilities | null = null, poundReq = false, pounding = false; /* NB29 #1 */
   let summer: Summerland | null = null; let trail: LotusTrail | null = null; let cut: { t: number; alt: THREE.Vector3; an: THREE.Vector3; pp: THREE.Vector3; pn: THREE.Vector3; side: THREE.Vector3; portal: THREE.Group | null; beam: THREE.Mesh; banner: boolean } | null = null; let camPitch = 0, camZoom = 1; let fifthHintT = -99; /* M17 */ let fifth: THREE.Group | null = null, vault: THREE.Group | null = null, vaultRead = false, fifthNear = false; /* M16 */
   let obs: Observatory | null = null; let obsHubT = 0; /* M8: the Observatory (built on first visit; derived state only) */
   let missions: Missions | null = null; let cpT = 0; // mission engine + open-world checkpoint timer
@@ -426,7 +427,7 @@ export function startGame(canvas: HTMLCanvasElement) {
     /* M9l: no solid may crowd a portal, pad, orb, node or the spawn: crowding solids shrink or drop */
     solidGuard = [...portals.map(pt => ({ p: pt.center.clone(), r: 2.2, k: 'portal' })), ...pads.map(pd => ({ p: pd.p.clone(), r: 1.3, k: 'pad' })), ...orbs.map(o => ({ p: o.p.clone(), r: 0.9, k: 'orb' })), ...nodes.map(nd => ({ p: nd.p.clone(), r: 1.2, k: 'node' })), { p: sp.p.clone(), r: 1.6, k: 'spawn' }];
     protectSolids(solidGuard);
-    com?.build(); /* NB29 #3 */
+    com?.build(); /* NB29 #3 */ gdn?.build(); /* NB29 #6 */
     pur?.build(); if (world.id === 'hub') shr?.build(pur?.pool ? [pur.pool.position.clone()] : []); else if (shr) { shr.list = []; shr.spiral = []; shr.center = null; } /* NB29 #4 */
     /* NB29 #2: corrupted patches on restored planets, hub Purity Pool */
     ab?.build(); /* NB29 #1: Bloom Buds + updrafts on earlier worlds */
@@ -818,7 +819,7 @@ export function startGame(canvas: HTMLCanvasElement) {
     comp.rig = null; comp.flee = 0; comp.calling = false; comp.fluttered = false; comp.flutT = 0;
     document.body.classList.toggle('hatched', !!save.flags.hatched);
     if (!save.flags.hatched) { comp.mounted = false; document.body.classList.remove('riding'); return; }
-    comp.rig = buildCompanion(fledge(), grown(), elder()); outline(comp.rig.g, 0.022, 0x061a0a); rimLight(comp.rig.g, 0.24, 3.0); wg.add(comp.rig.g); comp.p.copy(player.p); comp.n.copy(up); comp.face.copy(player.face); comp.mounted = compWantMount;
+    comp.rig = buildCompanion(fledge(), grown(), elder()); gdn?.dress(comp.rig.g); /* NB29 #6 */ outline(comp.rig.g, 0.022, 0x061a0a); rimLight(comp.rig.g, 0.24, 3.0); wg.add(comp.rig.g); comp.p.copy(player.p); comp.n.copy(up); comp.face.copy(player.face); comp.mounted = compWantMount;
     if (!comp.mounted) { const r = new V().crossVectors(player.face, up).normalize(); comp.p.addScaledVector(r, -1.6); }
     updateComp(0, 0);
   }
@@ -1022,6 +1023,7 @@ export function startGame(canvas: HTMLCanvasElement) {
     const jumpEdge = input.jump;
     if (input.jump) { player.jumpBuf = 0.15; input.jump = false; } else player.jumpBuf = Math.max(0, player.jumpBuf - dt);
     if (input.ride) { input.ride = false; toggleRide(); }
+    if (input.spin && world.id === 'hub' && player.grounded && gdn?.near()) gdn.spin(); /* NB29 #6: Spin on the tend-plot plants / changes leaf feet */
     if (input.spin && grown() && comp.mounted && !player.grounded && player.flyTo < 0 && player.stun <= 0 && !pounding && Math.hypot(input.x, input.y) < 0.3 && !(boss && boss.started && !boss.done)) poundReq = true; /* NB29 #1: never during a boss fight; the spin still happens too */ /* NB29 #1: Bloom Pound */
     if (input.spin) { if (player.spin <= 0 && player.spinCd <= 0) { player.spin = SPIN_T; player.spinAngle = 0; player.spinId++; sfx('spin');
         /* M4 Bushido Dash: a spin in mid-air while moving lunges forward (once per jump; still counts as a spin) */
@@ -1071,7 +1073,7 @@ export function startGame(canvas: HTMLCanvasElement) {
     if (fledge() && comp.mounted && !player.grounded && player.flyTo < 0 && comp.fluttered && vn < -GLIDE_V && jumpHeld()) { vn = -GLIDE_V; comp.glides += dt; } /* M3 Fledgling: hold Jump to glide */
     if (poundReq) { poundReq = false; pounding = true; vn = -26; sfx('spin'); G$.fx.emit({ p: player.p, n: up, count: GQ.level === 'low' ? 8 : 16, color: 0xff9fd0, speed: 3, ring: true, life: 0.4, size: 0.3, drag: 3 }); } /* NB29 #1 */
     if (pounding && !comp.mounted) pounding = false;
-    pur?.tick(dt, false); /* NB29 #2 */ shr?.tick(time, false); /* NB29 #4 */ if (player.stun > 0 && !nbStun) nbHits++; nbStun = player.stun > 0; com?.tick(dt, time); /* NB29 #3 */
+    pur?.tick(dt, false); /* NB29 #2 */ shr?.tick(time, false); /* NB29 #4 */ if (player.stun > 0 && !nbStun) nbHits++; nbStun = player.stun > 0; com?.tick(dt, time); /* NB29 #3 */ gdn?.tick(dt);
     if (ab) vn = ab.tick(dt, time, vn, false); /* NB29 #1: updraft lift, bud hints, Sky Lotus */
     player.v.copy(vt).addScaledVector(up, vn);
     boostT = Math.max(0, boostT - dt);
@@ -1877,6 +1879,9 @@ export function startGame(canvas: HTMLCanvasElement) {
     const cand = Array.from({ length: N }, (_, i) => { const y = 1 - (i + 0.5) / N * 2, r = Math.sqrt(1 - y * y), a = i * 2.399963; const s2 = pl.spot({ dir: [Math.cos(a) * r, y, Math.sin(a) * r] }); nbSurface(s2.p, s2.n); let m = 1e9; for (const q of av) m = Math.min(m, q.distanceTo(s2.p)); return { ...s2, m }; }).filter(c => c.m > 2.4);
     if (k === 1) { cand.sort((a, b) => b.m - a.m); return cand.slice(0, 1); }
     while (picks.length < k && cand.length) { let bi = 0, bs = -1; cand.forEach((c, i) => { let m = c.m; for (const q of picks) m = Math.min(m, q.p.distanceTo(c.p) * 0.8); if (m > bs) { bs = m; bi = i; } }); picks.push(cand.splice(bi, 1)[0]); } return picks; };
+  gdn = new Garden({ wg: () => wg, plot: () => world.id === 'hub' && plotG && save.flags.hatched ? plotSpot() : null, spores: () => totalSpores(), flags: () => save.flags, mark: k => { flag(k); learn('nb29garden'); }, player: () => player.p,
+    say: (m, ms) => say(m, ms ?? 3000), sfx: k => sfx(k as any), burst: (p, n, c, k) => G$.fx.emit({ p, n, count: k, color: c, speed: 3, ring: true, life: 0.7, size: 0.3, drag: 3 }),
+    getStyle: () => { try { return localStorage.getItem(bestKey('feet')) || 'taboshi'; } catch { return 'taboshi'; } }, setStyle: v => { try { localStorage.setItem(bestKey('feet'), v); } catch { /* private */ } }, redress: () => { if (comp.rig) gdn?.dress(comp.rig.g); } });
   com = new Comets({ wg: () => wg, world: () => world.id, cleared: () => !['hub', 'lab', 'observatory', SUMMER_ID].includes(world.id) && (world.boss ? bossBeaten(world) : false), spots: nbSpots, player: () => player.p, hit: () => nbHits,
     flags: () => save.flags, mark: k => { flag(k); learn('nb29comets'); }, best: k => { try { const v = localStorage.getItem(bestKey(k)); return v === null ? null : +v; } catch { return null; } }, setBest: (k, v) => { try { localStorage.setItem(bestKey(k), String(v)); } catch { /* private */ } },
     say: (m, ms) => say(m, ms ?? 3000), sfx: k => sfx(k as any), burst: (p, n, c, k) => G$.fx.emit({ p, n, count: k, color: c, speed: 3, life: 0.6, size: 0.3, drag: 3 }) });
@@ -1895,7 +1900,7 @@ export function startGame(canvas: HTMLCanvasElement) {
     get boss() { return boss; }, bossState: () => boss ? boss.state() : null, get leaves() { return leaves; }, set leaves(v: number) { leaves = v; }, get inv() { return inv; },
     keeper, p2, fogs, keeperPulse: () => keeperPulse(), toggleCoop, cycleKeeper, unlockKeeper, get credits() { return creditsOn; }, closeCredits, startFight: () => startFight(),
     noTitle: () => { titleWant = false; titleSub = null; endTitle(false); }, /* test hook: suppress the title card */
-    comp, abilities: () => ab?.state(), purify: () => pur?.state(), shrines: () => shr?.state(), comets: () => com?.state(), cometStart: (k?: string) => com?.start(k as any), get photo() { return photo ? { on: photo.on, filter: photo.filter, frame: photo.frame, shots: photo.shots } : null; }, photoUrl: () => photo?.lastUrl ?? '', photoOpen: () => photo?.open(), photoClose: () => photo?.close(), toggleRide: () => toggleRide(), seedStage: () => seedStage(), previewPlot: (n?: number) => refreshPlot(n), overview: (on: boolean, dist?: number) => { overviewOn = on; ovDist = dist ?? null; camInit = false; }, shotCam: (from: number[] | null, to?: number[], upv?: number[]) => { shotCam = from ? { from: new V(...from), to: new V(...to!), up: new V(...(upv ?? [0, 1, 0])) } : null; camInit = false; },
+    comp, abilities: () => ab?.state(), purify: () => pur?.state(), shrines: () => shr?.state(), comets: () => com?.state(), garden: () => gdn?.state(), gardenSpin: () => gdn?.spin(), feetDeco: () => { let n = 0; comp.rig?.g.traverse(o => { if (o.name === 'nb29feet') n++; }); return n; }, cometStart: (k?: string) => com?.start(k as any), get photo() { return photo ? { on: photo.on, filter: photo.filter, frame: photo.frame, shots: photo.shots } : null; }, photoUrl: () => photo?.lastUrl ?? '', photoOpen: () => photo?.open(), photoClose: () => photo?.close(), toggleRide: () => toggleRide(), seedStage: () => seedStage(), previewPlot: (n?: number) => refreshPlot(n), overview: (on: boolean, dist?: number) => { overviewOn = on; ovDist = dist ?? null; camInit = false; }, shotCam: (from: number[] | null, to?: number[], upv?: number[]) => { shotCam = from ? { from: new V(...from), to: new V(...to!), up: new V(...(upv ?? [0, 1, 0])) } : null; camInit = false; },
     get m4() { return { anchors, cams, sunPhase, slowF, alarmT, camBlind, motionT, bubble: !!bubble?.visible }; }, /* M4 test hook */
     get m5() { return { era, echoes: echoes.length, strings: strings.length, grains: grainCount(), rhythmN, segs: fields.segs.length }; }, setEra: (k: number) => setEra(k, false), /* M5 test hook */
     get missions() { return missions; }, get props() { return props; }, get heat() { return G$.heatLevel; }, get obs() { return obs?.state ?? null; }, obsScope: () => getObs().openScope(), obsAlcove: () => getObs().openAlcove(), obsView: (id: string) => getObs().view(id), obsFar: () => getObs().farStar(), obsList: () => getObs().showList(), obsClose: () => obs?.close(), doorMsg: (n: number) => doorMsg(n), jumpHeld: () => jumpHeld(), obsBossKeys: () => [...orreryWorlds(WORLDS).filter(w => w.boss).map(w => w.id === 'rift' ? 'riftDone' : bossKey(w.id)), ...GRAIN_WORLDS.map(w => 'grain:' + w), ...SIGNS.map((_, k) => 'sign' + k), ...PLATES.map((_, k) => PLATE_FLAG(k))], worldKnown, worldLock: (id: string) => WORLDS[id] ? worldLock(WORLDS[id]) : null, rune1, get lod() { return { n: lodSet.length, off: lodSet.filter(e => e.off).length, open: !!world.open }; }, currentPts: (i: number) => world.currents?.[i]?.pts ?? null, get m7() { return { daily: dailyG ? { isle: dailyG.userData.isle, claimed: dailyClaimed(), info: dailyInfo, pos: dailyG.position.toArray() } : null, crown: !!crown, crownParent: crown?.parent === rig.root, signs: signCount(save.flags), plates: PLATES.filter((_, j) => save.flags[PLATE_FLAG(j)]).length, spores: totalSpores() }; }, get m6() { return { tenthOpen: tenthOpen(), placed: placed(), act4All: act4All(), elder: elder(), rune4: rune4(), epi, chestBusy, sil: sil ? { yaw: silYaw, walk: silWalk, visible: sil.visible, pos: sil.position.toArray() } : null }; }, musicState, playTitle, get titleOn() { return titleOn; }, say, transmit, layoutHud, clearMessages, play, gfx: G$, rig, renderer, audioState, audioError, setQuality: (q: Quality) => setQuality(q), ride,

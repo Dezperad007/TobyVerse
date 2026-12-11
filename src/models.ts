@@ -314,7 +314,7 @@ export function buildCompanion(fledge = false, grown = false, elder = false): Ri
     const l = new THREE.Group(); l.position.set(sx * 0.3, 0.3, 0.05);
     const ankle = mesh(new THREE.CylinderGeometry(0.055, 0.08, 0.2, 16), dark, 0, -0.12, 0);
     ankle.userData.noOutline = true; l.add(ankle); // petiole, hidden in the outline of the leaf
-    const foot = mesh(taboshiLeafGeo(0.42, 0.26, 0.03), leafM, 0, -0.27, 0.05);
+    const foot = mesh(taboshiLeafGeo(0.42, 0.26, 0.03), leafM, 0, -0.27, 0.05); foot.name = 'hasuFoot'; /* NB29 #6: the garden's leaf-feet styles decorate these */
     foot.rotation.y = sx * 0.18; foot.rotation.x = -0.08;
     l.add(foot); body.add(l); legs.push(l);
   }
