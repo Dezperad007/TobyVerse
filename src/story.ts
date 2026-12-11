@@ -329,6 +329,11 @@ export const JOURNAL: Entry[] = [
     sources: [] },
   { id: 'nb29shrines', title: 'The Rune Shrines', kind: 'fiction',
     body: 'Four shrines circle a small Quantum Spiral in the garden. Each earned rune slots in, tells its virtue, and wakes a quarter of the spiral.',
+    sources: [] },  { id: 'nb30lift', title: 'The Pond Lift', kind: 'fiction',
+    body: 'When Rune III was earned, the mirror pond rose on a column of living water. Step into it and a bubble carries you up to the top.',
+    sources: [] },
+  { id: 'nb30mirror', title: 'The Mirror of the Pond', kind: 'fiction',
+    body: 'From the pool at the top of the Pond Lift, the Mirror of the Pond shows which secrets are still waiting, and the whole Spiral spreads out below.',
     sources: [] },
 ];
 

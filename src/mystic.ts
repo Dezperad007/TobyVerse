@@ -1,8 +1,8 @@
-/* M15 graphics pass: solid-geometry guarantee, carved portal arches with a layered vortex, floating rune stones. */
+/* M15 graphics pass: solid-geometry guarantee, carved portal arches with a layered vortex, floating crystal shards (NB30: no longer rune pieces). */
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { part } from './propart';
-import { runePiece, runeTick, SCROLL_RUNES } from './scrollrunes';
+import { runeTick } from './scrollrunes';
 import { toon, OCC, BLOOM, GQ, shared, glow } from './gfx';
 const V = THREE.Vector3;
 
@@ -81,21 +81,51 @@ export function portalVortex(col: number, locked: boolean): THREE.Mesh {
   const m = new THREE.Mesh(new THREE.CircleGeometry(1.4, 40), mat); m.name = 'portalVortex'; return m;
 }
 
-/* floating rune stones and drifting motes: a few per world, bobbing slowly (one draw each) */
+/* NB30: floating crystal shards and drifting motes (were carved rune pieces since NB26, which read as collectible runes).
+   A main shard with two smaller ones, tinted with the world's rim colour; no glyphs, rune shapes or labels. Same spots, count, bob and spin. */
+let moteTex: THREE.Texture | null = null;
+function moteMap() { if (moteTex) return moteTex; const cv = document.createElement('canvas'); cv.width = cv.height = 32; const c = cv.getContext('2d')!;
+  const gr = c.createRadialGradient(16, 16, 0, 16, 16, 16); gr.addColorStop(0, 'rgba(255,255,255,1)'); gr.addColorStop(0.4, 'rgba(255,255,255,.5)'); gr.addColorStop(1, 'rgba(255,255,255,0)'); c.fillStyle = gr; c.fillRect(0, 0, 32, 32);
+  moteTex = new THREE.CanvasTexture(cv); return moteTex; }
+function crystalShard(col: number, k: number) {
+  const g = new THREE.Group(); const base = new THREE.Color(col); const hsl = { h: 0, s: 0, l: 0 }; base.getHSL(hsl);
+  const tint = new THREE.Color().setHSL(hsl.h, Math.min(1, hsl.s * 1.1 + 0.15), Math.min(0.58, hsl.l * 0.8));
+  const lite = new THREE.Color().setHSL(hsl.h, Math.min(1, hsl.s + 0.1), Math.min(0.74, hsl.l * 0.95 + 0.08));
+  const glowC = new THREE.Color().setHSL(hsl.h, Math.min(1, hsl.s + 0.2), 0.66);
+  const body = toon(0xffffff, true, { vertexColors: true });
+  /* hexagonal crystal: pointed tip, straight prism sides, tapered root */
+  const crystal = (r: number, len: number, c: THREE.Color) => { const geo = new THREE.CylinderGeometry(r * 0.05, r, len * 0.34, 6, 1).translate(0, len * 0.83, 0);
+    const mid = new THREE.CylinderGeometry(r, r, len * 0.62, 6, 1).translate(0, len * 0.35, 0); const root = new THREE.CylinderGeometry(r, r * 0.25, len * 0.3, 6, 1).translate(0, -len * 0.11, 0);
+    for (const x of [geo, mid, root]) x.rotateX(Math.PI); /* root up, point down: a hanging shard */
+    const mg = mergeGeometries([geo, mid, root].map(x => { const n = x.index ? x.toNonIndexed() : x; for (const q of Object.keys(n.attributes)) if (q !== 'position' && q !== 'normal') n.deleteAttribute(q); return n; }))!;
+    const n = mg.attributes.position.count, a = new Float32Array(n * 3), P = mg.attributes.position;
+    for (let i = 0; i < n; i++) { const f = 1.0 - 0.38 * THREE.MathUtils.clamp((P.getY(i) + len * 0.26) / len, 0, 1); const facet = 0.86 + 0.14 * ((i / 6 | 0) % 2); a.set([c.r * f * facet, c.g * f * facet, c.b * f * facet], i * 3); }
+    mg.setAttribute('color', new THREE.BufferAttribute(a, 3)); return mg; };
+  const P = [part(crystal(0.3, 1.5, tint), 0xffffff),
+    part(crystal(0.18, 0.95, lite).rotateZ(-0.5).translate(0.3, -0.32, 0.06), 0xffffff),
+    part(crystal(0.15, 0.8, lite).rotateZ(0.55).rotateX(0.25).translate(-0.28, -0.34, -0.05), 0xffffff)];
+  const m = new THREE.Mesh(mergeGeometries(P)!, body); P.forEach(x => x.dispose()); m.name = 'crystalShard'; g.add(m);
+  if (GQ.level === 'high') {
+    const n = 10, pos = new Float32Array(n * 3); for (let i = 0; i < n; i++) { const a = i / n * Math.PI * 2 + k, r = 0.62 + (i % 3) * 0.12; pos.set([Math.cos(a) * r, Math.sin(i * 2.7) * 0.6, Math.sin(a) * r], i * 3); }
+    const motes = new THREE.Points(new THREE.BufferGeometry().setAttribute('position', new THREE.BufferAttribute(pos, 3)), new THREE.PointsMaterial({ color: glowC, size: 0.09, transparent: true, opacity: 0.85, depthWrite: false, blending: THREE.AdditiveBlending, map: moteMap() }));
+    motes.name = 'crystalMotes'; motes.layers.enable(BLOOM); g.add(motes); }
+  return g;
+}
 const floaters: { o: THREE.Object3D; base: THREE.Vector3; n: THREE.Vector3; ph: number; sp: number }[] = [];
 export function clearMystic() { floaters.length = 0; }
 export function runeStones(wg: THREE.Group, c: THREE.Vector3, R: number, count: number, col: number, seed: number, avoid: THREE.Vector3[]) {
-  const h = (x: number) => { const s = Math.sin(x * 127.1 + seed * 311.7) * 43758.5453; return s - Math.floor(s); }; void col;
+  const h = (x: number) => { const s = Math.sin(x * 127.1 + seed * 311.7) * 43758.5453; return s - Math.floor(s); };
   let placed = 0;
   for (let i = 0; i < count * 4 && placed < count; i++) { const z = h(i) * 2 - 1, a = h(i + 50) * Math.PI * 2, r = Math.sqrt(1 - z * z); const n = new V(Math.cos(a) * r, z, Math.sin(a) * r);
     const base = c.clone().addScaledVector(n, R + 3.2 + h(i + 9) * 2.2); if (avoid.some(p => p.distanceTo(base) < 4.5)) continue;
-    const g = new THREE.Group(); { const pc = runePiece(SCROLL_RUNES[placed % 4].id, { lite: GQ.level !== 'high', animate: false }); pc.scale.setScalar(0.62); g.add(pc); } /* NB26: a carved rune piece, not a parchment card */
-    g.position.copy(base); g.quaternion.setFromUnitVectors(new V(0, 1, 0), n); g.rotateY(h(i + 3) * 6.28); g.scale.setScalar(0.95 + h(i + 7) * 0.45); g.name = 'runeStone';
+    const g = crystalShard(col, placed); g.scale.setScalar(0.62 * (0.95 + h(i + 7) * 0.45) / 0.95);
+    g.position.copy(base); g.quaternion.setFromUnitVectors(new V(0, 1, 0), n); g.rotateY(h(i + 3) * 6.28); g.name = 'runeStone'; /* internal name kept: the NB27 worlds check skips these floaters by it */
     wg.add(g); floaters.push({ o: g, base, n, ph: h(i + 11) * 6.28, sp: 0.5 + h(i + 13) * 0.5 }); placed++; }
   return placed;
 }
 export function mysticTick(t: number) {
-  for (const f of floaters) { f.o.position.copy(f.base).addScaledVector(f.n, Math.sin(t * f.sp + f.ph) * 0.35); f.o.rotateOnAxis(Yax, 0.012 * f.sp); }
+  for (const f of floaters) { f.o.position.copy(f.base).addScaledVector(f.n, Math.sin(t * f.sp + f.ph) * 0.35); f.o.rotateOnAxis(Yax, 0.012 * f.sp);
+    const mo = f.o.getObjectByName('crystalMotes'); if (mo) mo.rotation.y = t * 0.6 * f.sp + f.ph; }
   runeTick(t);
 }
 const Yax = new V(0, 1, 0);
