@@ -17,7 +17,7 @@ export interface CardSpec {
   big?: string;           // race time / big number
   stats?: [string, string, string][]; // journey: [icon, value, label]
 }
-const FLOAT = new Set(['planet', 'moons', 'constellation', 'spiral', 'runes', 'signs', 'numerals', 'ribbon', 'starstones', 'leaf', 'crown', 'sun', 'tether', 'katana', 'seed', 'raceRings', 'mirror0']);
+const FLOAT = new Set(['planet', 'moons', 'constellation', 'spiral', 'runes', 'scrollrunes', 'signs', 'numerals', 'ribbon', 'starstones', 'leaf', 'crown', 'sun', 'tether', 'katana', 'seed', 'raceRings', 'mirror0']);
 const DAY = new Set(['meadow', 'drift', 'sun', 'dawn', 'waystone', 'reeds']);
 const FG_Y: Record<string, number> = { water: 470, curve: 520, hills: 505, dunes: 520, snow: 505, lava: 525, moss: 512, clouds: 530, sea: 478, stone: 525, grove: 525, void: 560, interior: 540 };
 const emojiRx = /[\p{Extended_Pictographic}\uFE0F\u200D]/gu;

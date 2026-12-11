@@ -210,3 +210,17 @@ body.compact #hudbtns button::before{width:13px;height:13px}
 /* M2: a boss fight needs the space; the tracked mission returns when it ends */
 body.bossui #missionHud{display:none!important}
 body:not(.short) #missionHud{white-space:normal;border-radius:12px}
+/* M16: Infinite Summerland Quest Board, board button and the Maker's Grove sandbox bar */
+#sumBoard{position:fixed;inset:0;z-index:60;display:none;align-items:center;justify-content:center;background:rgba(10,14,8,.55);backdrop-filter:blur(3px)}
+#sumBoard.show{display:flex}
+#sumBoard .sbBox{width:min(560px,94vw);max-height:84vh;overflow:auto;border-radius:18px;padding:16px 18px;background:linear-gradient(#f4e8c8,#e6d3a4);color:#3a2a14;box-shadow:0 18px 50px rgba(0,0,0,.45);border:2px solid #b5934e;font-family:Fredoka,system-ui,sans-serif}
+#sumBoard .sbTop{display:flex;align-items:center;gap:10px}#sumBoard .sbTop b{font-size:22px}#sumBoard .sbTop span{opacity:.7;flex:1}
+#sumBoard .sbTop button{border:0;border-radius:999px;padding:8px 12px;background:#3f8a6a;color:#fff;font-weight:600;cursor:pointer}
+#sumBoard h4{margin:14px 0 6px;display:flex;gap:6px;align-items:center;font-size:15px;color:#6a4a28;text-transform:uppercase;letter-spacing:.06em}
+#sumBoard article h3{margin:0 0 4px}#sumBoard article p{margin:0 0 6px;font-size:14px}#sumBoard ol{margin:0;padding-left:20px;font-size:14px}
+#sumBoard li.ok{color:#2f7a4a;text-decoration:line-through}#sumBoard li.cur{font-weight:700}
+#sumBoard .dq{display:flex;justify-content:space-between;gap:10px;padding:7px 10px;margin:4px 0;border-radius:10px;background:rgba(255,255,255,.45);font-size:14px}#sumBoard .dq.ok{background:rgba(95,174,138,.3)}
+#sumBtn{position:fixed;left:50%;bottom:22%;transform:translateX(-50%);z-index:30;display:none;border:2px solid #b5934e;border-radius:999px;padding:10px 18px;background:#f4e8c8;color:#3a2a14;font:600 15px Fredoka,system-ui,sans-serif;cursor:pointer}
+#sumSandbox{position:fixed;left:50%;top:64px;transform:translateX(-50%);z-index:30;display:none;gap:6px;align-items:center;flex-wrap:wrap;justify-content:center;max-width:94vw;padding:6px 10px;border-radius:14px;background:rgba(20,30,18,.72);color:#f4e8c8;font:600 13px Fredoka,system-ui,sans-serif}
+#sumSandbox button{border:1px solid #b5934e;border-radius:999px;padding:6px 10px;background:#f4e8c8;color:#3a2a14;font:600 12px Fredoka,system-ui,sans-serif;cursor:pointer}
+body.startmenu #sumBtn,body.startmenu #sumSandbox,body.dlg #sumBtn,body.dlg #sumSandbox{display:none!important}

@@ -43,6 +43,7 @@ float gn(vec3 x){ vec3 i=floor(x), f=fract(x); f=f*f*(3.0-2.0*f);
 // ---------------- per-world look ----------------
 interface Look { top: number; mid: number; bot: number; nebA: number; nebB: number; stars: number; atm: number; rim: number; sun: number; hemiSky: number; hemiGround: number; fog: number }
 const LOOKS: Record<string, Look> = {
+  summerland: { top: 0x3a6aa8, mid: 0x7aa8c8, bot: 0xf0c880, nebA: 0xffd890, nebB: 0x7fc8ff, stars: 0.25, atm: 0xffe8b0, rim: 0xfff0c8, sun: 0xfff6d8, hemiSky: 0xfff4dc, hemiGround: 0x4a6a3a, fog: 0x8ab0c8 },
   hub:        { top: 0x0a2350, mid: 0x0b1a3a, bot: 0x1a1030, nebA: 0x2a6fb8, nebB: 0xc05a9a, stars: 1.0, atm: 0x7fd0ff, rim: 0x8fd8ff, sun: 0xfff0d6, hemiSky: 0xbfe9ff, hemiGround: 0x2a2050, fog: 0x0a1834 },
   pond:       { top: 0x0d1440, mid: 0x0a0c26, bot: 0x0a2430, nebA: 0x2f8f9a, nebB: 0x6a4fd0, stars: 1.0, atm: 0x6fe0d0, rim: 0x9ff0e0, sun: 0xfff2d0, hemiSky: 0xbff3ff, hemiGround: 0x1a2a48, fog: 0x0b1028 },
   sporegrove: { top: 0x1a0a3a, mid: 0x0d0a24, bot: 0x0a1a2a, nebA: 0x8a3fd0, nebB: 0x2fd0b0, stars: 0.9, atm: 0xc890ff, rim: 0xd0a0ff, sun: 0xf6e6ff, hemiSky: 0xd8c8ff, hemiGround: 0x20143a, fog: 0x100b26 },
@@ -69,6 +70,7 @@ const LOOKS: Record<string, Look> = {
 /** distant sky planets drawn analytically in the sky shader: [direction, angular radius, light / dark colour, ring] + a small moon */
 interface SkyP { d: [number, number, number]; r: number; a: number; b: number; ring: number; m: [number, number, number]; mr: number; mc: number }
 const SKYP: Record<string, SkyP> = {
+  summerland: { d: [0.55, 0.35, -0.76], r: 0.2, a: 0xfff4c0, b: 0xffc060, ring: 0, m: [-0.6, 0.45, 0.66], mr: 0.05, mc: 0xbfe0ff },
   hub:        { d: [-0.6, 0.35, -0.72], r: 0.16, a: 0xf2c48a, b: 0xc0703a, ring: 1, m: [0.75, 0.15, -0.6], mr: 0.045, mc: 0xbfd8ff },
   pond:       { d: [-0.7, 0.25, 0.65], r: 0.13, a: 0x7fe8d8, b: 0x3a7aa8, ring: 0, m: [0.2, 0.3, -0.93], mr: 0.05, mc: 0xffe0b0 },
   sporegrove: { d: [0.65, 0.3, -0.7], r: 0.15, a: 0xd09aff, b: 0x6a3ab0, ring: 1, m: [-0.6, 0.5, 0.6], mr: 0.04, mc: 0x9ff0d0 },
@@ -96,6 +98,7 @@ export const lookOf = (id: string) => LOOKS[id] ?? LOOKS.pond;
 /** per-world colour grade: multiply tint, additive shadow lift, god-ray colour / strength, distant-silhouette colours */
 interface Grade { tint: [number, number, number]; lift: [number, number, number]; ray: number; rayK: number; sil: number; silGlow: number }
 const GRADES: Record<string, Grade> = {
+  summerland: { tint: [1.05, 1.02, 0.95], lift: [0.018, 0.014, 0.008], ray: 0xfff0c0, rayK: 0.75, sil: 0x4a6a5a, silGlow: 0xffd890 },
   hub:        { tint: [0.99, 1.0, 1.02], lift: [0.004, 0.008, 0.016], ray: 0xfff0d0, rayK: 0.55, sil: 0x0a1630, silGlow: 0x5fd0ff },
   pond:       { tint: [0.95, 1.0, 1.02], lift: [0.0, 0.010, 0.016], ray: 0xd8fff4, rayK: 0.5, sil: 0x061424, silGlow: 0x5ff0d0 },
   sporegrove: { tint: [0.99, 0.95, 1.03], lift: [0.010, 0.004, 0.018], ray: 0xe8d0ff, rayK: 0.45, sil: 0x120a26, silGlow: 0xc070ff },

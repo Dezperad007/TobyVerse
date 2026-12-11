@@ -1,3 +1,4 @@
+import { paintRune, SCROLL_RUNES } from '../scrollrunes';
 /* The motif library: each painter draws one art-directed subject (a world landmark, a character, a guardian,
    a relic) at (x, y) with scale s (1 = about 220 px tall), in the stage palette. x,y is the base/ground point
    for grounded subjects and the centre for floating ones. */
@@ -304,7 +305,11 @@ export const spiral: Motif = (S, x, y, s, v) => {
   for (let i = 0; i < 4; i++) { c.strokeStyle = dark ? rgba(i % 2 ? '#2a0a1a' : '#ff3a6a', 0.8 - i * 0.12) : rgba(i % 2 ? S.pal.neb[1] : S.pal.glow, 0.85 - i * 0.15); c.lineWidth = (9 - i * 2) * s; spiralPath(c, x, y, (230 - i * 20) * s, 3.2, dark ? -1 : 1, i * 0.8); c.stroke(); }
   c.restore(); circle(c, x, y, 16 * s, dark ? '#000' : '#ffffff'); if (!dark) glow(c, x, y, 60 * s, '#ffffff', 0.8);
 };
-export const runes: Motif = (S, x, y, s, v) => {
+/** M16: the four Scroll Runes (and optionally the blue lily pad) on parchment discs, as painted on the Tobyworld scroll */
+export const scrollrunes: Motif = (S, x, y, s, v) => { const c = S.c, r = 150 * s; glow(c, x, y, 260 * s, S.pal.glow, 0.35);
+  SCROLL_RUNES.forEach((ru, i) => { const a = -Math.PI / 2 + i * TAU / 4, px = x + Math.cos(a) * r, py = y + Math.sin(a) * r; circle(c, px, py, 64 * s, '#efe0bc'); paintRune(c, ru.id, px, py, 100 * s); });
+  if (v === 'five') { circle(c, x, y, 72 * s, '#efe0bc'); glow(c, x, y, 140 * s, '#6fb8ff', 0.6); paintRune(c, 'lily', x, y, 120 * s); } };
+export const runes: Motif = (S, x, y, s, v) => { if (v === 'four') return scrollrunes(S, x, y, s * 1.1, '');
   const c = S.c, R = S.R; const n = v === 'four' ? 4 : v === 'six' ? 6 : 8; const r = 190 * s; c.save(); c.translate(x, y);
   c.strokeStyle = rgba(S.pal.glow, 0.5); c.lineWidth = 2; c.beginPath(); c.arc(0, 0, r, 0, TAU); c.stroke(); c.beginPath(); c.arc(0, 0, r * 0.82, 0, TAU); c.stroke();
   for (let i = 0; i < n; i++) { const a = i * TAU / n - Math.PI / 2; c.save(); c.translate(Math.cos(a) * r * 0.91, Math.sin(a) * r * 0.91); c.rotate(a + Math.PI / 2); circle(c, 0, 0, 22 * s, rgba(shade(S.pal.sky[1], -0.3), 0.9));
@@ -422,7 +427,7 @@ export const aurora: Motif = S => { const c = S.c, R = S.R; c.save(); c.globalCo
 export const speed: Motif = S => { const c = S.c, R = S.R; c.save(); c.globalCompositeOperation = 'lighter'; for (let i = 0; i < 40; i++) { const y = R() * CH, x = 400 + R() * 800, l = 80 + R() * 260; c.strokeStyle = rgba(S.pal.glow, 0.12 + R() * 0.25); c.lineWidth = 1 + R() * 3; c.beginPath(); c.moveTo(x, y); c.lineTo(x - l, y + l * 0.08); c.stroke(); } c.restore(); };
 export const raceRings: Motif = (S, x, y, s) => { const c = S.c; for (let i = 5; i >= 0; i--) { const t = i / 5, rx = x - 260 * s + t * 420 * s, ry = y - 40 * s - Math.sin(t * 2.4) * 160 * s, k = (0.45 + t * 0.7) * s; c.strokeStyle = i === 5 ? S.pal.warm : S.pal.glow; c.lineWidth = 12 * k; c.shadowColor = c.strokeStyle as string; c.shadowBlur = 20; c.beginPath(); c.ellipse(rx, ry, 50 * k, 70 * k, 0.15, 0, TAU); c.stroke(); c.shadowBlur = 0; } };
 
-export const MOTIFS: Record<string, Motif> = { sensei, hasu, duo, toad, shadower, lotus, lilypads, mushrooms, reeds, tree, leaf, seed, observatory, telescope, arch, gate, obelisk, vault, chest, tablet, plate, lantern, relay, ziggurat, isles, road, walker, peaks, dunes, forge, crystals, mirror, planet, moons, constellation, spiral, runes, signs, numerals, ribbon, starstones, epochRings, echo, continent, sun, tether, katana, crown, pad, coins, bell, door, fieldStill, wyrm, scarab, cube, boss, raceRings };
+export const MOTIFS: Record<string, Motif> = { scrollrunes, sensei, hasu, duo, toad, shadower, lotus, lilypads, mushrooms, reeds, tree, leaf, seed, observatory, telescope, arch, gate, obelisk, vault, chest, tablet, plate, lantern, relay, ziggurat, isles, road, walker, peaks, dunes, forge, crystals, mirror, planet, moons, constellation, spiral, runes, signs, numerals, ribbon, starstones, epochRings, echo, continent, sun, tether, katana, crown, pad, coins, bell, door, fieldStill, wyrm, scarab, cube, boss, raceRings };
 export const OVERLAYS: Record<string, Motif> = { ripples, fireflies, embers, snow, petals, sporesFloat, glitch, rays, aurora, speed };
 export { wash };
 export const sundial: Motif = (S, x, y, s) => { const c = S.c; ellipse(c, x, y, 200 * s, 50 * s, 0, '#8a6a3a'); ellipse(c, x, y - 8 * s, 180 * s, 42 * s, 0, lin(c, x - 180 * s, 0, x + 180 * s, 0, [[0, '#f8dca0'], [1, '#a87a3a']]));

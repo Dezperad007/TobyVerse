@@ -202,3 +202,5 @@ body.startmenu #chrome,body.startmenu #touch,body.startmenu #titleCard,body.star
 }
 @media (max-width:380px){#startMenu .slBadge{display:none}}
 @media (prefers-reduced-motion:reduce){#startMenu *,#startMenu{animation:none!important;transition:none!important}}
+#startMenu .smChip .ci.lotus{border-radius:50%;background:radial-gradient(circle at 50% 50%,#ffd86b 0 25%,#3A72B0 28% 100%)}
+#startMenu .smChip.off .ci.lotus{opacity:.45}

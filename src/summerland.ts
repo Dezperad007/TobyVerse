@@ -1,0 +1,335 @@
+/* M16: Infinite Summerland (Phase 1) and the hidden fifth rune.
+   - The Blue Lily-Pad Rune hides behind the Observatory in the Still-Water Garden. Finding it (save.flags.fifthRuneFound) opens
+     the Observatory's Star-Relic vault, unlocks the Blue-Lotus shimmer trail (save.flags.lotusTrail, toggleable), a bonus
+     memory card, and a one-of-a-kind sunlit portal to Infinite Summerland.
+   - Infinite Summerland: one big streamed world (hub plaza + four spokes), the Quest Board (Chapter 1 main story through the
+     mission engine + three date-seeded daily quests), Lotus Ring Dash, Lantern Relay and the Maker's Grove sandbox.
+   Save: only flags and save.summer (daily progress + sandbox items) are written, and only when the player does something. */
+import * as THREE from 'three';
+import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
+import type { WorldDef } from './worlds';
+import type { MissionDef } from './missions';
+import type { Planet } from './planets';
+import { makeLabel } from './planets';
+import { part } from './propart';
+import { toon, glow, fireflies, GQ } from './gfx';
+import { addSolidObj, addSolidStatic } from './solids';
+import { runeTablet, runeTexture, runeSvg, SCROLL_RUNES, paintRune } from './scrollrunes';
+import { save, persist, bestKey } from './save';
+import { chime } from './audio';
+const V = THREE.Vector3;
+const lab = (o: THREE.Object3D, x: number, y: number, z: number) => { o.position.set(x, y, z); return o; };
+export const SUMMER_ID = 'summerland';
+export const SUMMER_R = 64;
+type D3 = [number, number, number];
+const nrm = (v: D3): D3 => { const l = Math.hypot(...v); return [v[0] / l, v[1] / l, v[2] / l]; };
+/** landmark directions on the Summerland world (unit vectors from its centre) */
+export const SL = {
+  plaza: [0, 1, 0] as D3, spawn: nrm([0, 1, 0.13]), portal: nrm([0.06, 1, 0.24]), board: nrm([-0.16, 1, 0.07]), altar: nrm([0.16, 1, -0.06]),
+  meadow: nrm([0, 0.72, -0.7]), lagoon: nrm([0.7, 0.72, 0]), terrace: nrm([0, 0.72, 0.7]), grove: nrm([-0.7, 0.72, 0]),
+  lookout: nrm([0, 0.6, -0.8]),
+};
+const between = (a: D3, b: D3, t: number): D3 => nrm([a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t]);
+const around = (c: D3, r: number, k: number, n: number, ph = 0): D3 => { // a ring of n directions at angular radius r around c
+  const C = new V(...c), t = new V().crossVectors(C, Math.abs(C.y) > 0.9 ? new V(1, 0, 0) : new V(0, 1, 0)).normalize(), b = new V().crossVectors(C, t);
+  const a = ph + k / n * Math.PI * 2; return C.clone().addScaledVector(t, Math.cos(a) * r).addScaledVector(b, Math.sin(a) * r).normalize().toArray() as D3; };
+export const RING_DASH: D3[] = Array.from({ length: 8 }, (_, k) => around(SL.lagoon, 0.13, k, 8, 0.4));
+export const RELAY: D3[] = Array.from({ length: 6 }, (_, k) => around(SL.terrace, 0.12, k, 6, 0.2));
+const DASH_START = around(SL.lagoon, 0.05, 0, 1, Math.PI), RELAY_START = around(SL.terrace, 0.03, 0, 1, Math.PI);
+const MOTES: D3[] = Array.from({ length: 12 }, (_, k) => around(SL.plaza, 0.22 + (k % 3) * 0.12, k, 12, 0.3));
+
+export const SUMMER_WORLD: WorldDef = {
+  id: SUMMER_ID, name: 'Infinite Summerland', subtitle: 'the open sunlit lands past the fifth rune', sky: 0x3a5a7a, open: true,
+  planets: [{ id: 'summer', name: 'Infinite Summerland', shape: 'macro', pos: [0, 0, 0], size: SUMMER_R, amp: 2.4, theme: 'hub', color: 0x7fb85a, decor: { flowers: 46 },
+    flats: [{ dir: SL.plaza, r: 0.26 }, { dir: SL.meadow, r: 0.1 }, { dir: SL.lagoon, r: 0.2 }, { dir: SL.terrace, r: 0.18 }, { dir: SL.grove, r: 0.16 }, { dir: SL.lookout, r: 0.07 }] }],
+  spawn: { planet: 0, spot: { dir: SL.spawn }, look: { dir: SL.board } },
+  orbs: [], glitches: [], nodes: [],
+  pads: [
+    { planet: 0, spot: { dir: around(SL.meadow, 0.06, 0, 3) }, kind: 'bounce' }, { planet: 0, spot: { dir: around(SL.meadow, 0.06, 1, 3) }, kind: 'bounce' }, { planet: 0, spot: { dir: around(SL.meadow, 0.06, 2, 3) }, kind: 'bounce' },
+    { planet: 0, spot: { dir: around(SL.terrace, 0.06, 0, 2, 1.2) }, kind: 'bounce', power: 26 }, { planet: 0, spot: { dir: around(SL.terrace, 0.06, 1, 2, 1.2) }, kind: 'bounce', power: 26 },
+  ],
+  portals: [{ planet: 0, spot: { dir: SL.portal }, to: 'hub', label: 'Still-Water Garden', color: 0x4fb4fe }],
+};
+export const SUMMER_MISSIONS: MissionDef[] = [
+  { id: 'summer:main', world: SUMMER_ID, title: 'Echoes of the Fifth Leaf', blurb: 'Chapter 1. The fifth rune opened a summer that never ends. Walk its four spokes, then let the four Scroll Runes ring together at the Summerland Altar.', objectives: [
+    { kind: 'reach', planet: 0, spot: { dir: SL.lookout }, r: 5, label: 'Climb to the Sunpetal lookout (north)' },
+    { kind: 'reach', planet: 0, spot: { dir: SL.lagoon }, r: 6, label: 'Wade into the Azure Lotus Lagoon (east)' },
+    { kind: 'reach', planet: 0, spot: { dir: SL.terrace }, r: 6, label: 'Climb the Sky-Lantern Terrace (south)' },
+    { kind: 'reach', planet: 0, spot: { dir: SL.grove }, r: 6, label: "Find the Maker's Grove (west)" },
+    { kind: 'flag', flag: 'summerAltar', label: 'Spin at the Summerland Altar to resonate the four Scroll Runes' }], reward: { flag: 'summerCh1' } },
+];
+// ---------- daily quests (three per local day, seeded by the date) ----------
+export interface Daily { id: string; label: string; need: number }
+const DAILY_POOL: Daily[] = [
+  { id: 'dash', label: 'Finish the Lotus Ring Dash', need: 1 }, { id: 'relay', label: 'Light the full Lantern Relay', need: 1 },
+  { id: 'chime', label: "Place a chime stone in the Maker's Grove", need: 1 }, { id: 'motes', label: 'Collect 8 summer motes around the plaza', need: 8 },
+  { id: 'bounce', label: 'Bounce 5 times on Summerland pads', need: 5 }, { id: 'play', label: 'Play 5 notes on the chime stones', need: 5 },
+];
+export const today = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
+export function dailyFor(date: string): Daily[] { let h = 2166136261; for (const c of date) h = Math.imul(h ^ c.charCodeAt(0), 16777619); const pool = DAILY_POOL.slice(), out: Daily[] = [];
+  while (out.length < 3) { h = Math.imul(h ^ (h >>> 13), 1274126177) >>> 0; out.push(pool.splice(h % pool.length, 1)[0]); } return out; }
+interface SummerSave { daily?: { date: string; prog: Record<string, number> }; items?: { k: 'lantern' | 'chime' | 'pad'; d: D3 }[] }
+const S = (): SummerSave => ((save as any).summer ??= {});
+const dailyState = () => { const s = S(), d = today(); if (!s.daily || s.daily.date !== d) return { date: d, prog: {} as Record<string, number> }; return s.daily; };
+
+// ---------- art helpers ----------
+const cyl = (rt: number, rb: number, h: number, s = 12) => new THREE.CylinderGeometry(rt, rb, h, s);
+const box = (x: number, y: number, z: number) => new THREE.BoxGeometry(x, y, z);
+const body = (P: THREE.BufferGeometry[]) => { const m = new THREE.Mesh(mergeGeometries(P)!, toon(0xffffff, false, { vertexColors: true })); P.forEach(g => g.dispose()); return m; };
+const basic = (c: number, o: Partial<THREE.MeshBasicMaterialParameters> = {}) => new THREE.MeshBasicMaterial({ color: c, toneMapped: false, ...o });
+function pavilion(): THREE.Mesh { const P: THREE.BufferGeometry[] = []; const jade = 0x5fae8a, stone = 0xd8cfb8, gold = 0xd8b04a, roof = 0x3f8a6a;
+  for (let k = 0; k < 6; k++) { const a = k / 6 * Math.PI * 2 + Math.PI / 6, x = Math.sin(a) * 6.2, z = Math.cos(a) * 6.2;
+    P.push(part(box(0.9, 0.35, 0.9).translate(x, 0.17, z), stone), part(cyl(0.3, 0.34, 4.2, 10).translate(x, 2.45, z), jade), part(new THREE.TorusGeometry(0.34, 0.05, 5, 12).rotateX(Math.PI / 2).translate(x, 1.2, z), gold), part(box(0.8, 0.3, 0.8).translate(x, 4.65, z), stone)); }
+  P.push(part(new THREE.TorusGeometry(6.2, 0.28, 6, 36).rotateX(Math.PI / 2).translate(0, 4.9, 0), stone), part(cyl(3.0, 7.6, 1.4, 36).translate(0, 5.8, 0), roof), part(cyl(0.6, 3.0, 1.2, 24).translate(0, 7.0, 0), roof), part(new THREE.SphereGeometry(0.5, 10, 8).translate(0, 7.8, 0), gold));
+  return body(P); }
+function fountain(): THREE.Group { const g = new THREE.Group(); const P: THREE.BufferGeometry[] = []; const stone = 0xcfc6ae, jade = 0x4f9a7a, gold = 0xe8c060;
+  P.push(part(cyl(3.0, 3.2, 0.6, 32).translate(0, 0.3, 0), stone), part(cyl(1.0, 1.3, 1.4, 16).translate(0, 1.0, 0), jade), part(cyl(1.8, 1.4, 0.35, 24).translate(0, 1.8, 0), stone));
+  for (let k = 0; k < 10; k++) { const a = k / 10 * Math.PI * 2; P.push(part(new THREE.SphereGeometry(0.55, 8, 6).scale(0.5, 0.35, 1.2).translate(0, 2.35, 0.6).rotateX(-0.5).rotateY(a), gold)); }
+  for (let k = 0; k < 6; k++) { const a = (k + 0.5) / 6 * Math.PI * 2; P.push(part(new THREE.SphereGeometry(0.45, 8, 6).scale(0.45, 0.4, 1.0).translate(0, 2.5, 0.35).rotateX(-0.9).rotateY(a), 0xffe08a)); }
+  const b = body(P); b.name = 'lotusFountain'; g.add(b);
+  const water = new THREE.Mesh(new THREE.CircleGeometry(2.8, 32), basic(0x7fd8ff, { transparent: true, opacity: 0.55, depthWrite: false })); water.rotation.x = -Math.PI / 2; water.position.y = 0.62; water.userData.noGround = true; g.add(water);
+  const core = new THREE.Mesh(new THREE.SphereGeometry(0.35, 12, 8), basic(0xfff0a0)); core.position.y = 2.75; g.add(glow(core, false)); return g; }
+function lanternPost(warm = 0xffc860): THREE.Group { const g = new THREE.Group(); const P: THREE.BufferGeometry[] = [];
+  P.push(part(box(0.5, 0.2, 0.5).translate(0, 0.1, 0), 0xb8b0a0), part(cyl(0.08, 0.1, 2.1, 8).translate(0, 1.15, 0), 0x6a5a3a), part(box(0.5, 0.08, 0.5).translate(0, 2.25, 0), 0x6a5a3a), part(new THREE.ConeGeometry(0.42, 0.35, 4).rotateY(Math.PI / 4).translate(0, 2.95, 0), 0x8a3a2a));
+  g.add(body(P)); const lamp = new THREE.Mesh(box(0.36, 0.5, 0.36), basic(warm)); lamp.position.y = 2.55; g.add(glow(lamp, false)); return g; }
+function questBoard(): THREE.Group { const g = new THREE.Group(); const P: THREE.BufferGeometry[] = []; const wood = 0x7a5232, roof = 0x3f8a6a;
+  P.push(part(box(0.7, 0.3, 2.6).translate(0, 0.15, 0), 0xcfc6ae), part(box(0.22, 2.6, 0.22).translate(0, 1.4, -1.1), wood), part(box(0.22, 2.6, 0.22).translate(0, 1.4, 1.1), wood), part(box(0.16, 1.5, 2.3).translate(0, 1.75, 0), 0x9a7048));
+  P.push(part(box(1.3, 0.14, 3.0).translate(0, 2.8, 0).rotateZ(0), roof), part(new THREE.ConeGeometry(1.0, 0.5, 4).scale(1, 1, 1.9).rotateY(Math.PI / 4).translate(0, 3.1, 0), roof));
+  const b = body(P); b.name = 'questBoardShrine'; g.add(b);
+  const cv = document.createElement('canvas'); cv.width = 256; cv.height = 192; const c = cv.getContext('2d')!; c.fillStyle = '#efe0bc'; c.fillRect(0, 0, 256, 192); c.fillStyle = '#4a2e14'; c.font = '700 30px Fredoka, sans-serif'; c.textAlign = 'center'; c.fillText('QUEST BOARD', 128, 40);
+  c.font = '500 19px Fredoka, sans-serif'; ['Chapter 1 · main story', 'Daily quests · 3 a day', 'Lotus Ring Dash · east', 'Lantern Relay · south'].forEach((t, i) => c.fillText(t, 128, 80 + i * 28));
+  const t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace;
+  for (const sd of [1, -1]) { const p = new THREE.Mesh(new THREE.PlaneGeometry(2.1, 1.35), basic(0xffffff, { map: t })); p.position.set(sd * 0.09, 1.75, 0); p.rotation.y = sd * Math.PI / 2; g.add(p); }
+  return g; }
+function altar(): THREE.Group { const g = new THREE.Group(); const P: THREE.BufferGeometry[] = [];
+  P.push(part(cyl(2.2, 2.4, 0.3, 8).translate(0, 0.15, 0), 0xb8b0a0), part(cyl(1.6, 1.8, 0.3, 8).translate(0, 0.45, 0), 0xd8cfb8), part(cyl(0.7, 0.8, 1.0, 8).translate(0, 1.1, 0), 0x5fae8a), part(cyl(0.95, 0.8, 0.2, 8).translate(0, 1.7, 0), 0xd8b04a));
+  const b = body(P); b.name = 'summerAltar'; g.add(b);
+  SCROLL_RUNES.forEach((r, k) => { const t = runeTablet(r.id); t.scale.setScalar(0.75); const a = k / 4 * Math.PI * 2 + Math.PI / 4; t.position.set(Math.sin(a) * 3.1, 0, Math.cos(a) * 3.1); t.rotation.y = a; g.add(t); });
+  const lily = new THREE.Mesh(new THREE.CircleGeometry(0.5, 24), basic(0xffffff, { map: runeTexture('lily', false), transparent: false })); lily.rotation.x = -Math.PI / 2; lily.position.y = 1.82; lily.userData.noGround = true; g.add(lily);
+  return g; }
+function shrineStep(k: number): THREE.Mesh { const P: THREE.BufferGeometry[] = []; const st = [0xc8bca0, 0xb0a488, 0xd8cfb8];
+  for (let i = 0; i < 3; i++) P.push(part(box(3 - i * 0.8, 0.5, 3 - i * 0.8).translate(0, 0.25 + i * 0.5, 0), st[i]));
+  P.push(part(cyl(0.18, 0.22, 1.4, 8).translate(0, 2.2, 0), 0x8a3a2a), part(new THREE.ConeGeometry(0.7, 0.6, 4).rotateY(Math.PI / 4 + k).translate(0, 3.1, 0), 0x3f8a6a)); const m = body(P); m.name = 'skyShrine'; return m; }
+function tree(k: number): THREE.Mesh { const P: THREE.BufferGeometry[] = [];
+  P.push(part(cyl(0.22, 0.34, 2.2, 8).translate(0, 1.1, 0), 0x6a4a2a)); for (let i = 0; i < 3; i++) P.push(part(new THREE.SphereGeometry(1.25 - i * 0.25, 10, 8).translate(0.3 * Math.sin(k + i), 2.6 + i * 0.8, 0.3 * Math.cos(k * 2 + i)), i % 2 ? 0x5fae4a : 0x7fc85a));
+  const m = body(P); m.name = 'groveTree'; return m; }
+function lotusPool(r: number): THREE.Group { const g = new THREE.Group(); const P: THREE.BufferGeometry[] = [];
+  for (let k = 0; k < 14; k++) { const a = k / 14 * Math.PI * 2; P.push(part(new THREE.DodecahedronGeometry(0.42, 0).scale(1, 0.45, 1).translate(Math.sin(a) * r, 0.12, Math.cos(a) * r), k % 2 ? 0xb8b0a0 : 0x9a9488)); }
+  const rim = body(P); rim.name = 'poolRim'; g.add(rim);
+  const w = new THREE.Mesh(new THREE.CircleGeometry(r - 0.2, 32), basic(0x5fc8f0, { transparent: true, opacity: 0.6, depthWrite: false })); w.rotation.x = -Math.PI / 2; w.position.y = 0.06; w.userData.noGround = true; g.add(w);
+  for (let k = 0; k < 5; k++) { const a = k * 2.4; const f = new THREE.Mesh(new THREE.ConeGeometry(0.22, 0.3, 6), basic(k % 2 ? 0x8fd0ff : 0xffe0f0)); f.position.set(Math.sin(a) * r * 0.5, 0.2, Math.cos(a) * r * 0.5); f.userData.noGround = true; g.add(glow(f, false)); }
+  return g; }
+function hanging(col: number, r = 0.45): THREE.Group { const g = new THREE.Group(); const m = new THREE.Mesh(new THREE.SphereGeometry(r, 12, 10), basic(col)); g.add(glow(m, false));
+  const cap = new THREE.Mesh(cyl(r * 0.5, r * 0.6, 0.12, 10), toon(0x8a3a2a)); cap.position.y = r * 0.95; g.add(cap); g.userData.noGround = true; return g; }
+export function sandboxPiece(k: 'lantern' | 'chime' | 'pad'): THREE.Group {
+  if (k === 'lantern') { const g = lanternPost(0xffd27a); g.name = 'sbLantern'; g.scale.setScalar(0.8); return g; }
+  const g = new THREE.Group();
+  if (k === 'chime') { const P: THREE.BufferGeometry[] = [part(new THREE.DodecahedronGeometry(0.5, 0).scale(0.8, 1.2, 0.8).translate(0, 0.55, 0), 0x8fa8b8)]; g.add(body(P));
+    const band = new THREE.Mesh(new THREE.TorusGeometry(0.42, 0.05, 6, 18), basic(0x9fe8ff)); band.rotation.x = Math.PI / 2; band.position.y = 0.7; g.add(glow(band, false)); g.name = 'sbChime'; }
+  else { const m = new THREE.Mesh(cyl(0.9, 1.0, 0.22, 16), toon(0xffa23a)); m.position.y = 0.11; g.add(m); const r = new THREE.Mesh(new THREE.TorusGeometry(0.85, 0.07, 6, 20), basic(0xfff0a0)); r.rotation.x = Math.PI / 2; r.position.y = 0.24; g.add(glow(r, false)); g.name = 'sbPad'; }
+  return g; }
+
+// ---------- the hidden fifth rune (Still-Water Garden) ----------
+/** behind the Observatory, on the side away from the arrival path: a small stone lotus perch with the blue rune above it */
+export const FIFTH_DIR: D3 = nrm([-0.86, 0.5, 0.2]);
+export function fifthPerch(found: boolean): THREE.Group {
+  const g = new THREE.Group(); g.name = 'fifthRunePerch'; const P: THREE.BufferGeometry[] = [];
+  P.push(part(cyl(0.55, 0.7, 0.3, 10).translate(0, 0.15, 0), 0x9aa4b4), part(cyl(0.25, 0.35, 0.6, 8).translate(0, 0.6, 0), 0x7a8498));
+  for (let k = 0; k < 8; k++) P.push(part(new THREE.SphereGeometry(0.3, 6, 4).scale(0.5, 0.3, 1).translate(0, 0.95, 0.3).rotateX(-0.6).rotateY(k / 8 * Math.PI * 2), 0xb8c8d8));
+  const b = body(P); b.name = 'fifthPerchBody'; g.add(b);
+  const rune = new THREE.Group(); rune.name = 'fifthRune'; rune.position.y = 1.55; rune.visible = !found; rune.userData.noGround = true;
+  const disc = new THREE.Mesh(new THREE.CircleGeometry(0.38, 28), basic(0xffffff, { map: runeTexture('lily', false), side: THREE.DoubleSide })); rune.add(disc);
+  const halo = new THREE.Mesh(new THREE.RingGeometry(0.42, 0.5, 28), basic(0x6fb8ff, { side: THREE.DoubleSide })); rune.add(glow(halo, false)); g.add(rune);
+  g.userData.rune = rune; g.userData.halo = halo; return g;
+}
+
+// ---------- the Summerland portal's own archway (built around the normal portal ring in the garden) ----------
+export function summerArch(): THREE.Group { const g = new THREE.Group(); g.name = 'summerArch'; const P: THREE.BufferGeometry[] = []; const gold = 0xe8c060, ivory = 0xf0e6c8;
+  for (const sd of [-1, 1]) P.push(part(cyl(0.24, 0.3, 3.9, 10).translate(sd * 2.15, 0.1, 0), ivory), part(new THREE.TorusGeometry(0.3, 0.06, 5, 12).rotateX(Math.PI / 2).translate(sd * 2.15, -0.6, 0), gold), part(box(0.7, 0.3, 0.7).translate(sd * 2.15, -1.7, 0), gold));
+  P.push(part(new THREE.TorusGeometry(2.15, 0.2, 8, 30, Math.PI).translate(0, 2.05, 0), gold)); g.add(body(P));
+  const key = new THREE.Mesh(new THREE.CircleGeometry(0.42, 24), basic(0xffffff, { map: runeTexture('lily', false), side: THREE.DoubleSide })); key.position.set(0, 4.25, 0.05); g.add(key);
+  const petals = new THREE.Points(new THREE.BufferGeometry().setAttribute('position', new THREE.BufferAttribute(new Float32Array(Array.from({ length: 120 }, (_, i) => [Math.sin(i * 2.3) * 2.2, (i % 40) / 40 * 4 - 1.6, Math.cos(i * 1.7) * 0.6]).flat()), 3)),
+    new THREE.PointsMaterial({ color: 0xffd86b, size: 0.14, transparent: true, opacity: 0.9, depthWrite: false, blending: THREE.AdditiveBlending }));
+  petals.name = 'summerPetals'; g.add(petals); g.userData.petals = petals; return g; }
+
+// ---------- Observatory Star-Relic vault ----------
+export const VAULT_DIR: D3 = nrm([0, 0.55, -0.85]);
+export function relicVault(open: boolean): THREE.Group {
+  const g = new THREE.Group(); g.name = 'starRelicVault'; const P: THREE.BufferGeometry[] = []; const st = 0x8a94a8, lite = 0xb8c2d2, brass = 0xd8b04a;
+  for (const sd of [-1, 1]) P.push(part(box(0.5, 3.0, 0.6).translate(sd * 1.4, 1.5, -0.4), lite), part(box(0.7, 0.3, 0.8).translate(sd * 1.4, 0.15, -0.4), st));
+  P.push(part(box(3.4, 0.5, 0.8).translate(0, 3.2, -0.4), lite), part(box(2.4, 3.0, 0.2).translate(0, 1.5, -0.9), 0x2a3448), part(cyl(0.8, 0.9, 0.5, 12).translate(0, 0.25, 0), st), part(new THREE.TorusGeometry(0.85, 0.06, 5, 20).rotateX(Math.PI / 2).translate(0, 0.52, 0), brass));
+  if (!open) P.push(part(box(2.4, 2.9, 0.3).translate(0, 1.5, -0.2), 0x6a7488));
+  const b = body(P); b.name = 'vaultBody'; g.add(b);
+  if (!open) { const mark = new THREE.Mesh(new THREE.CircleGeometry(0.3, 20), basic(0x2a4a6a, { map: runeTexture('lily', false) })); mark.position.set(0, 1.8, -0.04); g.add(mark); return g; }
+  const relic = new THREE.Group(); relic.name = 'starRelic'; relic.position.y = 1.7; relic.userData.noGround = true;
+  for (let k = 0; k < 8; k++) { const p = new THREE.Mesh(new THREE.SphereGeometry(0.3, 8, 6).scale(0.4, 0.25, 1), basic(k % 2 ? 0x6fb8ff : 0x3a72b0)); p.position.set(0, 0, 0.28); const h = new THREE.Group(); h.add(p); h.rotation.set(-0.5, k / 8 * Math.PI * 2, 0); relic.add(h); }
+  const star = new THREE.Mesh(new THREE.OctahedronGeometry(0.22, 0), basic(0xfff0b0)); star.position.y = 0.25; relic.add(star); glow(relic, true); g.add(relic); g.userData.relic = relic;
+  return g;
+}
+export const VAULT_TEXT = 'Star-Relic inscription: “four runes are four seasons of one pond. the fifth is the lily pad that holds them up. stand on it and the summer never ends.”';
+
+// ---------- Blue-Lotus shimmer trail (Sensei and Hasu) ----------
+export class LotusTrail {
+  pts: THREE.Points; private pos: Float32Array; private vel: Float32Array; private life: Float32Array; private i = 0; private acc = 0; readonly N = 90;
+  constructor(scene: THREE.Scene) {
+    this.pos = new Float32Array(this.N * 3); this.vel = new Float32Array(this.N * 3); this.life = new Float32Array(this.N); const col = new Float32Array(this.N * 3); const c = new THREE.Color();
+    for (let i = 0; i < this.N; i++) { c.setHex(i % 3 ? 0x6fb8ff : 0xffd86b); col.set([c.r, c.g, c.b], i * 3); this.pos[i * 3 + 1] = -9999; }
+    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(this.pos, 3)); g.setAttribute('color', new THREE.BufferAttribute(col, 3));
+    this.pts = new THREE.Points(g, new THREE.PointsMaterial({ size: 0.22, vertexColors: true, transparent: true, opacity: 0.95, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false }));
+    this.pts.frustumCulled = false; this.pts.name = 'lotusTrail'; glow(this.pts, false); scene.add(this.pts);
+  }
+  tick(dt: number, on: boolean, emitters: THREE.Vector3[], up: THREE.Vector3, speed: number) {
+    this.pts.visible = on; if (!on) return; this.acc += dt * (8 + speed * 3);
+    while (this.acc > 1) { this.acc -= 1; for (const e of emitters) { const k = this.i++ % this.N; const a = Math.random() * 6.283, r = 0.5 + Math.random() * 0.5;
+      this.pos.set([e.x + Math.cos(a) * r, e.y + Math.random() * 1.2, e.z + Math.sin(a) * r], k * 3); this.vel.set([up.x * 0.6 + (Math.random() - 0.5) * 0.3, up.y * 0.6 + (Math.random() - 0.5) * 0.3, up.z * 0.6 + (Math.random() - 0.5) * 0.3], k * 3); this.life[k] = 1.4; } }
+    for (let k = 0; k < this.N; k++) { if (this.life[k] <= 0) continue; this.life[k] -= dt; if (this.life[k] <= 0) { this.pos[k * 3 + 1] = -9999; continue; } for (let j = 0; j < 3; j++) this.pos[k * 3 + j] += this.vel[k * 3 + j] * dt; }
+    (this.pts.geometry.attributes.position as THREE.BufferAttribute).needsUpdate = true;
+  }
+}
+
+// ---------- Summerland runtime ----------
+export interface SummerCtx {
+  wg(): THREE.Group; planet(): Planet; player: { p: THREE.Vector3; v: THREE.Vector3; grounded: boolean }; up(): THREE.Vector3;
+  say(m: string, ms?: number): void; sfx(k: string): void; time(): number; spinning(): boolean; mainStep(): number; label(t: string, c?: string, s?: number, sub?: string): THREE.Sprite;
+}
+const PENTA = [392, 440, 523.25, 587.33, 659.25, 783.99, 880];
+const $ = (id: string) => document.getElementById(id);
+export class Summerland {
+  private items: { k: 'lantern' | 'chime' | 'pad'; d: D3; g: THREE.Group; near?: boolean }[] = [];
+  private motes: { g: THREE.Object3D; p: THREE.Vector3; got: boolean }[] = [];
+  private dash: { rings: THREE.Mesh[]; pos: THREE.Vector3[]; i: number; t0: number; count: number; on: boolean } | null = null;
+  private relay: { l: { g: THREE.Group; p: THREE.Vector3; lit: boolean; m: THREE.MeshBasicMaterial }[]; t0: number; on: boolean } | null = null;
+  private altarG: THREE.Group | null = null; private altarP = new V(); private boardP = new V(); private dashStart = new V(); private relayStart = new V();
+  private hint = ''; private bounceCd = 0; open = false; private ui: HTMLElement; private btn: HTMLElement; private sb: HTMLElement; altarT = -1; lastDaily = '';
+  constructor(private ctx: SummerCtx) {
+    this.ui = document.createElement('div'); this.ui.id = 'sumBoard'; this.ui.innerHTML = '<div class="sbBox"><div class="sbTop"><b>Quest Board</b><span>Infinite Summerland</span><button id="sbClose">CLOSE ✕</button></div><div id="sbList"></div></div>'; document.body.appendChild(this.ui);
+    this.ui.addEventListener('click', e => { if (e.target === this.ui || (e.target as HTMLElement).id === 'sbClose') this.close(); });
+    this.btn = document.createElement('button'); this.btn.id = 'sumBtn'; this.btn.textContent = 'Quest Board'; this.btn.onclick = () => this.openBoard(); document.body.appendChild(this.btn);
+    this.sb = document.createElement('div'); this.sb.id = 'sumSandbox'; this.sb.innerHTML = '<b>Maker’s Grove</b><button data-k="lantern">+ Lantern</button><button data-k="chime">+ Chime</button><button data-k="pad">+ Bounce pad</button><button data-k="move">Move nearest</button><button data-k="clear">Clear nearest</button>'; document.body.appendChild(this.sb);
+    this.sb.addEventListener('click', e => { const k = (e.target as HTMLElement).dataset?.k; if (k) this.sandbox(k); });
+  }
+  /** build everything for the world (called before grounding so every piece sits flush) */
+  build() {
+    const wg = this.ctx.wg(), pl = this.ctx.planet(); this.items = []; this.motes = []; this.dash = null; this.relay = null; this.altarT = -1;
+    const place = (o: THREE.Object3D, d: D3, lift = 0, face?: D3) => { const { p, n } = pl.spot({ dir: d }); o.position.copy(p).addScaledVector(n, lift); o.quaternion.setFromUnitVectors(new V(0, 1, 0), n);
+      if (face) { const t = pl.spot({ dir: face }).p.sub(p); t.addScaledVector(n, -t.dot(n)); if (t.lengthSq() > 1e-4) { t.normalize(); const x = new V().crossVectors(n, t).normalize(); o.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(x, n, new V().crossVectors(x, n))); } }
+      wg.add(o); return { p, n }; };
+    const solid = (o: THREE.Object3D, r: number, h: number, name: string) => { o.updateMatrixWorld(true); addSolidObj(o, r, h, name); };
+    // central plaza: paving, pavilion, golden lotus fountain, lanterns, Quest Board, altar
+    { const pav = new THREE.Mesh(new THREE.CircleGeometry(11, 48), toon(0xd8cfb0)); pav.rotation.x = -Math.PI / 2; const pg = new THREE.Group(); pg.add(pav); pav.position.y = 0.05; pg.name = 'plazaPaving'; place(pg, SL.plaza);
+      const ring = new THREE.Mesh(new THREE.RingGeometry(9.6, 10.4, 48), toon(0x5fae8a)); ring.rotation.x = -Math.PI / 2; const rg = new THREE.Group(); rg.add(ring); ring.position.y = 0.07; place(rg, SL.plaza); }
+    { const f = fountain(); const { p } = place(f, SL.plaza); void p; solid(f, 3.0, 3.0, 'summer:fountain'); }
+    { const pv = pavilion(); const g = new THREE.Group(); g.add(pv); g.name = 'summerPavilion'; place(g, SL.plaza); g.updateMatrixWorld(true);
+      for (let k = 0; k < 6; k++) { const a = k / 6 * Math.PI * 2 + Math.PI / 6; addSolidObj(g, 0.5, 4.8, 'summer:pillar', Math.sin(a) * 6.2, Math.cos(a) * 6.2); } }
+    for (let k = 0; k < 8; k++) { const l = lanternPost(); l.name = 'plazaLantern'; place(l, around(SL.plaza, 0.2, k, 8, 0.2)); solid(l, 0.3, 3, 'summer:lantern'); }
+    { const b = questBoard(); const { p } = place(b, SL.board, 0, SL.spawn); this.boardP.copy(p); solid(b, 0.6, 3, 'summer:board'); b.add(lab(this.ctx.label('Quest Board', '#ffe8a0', 3.4, 'walk up · B'), 0, 4.2, 0)); }
+    { const a = altar(); const { p } = place(a, SL.altar, 0, SL.plaza); this.altarP.copy(p); this.altarG = a; solid(a, 1.6, 2, 'summer:altar'); a.add(lab(this.ctx.label('Summerland Altar', '#bfe8ff', 3.4, 'the four Scroll Runes'), 0, 3.6, 0)); }
+    // spoke signposts + path stones
+    const spokes: [D3, string, string][] = [[SL.meadow, 'Sunpetal Meadow', 'north · bounce pads + lookout'], [SL.lagoon, 'Azure Lotus Lagoon', 'east · Lotus Ring Dash'], [SL.terrace, 'Sky-Lantern Terrace', 'south · Lantern Relay'], [SL.grove, "Maker's Grove", 'west · sandbox']];
+    for (const [d, name, sub] of spokes) { const s = lanternPost(0xfff0c0); s.name = 'spokePost'; place(s, between(SL.plaza, d, 0.42)); solid(s, 0.3, 3, 'summer:post'); s.add(lab(this.ctx.label(name, '#fff0c0', 3.6, sub), 0, 3.8, 0));
+      const pts = Array.from({ length: 18 }, (_, k) => pl.spot({ dir: between(SL.plaza, d, 0.3 + k * 0.035) })); const P: THREE.BufferGeometry[] = [];
+      pts.forEach((s2, i) => { const g = part(cyl(0.5, 0.56, 0.12, 7).rotateY(i), i % 3 ? 0xcfc6ae : 0xb8b0a0); g.applyMatrix4(new THREE.Matrix4().compose(s2.p.clone().addScaledVector(s2.n, -0.04), new THREE.Quaternion().setFromUnitVectors(new V(0, 1, 0), s2.n), new V(1, 1, 1))); P.push(g); });
+      const m = body(P); m.userData.noGround = true; m.name = 'summerPath'; wg.add(m); }
+    // Sunpetal Meadow: lookout, fireflies, flower knolls
+    { const P: THREE.BufferGeometry[] = []; P.push(part(cyl(2.2, 2.5, 0.5, 10).translate(0, 0.25, 0), 0xcfc6ae)); for (let k = 0; k < 10; k++) { if (k === 0) continue; const a = k / 10 * Math.PI * 2; P.push(part(cyl(0.09, 0.09, 1.0, 6).translate(Math.sin(a) * 2.2, 1.0, Math.cos(a) * 2.2), 0x7a5232)); }
+      P.push(part(new THREE.TorusGeometry(2.2, 0.07, 5, 30, Math.PI * 1.8).rotateX(Math.PI / 2).rotateY(Math.PI / 2 + 0.3).translate(0, 1.5, 0), 0x7a5232), part(cyl(0.12, 0.16, 1.4, 8).translate(0.9, 1.2, -0.6), 0xd8b04a), part(cyl(0.2, 0.14, 0.9, 10).rotateX(1.1).translate(0.9, 2.0, -0.9), 0xd8b04a));
+      const m = body(P); const g = new THREE.Group(); g.add(m); g.name = 'sunpetalLookout'; place(g, SL.lookout, 0, SL.plaza); g.add(lab(this.ctx.label('Sunpetal Lookout', '#fff0c0', 3.2, 'the whole summer below'), 0, 3.4, 0)); }
+    { const ff = fireflies(pl.spot({ dir: SL.meadow }).p.addScaledVector(new V(...SL.meadow), 2), 2, 9, GQ.level === 'high' ? 70 : 30, 0xfff0a0, 0.3); ff.userData.noGround = true; wg.add(ff); }
+    for (let k = 0; k < 7; k++) { const t = tree(k); t.scale.setScalar(0.8); place(t, around(SL.meadow, 0.17, k, 7, 0.5)); solid(t, 0.4, 3, 'summer:tree'); }
+    // Azure Lotus Lagoon: pools, stepping stones, ring dash start
+    for (let k = 0; k < 3; k++) { const pool = lotusPool(2.6 + k * 0.4); pool.name = 'lotusPool'; place(pool, around(SL.lagoon, 0.07, k, 3, 0.9)); }
+    { const s = sandboxPiece('pad'); s.name = 'dashStart'; s.children.forEach(c => { if ((c as THREE.Mesh).material) ((c as THREE.Mesh).material as any).color?.setHex?.(c === s.children[0] ? 0x5fc8f0 : 0xfff0a0); });
+      const { p } = place(s, DASH_START); this.dashStart.copy(p); s.add(lab(this.ctx.label('Lotus Ring Dash', '#bfe8ff', 3.4, 'step on to start · 8 rings'), 0, 2.6, 0)); }
+    // Sky-Lantern Terrace: stepped shrines, relay start
+    for (let k = 0; k < 4; k++) { const sh = shrineStep(k); const g = new THREE.Group(); g.add(sh); g.name = 'skyShrine'; place(g, around(SL.terrace, 0.16, k, 4, 0.4)); solid(g, 1.3, 3.2, 'summer:shrine'); }
+    { const s = sandboxPiece('pad'); s.name = 'relayStart'; const { p } = place(s, RELAY_START); this.relayStart.copy(p); s.add(lab(this.ctx.label('Lantern Relay', '#ffe0a0', 3.4, 'step on to start · light all six'), 0, 2.6, 0)); }
+    { const l = RELAY.map(d => { const g = hanging(0x5a4a3a); const { p, n } = place(g, d, 2.2); void n; g.name = 'relayLantern'; return { g, p: p.clone().addScaledVector(n, 2.2), lit: false, m: (g.children[0] as THREE.Mesh).material as THREE.MeshBasicMaterial }; }); this.relay = { l, t0: 0, on: false }; }
+    // Maker's Grove: tree ring and the saved sandbox pieces
+    for (let k = 0; k < 9; k++) { const t = tree(k + 3); place(t, around(SL.grove, 0.15, k, 9, 0.1)); solid(t, 0.4, 3, 'summer:tree'); }
+    for (const it of S().items ?? []) this.addItem(it.k, it.d, false);
+    // summer motes (session only; the daily quest counts them)
+    for (const d of MOTES) { const m = new THREE.Mesh(new THREE.OctahedronGeometry(0.22), basic(0xffe08a)); const g = new THREE.Group(); g.add(glow(m, false)); g.userData.noGround = true; const { p, n } = place(g, d, 1.2); this.motes.push({ g, p: p.clone().addScaledVector(n, 1.2), got: false }); }
+  }
+  private addItem(k: 'lantern' | 'chime' | 'pad', d: D3, fresh: boolean) {
+    const pl = this.ctx.planet(), wg = this.ctx.wg(); const g = sandboxPiece(k); const { p, n } = pl.spot({ dir: d }); g.position.copy(p).addScaledVector(n, -0.03); g.quaternion.setFromUnitVectors(new V(0, 1, 0), n); g.userData.noGround = !fresh ? false : true; wg.add(g);
+    if (k !== 'pad') addSolidObj(g, k === 'lantern' ? 0.3 : 0.45, 1.5, 'summer:sandbox'); this.items.push({ k, d, g });
+  }
+  private sandbox(k: string) {
+    const pl = this.ctx.planet(), me = this.ctx.player.p; const s = S(); s.items ??= [];
+    const nearest = () => { let bi = -1, bd = 1e9; this.items.forEach((it, i) => { const d = it.g.position.distanceTo(me); if (d < bd) { bd = d; bi = i; } }); return bd < 6 ? bi : -1; };
+    const dirHere = (): D3 => { const f = new V(...this.ctx.up().toArray()); const fw = me.clone().addScaledVector(f, 0).sub(pl.c).normalize(); const t = new V().crossVectors(fw, new V(0, 1, 0)); if (t.lengthSq() < 1e-4) t.set(1, 0, 0); return fw.addScaledVector(t.normalize(), 1.6 / SUMMER_R).normalize().toArray() as D3; };
+    if (k === 'lantern' || k === 'chime' || k === 'pad') { if (s.items.length >= 24) { this.ctx.say('The grove holds 24 pieces · clear one first'); return; } const d = dirHere(); this.addItem(k, d, true); s.items.push({ k, d }); persist(); this.ctx.sfx('collect'); if (k === 'chime') { this.daily('chime'); chime(PENTA[s.items.length % PENTA.length]); } this.ctx.say(`Placed a ${k === 'pad' ? 'bounce pad' : k === 'chime' ? 'chime stone' : 'summer lantern'}`, 1800); return; }
+    const i = nearest(); if (i < 0) { this.ctx.say('Nothing placed near you yet', 1800); return; }
+    const it = this.items[i]; it.g.removeFromParent(); this.items.splice(i, 1); const si = s.items.findIndex(x => x.d.join() === it.d.join() && x.k === it.k); if (si >= 0) s.items.splice(si, 1);
+    if (k === 'move') { const d = dirHere(); this.addItem(it.k, d, true); s.items.push({ k: it.k, d }); this.ctx.say('Moved it here', 1500); } else this.ctx.say('Cleared', 1500);
+    persist(); this.ctx.sfx('blip');
+  }
+  /** daily quest progress (persisted only when it changes) */
+  daily(id: string, add = 1) {
+    const list = dailyFor(today()); const q = list.find(x => x.id === id); if (!q) return; const s = S(); const st = dailyState(); const v = st.prog[id] ?? 0; if (v >= q.need) return;
+    st.prog[id] = Math.min(q.need, v + add); s.daily = st; persist();
+    if (st.prog[id] >= q.need) { chime(784); chime(1046.5, 0.12); this.ctx.say(`✦ Daily quest complete · ${q.label}`, 3500); this.ctx.sfx('key');
+      if (list.every(x => (st.prog[x.id] ?? 0) >= x.need)) setTimeout(() => this.ctx.say('All three daily quests done · the summer glows a little brighter today ✦', 5000), 1800); }
+    if (this.open) this.render();
+  }
+  get dailyList() { const st = dailyState(); return dailyFor(today()).map(q => ({ ...q, prog: st.prog[q.id] ?? 0 })); }
+  openBoard() { this.open = true; this.render(); this.ui.classList.add('show'); return true; }
+  close() { this.open = false; this.ui.classList.remove('show'); }
+  private render() {
+    const step = this.ctx.mainStep(); const labels = SUMMER_MISSIONS[0].objectives.map(o => o.label); const done = !!save.flags.summerCh1;
+    let h = `<h4>${runeSvg('lily', 18)} Main Story · Chapter 1</h4><article class="main"><h3>Echoes of the Fifth Leaf${done ? ' ✓' : ''}</h3><p>${SUMMER_MISSIONS[0].blurb}</p><ol>${labels.map((l, i) => `<li class="${done || i < step ? 'ok' : i === step ? 'cur' : ''}">${l}</li>`).join('')}</ol></article>`;
+    h += `<h4>Daily Quests · ${today()}</h4><div class="daily">${this.dailyList.map(q => `<div class="dq${q.prog >= q.need ? ' ok' : ''}"><span>${q.label}</span><b>${q.prog >= q.need ? '✓' : `${q.prog}/${q.need}`}</b></div>`).join('')}</div>`;
+    let best = 0; try { best = +(localStorage.getItem(bestKey('summer:ringdash')) || 0); } catch { /* */ }
+    h += `<h4>Games</h4><div class="daily"><div class="dq"><span>Lotus Ring Dash (east lagoon)</span><b>${best ? `best ${best.toFixed(1)} s` : 'no time yet'}</b></div><div class="dq"><span>Lantern Relay (south terrace)</span><b>${save.flags.summerRelay ? 'lit ✓' : 'not yet'}</b></div><div class="dq"><span>Maker's Grove sandbox (west)</span><b>${(S().items ?? []).length} placed</b></div></div>`;
+    const L = $('sbList'); if (L) L.innerHTML = h;
+  }
+  startDash() { const pl = this.ctx.planet(), wg = this.ctx.wg(); this.endDash();
+    const pos = RING_DASH.map(d => { const { p, n } = pl.spot({ dir: d }); return p.addScaledVector(n, 1.6); });
+    const rings = pos.map((p, k) => { const m = new THREE.Mesh(new THREE.TorusGeometry(1.9, 0.14, 8, 28), basic(k === 0 ? 0xffd86b : 0x9fe8ff, { transparent: true, opacity: 0.9 })); m.position.copy(p); const n = p.clone().sub(pl.c).normalize(); m.up.copy(n); m.lookAt(pos[(k + 1) % pos.length]); m.userData.noGround = true; m.name = 'dashRing'; wg.add(glow(m, false)); return m; });
+    this.dash = { rings, pos, i: 0, t0: this.ctx.time() + 3, count: 3, on: true }; this.ctx.say('Lotus Ring Dash · 3…', 1000); chime(523.25); }
+  private endDash() { if (this.dash) for (const r of this.dash.rings) r.removeFromParent(); this.dash = null; }
+  startRelay() { if (!this.relay) return; for (const l of this.relay.l) { l.lit = false; l.m.color.setHex(0x5a4a3a); } this.relay.on = true; this.relay.t0 = this.ctx.time(); this.ctx.say('Lantern Relay · light all six lanterns in 45 s!', 3000); chime(587.33); }
+  get state() { return { dash: this.dash ? { i: this.dash.i, n: this.dash.pos.length, on: this.dash.on, count: this.dash.count, pos: this.dash.pos.map(p => p.toArray()) } : null, relay: this.relay ? { on: this.relay.on, lit: this.relay.l.filter(l => l.lit).length, pos: this.relay.l.map(l => l.p.toArray()) } : null,
+    items: this.items.map(i => ({ k: i.k, p: i.g.position.toArray() })), board: this.open, altar: this.altarP.toArray(), boardP: this.boardP.toArray(), dashStart: this.dashStart.toArray(), relayStart: this.relayStart.toArray(), motes: this.motes.filter(m => !m.got).length, daily: this.dailyList }; }
+  tick(dt: number, active: boolean) {
+    this.btn.style.display = 'none'; this.sb.style.display = 'none'; if (!active) { if (this.open) this.close(); this.endDash(); return; }
+    const me = this.ctx.player.p, t = this.ctx.time();
+    if (me.distanceTo(this.boardP) < 4.2) { this.btn.style.display = 'block'; if (this.hint !== 'board') { this.hint = 'board'; } } else if (this.hint === 'board') this.hint = '';
+    if (me.distanceTo(this.ctx.planet().spot({ dir: SL.grove }).p) < 16) this.sb.style.display = 'flex';
+    // motes
+    for (const m of this.motes) { if (m.got) continue; m.g.rotation.y += dt * 2; if (me.distanceTo(m.p) < 1.6) { m.got = true; m.g.visible = false; this.ctx.sfx('collect'); this.daily('motes'); } }
+    // altar: resonate once the four spokes are walked
+    if (this.altarG) { const near = me.distanceTo(this.altarP) < 4.2; const ready = this.ctx.mainStep() >= 4;
+      if (near && ready && !save.flags.summerAltar && this.ctx.spinning()) { save.flags.summerAltar = true; persist(); this.altarT = t; [523.25, 659.25, 783.99, 1046.5].forEach((f, i) => setTimeout(() => chime(f), i * 220)); this.ctx.say('The four Scroll Runes ring together · TOBY · TABOSHI · PATIENCE · SATOSWAP', 6000); }
+      else if (near && !ready && this.hint !== 'altar') { this.hint = 'altar'; this.ctx.say('The altar is quiet. Walk all four spokes of the summer first.', 3500); } else if (!near && this.hint === 'altar') this.hint = '';
+      if (save.flags.summerAltar) this.altarG.children.forEach((c, i) => { if (c.name.startsWith('scrollRune')) c.position.y = 0.25 + Math.sin(t * 1.5 + i) * 0.15; }); }
+    // bounce pads count for the daily
+    this.bounceCd -= dt; if (this.bounceCd <= 0 && this.ctx.player.v.dot(this.ctx.up()) > 15) { this.bounceCd = 1; this.daily('bounce'); }
+    // sandbox: chime stones sing, placed pads bounce
+    for (const it of this.items) { const d = it.g.position.distanceTo(me);
+      if (it.k === 'chime') { const near = d < 1.4; if (near && !it.near) { const idx = Math.abs(Math.round(it.g.position.x * 3 + it.g.position.z * 5)) % PENTA.length; chime(PENTA[idx]); this.daily('play'); } it.near = near; }
+      if (it.k === 'pad' && d < 1.1 && this.ctx.player.grounded) { this.ctx.player.v.addScaledVector(this.ctx.up(), 18); this.ctx.player.grounded = false; this.ctx.sfx('launch'); } }
+    // ring dash
+    if (!this.dash && me.distanceTo(this.dashStart) < 1.3) this.startDash();
+    if (this.dash) { const D = this.dash;
+      if (D.count > 0) { const left = Math.ceil(D.t0 - t); if (left < D.count) { D.count = left; if (left > 0) { this.ctx.say(`Lotus Ring Dash · ${left}…`, 900); chime(523.25); } else { this.ctx.say('GO!', 900); chime(1046.5); } } }
+      else { if (t - D.t0 > 60) { this.ctx.say('Out of time · step on the start pad to try again', 3000); this.endDash(); }
+        else if (me.distanceTo(D.pos[D.i]) < 2.6) { chime(PENTA[D.i % PENTA.length] * 1.5); D.rings[D.i].visible = false; D.i++;
+          if (D.i >= D.pos.length) { const secs = t - D.t0; let best = 0; try { const k = bestKey('summer:ringdash'); best = +(localStorage.getItem(k) || 0); if (!best || secs < best) localStorage.setItem(k, secs.toFixed(2)); } catch { /* */ }
+            this.ctx.say(`Lotus Ring Dash · ${secs.toFixed(1)} s` + (!best || secs < best ? ' · new best!' : ` · best ${best.toFixed(1)} s`), 5000); this.ctx.sfx('key'); this.daily('dash'); this.endDash(); }
+          else (D.rings[D.i].material as THREE.MeshBasicMaterial).color.setHex(0xffd86b); } } }
+    // lantern relay
+    if (this.relay) { const R = this.relay;
+      if (!R.on && me.distanceTo(this.relayStart) < 1.3) this.startRelay();
+      if (R.on) { if (t - R.t0 > 45) { R.on = false; this.ctx.say('The lanterns dim · step on the relay pad to try again', 3000); for (const l of R.l) { l.lit = false; l.m.color.setHex(0x5a4a3a); } }
+        for (const l of R.l) if (!l.lit && me.distanceTo(l.p) < 2.6) { l.lit = true; l.m.color.setHex(0xffc860); chime(PENTA[R.l.filter(x => x.lit).length % PENTA.length]); }
+        if (R.on && R.l.every(l => l.lit)) { R.on = false; save.flags.summerRelay = true; persist(); this.ctx.say(`Lantern Relay lit in ${(t - R.t0).toFixed(1)} s ✦`, 4000); this.ctx.sfx('key'); this.daily('relay'); } }
+      for (const l of R.l) l.g.position.addScaledVector(this.ctx.up(), Math.sin(t * 1.4 + l.p.x) * 0.002); }
+  }
+}
+/** paint the four scroll runes + fifth in a circle (share-card art) */
+export function paintRuneCircle(c: CanvasRenderingContext2D, x: number, y: number, r: number, s: number, fifth = false) {
+  SCROLL_RUNES.forEach((ru, i) => { const a = -Math.PI / 2 + i * Math.PI / 2; c.save(); c.fillStyle = 'rgba(241,227,194,.92)'; c.beginPath(); c.arc(x + Math.cos(a) * r, y + Math.sin(a) * r, s * 0.62, 0, Math.PI * 2); c.fill(); c.restore(); paintRune(c, ru.id, x + Math.cos(a) * r, y + Math.sin(a) * r, s); });
+  if (fifth) { c.save(); c.fillStyle = 'rgba(241,227,194,.95)'; c.beginPath(); c.arc(x, y, s * 0.72, 0, Math.PI * 2); c.fill(); c.restore(); paintRune(c, 'lily', x, y, s * 1.2); }
+}
+export { addSolidStatic };

@@ -14,6 +14,8 @@ export interface MenuHost {
   resume(): void;
   gfxLabel(): string; cycleGfx(): void;
   muted(): boolean; toggleMute(): void;
+  /** M16: Blue-Lotus trail (null until the fifth rune is found) */
+  trail?(): boolean | null; toggleTrail?(): void;
 }
 let host: MenuHost | null = null;
 let root: HTMLElement | null = null;
@@ -125,7 +127,8 @@ function render() {
   root.querySelector('.smAcctWrap')!.innerHTML = pill();
   const q = root.querySelector('.smQuick')!;
   q.innerHTML = `<button id="smSnd" class="smChip${muted ? ' off' : ''}" aria-pressed="${!muted}"><i class="ci snd" aria-hidden="true"></i><span>Sound ${muted ? 'off' : 'on'}</span></button>
-    <button id="smGfx" class="smChip"><i class="ci gfx" aria-hidden="true"></i><span><span class="gl">Graphics · </span>${esc(host.gfxLabel())}</span></button>`;
+    <button id="smGfx" class="smChip"><i class="ci gfx" aria-hidden="true"></i><span><span class="gl">Graphics · </span>${esc(host.gfxLabel())}</span></button>`
+    + (host.trail?.() != null ? `<button id="smTrail" class="smChip${host.trail!() ? '' : ' off'}" aria-pressed="${!!host.trail!()}"><i class="ci lotus" aria-hidden="true"></i><span>Lotus trail ${host.trail!() ? 'on' : 'off'}</span></button>` : '');
   { const n = root.querySelector('.smNote')!;
     n.textContent = note || (SLOT ? 'Your three slots sync to your account.' : 'Progress saves automatically on this device.');
     n.insertAdjacentHTML('beforeend', '<span class="smLegal"><a href="/privacy" target="_blank" rel="noopener">Privacy</a> · <a href="/terms" target="_blank" rel="noopener">Terms</a></span>'); }
@@ -155,6 +158,7 @@ function onClick(e: Event) {
   if (b.id === 'smAcct') { openAccount(); return; }
   if (b.id === 'smSnd') { host.toggleMute(); render(); return; }
   if (b.id === 'smGfx') { host.cycleGfx(); render(); return; }
+  if (b.id === 'smTrail') { host.toggleTrail?.(); render(); return; }
   const n = +(b.dataset.n || 0); const act = b.dataset.act;
   if (!n || !act) return;
   if (act === 'go') pick(n);

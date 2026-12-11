@@ -59,6 +59,7 @@ export function memoryScenes(ctx: ObsCtx): { key: string; title: string; on: boo
   for (const k of ['satoby', 'hush', 'og']) add('camp_' + k, `By the fire · ${k === 'og' ? 'OG' : k[0].toUpperCase() + k.slice(1)}`, !!f['camp:' + k]);
   for (let k = 0; k < 4; k++) add('plate' + k, `Memory plate · Act ${ROMAN[k + 1]}`, !!f['plate' + k]);
   add('signsAll', 'The Six Signs', !!f.signsAll);
+  add('fifthRune', 'The Fifth Rune · the Blue Lily Pad', !!f.fifthRuneFound); /* M16: bonus memory */
   add('chestOpen', 'The Jade Chest', !!f.epilogue);
   add('epilogue', 'The Stone Is Warm', !!f.epilogue, () => epilogueLines(f as Record<string, boolean>));
   return S;

@@ -77,3 +77,5 @@ export function sfx(n: Sfx) {
     case 'portal': tone('sine', 220, 1100, 0.5, 0.2); break;
   }
 }
+/** M16: a bell-like wind-chime note (fundamental + soft overtones), for the Summerland chime stones, ring dash and the fifth rune */
+export function chime(f: number, vol = 0.16) { if (save.muted || !ctx || ctx.state !== 'running') return; tone('sine', f, f, 1.2, vol); tone('triangle', f * 2, f * 2, 0.6, vol * 0.35); tone('sine', f * 3.01, f * 3.01, 0.35, vol * 0.15); }

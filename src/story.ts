@@ -11,12 +11,21 @@ const SAT0 = (id: string) => `https://x.com/sat0ai/status/${id}`;
 const HUSH = (id: string) => `https://x.com/ahushbeforedawn/status/${id}`;
 
 export const JOURNAL: Entry[] = [
+  { id: 'fifthRune', title: 'The Fifth Rune', kind: 'mixed',
+    body: 'On the scroll, beside the teal spiral, sits a small blue lily pad with a notch cut into it. Behind the Observatory it was waiting on a stone lotus. Holding it opened three doors at once: a vault in the Observatory, a trail of blue lotus light, and a sunlit archway in the garden.',
+    sources: [{ label: 'the blue lily-pad mark: the Tobyworld scroll' }] },
+  { id: 'summerland', title: 'Infinite Summerland', kind: 'mixed',
+    body: 'Past the sunlit archway: a summer that does not end. A jade plaza with a golden lotus fountain, and four ways out of it. Sunpetal Meadow to the north, the Azure Lotus Lagoon to the east, the Sky-Lantern Terrace to the south and the Maker’s Grove to the west. The Quest Board in the plaza keeps the story and three new tasks every day.',
+    sources: [{ label: 'world design: TobyVerse' }] },
+  { id: 'starRelic', title: 'The Blue-Lotus Star Relic', kind: 'mixed',
+    body: 'Inside the Observatory the sealed alcove opened. A blue lotus turns over a small star. The inscription: “four runes are four seasons of one pond. the fifth is the lily pad that holds them up. stand on it and the summer never ends.”',
+    sources: [{ label: 'the relic: TobyVerse' }] },
   { id: 'still', title: 'The Still Pond', kind: 'lore',
     body: '“the pond has been still for many moons, but stillness was never sleep. beneath the reeds, old roots have begun to move. forgotten runes hum beneath the water. the gates of a new epoch loosen, one stone at a time.”',
     sources: [{ label: 'tobyworld.app (official site description)', url: 'https://tobyworld.app' }] },
   { id: 'runes', title: 'The Four Runes', kind: 'lore',
-    body: 'Rune3 tells it: rune one burned, baptizing the pond. rune two: TABOSHI sprouted. rune three unfurls at dawn. “when all four glow, TOBYWORLD ascends from pond to continent.” Each world hides one rune-key. The fourth is still dark.',
-    sources: [{ label: 'Rune3 page (archived at tobyisms.com)', url: 'https://www.tobyisms.com/rune3' }, { label: 'rune-key per world: original game design' }] },
+    body: 'Rune3 tells it: rune one burned, baptizing the pond. rune two: TABOSHI sprouted. rune three unfurls at dawn. “when all four glow, TOBYWORLD ascends from pond to continent.” The scroll paints them as four stamps: TOBY (Family), a blue toad. TABOSHI (Growth), a sprout on green. PATIENCE (Loyalty), a red triangle. SATOSWAP (Liquidity), a teal spiral. Each world hides one rune-key.',
+    sources: [{ label: 'Rune3 page (archived at tobyisms.com)', url: 'https://www.tobyisms.com/rune3' }, { label: 'the four symbols: the Tobyworld scroll' }] },
   { id: 'sensei', title: 'Sensei', kind: 'fiction',
     body: 'A quiet bushido toad who keeps watch over the Still-Water Garden. Grey on grey, a crescent smile, eyes split like a moon at dusk. Sensei does not rush. That is the whole point of Sensei.',
     sources: [{ label: 'original character for this fan game' }] },
@@ -292,6 +301,11 @@ export const JOURNAL: Entry[] = [
 
 const HQ = (d: string) => `quote · @ahushbeforedawn · ${d}`;
 export const SCRIPTS: Record<string, Line[]> = {
+  fifthRune: [
+    { who: 'narrator', text: 'Behind the Observatory, on a stone lotus, a small blue lily pad hums. It is the fifth mark from the scroll, the one no gate ever asked for.' },
+    { who: 'sensei', text: 'Four runes for four seasons. And one lily pad to stand on while they turn.' },
+    { who: 'hasu', text: '*Hasu chirps at the light. A blue-gold shimmer curls around her feet.*' },
+    { who: 'narrator', text: 'Across the garden a sunlit archway opens onto a summer that does not end: Infinite Summerland.' }],
   // ---------------- M7 ----------------
   camp_satoby: [
     { who: 'satoby', text: 'sit. the fire is small but it is ours. I carried spores the whole way here, you know.' },

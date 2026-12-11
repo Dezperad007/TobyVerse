@@ -147,6 +147,7 @@ export const MEM_ART: Record<string, string> = {
   plate0: 'pond stone | plate:I | fireflies', plate1: 'deeds stone | plate:II | fireflies', plate2: 'vault stone | plate:III | coins@0.4', plate3: 'beyond stone | plate:IV | rays',
   signsAll: 'jade void | signs:six | rays',
   chestOpen: 'vault stone | chest:open | rays',
+  fifthRune: 'hub water | scrollrunes:five | lilypads fireflies aurora',
   epilogue: 'dawn hills | duo@0.9 | sun@0.55 seed@0.35 fireflies aurora',
   origin: 'dawn clouds | hasu@1.4 | aurora',
   tenthOpen: 'beyond sea | gate | sun:moon@0.5 rays',

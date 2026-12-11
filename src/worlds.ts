@@ -4,6 +4,7 @@ import { ACT2_WORLDS, TERRACE_POS, TERRACE_PORTALS, TERRACE_BACK } from './act2'
 import { ACT3_WORLDS, EMBER_POS, EMBER_PORTALS, EMBER_BACK, EMBER_LAND, LILY_TO_EMBER, EMBER_DOOR4 } from './act3';
 import { applyAct7 } from './act7';
 import { ACT6_WORLDS, COURT_PROPS } from './act6';
+import { SUMMER_WORLD } from './summerland';
 import { ACT4_WORLDS, SKY_POS, SKY_PORTALS, SKY_BACK, SKY_LAND, JADE_GRAINS } from './act4';
 
 export interface OrbDef {
@@ -373,3 +374,6 @@ WORLDS.observatory = {
   portals: [{ planet: 0, spot: d(0, -0.1, 1), to: 'hub', label: 'Still-Water Garden', color: 0x4fb4fe }],
 };
 WORLDS.hub.portals.push({ planet: 0, spot: d(-0.42, 0.5, 0.8), to: 'observatory', label: 'Observatory', color: 0x9fd8ff });
+/* M16: Infinite Summerland (a new world, nothing renumbered) and its sunlit portal, which appears in the garden once the hidden fifth rune is found */
+WORLDS.summerland = SUMMER_WORLD;
+WORLDS.hub.portals.push({ planet: 0, spot: d(0.62, 0.78, -0.12), to: 'summerland', label: 'Infinite Summerland', color: 0xffc94a, showIfFlag: 'fifthRuneFound', sub: 'the fifth rune opened the summer' });
