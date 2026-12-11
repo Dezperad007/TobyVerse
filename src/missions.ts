@@ -156,11 +156,11 @@ export class Missions {
   raceState() { return this.race ? { i: this.race.i, n: this.race.pos.length, t: this.race.i > 0 ? this.now() - this.race.t0 : 0, pos: this.race.pos.map(v => v.toArray()) } : null; }
   private raceTick(key: string, o: Extract<ObjDef, { kind: 'race' }>) {
     const w = this.ctx.world(); let r = this.race;
-    if (!r || r.key !== key || r.w !== w || !r.rings[0]?.parent) { this.clearRace(); r = this.race = this.buildRace(key, w, o); if (!r) return 0; }
+    if (!r || r.key !== key || r.w !== w || !r.rings[0]?.parent || (!!this.ctx.group && r.rings[0].parent !== this.ctx.group())) { /* a world reload replaces the world group: rings left on the old (detached) group are invisible, so rebuild */ this.clearRace(); r = this.race = this.buildRace(key, w, o); if (!r) return 0; }
     const now = this.now();
     if (o.ride && !this.ctx.riding?.()) { if (r.i > 0) { r.i = 0; this.ctx.say('Hasu has to carry you · back to the first ring'); this.paint(); } return 0; }
     if (r.i > 0 && now - r.t0 > o.time) { r.i = 0; this.ctx.say('Out of time · back to the first ring'); this.paint(); }
-    if (this.ctx.player().distanceTo(r.pos[r.i]) < 2.7) {
+    if (this.hits(r.pos[r.i])) {
       if (r.i === 0) r.t0 = now; r.i++; this.ctx.sfx('collect');
       if (r.i >= r.pos.length) { const secs = now - r.t0; let best = 0; /* M8c: finish time, with a best kept on this device only (never in the synced save) */
         try { const k = bestKey(key); best = +(localStorage.getItem(k) || 0); if (!best || secs < best) localStorage.setItem(k, secs.toFixed(2)); } catch { /* private mode */ }
@@ -171,6 +171,11 @@ export class Missions {
     }
     return 0;
   }
+  /** ring hit: within 3.3 m of the ring centre, or passing through the ring's opening (within 2.4 m of its axis plane and inside the hoop) */
+  private hits(q: THREE.Vector3) { const me = this.ctx.player(); if (me.distanceTo(q) < 3.3) return true;
+    const r = this.race!; const k = r.pos.indexOf(q); const ring = r.rings[k]; if (!ring) return false;
+    const n = this.v.copy(new THREE.Vector3(0, 0, 1)).applyQuaternion(ring.getWorldQuaternion(new THREE.Quaternion())); const d = this.t.copy(me).sub(q);
+    const along = d.dot(n); if (Math.abs(along) > 2.4) return false; return d.addScaledVector(n, -along).length() < 2.4; }
   private buildRace(key: string, w: string, o: Extract<ObjDef, { kind: 'race' }>): Race | null {
     const g = this.ctx.group?.(); if (!g || !this.ctx.spotPN) return null;
     const pos: THREE.Vector3[] = [], ns: THREE.Vector3[] = [];

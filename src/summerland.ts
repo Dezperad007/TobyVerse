@@ -205,26 +205,31 @@ export const VAULT_TEXT = 'Star-Relic inscription: “four runes are four season
    and off the bloom layer so it never flares on High */
 let moteTex: THREE.Texture | null = null;
 function softMote() { if (moteTex) return moteTex; const c = document.createElement('canvas'); c.width = c.height = 32; const x = c.getContext('2d')!; const gr = x.createRadialGradient(16, 16, 0, 16, 16, 16);
-  gr.addColorStop(0, 'rgba(255,255,255,1)'); gr.addColorStop(0.35, 'rgba(255,255,255,.55)'); gr.addColorStop(1, 'rgba(255,255,255,0)'); x.fillStyle = gr; x.fillRect(0, 0, 32, 32);
+  gr.addColorStop(0, 'rgba(255,255,255,1)'); gr.addColorStop(0.5, 'rgba(255,255,255,.92)'); gr.addColorStop(0.78, 'rgba(255,255,255,.45)'); gr.addColorStop(1, 'rgba(255,255,255,0)'); x.fillStyle = gr; x.fillRect(0, 0, 32, 32);
   moteTex = new THREE.CanvasTexture(c); moteTex.userData.keep = true; return moteTex; }
 export class LotusTrail {
-  pts: THREE.Points; private pos: Float32Array; private vel: Float32Array; private life: Float32Array; private base: Float32Array; private col: Float32Array; private i = 0; private acc = 0; readonly N = 60; readonly LIFE = 1.1;
+  pts: THREE.Points; private pos: Float32Array; private vel: Float32Array; private life: Float32Array; private base: Float32Array; private col: Float32Array; private alpha: Float32Array; private i = 0; private acc = 0; readonly N = 110; readonly LIFE = 2.2;
+  private mat: THREE.ShaderMaterial;
   constructor(scene: THREE.Scene) {
-    this.pos = new Float32Array(this.N * 3); this.vel = new Float32Array(this.N * 3); this.life = new Float32Array(this.N); this.col = new Float32Array(this.N * 3); this.base = new Float32Array(this.N * 3); const c = new THREE.Color();
-    for (let i = 0; i < this.N; i++) { c.setHex(i % 3 ? 0x8cc8ff : 0xffe2a0); this.base.set([c.r, c.g, c.b], i * 3); this.pos[i * 3 + 1] = -9999; }
-    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(this.pos, 3)); g.setAttribute('color', new THREE.BufferAttribute(this.col, 3));
-    this.pts = new THREE.Points(g, new THREE.PointsMaterial({ size: 0.12, map: softMote(), vertexColors: true, transparent: true, opacity: 0.45, depthWrite: false, blending: THREE.AdditiveBlending }));
+    this.pos = new Float32Array(this.N * 3); this.vel = new Float32Array(this.N * 3); this.life = new Float32Array(this.N); this.col = new Float32Array(this.N * 3); this.base = new Float32Array(this.N * 3); this.alpha = new Float32Array(this.N); const c = new THREE.Color();
+    /* NB31: clearer Blue-Lotus trail. Mostly blue lotus motes with a few warm ones, drawn with normal blending so they read on bright lava too */
+    for (let i = 0; i < this.N; i++) { c.setHex(i % 4 ? 0x6fb6ff : 0xffe2a0); this.base.set([c.r, c.g, c.b], i * 3); this.pos[i * 3 + 1] = -9999; }
+    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(this.pos, 3)); g.setAttribute('color', new THREE.BufferAttribute(this.col, 3)); g.setAttribute('aAlpha', new THREE.BufferAttribute(this.alpha, 1));
+    this.mat = new THREE.ShaderMaterial({ vertexColors: true, uniforms: { uSize: { value: 0.62 }, uScale: { value: 400 }, uTex: { value: softMote() } }, transparent: true, depthWrite: false, toneMapped: false,
+      vertexShader: 'attribute float aAlpha; varying float vA; varying vec3 vC; uniform float uSize; uniform float uScale; void main(){ vA = aAlpha; vC = color; vec4 mv = modelViewMatrix * vec4(position, 1.0); gl_PointSize = uSize * uScale / max(0.1, -mv.z); gl_Position = projectionMatrix * mv; }',
+      fragmentShader: 'uniform sampler2D uTex; varying float vA; varying vec3 vC; void main(){ float m = texture2D(uTex, gl_PointCoord).a; if (m < 0.02 || vA <= 0.0) discard; float core = smoothstep(0.45, 0.95, m); vec3 c = mix(vC, vec3(0.80, 0.91, 1.0), core * 0.35); gl_FragColor = vec4(c, m * vA); \n#include <colorspace_fragment> }' });
+    this.pts = new THREE.Points(g, this.mat); this.pts.onBeforeRender = r => { this.mat.uniforms.uScale.value = r.getRenderTarget() ? r.getRenderTarget()!.height * 0.5 : (r.domElement.height * 0.5); };
     this.pts.frustumCulled = false; this.pts.name = 'lotusTrail'; scene.add(this.pts);
   }
   tick(dt: number, on: boolean, emitters: THREE.Vector3[], up: THREE.Vector3, speed: number, vel?: THREE.Vector3) {
-    this.pts.visible = on; if (!on) return; this.acc += dt * (2.5 + Math.min(speed, 8) * 0.9);
+    this.pts.visible = on; if (!on) return; this.acc += dt * (6 + Math.min(speed, 8) * 1.8);
     const back = new V(); if (vel && speed > 0.3) back.copy(vel).addScaledVector(up, -vel.dot(up)).normalize().multiplyScalar(-0.45);
-    while (this.acc > 1) { this.acc -= 1; for (const e of emitters) { const k = this.i++ % this.N; const a = Math.random() * 6.283, r = 0.12 + Math.random() * 0.22, h = 0.06 + Math.random() * 0.4;
+    while (this.acc > 1) { this.acc -= 1; for (const e of emitters) { const k = this.i++ % this.N; const a = Math.random() * 6.283, r = 0.12 + Math.random() * 0.26, h = 0.06 + Math.random() * 0.45;
       this.pos.set([e.x + back.x + Math.cos(a) * r + up.x * h, e.y + back.y + up.y * h, e.z + back.z + Math.sin(a) * r + up.z * h], k * 3);
       this.vel.set([up.x * 0.25 + (Math.random() - 0.5) * 0.12, up.y * 0.25 + (Math.random() - 0.5) * 0.12, up.z * 0.25 + (Math.random() - 0.5) * 0.12], k * 3); this.life[k] = this.LIFE; } }
-    for (let k = 0; k < this.N; k++) { if (this.life[k] <= 0) { this.col[k * 3] = this.col[k * 3 + 1] = this.col[k * 3 + 2] = 0; continue; } this.life[k] -= dt; if (this.life[k] <= 0) { this.pos[k * 3 + 1] = -9999; continue; }
-      const t = this.life[k] / this.LIFE, f = Math.min(1, (1 - t) * 6) * t * t; for (let j = 0; j < 3; j++) { this.pos[k * 3 + j] += this.vel[k * 3 + j] * dt; this.col[k * 3 + j] = this.base[k * 3 + j] * f; } }
-    (this.pts.geometry.attributes.position as THREE.BufferAttribute).needsUpdate = true; (this.pts.geometry.attributes.color as THREE.BufferAttribute).needsUpdate = true;
+    for (let k = 0; k < this.N; k++) { if (this.life[k] <= 0) { this.alpha[k] = 0; continue; } this.life[k] -= dt; if (this.life[k] <= 0) { this.pos[k * 3 + 1] = -9999; this.alpha[k] = 0; continue; }
+      const t = this.life[k] / this.LIFE; this.alpha[k] = Math.min(1, (1 - t) * 6) * Math.min(1, t * 1.6) * 0.9; for (let j = 0; j < 3; j++) { this.pos[k * 3 + j] += this.vel[k * 3 + j] * dt; this.col[k * 3 + j] = this.base[k * 3 + j]; } }
+    (this.pts.geometry.attributes.position as THREE.BufferAttribute).needsUpdate = true; (this.pts.geometry.attributes.color as THREE.BufferAttribute).needsUpdate = true; (this.pts.geometry.attributes.aAlpha as THREE.BufferAttribute).needsUpdate = true;
   }
 }
 

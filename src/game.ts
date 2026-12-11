@@ -1829,9 +1829,9 @@ export function startGame(canvas: HTMLCanvasElement) {
   $('bLog').addEventListener('click', () => { if (journalOpen()) closeJournal(); else if (!dlgActive()) openJournal(); });
   $('jClose').addEventListener('click', closeJournal);
   $('bTrail').addEventListener('click', () => { if (save.flags.fifthRuneFound) setTrail(!save.flags.lotusTrail); });
-  $('bBoard').addEventListener('click', () => { if (world.id === SUMMER_ID) summer?.openBoard(); });
+  $('bBoard').addEventListener('click', () => { if (world.id === SUMMER_ID) summer?.openBoard(); else missions?.openBoard(); }); /* phones have no B key: the menu opens the mission board too */
   const menuExtras = () => { const tb = $('bTrail') as HTMLButtonElement, bb = $('bBoard') as HTMLButtonElement; const tOn = !!save.flags.fifthRuneFound; if (tb.hidden === tOn) tb.hidden = !tOn;
-    const lbl = save.flags.lotusTrail ? 'TRAIL ON' : 'TRAIL OFF'; if (tOn && tb.textContent !== lbl) tb.textContent = lbl; const bOn = world.id === SUMMER_ID; if (bb.hidden === bOn) bb.hidden = !bOn; }; /* M17 */
+    const lbl = save.flags.lotusTrail ? 'TRAIL ON' : 'TRAIL OFF'; if (tOn && tb.textContent !== lbl) tb.textContent = lbl; const bOn = world.id === SUMMER_ID || !!missions?.here().length; if (bb.hidden === bOn) bb.hidden = !bOn; const bl = world.id === SUMMER_ID ? 'QUEST BOARD' : 'MISSIONS'; if (bb.textContent !== bl) bb.textContent = bl; }; /* M17 */
   initAudioLifecycle();
   $('cutSkip').addEventListener('click', e => { e.preventDefault(); if (cut) cutDone(); });
   addEventListener('keydown', e => {
