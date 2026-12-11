@@ -1,5 +1,5 @@
-export interface InputState { x: number; y: number; jump: boolean; spin: boolean; decode: boolean; ride: boolean; camYaw: number; }
-export const input: InputState = { x: 0, y: 0, jump: false, spin: false, decode: false, ride: false, camYaw: 0 };
+export interface InputState { x: number; y: number; jump: boolean; spin: boolean; decode: boolean; ride: boolean; camYaw: number; camPitch: number; camZoom: number; }
+export const input: InputState = { x: 0, y: 0, jump: false, spin: false, decode: false, ride: false, camYaw: 0, camPitch: 0, camZoom: 0 };
 /** Player 2 (Keeper co-op): arrow keys + Enter / Numpad0 / '/', or a click / tap on the world. */
 export const p2 = { x: 0, y: 0, act: false, tap: null as null | { x: number; y: number }, toggle: false, cycle: false };
 const coop = () => document.body.classList.contains('coop');
@@ -67,12 +67,18 @@ export function initInput() {
     document.addEventListener('visibilitychange', () => { if (document.hidden) clr(); }); addEventListener('pagehide', clr); }
   press('bJump', 'jump'); press('bSpin', 'spin'); press('bDecode', 'decode'); press('bRide', 'ride');
 
-  // camera drag (mouse or touch, anywhere not on controls)
+  // camera drag (mouse left/right button or touch, anywhere not on controls): horizontal = yaw, vertical = pitch (M17)
   // a quick click / tap that barely moves = Player 2 sends the Keeper there (co-op only)
-  let cid = -1, lx = 0, sx = 0, sy = 0, st = 0, moved = 0;
-  addEventListener('pointerdown', e => { const t = e.target as HTMLElement; if (t.closest('#stickZone,#stick,#btns,#hudbtns,#menuSheet,#menuScrim,#dlg,#journal,#acct,#tx,#credits,#boss,#startMenu')) return; cid = e.pointerId; lx = sx = e.clientX; sy = e.clientY; st = performance.now(); moved = 0; });
-  addEventListener('pointermove', e => { if (e.pointerId === cid) { const dx = e.clientX - lx; moved = Math.max(moved, Math.hypot(e.clientX - sx, e.clientY - sy)); if (!coop() || moved > 10) input.camYaw += dx * 0.006; lx = e.clientX; } });
-  addEventListener('pointerup', e => { if (e.pointerId !== cid) return; cid = -1; if (coop() && !blocked() && moved < 10 && performance.now() - st < 350) p2.tap = { x: e.clientX, y: e.clientY }; });
+  let cid = -1, lx = 0, ly = 0, sx = 0, sy = 0, st = 0, moved = 0;
+  const UI = '#stickZone,#stick,#btns,#hudbtns,#menuSheet,#menuScrim,#dlg,#journal,#acct,#tx,#credits,#boss,#startMenu,#cutUI,button,a,input,textarea,select,[role=dialog]';
+  addEventListener('pointerdown', e => { const t = e.target as HTMLElement; if (t.closest(UI) || (e.pointerType === 'mouse' && e.button !== 0 && e.button !== 2)) return; cid = e.pointerId; lx = sx = e.clientX; ly = sy = e.clientY; st = performance.now(); moved = 0; });
+  addEventListener('pointermove', e => { if (e.pointerId !== cid) return; const dx = e.clientX - lx, dy = e.clientY - ly; moved = Math.max(moved, Math.hypot(e.clientX - sx, e.clientY - sy));
+    if (moved > (coop() ? 10 : 3) && !blocked()) { input.camYaw += dx * 0.006; input.camPitch += dy * 0.005; } lx = e.clientX; ly = e.clientY; });
+  const up = (e: PointerEvent) => { if (e.pointerId !== cid) return; cid = -1; if (e.type === 'pointerup' && coop() && !blocked() && moved < 10 && performance.now() - st < 350) p2.tap = { x: e.clientX, y: e.clientY }; };
+  addEventListener('pointerup', up); addEventListener('pointercancel', up);
+  // mouse wheel / trackpad: zoom (only over the 3D view, never while a panel scrolls)
+  addEventListener('wheel', e => { if ((e.target as HTMLElement)?.tagName !== 'CANVAS' || blocked()) return; e.preventDefault(); input.camZoom += Math.max(-0.25, Math.min(0.25, e.deltaY * 0.0012)); }, { passive: false });
+  document.getElementById('c')?.addEventListener('contextmenu', e => e.preventDefault());
 }
 
 export function pollAxes() {
@@ -94,5 +100,7 @@ export function pollAxes() {
   const m = Math.hypot(x, y); if (m > 1) { x /= m; y /= m; }
   if (keys.has('KeyQ')) input.camYaw -= 0.04;
   if (keys.has('KeyE')) input.camYaw += 0.04;
+  if (keys.has('PageUp')) input.camPitch -= 0.025; if (keys.has('PageDown')) input.camPitch += 0.025; /* M17: pitch keys */
+  if (keys.has('Minus') || keys.has('NumpadSubtract')) input.camZoom += 0.02; if (keys.has('Equal') || keys.has('NumpadAdd')) input.camZoom -= 0.02;
   input.x = x; input.y = y;
 }

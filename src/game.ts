@@ -32,7 +32,7 @@ import { riftPiece, relayBase, sporeBasin, satobyPerch, terraceProp, mergedBody,
 import { Observatory, OBS_ID, obsWakeSeen, markObsWake, orreryWorlds, memoryScenes } from './observatory';
 import { musicWorld, musicIntensity, musicState } from './music';
 import { portalArch, portalRunes, portalVortex, solidify, solidAudit, runeStones, clearMystic, mysticTick } from './mystic';
-import { Summerland, SUMMER_ID, SUMMER_MISSIONS, fifthPerch, FIFTH_DIR, summerArch, relicVault, VAULT_DIR, VAULT_TEXT, LotusTrail } from './summerland';
+import { Summerland, SUMMER_ID, SUMMER_MISSIONS, fifthPerch, FIFTH_DIR, setFifthState, tickFifth, sanctuaryFloor, SANCT_PORTAL_DIR, FIFTH_HINT, summerArch, relicVault, VAULT_DIR, VAULT_TEXT, LotusTrail } from './summerland';
 import { runeSvg, runeTablet, SCROLL_RUNES, type RuneId } from './scrollrunes';
 import { chime } from './audio';
 import { Gfx, GQ, dressRig, counterfeitShimmer, rememberedShader, shared, toon, glow, glowBright, atmosphere, fadeAtmosphere, blobShadow, placeBlob, outline, rimLight, glitchSkin, fireflies, lookOf, TABOSHI_L, type Quality } from './gfx';
@@ -149,9 +149,9 @@ export function startGame(canvas: HTMLCanvasElement) {
   const anchors: { p: THREE.Vector3; planet: number; g: THREE.Group }[] = [];
   const cams: { g: THREE.Group; head: THREE.Object3D; cone: THREE.Mesh; p: THREE.Vector3; n: THREE.Vector3; planet: number; ph: number }[] = [];
   let time = 0, portalCd = 0, loading = false, camInit = false, hubTotalLabel: THREE.Sprite | null = null, faceTargetHub = new V();
-  const isPaused = () => menuIsOpen() || dlgActive() || journalOpen() || shareOpen() || creditsOn || accountOpen() || !!missions?.open || !!obs?.open || !!summer?.open;
+  const isPaused = () => !!cut || menuIsOpen() || dlgActive() || journalOpen() || shareOpen() || creditsOn || accountOpen() || !!missions?.open || !!obs?.open || !!summer?.open;
   let solidGuard: { p: THREE.Vector3; r: number; k: string }[] = []; /* M9l: points solids must keep clear */
-  let summer: Summerland | null = null; let trail: LotusTrail | null = null; let fifth: THREE.Group | null = null, vault: THREE.Group | null = null, vaultRead = false, fifthNear = false; /* M16 */
+  let summer: Summerland | null = null; let trail: LotusTrail | null = null; let cut: { t: number; alt: THREE.Vector3; an: THREE.Vector3; pp: THREE.Vector3; pn: THREE.Vector3; side: THREE.Vector3; portal: THREE.Group | null; beam: THREE.Mesh; banner: boolean } | null = null; let camPitch = 0, camZoom = 1; let fifthHintT = -99; /* M17 */ let fifth: THREE.Group | null = null, vault: THREE.Group | null = null, vaultRead = false, fifthNear = false; /* M16 */
   let obs: Observatory | null = null; let obsHubT = 0; /* M8: the Observatory (built on first visit; derived state only) */
   let missions: Missions | null = null; let cpT = 0; // mission engine + open-world checkpoint timer
   const lbl = (text: string, color?: string, scale?: number, sub?: string) => { const s = makeLabel(text, color, scale, sub); labels.push(s); return s; };
@@ -384,7 +384,9 @@ export function startGame(canvas: HTMLCanvasElement) {
     if (world.id === "hub") { faceTargetHub.copy(faceTarget); buildHub(faceTarget); }
     fifth = null; vault = null; vaultRead = false; fifthNear = false;
     if (world.id === 'hub') { /* M16: the hidden fifth rune, tucked behind the Observatory */
-      const g = fifthPerch(!!save.flags.fifthRuneFound); const { p, n } = planets[0].spot({ dir: FIFTH_DIR }); g.position.copy(p); orient(g, n); wg.add(g); g.updateMatrixWorld(true); addSolidObj(g, 0.55, 1.2, 'fifthPerch'); fifth = g; }
+      /* M17: the Fifth-Leaf Sanctuary on the empty far side (south pole); dormant until all four Scroll Runes are awake, stays lit once claimed */
+      const g = fifthPerch(fifthState()); const { p, n } = planets[0].spot({ dir: FIFTH_DIR }); g.position.copy(p); orient(g, n); wg.add(g); g.updateMatrixWorld(true); addSolidObj(g, 0.75, 1.4, 'fifthPerch'); fifth = g;
+      const mid = new V(...FIFTH_DIR).add(new V(...SANCT_PORTAL_DIR)).normalize(); const fl = sanctuaryFloor(6.2, planets[0].def.size); const sp = planets[0].spot({ dir: mid.toArray() as [number, number, number] }); fl.position.copy(sp.p).addScaledVector(sp.n, -0.04); orient(fl, sp.n); wg.add(fl); }
     if (world.id === SUMMER_ID) summer?.build(); /* M16: Infinite Summerland */
     if (world.id === OBS_ID) { /* M16: scroll rune plaques on the four hall pillars + the Star-Relic vault */
       const pl = planets[0]; const top = pl.spot(world.spawn.spot).p;
@@ -499,7 +501,7 @@ export function startGame(canvas: HTMLCanvasElement) {
     if (pd.showIfFlag && !save.flags[pd.showIfFlag]) return;
     locked = worldLock(target); if (target.tenth && !tenthOpen() && world.id === 'hub' && pd.planet === 0) locked = save.gates.beyond ? 'Sealed again — the way past the Gates is now the Tenth Gate, on the Continent' : 'Sealed — the way past the Gates is the Tenth Gate, on the Continent'; /* M6 re-lock (derived) */
     const { p, n } = planets[pd.planet].spot(pd.spot);
-    const group = new THREE.Group(); group.position.copy(p).addScaledVector(n, 1.9); faceToward(group, n, portalFace);
+    const group = new THREE.Group(); group.position.copy(p).addScaledVector(n, 1.9); faceToward(group, n, pd.to === SUMMER_ID && world.id === 'hub' ? planets[0].spot({ dir: FIFTH_DIR }).p : portalFace); /* M17: the Summerland arch faces its altar */
     const col = locked ? 0x555a66 : pd.color;
     const ring = new THREE.Mesh(new THREE.TorusGeometry(1.5, 0.14, 10, 36), new THREE.MeshBasicMaterial({ color: col })); group.add(ring);
     const disc = new THREE.Mesh(new THREE.CircleGeometry(1.4, 28), new THREE.MeshBasicMaterial({ color: col, transparent: true, opacity: locked ? 0.12 : 0.4, side: THREE.DoubleSide, forceSinglePass: true, blending: THREE.AdditiveBlending, depthWrite: false })); group.add(disc);
@@ -1732,6 +1734,7 @@ export function startGame(canvas: HTMLCanvasElement) {
     camUp.lerp(up, 1 - Math.exp(-7 * dt)).normalize();
     const cf = t1.copy(camFwd).addScaledVector(camUp, -camFwd.dot(camUp)).normalize();
     const focus = t2.copy(player.p).addScaledVector(camUp, PH * 0.66); // camera frames the compact body a touch closer
+    if (cutCam) { camera.position.copy(cutCam.from); camera.up.copy(cutCam.up); camera.lookAt(cutCam.to); return; }
     if (shotCam) { camera.position.copy(shotCam.from); camera.up.copy(shotCam.up); camera.lookAt(shotCam.to); return; }
     if (menuIsOpen() && planets[0]) { // start menu: a slow, high orbit around the current world's home body
       menuT += dt; const pc = planets[0].c, R = planets[0].def.size + (planets[0].def.tube ?? 0), a = 0.6 + menuT * 0.045;
@@ -1743,11 +1746,17 @@ export function startGame(canvas: HTMLCanvasElement) {
       planets.forEach(pl => { R = Math.max(R, pl.c.distanceTo(c) + pl.def.size + (pl.def.tube ?? 0)); });
       camera.position.copy(c).add(new V(0.55, 0.62, 0.9).normalize().multiplyScalar(ovDist ?? R * 2.1)); (scene.fog as THREE.Fog).near = 2000; (scene.fog as THREE.Fog).far = 4000; camera.far = 4000; camera.updateProjectionMatrix(); camera.up.set(0, 1, 0); camera.lookAt(c); return;
     }
-    const wantPos = t3.copy(focus).addScaledVector(camUp, 3.75).addScaledVector(cf, -6.8);
+    /* M17: pitch + zoom. Elevation clamps above the horizon; pitching further 'up' tilts the view skyward from a low camera */
+    camPitch = THREE.MathUtils.clamp(camPitch + input.camPitch, -0.85, 0.7); camZoom = THREE.MathUtils.clamp(camZoom * Math.exp(input.camZoom), 0.6, 1.8); input.camPitch = 0; input.camZoom = 0;
+    const el = THREE.MathUtils.clamp(CAM_EL + camPitch, 0.12, 1.2), cd = CAM_D * camZoom, skyTilt = Math.max(0, 0.12 - (CAM_EL + camPitch));
+    const wantPos = t3.copy(focus).addScaledVector(camUp, Math.sin(el) * cd).addScaledVector(cf, -Math.cos(el) * cd);
     if (!camInit) { camPos.copy(wantPos); camFocus.copy(focus); camInit = true; } else { camPos.lerp(wantPos, 1 - Math.exp(-9 * dt)); camFocus.lerp(focus, 1 - Math.exp(-16 * dt)); }
     const fovT = player.flyTo >= 0 ? 70 : 62; if (Math.abs(camera.fov - fovT) > 0.01) { camera.fov += (fovT - camera.fov) * (1 - Math.exp(-3 * dt)); camera.updateProjectionMatrix(); }
     camera.position.copy(camPos); if (sq.kick > 0) camera.position.addScaledVector(camUp, -Math.sin(sq.kick * 18) * sq.kick); camera.up.copy(camUp); camera.lookAt(camFocus);
+    { const pl = planets[player.planet]; if (pl) { const d = pl.sdf(camera.position, camTmp2); if (d < 0.6) camera.position.addScaledVector(camTmp2, 0.6 - d); } } /* never underground */
+    if (skyTilt > 0) camera.rotateX(skyTilt * 1.1);
   }
+  const CAM_EL = Math.atan2(3.75, 6.8), CAM_D = Math.hypot(3.75, 6.8), camTmp2 = new V();
 
   // ---------- UI wiring ----------
   const closeCard = () => { skipAll(); closeJournal(); };
@@ -1755,8 +1764,14 @@ export function startGame(canvas: HTMLCanvasElement) {
   $('dlgSkip').addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); skipAll(); });
   $('bLog').addEventListener('click', () => { if (journalOpen()) closeJournal(); else if (!dlgActive()) openJournal(); });
   $('jClose').addEventListener('click', closeJournal);
+  $('bTrail').addEventListener('click', () => { if (save.flags.fifthRuneFound) setTrail(!save.flags.lotusTrail); });
+  $('bBoard').addEventListener('click', () => { if (world.id === SUMMER_ID) summer?.openBoard(); });
+  const menuExtras = () => { const tb = $('bTrail') as HTMLButtonElement, bb = $('bBoard') as HTMLButtonElement; const tOn = !!save.flags.fifthRuneFound; if (tb.hidden === tOn) tb.hidden = !tOn;
+    const lbl = save.flags.lotusTrail ? 'TRAIL ON' : 'TRAIL OFF'; if (tOn && tb.textContent !== lbl) tb.textContent = lbl; const bOn = world.id === SUMMER_ID; if (bb.hidden === bOn) bb.hidden = !bOn; }; /* M17 */
   initAudioLifecycle();
+  $('cutSkip').addEventListener('click', e => { e.preventDefault(); if (cut) cutDone(); });
   addEventListener('keydown', e => {
+    if (cut) { if (e.code === 'Escape' || e.code === 'Space' || e.code === 'Enter') { e.preventDefault(); cutDone(); } return; } /* M17 */
     if (accountOpen() || menuIsOpen() || shareOpen()) return;
     if (creditsOn) { if (e.code === 'Escape' || e.code === 'Enter') closeCredits(); return; }
     if (dlgActive()) { if (e.code === 'Enter' || e.code === 'Space' || e.code === 'KeyZ') advance(); if (e.code === 'Escape') skipAll(); return; }
@@ -1804,7 +1819,7 @@ export function startGame(canvas: HTMLCanvasElement) {
     get m4() { return { anchors, cams, sunPhase, slowF, alarmT, camBlind, motionT, bubble: !!bubble?.visible }; }, /* M4 test hook */
     get m5() { return { era, echoes: echoes.length, strings: strings.length, grains: grainCount(), rhythmN, segs: fields.segs.length }; }, setEra: (k: number) => setEra(k, false), /* M5 test hook */
     get missions() { return missions; }, get props() { return props; }, get heat() { return G$.heatLevel; }, get obs() { return obs?.state ?? null; }, obsScope: () => getObs().openScope(), obsAlcove: () => getObs().openAlcove(), obsView: (id: string) => getObs().view(id), obsFar: () => getObs().farStar(), obsList: () => getObs().showList(), obsClose: () => obs?.close(), doorMsg: (n: number) => doorMsg(n), jumpHeld: () => jumpHeld(), obsBossKeys: () => [...orreryWorlds(WORLDS).filter(w => w.boss).map(w => w.id === 'rift' ? 'riftDone' : bossKey(w.id)), ...GRAIN_WORLDS.map(w => 'grain:' + w), ...SIGNS.map((_, k) => 'sign' + k), ...PLATES.map((_, k) => PLATE_FLAG(k))], worldKnown, worldLock: (id: string) => WORLDS[id] ? worldLock(WORLDS[id]) : null, rune1, get lod() { return { n: lodSet.length, off: lodSet.filter(e => e.off).length, open: !!world.open }; }, currentPts: (i: number) => world.currents?.[i]?.pts ?? null, get m7() { return { daily: dailyG ? { isle: dailyG.userData.isle, claimed: dailyClaimed(), info: dailyInfo, pos: dailyG.position.toArray() } : null, crown: !!crown, crownParent: crown?.parent === rig.root, signs: signCount(save.flags), plates: PLATES.filter((_, j) => save.flags[PLATE_FLAG(j)]).length, spores: totalSpores() }; }, get m6() { return { tenthOpen: tenthOpen(), placed: placed(), act4All: act4All(), elder: elder(), rune4: rune4(), epi, chestBusy, sil: sil ? { yaw: silYaw, walk: silWalk, visible: sil.visible, pos: sil.position.toArray() } : null }; }, musicState, playTitle, get titleOn() { return titleOn; }, say, transmit, layoutHud, clearMessages, play, gfx: G$, rig, renderer, audioState, audioError, setQuality: (q: Quality) => setQuality(q), ride,
-    get summer() { return summer?.state ?? null; }, summerBoard: () => summer?.openBoard(), summerClose: () => summer?.close(), summerPlace: (k: string) => (summer as any)?.sandbox(k), fifth: () => fifth ? { p: (fifth.userData.rune as THREE.Object3D).getWorldPosition(new V()).toArray(), found: !!save.flags.fifthRuneFound } : null, vault: () => vault ? { open: !!vault.userData.relic, p: vault.position.toArray() } : null, trail: () => !!trail?.pts.visible, setTrail, runeTablets: () => { const o: string[] = []; wg.traverse(x => { if (x.name.startsWith('scrollRune:')) o.push(x.name.slice(11)); }); return o; },
+    get summer() { return summer?.state ?? null; }, summerBoard: () => summer?.openBoard(), summerClose: () => summer?.close(), summerPlace: (k: string) => (summer as any)?.sandbox(k), fourRunes: () => fourRunes(), fifthState: () => fifth?.userData.state ?? null, cut: () => cut ? { t: cut.t, banner: cut.banner, portalH: cut.portal ? cut.portal.position.clone().sub(cut.pp).dot(cut.pn) : null } : null, skipCut: () => { if (cut) cutDone(); }, cam: () => ({ pitch: camPitch, zoom: camZoom, pos: camera.position.toArray(), dir: camera.getWorldDirection(new V()).toArray() }), fifth: () => fifth ? { p: (fifth.userData.rune as THREE.Object3D).getWorldPosition(new V()).toArray(), found: !!save.flags.fifthRuneFound, visible: (fifth.userData.rune as THREE.Object3D).visible && fifth.parent === wg, state: fifth.userData.state } : null, vault: () => vault ? { open: !!vault.userData.relic, p: vault.position.toArray() } : null, trail: () => !!trail?.pts.visible, setTrail, runeTablets: () => { const o: string[] = []; wg.traverse(x => { if (x.name.startsWith('scrollRune:')) o.push(x.name.slice(11)); }); return o; },
     groundCheck: (eps?: number) => groundCheck(eps), solidAudit: () => solidAudit(wg), /* M15 */ solids: () => solidList(), solidGuard: () => solidGuard.map(q => ({ p: q.p.toArray(), r: q.r, k: q.k })), worldIds: () => Object.keys(WORLDS), /* M9 test hooks */
     lookAt: (x: number, y: number, z: number) => { camFwd.set(x, y, z).sub(player.p); camFwd.addScaledVector(up, -camFwd.dot(up)).normalize(); player.face.copy(camFwd); camInit = false; },
   };
@@ -1816,23 +1831,65 @@ export function startGame(canvas: HTMLCanvasElement) {
     trail: () => save.flags.fifthRuneFound ? !!save.flags.lotusTrail : null, toggleTrail: () => { save.flags.lotusTrail = !save.flags.lotusTrail; persist(); },
   }, bootMenu);
   function setTrail(on: boolean) { save.flags.lotusTrail = on; persist(); say(on ? 'Blue-Lotus trail on ✦' : 'Blue-Lotus trail off', 2000); }
+  /** M17: all four Scroll Runes awake (I TOBY, II TABOSHI, III PATIENCE, IV SATOSWAP), derived exactly as the HUD lights them */
+  function fourRunes() { return rune1() && act2Stones() >= ACT2_IDS.length && rune3() && rune4(); }
+  function fifthState(): 'dormant' | 'ready' | 'awake' { return save.flags.fifthRuneFound ? 'awake' : fourRunes() ? 'ready' : 'dormant'; }
   function collectFifth() {
-    if (save.flags.fifthRuneFound) return; save.flags.fifthRuneFound = true; save.flags.lotusTrail = true; persist();
-    const r = fifth?.userData.rune as THREE.Object3D | undefined; if (r) r.visible = false; [659.25, 783.99, 987.77, 1318.5].forEach((f, i) => setTimeout(() => chime(f, 0.2), i * 160)); sfx('key');
-    learn('fifthRune', 'summerland'); refreshPortals(); solidify(wg);
-    runScript('fifthRune', () => say('A sunlit archway opened in the garden: Infinite Summerland. The Observatory vault is open, and the Blue-Lotus trail follows you (T or MENU to toggle).', 9000));
+    if (save.flags.fifthRuneFound || !fourRunes()) return; save.flags.fifthRuneFound = true; save.flags.lotusTrail = true; persist();
+    if (fifth) setFifthState(fifth, 'awake'); [659.25, 783.99, 987.77, 1318.5].forEach((f, i) => setTimeout(() => chime(f, 0.2), i * 160)); sfx('key');
+    learn('fifthRune', 'summerland'); refreshPortals(); solidify(wg); startCut();
+  }
+  /* M17: the in-engine unlock cutscene (~6.5 s, skippable): sweep to the rune, beam, the arch rises from the earth, orbit + banner */
+  const CUT_T = 6.6;
+  function startCut() {
+    const pl = planets[0]; if (!pl || !fifth) { cutDone(); return; }
+    const a = pl.spot({ dir: FIFTH_DIR }), q = pl.spot({ dir: SANCT_PORTAL_DIR }); const portal = portals.find(x => x.def.to === SUMMER_ID)?.group ?? null;
+    const side = new V().subVectors(q.p, a.p); side.addScaledVector(a.n, -side.dot(a.n)); side.cross(a.n).normalize();
+    const beam = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.12, 1, 10, 1, true), new THREE.MeshBasicMaterial({ color: 0xffe6a0, transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false }));
+    beam.name = 'cutBeam'; wg.add(beam);
+    cut = { t: 0, alt: a.p.clone(), an: a.n.clone(), pp: q.p.clone(), pn: q.n.clone(), side, portal, beam, banner: false };
+    if (portal) portal.position.copy(q.p).addScaledVector(q.n, -4.2);
+    (input as any)._release?.(); document.body.classList.add('cutscene'); $('cutUI').classList.add('show'); $('cutBanner').classList.remove('show');
+    [523.25, 659.25, 783.99, 1046.5, 1318.5].forEach((f, i) => setTimeout(() => chime(f, 0.14), 900 + i * 220));
+  }
+  function cutDone() {
+    if (cut) { const c = cut; if (c.portal) c.portal.position.copy(c.pp).addScaledVector(c.pn, 1.9); wg.remove(c.beam); c.beam.geometry.dispose(); (c.beam.material as THREE.Material).dispose(); }
+    cut = null; document.body.classList.remove('cutscene'); $('cutUI')?.classList.remove('show'); $('cutBanner')?.classList.remove('show'); camInit = false; cutCam = null;
+    runScript('fifthRune', () => say('Infinite Summerland is open, on the far side of the garden beside the Fifth Leaf. The Observatory vault is open, and the Blue-Lotus trail follows you (T or MENU to toggle).', 9000));
+  }
+  let cutCam: { from: THREE.Vector3; to: THREE.Vector3; up: THREE.Vector3 } | null = null;
+  function cutTick(dt: number) {
+    if (!cut) return; const c = cut; c.t += dt; const t = c.t, ez = (x: number) => x * x * (3 - 2 * x), cl = (x: number) => Math.min(1, Math.max(0, x));
+    const runeP = c.alt.clone().addScaledVector(c.an, 1.95), portalTop = c.pp.clone().addScaledVector(c.pn, 1.9);
+    // 1 (0-1.6 s): sweep in toward the rune
+    let from: THREE.Vector3, to: THREE.Vector3;
+    if (t < 2.6) { const k = ez(cl(t / 1.6)); from = c.alt.clone().addScaledVector(c.an, 5.5 - 2.6 * k).addScaledVector(c.side, 7 - 3.6 * k).addScaledVector(new V().crossVectors(c.an, c.side), -2 * k); to = runeP.clone().lerp(portalTop, ez(cl((t - 1.6) / 1.0)) * 0.6); }
+    else { const k = ez(cl((t - 2.6) / 4.0)); const ang = -0.9 + k * 1.7; const fz = new V().subVectors(c.alt, c.pp); fz.addScaledVector(c.pn, -fz.dot(c.pn)).normalize(); const fx = new V().crossVectors(c.pn, fz);
+      from = portalTop.clone().addScaledVector(fz, Math.cos(ang) * 9).addScaledVector(fx, Math.sin(ang) * 9).addScaledVector(c.pn, 2.2 + k * 1.2); to = portalTop.clone(); }
+    cutCam = { from, to, up: c.an.clone().add(c.pn).normalize() };
+    // 2 (1.2-2.8 s): the beam from the altar to the ground beside it
+    const bk = cl((t - 1.2) / 0.5) * (1 - cl((t - 3.4) / 0.8)); const bm = c.beam.material as THREE.MeshBasicMaterial; bm.opacity = bk * 0.8;
+    const top = runeP, bot = c.pp.clone().addScaledVector(c.pn, 0.2); const mid = top.clone().add(bot).multiplyScalar(0.5); c.beam.position.copy(mid);
+    c.beam.scale.set(1 + Math.sin(t * 30) * 0.15, top.distanceTo(bot), 1); c.beam.quaternion.setFromUnitVectors(new V(0, 1, 0), bot.clone().sub(top).normalize());
+    // 3 (2.2-4.4 s): the arch rises out of the earth
+    if (c.portal) { const k = ez(cl((t - 2.2) / 2.2)); c.portal.position.copy(c.pp).addScaledVector(c.pn, -4.2 + 6.1 * k); c.portal.rotation.z = 0; }
+    if (fifth) { const r = fifth.userData.rune as THREE.Object3D; r.scale.setScalar(1 + 0.35 * Math.sin(cl(t / 2.0) * Math.PI)); }
+    // 4: banner, then hand control back
+    if (t > 4.2 && !c.banner) { c.banner = true; $('cutBanner').classList.add('show'); chime(1567.98, 0.16); }
+    if (t >= CUT_T) cutDone();
   }
   /** M16: fifth rune pickup, vault inscription, Summerland, Blue-Lotus trail */
   function m16Tick(dt: number) {
-    const paused = isPaused() || loading;
-    if (fifth && !save.flags.fifthRuneFound) { const r = fifth.userData.rune as THREE.Object3D; const rp = r.getWorldPosition(t4); const d = rp.distanceTo(player.p);
-      r.rotation.y += dt * 1.2; r.position.y = 1.55 + Math.sin(time * 2) * 0.08; (fifth.userData.halo.material as THREE.MeshBasicMaterial).color.setHex(d < 7 ? 0x9fd8ff : 0x3a72b0);
-      if (d < 7 && !fifthNear) { fifthNear = true; chime(1174.66, 0.1); } else if (d > 9) fifthNear = false;
-      if (d < 2.2 && !paused) collectFifth(); }
+    const paused = isPaused() || loading; cutTick(dt); menuExtras();
+    if (fifth) { tickFifth(fifth, time, dt); const st = fifth.userData.state; if (st !== 'awake') { const want = fifthState(); if (want !== st) setFifthState(fifth, want); }
+      if (fifth.userData.state !== 'awake') { const r = fifth.userData.rune as THREE.Object3D; const d = r.getWorldPosition(t4).distanceTo(player.p);
+        if (fifth.userData.state === 'ready') (fifth.userData.halo.material as THREE.MeshBasicMaterial).color.setHex(d < 7 ? 0x9fd8ff : 0x6fb8ff);
+        if (d < 7 && !fifthNear) { fifthNear = true; chime(fifth.userData.state === 'ready' ? 1174.66 : 587.33, 0.08); } else if (d > 9) fifthNear = false;
+        if (d < 2.6 && !paused) { if (fifth.userData.state === 'ready') collectFifth(); else if (time - fifthHintT > 6) { fifthHintT = time; say(FIFTH_HINT, 4500); } } } }
     if (vault?.userData.relic) { const rl = vault.userData.relic as THREE.Object3D; rl.rotation.y += dt * 0.8; rl.position.y = 1.7 + Math.sin(time * 1.6) * 0.1;
       if (!vaultRead && rl.getWorldPosition(t4).distanceTo(player.p) < 4.5 && !paused) { vaultRead = true; learn('starRelic'); say(VAULT_TEXT, 9000); chime(880, 0.12); } }
     summer?.tick(dt, world.id === SUMMER_ID && !loading);
-    if (trail) { const em = [senseiRoot.position]; if (comp.rig && !comp.mounted) em.push(comp.p); trail.tick(dt, !!save.flags.fifthRuneFound && !!save.flags.lotusTrail, em, up, player.v.length()); }
+    if (trail) { const em = [senseiRoot.position]; if (comp.rig && !comp.mounted) em.push(comp.p); trail.tick(dt, !!save.flags.fifthRuneFound && !!save.flags.lotusTrail && !cut, em, up, player.v.length(), player.v); }
   }
   const clock = new THREE.Clock(); let solidN = 0;
   // one-time iOS tip (Safari tab only): sound follows the silent switch; Home Screen gives full screen (no Fullscreen API on iPhone)

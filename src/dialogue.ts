@@ -48,7 +48,7 @@ function close() {
 // ---- journal ----
 export function journalBadge() {
   const n = save.journal.length, fresh = Math.max(0, n - save.seen);
-  $('bLog').textContent = fresh ? `LOG •${fresh}` : `LOG ${n}`; $('bLog').classList.toggle('fresh', fresh > 0);
+  $('bLog').textContent = fresh ? `LOG •${fresh}` : `LOG ${n}`; $('bLog').classList.toggle('fresh', fresh > 0); document.getElementById('bMenu')?.classList.toggle('fresh', fresh > 0); /* M17: LOG lives in the menu, so MENU carries the glow */
 }
 export function openJournal() {
   const list = $('jList'); list.innerHTML = '';

@@ -38,6 +38,9 @@ float gh(vec3 p){ p=fract(p*0.3183099+vec3(0.71,0.113,0.419)); p*=17.0; return f
 float gn(vec3 x){ vec3 i=floor(x), f=fract(x); f=f*f*(3.0-2.0*f);
   return mix(mix(mix(gh(i),gh(i+vec3(1,0,0)),f.x),mix(gh(i+vec3(0,1,0)),gh(i+vec3(1,1,0)),f.x),f.y),
              mix(mix(gh(i+vec3(0,0,1)),gh(i+vec3(1,0,1)),f.x),mix(gh(i+vec3(0,1,1)),gh(i+vec3(1,1,1)),f.x),f.y),f.z); }
+float cellEdge(vec3 p){ vec3 i=floor(p), f=fract(p); float d1=8.0, d2=8.0;
+  for(int x=-1;x<=1;x++) for(int y=-1;y<=1;y++) for(int z=-1;z<=1;z++){ vec3 o=vec3(float(x),float(y),float(z)); vec3 r=o+vec3(gh(i+o),gh(i+o+19.1),gh(i+o+47.3))*0.8-f; float d=dot(r,r); if(d<d1){d2=d1;d1=d;}else if(d<d2){d2=d;} }
+  return sqrt(d2)-sqrt(d1); }
 `;
 
 // ---------------- per-world look ----------------
@@ -144,7 +147,7 @@ export function planetMaterial(theme: Theme): THREE.MeshToonMaterial {
         float det = (d1 - 0.5) * 0.16 ${hi ? '+ (d2 - 0.5) * 0.10 + (gn(w * 11.0 + 3.0) - 0.5) * 0.06' : ''};
         #if TH == 0 || TH == 1
           float tuft = smoothstep(0.62, 0.8, d2) * (1.0 - smoothstep(0.05, 0.25, vColor.b - vColor.r)); diffuseColor.rgb += vec3(0.05, 0.10, 0.03) * tuft;
-          ${hi ? 'vec2 fc = fract(w.xz * 0.55 + vec2(gn(w * 0.4)) * 0.6) - 0.5; float flag = smoothstep(0.42, 0.5, max(abs(fc.x), abs(fc.y))) * smoothstep(0.55, 0.75, gn(w * 0.18 + 2.0)); det -= flag * 0.12;' : ''}
+          ${rich ? 'float flag = (1.0 - smoothstep(0.04, 0.12, cellEdge(w * 0.55))) * smoothstep(0.55, 0.75, gn(w * 0.18 + 2.0)); det -= flag * 0.12;' : ''} /* M17: organic 3D stone cells (the old xz grid drew straight seams across the sphere) */
         #elif TH == 2
           det += smoothstep(0.7, 0.85, d1) * 0.08;
         #else

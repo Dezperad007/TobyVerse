@@ -376,4 +376,4 @@ WORLDS.observatory = {
 WORLDS.hub.portals.push({ planet: 0, spot: d(-0.42, 0.5, 0.8), to: 'observatory', label: 'Observatory', color: 0x9fd8ff });
 /* M16: Infinite Summerland (a new world, nothing renumbered) and its sunlit portal, which appears in the garden once the hidden fifth rune is found */
 WORLDS.summerland = SUMMER_WORLD;
-WORLDS.hub.portals.push({ planet: 0, spot: d(0.62, 0.78, -0.12), to: 'summerland', label: 'Infinite Summerland', color: 0xffc94a, showIfFlag: 'fifthRuneFound', sub: 'the fifth rune opened the summer' });
+WORLDS.hub.portals.push({ planet: 0, spot: d(-0.04, -0.97, -0.22), to: 'summerland', label: 'Infinite Summerland', color: 0xffc94a, showIfFlag: 'fifthRuneFound', sub: 'the fifth rune opened the summer' });

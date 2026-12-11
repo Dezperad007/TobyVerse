@@ -1,9 +1,8 @@
 /* ==== TobyVerse phone layout (body.touch): a thumb-arc of action buttons in the bottom-right corner, a floating joystick under the left thumb,
    a one-button MENU sheet instead of the seven-pill top bar, and a compact see-through info card. Desktop keeps the original top bar. ==== */
 
-/* desktop: the sheet is invisible plumbing, the buttons sit in the bar exactly as before */
-#menuSheet,#menuGrid{display:contents}
-#hudbtns #bMenu,#menuScrim,#menuHead,#stickZone,#stickHint{display:none}
+/* M17: one MENU dropdown on every device (desktop, Farcaster frame, phones); LOG, HUB, SFX, GFX, TRAIL, QUEST BOARD, SAVES, LOGIN live inside it */
+#stickZone,#stickHint{display:none}
 #hudbtns [hidden]{display:none!important}
 
 /* ---- safe areas + chrome slots ---- */
@@ -12,12 +11,12 @@ body.touch #chrome{padding:max(8px,env(safe-area-inset-top)) max(10px,env(safe-a
   body.touch #chrome{grid-template-columns:minmax(120px,27vw) minmax(0,1fr) auto;grid-template-rows:auto 1fr auto;gap:4px 8px}
   body.touch #hud{grid-column:1;grid-row:1}
   body.touch #topCenter{grid-column:2;grid-row:1}
-  body.touch #hudbtns{grid-column:3;grid-row:1}
+  body #hudbtns{grid-column:3;grid-row:1}
 }
 @media (orientation:portrait){
   body.touch #chrome{grid-template-columns:minmax(0,1fr) auto;grid-template-rows:auto auto 1fr auto;gap:6px 8px}
   body.touch #hud{grid-column:1;grid-row:1}
-  body.touch #hudbtns{grid-column:2;grid-row:1}
+  body #hudbtns{grid-column:2;grid-row:1}
   body.touch #topCenter{grid-column:1/-1;grid-row:2}
 }
 #dlg,#journal,#mboard{padding-left:max(12px,env(safe-area-inset-left));padding-right:max(12px,env(safe-area-inset-right))}
@@ -25,32 +24,32 @@ body.touch #chrome{padding:max(8px,env(safe-area-inset-top)) max(10px,env(safe-a
 #jBox{max-height:88dvh}
 
 /* ---- top bar: LOG + MENU ---- */
-body.touch #hudbtns{display:flex;flex-wrap:nowrap;gap:6px;align-items:flex-start;justify-content:flex-end;position:relative}
-body.touch #hudbtns>button{min-height:42px;padding:0 13px;font-size:13px!important;border-radius:13px;gap:7px}
-body.touch #hudbtns>button::before{width:16px;height:16px}
-body.touch #hudbtns #bMenu{display:inline-flex}
-body.touch #hudbtns #bMenu::before{content:'';width:15px;height:12px;background:linear-gradient(var(--ink) 0 2px,transparent 2px 5px,var(--ink) 5px 7px,transparent 7px 10px,var(--ink) 10px 12px)}
-body.touch.menuopen #hudbtns #bMenu{background:linear-gradient(180deg,#bfffd0,var(--tgl) 55%,var(--tg));color:#04210a;text-shadow:none}
-body.touch.menuopen #hudbtns #bMenu::before{background:linear-gradient(#04210a 0 2px,transparent 2px 5px,#04210a 5px 7px,transparent 7px 10px,#04210a 10px 12px)}
-body.touch #menuScrim{display:none;position:fixed;inset:0;background:rgba(2,8,6,.42);z-index:2}
-body.touch.menuopen #menuScrim{display:block}
-body.touch #menuSheet{display:none;position:fixed;z-index:3;box-sizing:border-box;top:calc(max(8px,env(safe-area-inset-top)) + 50px);right:max(10px,env(safe-area-inset-right));
+body #hudbtns{display:flex;flex-wrap:nowrap;gap:6px;align-items:flex-start;justify-content:flex-end;position:relative}
+body #hudbtns>button{min-height:42px;padding:0 13px;font-size:13px!important;border-radius:13px;gap:7px}
+body #hudbtns>button::before{width:16px;height:16px}
+body #hudbtns #bMenu{display:inline-flex}
+body #hudbtns #bMenu::before{content:'';width:15px;height:12px;background:linear-gradient(var(--ink) 0 2px,transparent 2px 5px,var(--ink) 5px 7px,transparent 7px 10px,var(--ink) 10px 12px)}
+body.menuopen #hudbtns #bMenu{background:linear-gradient(180deg,#bfffd0,var(--tgl) 55%,var(--tg));color:#04210a;text-shadow:none}
+body.menuopen #hudbtns #bMenu::before{background:linear-gradient(#04210a 0 2px,transparent 2px 5px,#04210a 5px 7px,transparent 7px 10px,#04210a 10px 12px)}
+body #menuScrim{display:none;position:fixed;inset:0;background:rgba(2,8,6,.42);z-index:2}
+body.menuopen #menuScrim{display:block}
+body #menuSheet{display:none;position:fixed;z-index:3;box-sizing:border-box;top:calc(max(8px,env(safe-area-inset-top)) + 50px);right:max(10px,env(safe-area-inset-right));
   width:min(350px,calc(100vw - 20px - env(safe-area-inset-left,0px) - env(safe-area-inset-right,0px)));max-height:calc(100dvh - 66px - env(safe-area-inset-top,0px) - env(safe-area-inset-bottom,0px));overflow:auto;overscroll-behavior:contain;
   padding:8px 12px 12px;border-radius:16px;background:var(--glass),#07130e;box-shadow:var(--bevel);touch-action:pan-y}
-body.touch.menuopen #menuSheet{display:block;animation:tvRise .2s ease-out}
-body.touch #menuSheet::before{content:'';display:block;height:2px;margin:0 2px 6px;background:linear-gradient(90deg,transparent,var(--tgl) 22%,var(--vio) 50%,var(--cy) 78%,transparent);border-radius:2px}
-body.touch #menuHead{display:flex;align-items:center;justify-content:space-between;margin-bottom:8px;font:700 13px/1 var(--ui);letter-spacing:2px;text-transform:uppercase;color:var(--mint)}
-body.touch #hudbtns #menuClose{min-height:36px;min-width:36px;padding:0;justify-content:center;font-size:15px!important;border-radius:50%}
-body.touch #hudbtns #menuClose::before{content:none}
-body.touch #menuGrid{display:grid;grid-template-columns:1fr 1fr;gap:8px}
-body.touch #hudbtns #menuGrid button{min-height:50px;justify-content:center;font-size:13.5px!important;width:100%;box-sizing:border-box;padding:0 10px}
-body.touch #hudbtns #menuGrid button[hidden]{display:none!important}
-body.touch #hudbtns #menuGrid #bAcct{grid-column:1/-1;max-width:none}
-body.touch #hudbtns #menuGrid #bAcct.in .nm{display:inline;max-width:none}
-body.touch #hudbtns #menuGrid #bAcct .cl .ct{display:inline}
-body.touch #hudbtns #menuGrid #bAcct.in{padding-left:10px}
-@media (orientation:landscape){ body.touch #menuGrid{grid-template-columns:repeat(3,1fr)} body.touch #menuSheet{width:min(430px,calc(100vw - 20px - env(safe-area-inset-left,0px) - env(safe-area-inset-right,0px)))} }
-@media (orientation:landscape) and (max-height:430px){ body.touch #hudbtns #menuGrid button{min-height:44px} body.touch #menuSheet{padding:6px 10px 10px} body.touch #menuHead{margin-bottom:6px} }
+body.menuopen #menuSheet{display:block;animation:tvRise .2s ease-out}
+body #menuSheet::before{content:'';display:block;height:2px;margin:0 2px 6px;background:linear-gradient(90deg,transparent,var(--tgl) 22%,var(--vio) 50%,var(--cy) 78%,transparent);border-radius:2px}
+body #menuHead{display:flex;align-items:center;justify-content:space-between;margin-bottom:8px;font:700 13px/1 var(--ui);letter-spacing:2px;text-transform:uppercase;color:var(--mint)}
+body #hudbtns #menuClose{min-height:36px;min-width:36px;padding:0;justify-content:center;font-size:15px!important;border-radius:50%}
+body #hudbtns #menuClose::before{content:none}
+body #menuGrid{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+body #hudbtns #menuGrid button{min-height:50px;justify-content:center;font-size:13.5px!important;width:100%;box-sizing:border-box;padding:0 10px}
+body #hudbtns #menuGrid button[hidden]{display:none!important}
+body #hudbtns #menuGrid #bAcct{grid-column:1/-1;max-width:none}
+body #hudbtns #menuGrid #bAcct.in .nm{display:inline;max-width:none}
+body #hudbtns #menuGrid #bAcct .cl .ct{display:inline}
+body #hudbtns #menuGrid #bAcct.in{padding-left:10px}
+@media (orientation:landscape){ body #menuGrid{grid-template-columns:repeat(3,1fr)} body #menuSheet{width:min(430px,calc(100vw - 20px - env(safe-area-inset-left,0px) - env(safe-area-inset-right,0px)))} }
+@media (orientation:landscape) and (max-height:430px){ body #hudbtns #menuGrid button{min-height:44px} body #menuSheet{padding:6px 10px 10px} body #menuHead{margin-bottom:6px} }
 
 /* ---- info card: small, see-through, fades while you run ---- */
 body.touch #hud{background:linear-gradient(160deg,rgba(14,44,26,.46),rgba(6,18,20,.4) 60%,rgba(18,10,36,.36));border-color:rgba(54,214,84,.35);padding:5px 9px 6px;border-radius:12px;max-width:min(100%,300px);transition:opacity .5s ease}
@@ -61,7 +60,7 @@ body.touch #spores{font-size:17px}body.touch #spores .ico{width:18px;height:18px
 body.touch #abil,body.touch #keeperHud,body.touch #compHud,body.touch #missionHud{font-size:11.5px;margin-top:2px}
 @media (orientation:portrait){ body.touch #worldName .ws{display:inline} }
 /* narrow phones: MENU shrinks to its icon so the info card keeps room */
-@media (max-width:380px){ body.touch #hudbtns #bMenu{font-size:0!important;gap:0;padding:0;min-width:44px;justify-content:center} body.touch #hudbtns #bLog{padding:0 10px} body.touch #worldName .ws{display:none} body.touch #abil,body.touch #keeperHud,body.touch #compHud,body.touch #missionHud{font-size:10.5px} }
+@media (max-width:380px){ body #hudbtns #bMenu{font-size:0!important;gap:0;padding:0;min-width:44px;justify-content:center} body #hudbtns #bLog{padding:0 10px} body #worldName .ws{display:none} body #abil,body #keeperHud,body #compHud,body #missionHud{font-size:10.5px} }
 
 /* ---- floating joystick: appears under the left thumb; a faint ring marks the default spot ---- */
 body.touch #touch{--sz:112px}
@@ -101,3 +100,22 @@ body.riding #touch #btns #bRide{background:radial-gradient(circle at 36% 28%,rgb
 @keyframes tvRidePop{0%{transform:scale(.4);opacity:0}100%{transform:scale(1);opacity:.82}}
 @media (prefers-reduced-motion:reduce){ body.touch.hatched.compnear #touch #btns #bRide,body.touch.menuopen #menuSheet{animation:none} }
 body.touch.dlg #touch,body.touch.menuopen #touch,body.touch.acct #touch{display:none!important}
+
+/* M17: desktop / Farcaster-on-desktop: the MENU button sits top-right, a compact chrome row; narrow non-touch frames keep the HUD beside it */
+body:not(.touch) #hudbtns{flex-wrap:nowrap;align-items:flex-start;justify-content:flex-end}
+body:not(.touch) #hudbtns>button{min-height:38px}
+@media (max-width:520px){ body:not(.touch) #chrome{grid-template-columns:minmax(0,1fr) auto;grid-template-rows:auto auto 1fr auto} body:not(.touch) #hud{grid-column:1;grid-row:1} body:not(.touch) #hudbtns{grid-column:2;grid-row:1;justify-self:end;justify-content:flex-end} body:not(.touch) #topCenter{grid-column:1/-1;grid-row:2} }
+#bMenu.fresh{border-color:var(--cy);animation:tvGlow 2.4s ease-in-out infinite}
+#bTrail::before{background-image:var(--i-lotus,none)}
+/* M17: unlock cutscene overlay */
+#cutUI{position:fixed;inset:0;z-index:40;pointer-events:none;display:none}
+#cutUI.show{display:block}
+#cutUI .lb{position:absolute;left:0;right:0;height:9vh;background:#000;transition:transform .5s ease}
+#cutUI .lb.top{top:0}#cutUI .lb.bot{bottom:0}
+#cutBanner{position:absolute;left:50%;top:62%;transform:translate(-50%,-50%) scale(.96);text-align:center;opacity:0;transition:opacity .6s ease,transform .6s ease;font-family:var(--ui,system-ui);color:#fff3cf;text-shadow:0 0 18px rgba(255,200,90,.85),0 2px 4px #000;white-space:nowrap}
+#cutBanner.show{opacity:1;transform:translate(-50%,-50%) scale(1)}
+#cutBanner small{display:block;font-size:clamp(11px,2.4vw,15px);letter-spacing:3px;text-transform:uppercase;color:#bfe6ff}
+#cutBanner b{display:block;font-size:clamp(17px,4.4vw,38px);letter-spacing:clamp(1px,.5vw,5px)}
+#cutSkip{position:absolute;right:max(14px,env(safe-area-inset-right));bottom:calc(9vh + 12px);pointer-events:auto;font:700 13px/1 var(--ui,system-ui);letter-spacing:1px;color:#fff;background:rgba(0,0,0,.45);border:1px solid rgba(255,255,255,.45);border-radius:10px;padding:9px 14px}
+body.cutscene #chrome,body.cutscene #touch{visibility:hidden}
+@media (orientation:portrait){ body.touch #hud{max-width:min(60vw,300px)} } /* M17: with LOG in the menu the info card stays compact */

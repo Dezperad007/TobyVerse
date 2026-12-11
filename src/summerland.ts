@@ -130,18 +130,49 @@ export function sandboxPiece(k: 'lantern' | 'chime' | 'pad'): THREE.Group {
   return g; }
 
 // ---------- the hidden fifth rune (Still-Water Garden) ----------
-/** behind the Observatory, on the side away from the arrival path: a small stone lotus perch with the blue rune above it */
-export const FIFTH_DIR: D3 = nrm([-0.86, 0.5, 0.2]);
-export function fifthPerch(found: boolean): THREE.Group {
+/** M17: the Fifth-Leaf Sanctuary sits on the empty far side of the garden (the south pole, opposite the Observatory, Gate Stones and
+ *  world portals): the stone lotus altar with the Blue Lily-Pad Rune, and beside it the ground where the Summerland arch rises */
+export const FIFTH_DIR: D3 = nrm([0.04, -0.97, 0.24]);
+export const SANCT_PORTAL_DIR: D3 = nrm([-0.04, -0.97, -0.22]);
+export const FIFTH_HINT = 'Awaken all four runes to rouse the Fifth Leaf';
+/** state: 'dormant' (fewer than four runes awake), 'ready' (claimable), 'awake' (claimed: stays on its altar, glowing) */
+export function fifthPerch(state: 'dormant' | 'ready' | 'awake'): THREE.Group {
   const g = new THREE.Group(); g.name = 'fifthRunePerch'; const P: THREE.BufferGeometry[] = [];
-  P.push(part(cyl(0.55, 0.7, 0.3, 10).translate(0, 0.15, 0), 0x9aa4b4), part(cyl(0.25, 0.35, 0.6, 8).translate(0, 0.6, 0), 0x7a8498));
-  for (let k = 0; k < 8; k++) P.push(part(new THREE.SphereGeometry(0.3, 6, 4).scale(0.5, 0.3, 1).translate(0, 0.95, 0.3).rotateX(-0.6).rotateY(k / 8 * Math.PI * 2), 0xb8c8d8));
+  P.push(part(cyl(1.25, 1.4, 0.24, 16).translate(0, 0.12, 0), 0x8a94a6), part(cyl(0.95, 1.05, 0.2, 16).translate(0, 0.34, 0), 0xa8b2c2));
+  P.push(part(cyl(0.55, 0.7, 0.3, 10).translate(0, 0.55, 0), 0x9aa4b4), part(cyl(0.25, 0.35, 0.6, 8).translate(0, 1.0, 0), 0x7a8498));
+  for (let k = 0; k < 8; k++) P.push(part(new THREE.SphereGeometry(0.3, 6, 4).scale(0.5, 0.3, 1).translate(0, 1.35, 0.3).rotateX(-0.6).rotateY(k / 8 * Math.PI * 2), 0xb8c8d8));
+  for (let k = 0; k < 4; k++) { const a = k / 4 * Math.PI * 2 + Math.PI / 4; P.push(part(box(0.22, 0.9, 0.22).translate(Math.cos(a) * 1.15, 0.65, Math.sin(a) * 1.15), 0x7a8498), part(box(0.3, 0.1, 0.3).translate(Math.cos(a) * 1.15, 1.13, Math.sin(a) * 1.15), 0xd8b04a)); }
   const b = body(P); b.name = 'fifthPerchBody'; g.add(b);
-  const rune = new THREE.Group(); rune.name = 'fifthRune'; rune.position.y = 1.55; rune.visible = !found; rune.userData.noGround = true;
-  const disc = new THREE.Mesh(new THREE.CircleGeometry(0.38, 28), basic(0xffffff, { map: runeTexture('lily', false), side: THREE.DoubleSide })); rune.add(disc);
-  const halo = new THREE.Mesh(new THREE.RingGeometry(0.42, 0.5, 28), basic(0x6fb8ff, { side: THREE.DoubleSide })); rune.add(glow(halo, false)); g.add(rune);
-  g.userData.rune = rune; g.userData.halo = halo; return g;
+  const rune = new THREE.Group(); rune.name = 'fifthRune'; rune.position.y = 1.95; rune.userData.noGround = true;
+  const discM = basic(0xffffff, { map: runeTexture('lily', false), side: THREE.DoubleSide }); const disc = new THREE.Mesh(new THREE.CircleGeometry(0.38, 28), discM); rune.add(disc);
+  const halo = new THREE.Mesh(new THREE.RingGeometry(0.42, 0.5, 28), basic(0x6fb8ff, { side: THREE.DoubleSide })); rune.add(halo);
+  const aura = new THREE.Mesh(new THREE.RingGeometry(0.56, 0.62, 32), basic(0xffd86b, { side: THREE.DoubleSide, transparent: true, opacity: 0.55, depthWrite: false })); aura.name = 'fifthAura'; rune.add(aura);
+  for (let k = 0; k < 4; k++) { const sp = new THREE.Mesh(new THREE.SphereGeometry(0.07, 6, 4), basic(k % 2 ? 0xffd86b : 0x9fd8ff)); sp.name = 'fifthMote'; rune.add(sp); }
+  g.add(rune); g.userData.rune = rune; g.userData.halo = halo; g.userData.aura = aura; g.userData.disc = disc;
+  setFifthState(g, state); return g;
 }
+export function setFifthState(g: THREE.Group, state: 'dormant' | 'ready' | 'awake') {
+  g.userData.state = state; const halo = g.userData.halo as THREE.Mesh, aura = g.userData.aura as THREE.Mesh, disc = g.userData.disc as THREE.Mesh;
+  (disc.material as THREE.MeshBasicMaterial).color.setHex(state === 'dormant' ? 0x55657a : 0xffffff);
+  (halo.material as THREE.MeshBasicMaterial).color.setHex(state === 'dormant' ? 0x2a3a52 : state === 'awake' ? 0xbfe6ff : 0x6fb8ff);
+  aura.visible = state === 'awake'; for (const c of (g.userData.rune as THREE.Group).children) if (c.name === 'fifthMote') c.visible = state === 'awake';
+  if (state !== 'dormant') { glow(halo, false); if (state === 'awake') glow(aura, false); }
+}
+/** per-frame idle motion of the rune on its altar */
+export function tickFifth(g: THREE.Group, t: number, dt: number) {
+  const r = g.userData.rune as THREE.Group, st = g.userData.state; const sp = st === 'dormant' ? 0.25 : st === 'awake' ? 0.7 : 1.2;
+  r.rotation.y += dt * sp; r.position.y = (st === 'dormant' ? 1.7 : 1.95) + Math.sin(t * (st === 'dormant' ? 0.8 : 1.6)) * (st === 'dormant' ? 0.03 : 0.08);
+  if (st === 'awake') { const a = g.userData.aura as THREE.Mesh; a.scale.setScalar(1 + Math.sin(t * 1.3) * 0.06); let k = 0;
+    for (const c of r.children) if (c.name === 'fifthMote') { const ang = t * 0.9 + k * Math.PI / 2; c.position.set(Math.cos(ang) * 0.75, Math.sin(t * 1.7 + k) * 0.18, Math.sin(ang) * 0.75); k++; } }
+}
+/** the sanctuary floor: a paved lotus ring under the altar and the Summerland arch */
+export function sanctuaryFloor(r: number, Rs: number): THREE.Group { const g = new THREE.Group(); g.name = 'fifthSanctuary'; const P: THREE.BufferGeometry[] = [];
+  /* M17: a thin paved cap that follows the planet's curve (no floating rim) */
+  const th = r / Rs, y = (x: number) => Math.sqrt(Math.max(0, Rs * Rs - x * x)) - Rs;
+  P.push(part(new THREE.SphereGeometry(Rs + 0.08, 56, 8, 0, Math.PI * 2, 0, th).translate(0, -Rs, 0), 0x6f7a8c));
+  const tr = r - 0.35; P.push(part(new THREE.TorusGeometry(tr, 0.07, 5, 56).rotateX(Math.PI / 2).translate(0, y(tr) + 0.1, 0), 0xd8b04a));
+  for (let k = 0; k < 12; k++) { const a = k / 12 * Math.PI * 2, rr = r * 0.62; P.push(part(new THREE.SphereGeometry(0.5, 6, 4).scale(0.45, 0.12, 1).translate(0, y(rr) + 0.1, rr).rotateY(a), 0x5a8fc0)); }
+  g.add(body(P)); return g; }
 
 // ---------- the Summerland portal's own archway (built around the normal portal ring in the garden) ----------
 export function summerArch(): THREE.Group { const g = new THREE.Group(); g.name = 'summerArch'; const P: THREE.BufferGeometry[] = []; const gold = 0xe8c060, ivory = 0xf0e6c8;
@@ -169,21 +200,30 @@ export function relicVault(open: boolean): THREE.Group {
 export const VAULT_TEXT = 'Star-Relic inscription: “four runes are four seasons of one pond. the fifth is the lily pad that holds them up. stand on it and the summer never ends.”';
 
 // ---------- Blue-Lotus shimmer trail (Sensei and Hasu) ----------
+/* M17 refine: smaller soft round motes, ~0.45 peak opacity, a third of the spawn rate, a per-mote fade, kept low and behind the heels,
+   and off the bloom layer so it never flares on High */
+let moteTex: THREE.Texture | null = null;
+function softMote() { if (moteTex) return moteTex; const c = document.createElement('canvas'); c.width = c.height = 32; const x = c.getContext('2d')!; const gr = x.createRadialGradient(16, 16, 0, 16, 16, 16);
+  gr.addColorStop(0, 'rgba(255,255,255,1)'); gr.addColorStop(0.35, 'rgba(255,255,255,.55)'); gr.addColorStop(1, 'rgba(255,255,255,0)'); x.fillStyle = gr; x.fillRect(0, 0, 32, 32);
+  moteTex = new THREE.CanvasTexture(c); moteTex.userData.keep = true; return moteTex; }
 export class LotusTrail {
-  pts: THREE.Points; private pos: Float32Array; private vel: Float32Array; private life: Float32Array; private i = 0; private acc = 0; readonly N = 90;
+  pts: THREE.Points; private pos: Float32Array; private vel: Float32Array; private life: Float32Array; private base: Float32Array; private col: Float32Array; private i = 0; private acc = 0; readonly N = 60; readonly LIFE = 1.1;
   constructor(scene: THREE.Scene) {
-    this.pos = new Float32Array(this.N * 3); this.vel = new Float32Array(this.N * 3); this.life = new Float32Array(this.N); const col = new Float32Array(this.N * 3); const c = new THREE.Color();
-    for (let i = 0; i < this.N; i++) { c.setHex(i % 3 ? 0x6fb8ff : 0xffd86b); col.set([c.r, c.g, c.b], i * 3); this.pos[i * 3 + 1] = -9999; }
-    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(this.pos, 3)); g.setAttribute('color', new THREE.BufferAttribute(col, 3));
-    this.pts = new THREE.Points(g, new THREE.PointsMaterial({ size: 0.22, vertexColors: true, transparent: true, opacity: 0.95, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false }));
-    this.pts.frustumCulled = false; this.pts.name = 'lotusTrail'; glow(this.pts, false); scene.add(this.pts);
+    this.pos = new Float32Array(this.N * 3); this.vel = new Float32Array(this.N * 3); this.life = new Float32Array(this.N); this.col = new Float32Array(this.N * 3); this.base = new Float32Array(this.N * 3); const c = new THREE.Color();
+    for (let i = 0; i < this.N; i++) { c.setHex(i % 3 ? 0x8cc8ff : 0xffe2a0); this.base.set([c.r, c.g, c.b], i * 3); this.pos[i * 3 + 1] = -9999; }
+    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(this.pos, 3)); g.setAttribute('color', new THREE.BufferAttribute(this.col, 3));
+    this.pts = new THREE.Points(g, new THREE.PointsMaterial({ size: 0.12, map: softMote(), vertexColors: true, transparent: true, opacity: 0.45, depthWrite: false, blending: THREE.AdditiveBlending }));
+    this.pts.frustumCulled = false; this.pts.name = 'lotusTrail'; scene.add(this.pts);
   }
-  tick(dt: number, on: boolean, emitters: THREE.Vector3[], up: THREE.Vector3, speed: number) {
-    this.pts.visible = on; if (!on) return; this.acc += dt * (8 + speed * 3);
-    while (this.acc > 1) { this.acc -= 1; for (const e of emitters) { const k = this.i++ % this.N; const a = Math.random() * 6.283, r = 0.5 + Math.random() * 0.5;
-      this.pos.set([e.x + Math.cos(a) * r, e.y + Math.random() * 1.2, e.z + Math.sin(a) * r], k * 3); this.vel.set([up.x * 0.6 + (Math.random() - 0.5) * 0.3, up.y * 0.6 + (Math.random() - 0.5) * 0.3, up.z * 0.6 + (Math.random() - 0.5) * 0.3], k * 3); this.life[k] = 1.4; } }
-    for (let k = 0; k < this.N; k++) { if (this.life[k] <= 0) continue; this.life[k] -= dt; if (this.life[k] <= 0) { this.pos[k * 3 + 1] = -9999; continue; } for (let j = 0; j < 3; j++) this.pos[k * 3 + j] += this.vel[k * 3 + j] * dt; }
-    (this.pts.geometry.attributes.position as THREE.BufferAttribute).needsUpdate = true;
+  tick(dt: number, on: boolean, emitters: THREE.Vector3[], up: THREE.Vector3, speed: number, vel?: THREE.Vector3) {
+    this.pts.visible = on; if (!on) return; this.acc += dt * (2.5 + Math.min(speed, 8) * 0.9);
+    const back = new V(); if (vel && speed > 0.3) back.copy(vel).addScaledVector(up, -vel.dot(up)).normalize().multiplyScalar(-0.45);
+    while (this.acc > 1) { this.acc -= 1; for (const e of emitters) { const k = this.i++ % this.N; const a = Math.random() * 6.283, r = 0.12 + Math.random() * 0.22, h = 0.06 + Math.random() * 0.4;
+      this.pos.set([e.x + back.x + Math.cos(a) * r + up.x * h, e.y + back.y + up.y * h, e.z + back.z + Math.sin(a) * r + up.z * h], k * 3);
+      this.vel.set([up.x * 0.25 + (Math.random() - 0.5) * 0.12, up.y * 0.25 + (Math.random() - 0.5) * 0.12, up.z * 0.25 + (Math.random() - 0.5) * 0.12], k * 3); this.life[k] = this.LIFE; } }
+    for (let k = 0; k < this.N; k++) { if (this.life[k] <= 0) { this.col[k * 3] = this.col[k * 3 + 1] = this.col[k * 3 + 2] = 0; continue; } this.life[k] -= dt; if (this.life[k] <= 0) { this.pos[k * 3 + 1] = -9999; continue; }
+      const t = this.life[k] / this.LIFE, f = Math.min(1, (1 - t) * 6) * t * t; for (let j = 0; j < 3; j++) { this.pos[k * 3 + j] += this.vel[k * 3 + j] * dt; this.col[k * 3 + j] = this.base[k * 3 + j] * f; } }
+    (this.pts.geometry.attributes.position as THREE.BufferAttribute).needsUpdate = true; (this.pts.geometry.attributes.color as THREE.BufferAttribute).needsUpdate = true;
   }
 }
 
