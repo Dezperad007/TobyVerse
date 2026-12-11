@@ -146,3 +146,39 @@ export function riftPiece(seed: number): THREE.BufferGeometry[] {
   P.push(part(new THREE.TorusGeometry(0.6, 0.04, 4, 14).rotateX(Math.PI / 2).translate(0, 0.02, 0), 0x5ff0ff));
   return P;
 }
+
+/* NB26: sat0's Spire Relay. A tall needle with a double helical ribbon coiling up it (one helix on Low), glowing edge rails,
+   stacked twisting halo rings and a bright tip. `spin` turns on its axis every frame (game.ts), so the coil reads as a
+   continuously climbing spiral. Base of the spire sits on relayBase()'s cradle (y = 2.5). */
+class Helix extends THREE.Curve<THREE.Vector3> {
+  constructor(public y0: number, public h: number, public r0: number, public r1: number, public turns: number, public ph: number, public off = 0) { super(); }
+  getPoint(t: number, out = new THREE.Vector3()) { const a = t * this.turns * Math.PI * 2 + this.ph, r = this.r0 + (this.r1 - this.r0) * t + this.off; return out.set(Math.cos(a) * r, this.y0 + t * this.h, Math.sin(a) * r); }
+}
+/** a flat spiral-ramp ribbon: radial width w (inner..outer), vertical thickness th, following a tapering helix */
+function helixRibbon(c: Helix, w: number, th: number, seg: number): THREE.BufferGeometry {
+  const P: number[] = [], I: number[] = []; const rails: [number, number][] = [[-w / 2, th / 2], [w / 2, th / 2], [w / 2, -th / 2], [-w / 2, -th / 2]];
+  for (let i = 0; i <= seg; i++) { const t = i / seg, a = t * c.turns * Math.PI * 2 + c.ph, r = c.r0 + (c.r1 - c.r0) * t, y = c.y0 + t * c.h, k = 1 - t * 0.55;
+    for (const [dr, dy] of rails) { const rr = r + dr * k; P.push(Math.cos(a) * rr, y + dy, Math.sin(a) * rr); } }
+  for (let i = 0; i < seg; i++) for (let f = 0; f < 4; f++) { const a = i * 4 + f, b = i * 4 + (f + 1) % 4, c2 = a + 4, d = b + 4; I.push(a, c2, b, b, c2, d); }
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setIndex(I); const ng = g.toNonIndexed(); ng.computeVertexNormals(); g.dispose(); return ng;
+}
+export function sat0Spire(awake: boolean, lite: boolean) {
+  const spin = new THREE.Group(); spin.name = 'sat0Spire';
+  const Y0 = 2.6, H = 5.2, turns = lite ? 3 : 3.5, segs = lite ? 70 : 160;
+  // the needle: tapered banded column, carried by the spin group so the bands visibly turn
+  const P: THREE.BufferGeometry[] = [part(cyl(0.2, 0.3, H + 0.2, 8).translate(0, Y0 + H / 2, 0), 0x5f6a7c)];
+  for (let k = 0; k < 6; k++) { const y = Y0 + 0.4 + k * (H / 6.2), r = 0.3 - k * 0.03; P.push(part(cyl(r, r + 0.03, 0.09, 8).translate(0, y, 0), 0xa9b3c4)); }
+  P.push(part(cyl(0.05, 0.18, 0.7, 8).translate(0, Y0 + H + 0.35, 0), 0xd8b04a));
+  const helices = lite ? [0] : [0, Math.PI];
+  for (const ph of helices) P.push(part(helixRibbon(new Helix(Y0, H, 1.15, 0.32, turns, ph), 0.34, 0.08, segs), ph ? 0xcfe0f4 : 0xf0f6ff));
+  spin.add(body(P));
+  const edgeCol = awake ? 0x4fb4fe : 0x3a4658, edgeCol2 = awake ? 0x9ff0ff : 0x444c5c;
+  const edges: THREE.Mesh[] = [];
+  for (const ph of helices) { const e = new THREE.Mesh(new THREE.TubeGeometry(new Helix(Y0 + 0.04, H, 1.15, 0.32, turns, ph, 0.17), segs, lite ? 0.035 : 0.03, lite ? 3 : 5), new THREE.MeshBasicMaterial({ color: ph ? edgeCol2 : edgeCol })); e.name = 'spireEdge'; spin.add(e); edges.push(e); }
+  // stacked twisting halo rings (counter-rotated in game.ts)
+  const rings: THREE.Mesh[] = []; const nR = lite ? 3 : 5;
+  for (let k = 0; k < nR; k++) { const t = (k + 0.5) / nR, r = 1.55 - t * 1.0; const m = new THREE.Mesh(new THREE.TorusGeometry(r, 0.035, 4, lite ? 24 : 40), new THREE.MeshBasicMaterial({ color: k % 2 ? edgeCol2 : edgeCol }));
+    m.position.y = Y0 + t * H; m.rotation.x = Math.PI / 2 + Math.sin(k * 1.9) * 0.22; m.rotation.y = Math.cos(k * 1.3) * 0.22; m.name = 'spireRing'; rings.push(m); }
+  const tip = new THREE.Mesh(new THREE.OctahedronGeometry(0.34, 0), new THREE.MeshBasicMaterial({ color: awake ? 0xf4fbff : 0x555a66 })); tip.scale.set(1, 1.5, 1); tip.position.y = Y0 + H + 0.95; tip.name = 'spireTip';
+  return { spin, edges, rings, tip, tipY: tip.position.y, top: Y0 + H };
+}

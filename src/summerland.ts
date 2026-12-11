@@ -14,7 +14,7 @@ import { makeLabel } from './planets';
 import { part } from './propart';
 import { toon, glow, fireflies, GQ } from './gfx';
 import { addSolidObj, addSolidStatic } from './solids';
-import { runeTablet, runeTexture, runeSvg, SCROLL_RUNES, paintRune } from './scrollrunes';
+import { runeTablet, runePiece, runeTexture, runeSvg, SCROLL_RUNES, paintRune } from './scrollrunes';
 import { save, persist, bestKey } from './save';
 import { chime } from './audio';
 const V = THREE.Vector3;
@@ -104,8 +104,8 @@ function questBoard(): THREE.Group { const g = new THREE.Group(); const P: THREE
 function altar(): THREE.Group { const g = new THREE.Group(); const P: THREE.BufferGeometry[] = [];
   P.push(part(cyl(2.2, 2.4, 0.3, 8).translate(0, 0.15, 0), 0xb8b0a0), part(cyl(1.6, 1.8, 0.3, 8).translate(0, 0.45, 0), 0xd8cfb8), part(cyl(0.7, 0.8, 1.0, 8).translate(0, 1.1, 0), 0x5fae8a), part(cyl(0.95, 0.8, 0.2, 8).translate(0, 1.7, 0), 0xd8b04a));
   const b = body(P); b.name = 'summerAltar'; g.add(b);
-  SCROLL_RUNES.forEach((r, k) => { const t = runeTablet(r.id); t.scale.setScalar(0.75); const a = k / 4 * Math.PI * 2 + Math.PI / 4; t.position.set(Math.sin(a) * 3.1, 0, Math.cos(a) * 3.1); t.rotation.y = a; g.add(t); });
-  const lily = new THREE.Mesh(new THREE.CircleGeometry(0.5, 24), basic(0xffffff, { map: runeTexture('lily', false), transparent: false })); lily.rotation.x = -Math.PI / 2; lily.position.y = 1.82; lily.userData.noGround = true; g.add(lily);
+  SCROLL_RUNES.forEach((r, k) => { const t = runeTablet(r.id, true, GQ.level !== 'high'); t.scale.setScalar(0.75); const a = k / 4 * Math.PI * 2 + Math.PI / 4; t.position.set(Math.sin(a) * 3.1, 0, Math.cos(a) * 3.1); t.rotation.y = a; g.add(t); });
+  const lily = runePiece('lily', { lite: GQ.level !== 'high' }); lily.scale.setScalar(0.7); lily.position.y = 2.45; lily.userData.noGround = true; g.add(lily); (lily.userData as any).baseY = 2.45; /* NB26: the lily rune piece hovers over the altar */
   return g; }
 function shrineStep(k: number): THREE.Mesh { const P: THREE.BufferGeometry[] = []; const st = [0xc8bca0, 0xb0a488, 0xd8cfb8];
   for (let i = 0; i < 3; i++) P.push(part(box(3 - i * 0.8, 0.5, 3 - i * 0.8).translate(0, 0.25 + i * 0.5, 0), st[i]));
@@ -144,7 +144,8 @@ export function fifthPerch(state: 'dormant' | 'ready' | 'awake'): THREE.Group {
   for (let k = 0; k < 4; k++) { const a = k / 4 * Math.PI * 2 + Math.PI / 4; P.push(part(box(0.22, 0.9, 0.22).translate(Math.cos(a) * 1.15, 0.65, Math.sin(a) * 1.15), 0x7a8498), part(box(0.3, 0.1, 0.3).translate(Math.cos(a) * 1.15, 1.13, Math.sin(a) * 1.15), 0xd8b04a)); }
   const b = body(P); b.name = 'fifthPerchBody'; g.add(b);
   const rune = new THREE.Group(); rune.name = 'fifthRune'; rune.position.y = 1.95; rune.userData.noGround = true;
-  const discM = basic(0xffffff, { map: runeTexture('lily', false), side: THREE.DoubleSide }); const disc = new THREE.Mesh(new THREE.CircleGeometry(0.38, 28), discM); rune.add(disc);
+  const piece = runePiece('lily', { lite: GQ.level !== 'high', animate: false }); piece.scale.setScalar(0.62); rune.add(piece); /* NB26: the carved lily-pad rune piece */
+  let disc = piece.children.find(c => c.name === 'runeGlyph') as THREE.Mesh; { const m = (disc.material as THREE.MeshBasicMaterial).clone(); piece.traverse(c => { if (c.name === 'runeGlyph') (c as THREE.Mesh).material = m; }); disc = disc as THREE.Mesh; }
   const halo = new THREE.Mesh(new THREE.RingGeometry(0.42, 0.5, 28), basic(0x6fb8ff, { side: THREE.DoubleSide })); rune.add(halo);
   const aura = new THREE.Mesh(new THREE.RingGeometry(0.56, 0.62, 32), basic(0xffd86b, { side: THREE.DoubleSide, transparent: true, opacity: 0.55, depthWrite: false })); aura.name = 'fifthAura'; rune.add(aura);
   for (let k = 0; k < 4; k++) { const sp = new THREE.Mesh(new THREE.SphereGeometry(0.07, 6, 4), basic(k % 2 ? 0xffd86b : 0x9fd8ff)); sp.name = 'fifthMote'; rune.add(sp); }
@@ -153,7 +154,7 @@ export function fifthPerch(state: 'dormant' | 'ready' | 'awake'): THREE.Group {
 }
 export function setFifthState(g: THREE.Group, state: 'dormant' | 'ready' | 'awake') {
   g.userData.state = state; const halo = g.userData.halo as THREE.Mesh, aura = g.userData.aura as THREE.Mesh, disc = g.userData.disc as THREE.Mesh;
-  (disc.material as THREE.MeshBasicMaterial).color.setHex(state === 'dormant' ? 0x55657a : 0xffffff);
+  (disc.material as THREE.MeshBasicMaterial).color.setHex(state === 'dormant' ? 0x55657a : 0xa8e4ff);
   (halo.material as THREE.MeshBasicMaterial).color.setHex(state === 'dormant' ? 0x2a3a52 : state === 'awake' ? 0xbfe6ff : 0x6fb8ff);
   aura.visible = state === 'awake'; for (const c of (g.userData.rune as THREE.Group).children) if (c.name === 'fifthMote') c.visible = state === 'awake';
   if (state !== 'dormant') { glow(halo, false); if (state === 'awake') glow(aura, false); }

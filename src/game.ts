@@ -28,7 +28,7 @@ import { Missions, DEV_MISSIONS } from './missions';
 import { groundPass, groundLate, groundCheck } from './ground';
 import { dressWorld } from './worlddress';
 import { clearSolids, addSolidObj, addSolidBounds, addSolidStatic, protectSolids, refreshSolids, collide, solidList } from './solids';
-import { riftPiece, relayBase, sporeBasin, satobyPerch, terraceProp, mergedBody, observatoryBody, observatoryGlow, gateBase, plotBody, pondEdge, pathStones } from './hubart';
+import { sat0Spire, riftPiece, relayBase, sporeBasin, satobyPerch, terraceProp, mergedBody, observatoryBody, observatoryGlow, gateBase, plotBody, pondEdge, pathStones } from './hubart';
 import { Observatory, OBS_ID, obsWakeSeen, markObsWake, orreryWorlds, memoryScenes } from './observatory';
 import { musicWorld, musicIntensity, musicState } from './music';
 import { portalArch, portalRunes, portalVortex, solidify, solidAudit, runeStones, clearMystic, mysticTick } from './mystic';
@@ -63,7 +63,8 @@ const HUB = {
   relay: [0.58, 0.66, 0.62] as [number, number, number],
   gates: [[-0.42, 0.95, 0.42], [0, 1, 0.42], [0.42, 0.95, 0.42]] as [number, number, number][],
   total: [0.62, 0.25, 1] as [number, number, number],
-  plot: [-0.3, 0.5, 1] as [number, number, number], // the tend-plot where the Seed grows
+  plot: [-0.55, 0.12, 0.83] as [number, number, number], // the tend-plot where the Seed grows (NB26: its own lower-left clearing, ~7 m from the Observatory door, mirroring the spore basin)
+  perch: [-0.66, -0.06, 0.75] as [number, number, number], // NB26: Satoby's lotus perch, beside the tend-plot on the side away from the Observatory
 };
 function spiralTex(fg: string, bg: string) {
   const c = document.createElement('canvas'); c.width = c.height = 128; const x = c.getContext('2d')!;
@@ -135,7 +136,7 @@ export function startGame(canvas: HTMLCanvasElement) {
   let world: WorldDef = WORLDS.hub; let wg = new THREE.Group(); scene.add(wg);
   let planets: Planet[] = []; let orbs: Orb[] = []; let glitches: Glitch[] = []; let pads: Pad[] = []; let nodes: HackNode[] = []; let portals: Portal[] = [];
   let hazards: Hazard[] = []; let props: Prop[] = []; let labels: THREE.Sprite[] = []; const sess = new Set<string>();
-  let sat0: { g: THREE.Group; core: THREE.Mesh; rings: THREE.Mesh[]; sats: THREE.Object3D; face: THREE.Sprite; base: THREE.Vector3; near: boolean } | null = null;
+  let sat0: { g: THREE.Group; core: THREE.Mesh; rings: THREE.Mesh[]; sats: THREE.Object3D; face: THREE.Sprite; spin: THREE.Group; tipY: number; base: THREE.Vector3; near: boolean } | null = null;
   const waves: { m: THREE.Mesh; t: number; r?: number }[] = [];
   let fields = new Fields(); let motionT = 0; const cDir = new V(), cCen = new V();
   let stillT = 0; /* seconds standing still (M3 'still' mission steps) */
@@ -390,7 +391,7 @@ export function startGame(canvas: HTMLCanvasElement) {
     if (world.id === SUMMER_ID) summer?.build(); /* M16: Infinite Summerland */
     if (world.id === OBS_ID) { /* M16: scroll rune plaques on the four hall pillars + the Star-Relic vault */
       const pl = planets[0]; const top = pl.spot(world.spawn.spot).p;
-      ([[0.55, 0.45, 0.7], [-0.55, 0.45, 0.7], [0.6, 0.4, -0.7], [-0.6, 0.4, -0.7]] as [number, number, number][]).forEach((d, i) => { const { p, n } = pl.spot({ dir: d }); const t = runeTablet(SCROLL_RUNES[i].id, i === 0 ? rune1() : true);
+      ([[0.55, 0.45, 0.7], [-0.55, 0.45, 0.7], [0.6, 0.4, -0.7], [-0.6, 0.4, -0.7]] as [number, number, number][]).forEach((d, i) => { const { p, n } = pl.spot({ dir: d }); const t = runeTablet(SCROLL_RUNES[i].id, i === 0 ? rune1() : true, GQ.level !== 'high', false);
         t.scale.setScalar(0.62); const to = top.clone().sub(p); to.addScaledVector(n, -to.dot(n)).normalize(); t.position.copy(p).addScaledVector(n, 1.7).addScaledVector(to, 0.5); faceToward(t, n, top); t.userData.noGround = true; wg.add(t);
         t.add(at(lbl(SCROLL_RUNES[i].name, '#f1e3c2', 2.4, `Rune ${SCROLL_RUNES[i].roman} · ${SCROLL_RUNES[i].virtue}`), 0, 2.15, 0)); });
       const v = relicVault(!!save.flags.fifthRuneFound); const { p, n } = pl.spot({ dir: VAULT_DIR }); v.position.copy(p); orient(v, n); faceToward(v, n, top); wg.add(v); v.updateMatrixWorld(true); addSolidObj(v, 1.0, 3.2, 'relicVault', 0, -0.3);
@@ -510,7 +511,7 @@ export function startGame(canvas: HTMLCanvasElement) {
       const vx = portalVortex(pd.color, !!locked); vx.position.z = 0.01; group.add(vx);
       const halo = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTex, color: col, blending: THREE.AdditiveBlending, depthWrite: false, transparent: true, opacity: locked ? 0.08 : 0.22 })); halo.scale.setScalar(4.6); group.add(halo); }
     if (pd.to === SUMMER_ID) group.add(summerArch()); /* M16: the one sunlit archway */
-    group.add(at(lbl(pd.label, locked ? "#9aa4b4" : "#ffffff", 4, (locked && shortLock(locked)) ?? (pd.doneFlag && save.flags[pd.doneFlag] ? pd.doneSub : pd.sub) ?? 'Walk in to travel'), 0, 3.9, 0));
+    group.add(at(lbl(pd.label, locked ? "#9aa4b4" : "#ffffff", 4, (locked && shortLock(locked)) ?? (pd.doneFlag && save.flags[pd.doneFlag] ? pd.doneSub : pd.sub) ?? 'Walk in to travel'), 0, pd.to === SUMMER_ID ? 5.7 : 4.1, 0)); /* NB26: clear of the arch crowns */
     if (!locked) { glow(ring, false); glow(disc, false); }
     wg.add(group); portals.push({ def: pd, group, center: group.position.clone(), locked, disc });
   }
@@ -546,8 +547,8 @@ export function startGame(canvas: HTMLCanvasElement) {
     });
     hubTotalLabel = lbl(`Total Lotus Spores: ${totalSpores()}`, '#ffd86b', 4);
     const grp = new THREE.Group(); grp.add(hubTotalLabel); hubTotalLabel.position.y = 3.5; const basin = sporeBasin(); grp.add(basin); place(grp, { dir: HUB.total }); addSolidBounds(basin, 'basin', 0.8, 1.6, 2); /* M9e: a lotus basin under the total */
-    { const perch = new THREE.Group(); const perchM = satobyPerch(); perch.add(perchM); perch.scale.setScalar(1.3); const pd = new V(...HUB.plot).normalize(), side = new V().crossVectors(pd, new V(0, 1, 0)).normalize(); /* M9e: Satoby's spot beside the tend-plot */
-      const { n } = place(perch, { dir: pd.addScaledVector(side, 0.16).normalize().toArray() as [number, number, number] }); faceToward(perch, n, faceTarget); addSolidBounds(perchM, 'perch', 0.7, 1.2, 3); }
+    { const perch = new THREE.Group(); const perchM = satobyPerch(); perch.add(perchM); perch.scale.setScalar(1.3); /* M9e: Satoby's spot beside the tend-plot (NB26: its own spot, no longer in front of the Observatory door) */
+      const { n } = place(perch, { dir: HUB.perch }); faceToward(perch, n, faceTarget); addSolidBounds(perchM, 'perch', 0.7, 1.2, 3); }
     { /* M9e: dressing on the Lily Terrace (stone lanterns) and the Ember Terrace (braziers), between the portals, on the flanks */
       const TA = Math.atan2(0.65, -0.75), dummy = new THREE.Object3D();
       for (const [pi, kind] of [[1, 'lily'], [2, 'ember']] as [number, 'lily' | 'ember'][]) { const tp = planets[pi]; if (!tp || tp.def.shape !== 'torus') continue; const G: THREE.BufferGeometry[] = [];
@@ -560,21 +561,24 @@ export function startGame(canvas: HTMLCanvasElement) {
       const g = new THREE.Group(); const awake = !!save.gates.pond;
       const stone = toon(0x8892a4, true);
       void stone; const rb = relayBase(); g.add(rb); /* M9e: stepped hex plinth, carved panels, banded column, struts and a cradle ring */
-      const core = new THREE.Mesh(new THREE.IcosahedronGeometry(0.9, 1), new THREE.MeshBasicMaterial({ color: awake ? 0xf4f8ff : 0x555a66 })); core.position.y = 3.3; g.add(core);
-      const face = new THREE.Sprite(new THREE.SpriteMaterial({ map: spiralTex('#4fb4fe', '#f4f8ff'), transparent: true, depthWrite: false, color: awake ? 0xffffff : 0x666b78 })); /* M15: depth-tested (it used to draw through the Observatory, pillars and Sensei) */ face.renderOrder = 3; face.scale.setScalar(2.1); face.position.y = 3.3; g.add(face);
-      const rings = [new THREE.Mesh(new THREE.TorusGeometry(1.5, 0.06, 6, 40), new THREE.MeshBasicMaterial({ color: 0x4fb4fe })), new THREE.Mesh(new THREE.TorusGeometry(1.9, 0.04, 6, 40), new THREE.MeshBasicMaterial({ color: 0x7fe3ff }))];
-      rings.forEach((r, i) => { r.position.y = 3.3; r.rotation.x = Math.PI / 2 + (i ? 0.5 : -0.3); g.add(r); if (awake) glow(r, false); });
-      const sats = new THREE.Group(); sats.position.y = 3.3; g.add(sats);
-      const tri = new THREE.Mesh(new THREE.ConeGeometry(0.32, 0.5, 3), new THREE.MeshBasicMaterial({ color: 0xfa2323 }));
-      const blue = new THREE.Mesh(new THREE.SphereGeometry(0.26, 12, 8), new THREE.MeshBasicMaterial({ color: 0x4fb4fe }));
-      const leaf = new THREE.Mesh(new THREE.SphereGeometry(0.3, 10, 6), new THREE.MeshBasicMaterial({ color: 0xb2e9b4 })); leaf.scale.set(1, 0.35, 0.6);
-      const sq = new THREE.Mesh(new THREE.BoxGeometry(0.4, 0.4, 0.4), new THREE.MeshBasicMaterial({ color: 0x1f6fd6 }));
-      [tri, blue, leaf, sq].forEach((m, i) => { const a = i * Math.PI / 2; m.position.set(Math.cos(a) * 2.5, Math.sin(a * 2) * 0.3, Math.sin(a) * 2.5); sats.add(m); });
+      /* NB26: the Spire Relay. A double helical ribbon coils up a tall needle and turns on its axis without stopping (one helix and fewer rings on Low) */
+      const sp = sat0Spire(awake, GQ.level !== 'high'); g.add(sp.spin); sp.rings.forEach(r => g.add(r)); const core = sp.tip; g.add(core);
+      if (awake) { sp.edges.forEach(e => glow(e, false)); sp.rings.forEach(r => glow(r, false)); glow(core, false); }
+      const face = new THREE.Sprite(new THREE.SpriteMaterial({ map: spiralTex('#4fb4fe', '#f4f8ff'), transparent: true, depthWrite: false, color: awake ? 0xffffff : 0x666b78 })); face.scale.setScalar(0.9); face.position.y = sp.tipY; face.visible = false; g.add(face); /* kept for the hook; the spiral is the spire itself now */
+      const rings = sp.rings;
+      const sats = new THREE.Group(); sats.position.y = 4.6; g.add(sats);
+      const tri = new THREE.Mesh(new THREE.ConeGeometry(0.26, 0.42, 3), new THREE.MeshBasicMaterial({ color: 0xfa2323 }));
+      const blue = new THREE.Mesh(new THREE.SphereGeometry(0.22, 12, 8), new THREE.MeshBasicMaterial({ color: 0x4fb4fe }));
+      const leaf = new THREE.Mesh(new THREE.SphereGeometry(0.26, 10, 6), new THREE.MeshBasicMaterial({ color: 0xb2e9b4 })); leaf.scale.set(1, 0.35, 0.6);
+      const sq = new THREE.Mesh(new THREE.BoxGeometry(0.34, 0.34, 0.34), new THREE.MeshBasicMaterial({ color: 0x1f6fd6 }));
+      [tri, blue, leaf, sq].forEach((m, i) => { const a = i * Math.PI / 2; m.position.set(Math.cos(a) * 2.1, Math.sin(a * 2) * 0.3, Math.sin(a) * 2.1); sats.add(m); });
       sats.visible = awake; glow(sats);
-      const halo = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTex, color: 0x4fb4fe, blending: THREE.AdditiveBlending, depthWrite: false, transparent: true, opacity: awake ? 0.8 : 0.15 })); halo.scale.setScalar(5); halo.position.y = 3.3; g.add(halo);
-      g.add(at(lbl('sat0', awake ? '#7fe3ff' : '#8a93a6', 3.4, awake ? (save.decode ? 'spiral relay · talk' : 'activating. · walk up') : '[loading ...]'), 0, 5.6, 0));
+      const halo = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTex, color: 0x7fd8ff, blending: THREE.AdditiveBlending, depthWrite: false, transparent: true, opacity: awake ? 0.85 : 0.12 })); halo.scale.setScalar(2.6); halo.position.y = sp.tipY; g.add(halo);
+      if (GQ.level === 'high') { const h2 = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTex, color: 0x4fb4fe, blending: THREE.AdditiveBlending, depthWrite: false, transparent: true, opacity: awake ? 0.28 : 0.05 })); h2.scale.set(3.6, 7, 1); h2.position.y = 5.2; g.add(h2); }
+      g.add(at(lbl('sat0', awake ? '#7fe3ff' : '#8a93a6', 3.4, awake ? (save.decode ? 'spiral relay · talk' : 'activating. · walk up') : '[loading ...]'), 0, 9.0, 0));
+      g.userData.spin = sp.spin;
       const { p, n } = place(g, { dir: HUB.relay }); faceToward(g, n, faceTarget); addSolidBounds(rb, 'relay', 0.85, 2.0, 3);
-      sat0 = { g, core, rings, sats, face, base: p.clone(), near: false };
+      sat0 = { g, core, rings, sats, face, spin: sp.spin, tipY: sp.tipY, base: p.clone(), near: false };
     }
     if (rune4()) { // after the finale: the fourth glow over the gate row (M6: Rune IV, the four-phase finale)
       const g = new THREE.Group(); const halo = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTex, color: 0xffd86b, blending: THREE.AdditiveBlending, depthWrite: false, transparent: true })); halo.scale.setScalar(7); halo.position.y = 7; g.add(halo);
@@ -936,13 +940,22 @@ export function startGame(canvas: HTMLCanvasElement) {
     learn('hackback', 'numbers');
   }
   const pv = new V();
-  function fadeLabels() {
+  /* NB26: world cards stay hidden until Sensei is close, then fade in; they fade out again when he walks away.
+     Show radius scales with the card size (a 4 m portal card shows from ~10 m, a 2.4 m sign from ~8.8 m), hide radius is +3 m
+     (hysteresis, so a card never flickers at the edge). Cards draw on top (no depth test), so they never clip into arches or roofs. */
+  const LABEL_NEAR = 7, LABEL_PER_M = 0.75, LABEL_HYST = 3, LABEL_RATE = 3.2;
+  function fadeLabels(dt = 1 / 60) {
+    const k = Math.min(1, dt * LABEL_RATE);
     for (const s of labels) {
-      s.getWorldPosition(pv); const d = pv.distanceTo(camera.position);
-      let o = THREE.MathUtils.clamp((d - 4.5) / 4, 0, 1);
-      pv.project(camera); if (pv.z < 1 && pv.x < -0.35 && pv.y > 0.45) o *= 0.25; // keep the HUD corner readable
-      if (pv.z < 1 && pv.y > 0.52) o *= 0.3; // keep the top-center boss / message slot readable
-      (s.material as THREE.SpriteMaterial).opacity = o;
+      s.getWorldPosition(pv); const dp = pv.distanceTo(player.p), dc = pv.distanceTo(camera.position);
+      const near = LABEL_NEAR + s.scale.x * LABEL_PER_M; const ud = s.userData;
+      if (ud.on) { if (dp > near + LABEL_HYST) ud.on = false; } else if (dp < near) ud.on = true;
+      let tgt = ud.on ? 1 : 0;
+      tgt *= THREE.MathUtils.clamp((dc - 1.6) / 1.6, 0, 1); // never a giant card in the lens
+      pv.project(camera); if (pv.z < 1 && pv.x < -0.35 && pv.y > 0.45) tgt *= 0.25; // keep the HUD corner readable
+      if (pv.z < 1 && pv.y > 0.52) tgt *= 0.3; // keep the top-center boss / message slot readable
+      const o = (ud.o ?? 0) + (tgt - (ud.o ?? 0)) * k; ud.o = o < 0.004 ? 0 : o;
+      (s.material as THREE.SpriteMaterial).opacity = ud.o; if (!ud.shotHidden) s.visible = ud.o > 0;
     }
   }
   function refreshPortals() {
@@ -969,7 +982,7 @@ export function startGame(canvas: HTMLCanvasElement) {
     if (wg.children.length !== wgN) { wgN = wg.children.length; solidify(wg); } /* M15: anything added to the world (isles, props, keepers) joins the bloom occluders */
     time += dt; pollAxes(); tickDialogue(dt); tickHud(dt);
     planets.forEach(pl => pl.update(dt, time));
-    updateWaves(dt); fadeLabels(); silTick(dt); obsTick(dt);
+    updateWaves(dt); fadeLabels(dt); silTick(dt); obsTick(dt);
     const hackedHere = planets[player.planet]?.hackedActive;
     $('glitchfx').classList.toggle('on', !!hackedHere);
     if (p2.toggle) { p2.toggle = false; if (!isPaused()) toggleCoop(); }
@@ -1270,7 +1283,7 @@ export function startGame(canvas: HTMLCanvasElement) {
     orbs.forEach((o, i) => { if (!o.got) { o.m.rotation.y = time * 2 + i; o.m.scale.setScalar(1 + Math.sin(time * 3 + i) * 0.1); } });
     pads.forEach((pd, i) => { pd.m.scale.y = 1 + Math.sin(time * 4 + i) * 0.15; });
     portals.forEach((pt, i) => { pt.disc.rotation.z += dt * 0.8; pt.disc.scale.setScalar(1 + Math.sin(time * 3 + i) * 0.05); });
-    if (sat0) { const aw = !!save.gates.pond; sat0.core.rotation.y += dt * (aw ? 0.6 : 0.05); sat0.rings[0].rotation.z += dt * (aw ? 1.2 : 0); sat0.rings[1].rotation.z -= dt * (aw ? 0.8 : 0); sat0.sats.rotation.y += dt * (aw ? 0.9 : 0); sat0.core.position.y = sat0.face.position.y = 3.3 + Math.sin(time * 1.7) * (aw ? 0.18 : 0.04); }
+    if (sat0) { const aw = !!save.gates.pond; sat0.spin.rotation.y -= dt * (aw ? 1.6 : 0.12); sat0.core.rotation.y += dt * (aw ? 2.2 : 0.1); sat0.rings.forEach((r, k) => { r.rotation.z += dt * (aw ? (k % 2 ? -1 : 1) * (0.9 + k * 0.25) : 0.02); }); sat0.sats.rotation.y += dt * (aw ? 0.9 : 0); sat0.core.position.y = sat0.face.position.y = sat0.tipY + Math.sin(time * 1.7) * (aw ? 0.14 : 0.03); } /* NB26: the spire coil turns continuously */
     cameraUpdate(dt); updateShadows();
     for (const pl of planets) if (pl.terrain) pl.stream(camera.position); // macro planets stream chunks for this view
     lodTick(dt);

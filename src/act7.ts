@@ -54,7 +54,7 @@ export const REGION_EVENTS = [
 
 // ---------- 4. memory plates: stand still on one and it remembers an Act for you ----------
 export const PLATES: { world: string; planet: number; spot: Spot; name: string }[] = [
-  { world: 'hub', planet: 0, spot: d(-0.5, 0.85, 0.3), name: 'Memory Plate · the Pond' },
+  { world: 'hub', planet: 0, spot: d(-0.72, 0.68, 0.05), name: 'Memory Plate · the Pond' } /* NB26: its own clearing between the Observatory, the Gate Stones and the Sporegrove portal (was 2.5 m from a Gate Stone) */,
   { world: 'deeds', planet: 0, spot: d(-0.35, 1, 0.3), name: 'Memory Plate · the Lands' },
   { world: 'continent', planet: 0, spot: T(CA(6) + 0.3), name: 'Memory Plate · the Vault' },
   { world: 'beyond', planet: 0, spot: d(-0.45, 0.85, -0.25), name: 'Memory Plate · the Gates' },

@@ -441,7 +441,8 @@ export function makeLabel(text: string, color = '#ffffff', scale = 4, sub?: stri
   g.fillText(text, 256, sub ? 46 : 64);
   if (sub) { g.fillStyle = '#9fb4cc'; g.font = '500 28px Fredoka,system-ui,sans-serif'; g.fillText(sub, 256, 92); }
   const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace;
-  const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: t, transparent: true, depthWrite: false, toneMapped: false })); s.scale.set(scale, scale / 4, 1); return s;
+  const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: t, transparent: true, depthWrite: false, depthTest: false, toneMapped: false, opacity: 0 })); s.scale.set(scale, scale / 4, 1);
+  s.renderOrder = 20; s.visible = false; s.userData.worldCard = true; return s; /* NB26: drawn over geometry (no clipping), hidden until near (game.ts fadeLabels) */
 }
 
 // ---------- shared decoration geometry (built once, kept across world switches) ----------

@@ -53,15 +53,94 @@ export function runeTexture(id: RuneId, label = true): THREE.CanvasTexture {
   if (label) { const R = runeInfo(id); c.fillStyle = '#3a2a18'; c.textAlign = 'center'; c.font = `700 ${R.name.length > 9 ? 24 : 34}px Fredoka, sans-serif`; c.fillText(id === 'lily' ? 'BLUE LILY-PAD' : R.name, W / 2, 268); c.font = '500 20px Fredoka, sans-serif'; c.fillStyle = '#6a4a28'; c.fillText(R.virtue, W / 2, 298); }
   const t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; t.userData.keep = true; TEX.set(k, t); return t;
 }
-/** a carved stone tablet holding the parchment plate: fully opaque (solid), ~1.0 x 1.3 m, base at y = 0 */
-export function runeTablet(id: RuneId, lit = true): THREE.Group {
+/* NB26: each rune is its own carved 3D piece (no more parchment plates): a beveled stone or crystal body with a unique silhouette,
+   the rune's symbol as raised glowing inlay on both faces, a gold frame inlay, a slow spin and bob, and (High only) a soft halo and
+   drifting motes. Low builds fewer curve segments, no halo and no motes, and never adds lights. */
+type PieceStyle = { body: number; glyph: number; frame: number; shape: () => THREE.Shape; glyphs: () => THREE.Shape[]; depth: number; extra?: (g: THREE.Group, lite: boolean, lit: boolean) => void };
+const sh = (pts: [number, number][]) => { const s = new THREE.Shape(); pts.forEach(([x, y], i) => i ? s.lineTo(x, y) : s.moveTo(x, y)); s.closePath(); return s; };
+const tri = (k: number, cy = 0) => sh([[0, 0.62 * k + cy], [0.58 * k, -0.44 * k + cy], [-0.58 * k, -0.44 * k + cy]]);
+const triPath = (k: number, cy = 0) => { const p = new THREE.Path(); p.moveTo(0, 0.62 * k + cy); p.lineTo(-0.58 * k, -0.44 * k + cy); p.lineTo(0.58 * k, -0.44 * k + cy); p.closePath(); return p; };
+/** a frame band that follows the body outline: the outline scaled to `outer` with the outline scaled to `inner` cut out */
+function frameOf(shape: THREE.Shape, outer: number, inner: number, cy = 0): THREE.Shape {
+  const pts = shape.getPoints(24); const o = new THREE.Shape(pts.map(p => new THREE.Vector2(p.x * outer, (p.y - cy) * outer + cy)));
+  const h = new THREE.Path(pts.slice().reverse().map(p => new THREE.Vector2(p.x * inner, (p.y - cy) * inner + cy))); o.holes.push(h); return o;
+}
+function strip(f: (t: number) => [number, number], w: number, n: number): THREE.Shape { // a band of width w along a curve
+  const A: THREE.Vector2[] = [], B: THREE.Vector2[] = [];
+  for (let i = 0; i <= n; i++) { const t = i / n, [x, y] = f(t), [x2, y2] = f(Math.min(1, t + 1e-3)), [x0, y0] = f(Math.max(0, t - 1e-3)); let dx = x2 - x0, dy = y2 - y0; const L = Math.hypot(dx, dy) || 1; dx /= L; dy /= L;
+    A.push(new THREE.Vector2(x - dy * w / 2, y + dx * w / 2)); B.push(new THREE.Vector2(x + dy * w / 2, y - dx * w / 2)); }
+  return new THREE.Shape([...A, ...B.reverse()]);
+}
+const R0 = 0.4; // glyph radius
+const STYLES: Record<RuneId, PieceStyle> = {
+  toby: { body: 0x3d5a86, glyph: 0x58aef0, frame: 0xd8b982, depth: 0.16, // arched slate monolith with the crouching toad
+    shape: () => { const s = new THREE.Shape(); s.moveTo(-0.42, -0.62); s.lineTo(0.42, -0.62); s.lineTo(0.42, 0.22); s.absarc(0, 0.22, 0.42, 0, Math.PI, false); s.lineTo(-0.42, -0.62); return s; },
+    glyphs: () => { const r = R0 * 0.85, s = new THREE.Shape(); s.moveTo(-r * 0.98, -r * 0.62); s.bezierCurveTo(-r * 1.08, r * 0.05, -r * 0.8, r * 0.42, -r * 0.5, r * 0.5);
+      s.absarc(-r * 0.42, r * 0.62, r * 0.26, Math.PI * 1.05, -Math.PI * 0.05, true); s.quadraticCurveTo(0, r * 0.5, r * 0.16, r * 0.6);
+      s.absarc(r * 0.42, r * 0.62, r * 0.26, Math.PI * 1.05, -Math.PI * 0.05, true); s.bezierCurveTo(r * 0.85, r * 0.4, r * 1.08, r * 0.05, r * 0.98, -r * 0.62); s.closePath();
+      const smile = new THREE.Path(); smile.absarc(0, r * 0.12, r * 0.42, -0.35 * Math.PI, -0.65 * Math.PI, true); smile.absarc(0, r * 0.2, r * 0.36, -0.68 * Math.PI, -0.32 * Math.PI, false); smile.closePath(); s.holes.push(smile); return [s]; } }, /* crescent smile cut through the toad */
+  taboshi: { body: 0x2a7a48, glyph: 0x86e870, frame: 0xd8b982, depth: 0.2, // jade leaf crystal with the twin-leaf sprout
+    shape: () => { const s = new THREE.Shape(); s.moveTo(0, -0.72); s.quadraticCurveTo(0.62, -0.1, 0, 0.72); s.quadraticCurveTo(-0.62, -0.1, 0, -0.72); return s; },
+    glyphs: () => { const r = R0 * 0.9; const out = [sh([[-r * 0.05, -r * 0.8], [r * 0.05, -r * 0.8], [r * 0.05, 0], [-r * 0.05, 0]])];
+      for (const sd of [-1, 1]) { const s = new THREE.Shape(); s.moveTo(0, r * 0.02); s.quadraticCurveTo(sd * r * 0.18, r * 0.62, sd * r * 0.62, r * 0.5); s.quadraticCurveTo(sd * r * 0.5, r * 0.05, 0, r * 0.02); out.push(s); } return out; } },
+  patience: { body: 0x8a2a1c, glyph: 0xf0a04a, frame: 0xd8b982, depth: 0.22, // crimson triangular stele with the nested triangle
+    shape: () => tri(1.2, -0.05),
+    glyphs: () => { const o = tri(0.62, -0.08); o.holes.push(triPath(0.46, -0.08)); return [o, tri(0.18, -0.08)]; } },
+  satoswap: { body: 0x1f6468, glyph: 0x48e0cc, frame: 0xd8b982, depth: 0.18, // teal coin-disc with the inward spiral
+    shape: () => { const s = new THREE.Shape(); s.absarc(0, 0, 0.6, 0, Math.PI * 2, false); return s; },
+    glyphs: () => [strip(t => { const a = t * Math.PI * 5.2, rr = R0 * 0.95 * (1 - a / (Math.PI * 5.6)); return [Math.cos(a) * rr, Math.sin(a) * rr]; }, 0.05, 140)] },
+  lily: { body: 0x33639e, glyph: 0x78c4f0, frame: 0xd8b982, depth: 0.16, // the notched lily-pad disc
+    shape: () => { const s = new THREE.Shape(); s.absarc(0, 0, 0.6, Math.PI + 0.18, Math.PI - 0.18 + Math.PI * 2, false); s.lineTo(-0.04, -0.03); s.lineTo(-0.04, 0.03); s.closePath(); return s; },
+    glyphs: () => [strip(t => { const a = -1.2 + t * 2.1; return [Math.cos(a) * R0 * 0.62, Math.sin(a) * R0 * 0.62]; }, 0.045, 40), ...[0, 1, 2].map(k => { const s = new THREE.Shape(); s.absarc(R0 * (0.15 + k * 0.17) - 0.18, -R0 * 0.25 + k * 0.08, 0.035, 0, Math.PI * 2, false); return s; })] },
+};
+let haloTex: THREE.Texture | null = null;
+function halo(): THREE.Texture { if (haloTex) return haloTex; const c = document.createElement('canvas'); c.width = c.height = 64; const x = c.getContext('2d')!; const g = x.createRadialGradient(32, 32, 0, 32, 32, 32);
+  g.addColorStop(0, 'rgba(255,255,255,1)'); g.addColorStop(0.35, 'rgba(255,255,255,.35)'); g.addColorStop(1, 'rgba(255,255,255,0)'); x.fillStyle = g; x.fillRect(0, 0, 64, 64);
+  haloTex = new THREE.CanvasTexture(c); haloTex.userData.keep = true; return haloTex; }
+const BLOOM_LAYER = 1; // gfx.BLOOM (kept local so this module stays import-light)
+const anims: { o: THREE.Object3D; y: number; sp: number; ph: number; bob: number; spinners: THREE.Object3D[] }[] = [];
+/** one rune piece, centred at the origin (about 1.25 m tall), spinning and bobbing via runeTick */
+export function runePiece(id: RuneId, opt: { lit?: boolean; lite?: boolean; animate?: boolean } = {}): THREE.Group {
+  const lit = opt.lit ?? true, lite = !!opt.lite, S = STYLES[id]; const g = new THREE.Group(); g.name = 'runePiece:' + id; g.userData.rune = id;
+  const shape = S.shape(); const cs = lite ? 8 : 18, bt = 0.045;
+  const bodyG = new THREE.ExtrudeGeometry(shape, { depth: S.depth, bevelEnabled: true, bevelThickness: bt, bevelSize: bt, bevelSegments: lite ? 1 : 3, curveSegments: cs }); bodyG.translate(0, 0, -S.depth / 2);
+  const bodyM = new THREE.MeshToonMaterial({ color: lit ? S.body : 0x3a3f4a }); const body = new THREE.Mesh(bodyG, bodyM); body.name = 'runeBody'; g.add(body);
+  const zf = S.depth / 2 + bt; // face plane
+  const frameG = new THREE.ExtrudeGeometry(frameOf(shape, 0.9, 0.8, id === 'patience' ? -0.05 : 0), { depth: 0.025, bevelEnabled: false, curveSegments: cs });
+  const frameM = new THREE.MeshToonMaterial({ color: lit ? S.frame : 0x6a6a60 });
+  const glyphG = new THREE.ExtrudeGeometry(S.glyphs(), { depth: 0.03, bevelEnabled: !lite, bevelThickness: 0.008, bevelSize: 0.006, bevelSegments: 1, curveSegments: cs });
+  const glyphM = new THREE.MeshBasicMaterial({ color: lit ? S.glyph : 0x4a5262, toneMapped: false });
+  for (const sd of [1, -1]) {
+    const f = new THREE.Mesh(frameG, frameM); f.position.z = sd * zf - (sd < 0 ? 0.025 : 0); if (sd < 0) { f.rotation.y = Math.PI; f.position.z = -zf; } g.add(f);
+    const gl = new THREE.Mesh(glyphG, glyphM); gl.name = 'runeGlyph'; gl.position.z = sd > 0 ? zf - 0.004 : -zf + 0.004; if (sd < 0) gl.rotation.y = Math.PI; if (lit) gl.layers.enable(BLOOM_LAYER); g.add(gl);
+  }
+  const spinners: THREE.Object3D[] = [];
+  if (id === 'satoswap') { const ring = new THREE.Mesh(new THREE.TorusGeometry(0.82, 0.025, 4, lite ? 28 : 56), new THREE.MeshBasicMaterial({ color: lit ? S.glyph : 0x4a5262, toneMapped: false })); ring.rotation.x = 1.2; if (lit) ring.layers.enable(BLOOM_LAYER); g.add(ring); spinners.push(ring); }
+  if (id === 'patience') { const cap = new THREE.Mesh(new THREE.OctahedronGeometry(0.09, 0), new THREE.MeshBasicMaterial({ color: lit ? 0xffd890 : 0x4a5262, toneMapped: false })); cap.position.y = 0.95; if (lit) cap.layers.enable(BLOOM_LAYER); g.add(cap); spinners.push(cap); }
+  if (id === 'toby') { const crown = new THREE.Mesh(new THREE.TorusGeometry(0.16, 0.022, 4, 20), new THREE.MeshBasicMaterial({ color: lit ? S.glyph : 0x4a5262, toneMapped: false })); crown.position.y = 0.92; crown.rotation.x = Math.PI / 2; if (lit) crown.layers.enable(BLOOM_LAYER); g.add(crown); spinners.push(crown); }
+  if (!lite && lit) {
+    const h = new THREE.Sprite(new THREE.SpriteMaterial({ map: halo(), color: S.glyph, blending: THREE.AdditiveBlending, transparent: true, depthWrite: false, opacity: 0.35 })); h.scale.setScalar(2.2); h.name = 'runeHalo'; g.add(h);
+    const n = id === 'taboshi' ? 10 : 14, pos = new Float32Array(n * 3); for (let i = 0; i < n; i++) { const a = i / n * Math.PI * 2, r = 0.8 + (i % 3) * 0.12; pos.set([Math.cos(a) * r, Math.sin(i * 2.7) * 0.55, Math.sin(a) * r], i * 3); }
+    const motes = new THREE.Points(new THREE.BufferGeometry().setAttribute('position', new THREE.BufferAttribute(pos, 3)), new THREE.PointsMaterial({ color: S.glyph, size: 0.07, transparent: true, opacity: 0.85, depthWrite: false, blending: THREE.AdditiveBlending, map: halo() }));
+    motes.name = 'runeMotes'; motes.layers.enable(BLOOM_LAYER); g.add(motes); spinners.push(motes);
+  }
+  if (opt.animate !== false) anims.push({ o: g, y: NaN, sp: 0.55 + (id.length % 3) * 0.12, ph: id.length * 1.7, bob: 0.07, spinners });
+  return g;
+}
+/** NB26: spin + bob every live rune piece (pieces whose world was unloaded are dropped) */
+export function runeTick(t: number) {
+  for (let i = anims.length - 1; i >= 0; i--) { const a = anims[i]; let r: THREE.Object3D | null = a.o; while (r.parent) r = r.parent; if (!(r as any).isScene) { anims.splice(i, 1); continue; }
+    if (Number.isNaN(a.y)) a.y = a.o.position.y; a.o.rotation.y = t * a.sp + a.ph; a.o.position.y = a.y + Math.sin(t * 1.3 + a.ph) * a.bob; a.spinners.forEach((s, k) => { s.rotation.z = t * (k % 2 ? -1.4 : 1.1); }); }
+}
+/** a rune on its carved plinth (base at y = 0, about 1.7 m tall): the piece hovers over a stepped stone foot with a glowing seat ring */
+export function runeTablet(id: RuneId, lit = true, lite = false, plinth = true): THREE.Group {
   const g = new THREE.Group(); g.name = 'scrollRune:' + id; g.userData.rune = id;
-  const stone = new THREE.MeshToonMaterial({ color: 0x8e8a7e });
-  const base = new THREE.Mesh(new THREE.BoxGeometry(1.15, 0.22, 0.5), stone); base.position.y = 0.11; g.add(base);
-  const slab = new THREE.Mesh(new THREE.BoxGeometry(0.98, 1.3, 0.22), stone); slab.position.y = 0.87; g.add(slab);
-  const cap = new THREE.Mesh(new THREE.BoxGeometry(1.1, 0.12, 0.3), new THREE.MeshToonMaterial({ color: 0xb59a5a })); cap.position.y = 1.58; g.add(cap);
-  const face = new THREE.MeshBasicMaterial({ map: runeTexture(id), color: lit ? 0xffffff : 0x8a8a8a, toneMapped: false });
-  for (const sd of [1, -1]) { const p = new THREE.Mesh(new THREE.PlaneGeometry(0.8, 1.0), face); p.position.set(0, 0.88, sd * 0.112); if (sd < 0) p.rotation.y = Math.PI; p.name = 'runeFace'; g.add(p); }
+  if (!plinth) { const p = runePiece(id, { lit, lite }); p.position.y = 1.0; g.add(p); return g; } /* hall pillars: the piece hovers on its own */
+  const stone = new THREE.MeshToonMaterial({ color: 0x7e8290 }), dark = new THREE.MeshToonMaterial({ color: 0x5a5f6c });
+  const b1 = new THREE.Mesh(new THREE.CylinderGeometry(0.55, 0.62, 0.16, lite ? 8 : 12), dark); b1.position.y = 0.08; g.add(b1);
+  const b2 = new THREE.Mesh(new THREE.CylinderGeometry(0.4, 0.48, 0.18, lite ? 8 : 12), stone); b2.position.y = 0.25; g.add(b2);
+  const seat = new THREE.Mesh(new THREE.TorusGeometry(0.34, 0.03, 4, 24), new THREE.MeshBasicMaterial({ color: lit ? STYLES[id].glyph : 0x4a5262, toneMapped: false })); seat.rotation.x = Math.PI / 2; seat.position.y = 0.36; if (lit) seat.layers.enable(BLOOM_LAYER); g.add(seat);
+  const p = runePiece(id, { lit, lite }); p.scale.setScalar(0.85); g.add(p); p.position.y = 1.0;
   return g;
 }
 /** inline SVG icon for HUD / board (no canvas needed) */

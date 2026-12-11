@@ -2,7 +2,7 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { part } from './propart';
-import { runeTexture, SCROLL_RUNES } from './scrollrunes';
+import { runePiece, runeTick, SCROLL_RUNES } from './scrollrunes';
 import { toon, OCC, BLOOM, GQ, shared, glow } from './gfx';
 const V = THREE.Vector3;
 
@@ -85,20 +85,17 @@ export function portalVortex(col: number, locked: boolean): THREE.Mesh {
 const floaters: { o: THREE.Object3D; base: THREE.Vector3; n: THREE.Vector3; ph: number; sp: number }[] = [];
 export function clearMystic() { floaters.length = 0; }
 export function runeStones(wg: THREE.Group, c: THREE.Vector3, R: number, count: number, col: number, seed: number, avoid: THREE.Vector3[]) {
-  const geoS = new THREE.OctahedronGeometry(0.34, 0); geoS.scale(0.75, 1.35, 0.45);
-  const matS = toon(0x6a7488, true); const runeM = new THREE.MeshBasicMaterial({ color: col }); const runeG = new THREE.BoxGeometry(0.07, 0.34, 0.06);
-  const h = (x: number) => { const s = Math.sin(x * 127.1 + seed * 311.7) * 43758.5453; return s - Math.floor(s); };
-  const faceG = new THREE.PlaneGeometry(0.34, 0.34); const faceMats = SCROLL_RUNES.map(r => new THREE.MeshBasicMaterial({ map: runeTexture(r.id, false), toneMapped: false }));
+  const h = (x: number) => { const s = Math.sin(x * 127.1 + seed * 311.7) * 43758.5453; return s - Math.floor(s); }; void col;
   let placed = 0;
   for (let i = 0; i < count * 4 && placed < count; i++) { const z = h(i) * 2 - 1, a = h(i + 50) * Math.PI * 2, r = Math.sqrt(1 - z * z); const n = new V(Math.cos(a) * r, z, Math.sin(a) * r);
     const base = c.clone().addScaledVector(n, R + 3.2 + h(i + 9) * 2.2); if (avoid.some(p => p.distanceTo(base) < 4.5)) continue;
-    const g = new THREE.Group(); const s = new THREE.Mesh(geoS, matS); g.add(s); const rn = new THREE.Mesh(runeG, runeM); rn.position.z = 0.17; rn.visible = false; g.add(rn); /* M16: each stone carries one Scroll Rune plate */
-    { const fm = faceMats[placed % 4]; for (const sd of [1, -1]) { const f = new THREE.Mesh(faceG, fm); f.position.z = sd * 0.16; if (sd < 0) f.rotation.y = Math.PI; f.name = 'scrollRuneFace'; g.add(f); } }
-    g.position.copy(base); g.quaternion.setFromUnitVectors(new V(0, 1, 0), n); g.rotateY(h(i + 3) * 6.28); g.scale.setScalar(0.9 + h(i + 7) * 0.7); g.name = 'runeStone';
+    const g = new THREE.Group(); { const pc = runePiece(SCROLL_RUNES[placed % 4].id, { lite: GQ.level !== 'high', animate: false }); pc.scale.setScalar(0.62); g.add(pc); } /* NB26: a carved rune piece, not a parchment card */
+    g.position.copy(base); g.quaternion.setFromUnitVectors(new V(0, 1, 0), n); g.rotateY(h(i + 3) * 6.28); g.scale.setScalar(0.95 + h(i + 7) * 0.45); g.name = 'runeStone';
     wg.add(g); floaters.push({ o: g, base, n, ph: h(i + 11) * 6.28, sp: 0.5 + h(i + 13) * 0.5 }); placed++; }
   return placed;
 }
 export function mysticTick(t: number) {
-  for (const f of floaters) { f.o.position.copy(f.base).addScaledVector(f.n, Math.sin(t * f.sp + f.ph) * 0.35); f.o.rotateOnAxis(Yax, 0.004 * f.sp); }
+  for (const f of floaters) { f.o.position.copy(f.base).addScaledVector(f.n, Math.sin(t * f.sp + f.ph) * 0.35); f.o.rotateOnAxis(Yax, 0.012 * f.sp); }
+  runeTick(t);
 }
 const Yax = new V(0, 1, 0);
