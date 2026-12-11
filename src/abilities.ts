@@ -68,7 +68,7 @@ export class Abilities {
     for (const s of this.skies) { if (s.got) continue; s.star.rotation.y += dt; (s.col.material as THREE.MeshBasicMaterial).opacity = 0.12 + 0.06 * Math.sin(time * 3);
       const rel = pp.clone().sub(s.base), h = rel.dot(s.n), side = rel.addScaledVector(s.n, -h).length();
       if (!paused && side < 2.2 && h > -0.5 && h < 16) {
-        if (this.e.fledge() && this.e.riding() && this.e.gliding()) { vn = Math.max(vn, 6.5); this.lifts += dt; if (!this.told.lift) { this.told.lift = true; this.e.say('Updraft! Keep holding Jump to rise on Hasu\u2019s leaves.', 3000); } }
+        if (this.e.fledge() && this.e.riding() && this.e.gliding()) { vn = Math.max(vn, 6.5); this.lifts += dt; if (!this.told.lift) { this.told.lift = true; this.e.mark('nb29:lift'); this.e.say('Updraft! Keep holding Jump to rise on Hasu\u2019s leaves.', 3000); } }
         else if (h < 2 && time - s.hintT > 12) { s.hintT = time; this.e.say(this.e.fledge() ? 'An updraft. Ride Hasu, double-jump, then hold Jump to glide into it.' : 'A warm updraft rises here. Hasu\u2019s leaves might catch it one day.', 4200); } }
       if (!paused && pp.distanceTo(s.top) < 1.8) { s.got = true; s.star.visible = false; this.e.mark(s.key); this.e.burst(s.top, s.n, 0xffd86b, 24, true); this.e.sfx('key'); this.e.say(`Sky Lotus found · Bloom Stars ${this.count()} / ${BUD_WORLDS.length + SKY_WORLDS.length}`, 3500); } }
     return vn;

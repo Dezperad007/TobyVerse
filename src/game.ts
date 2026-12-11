@@ -38,6 +38,7 @@ import { chime } from './audio';
 import { Photo } from './photo'; /* NB29 */
 import { Abilities } from './abilities'; /* NB29 #1 */
 import { Purify } from './purify'; /* NB29 #2 */
+import { Shrines } from './shrines'; /* NB29 #4 */
 import { Gfx, GQ, dressRig, counterfeitShimmer, rememberedShader, shared, toon, glow, glowBright, atmosphere, fadeAtmosphere, blobShadow, placeBlob, outline, rimLight, glitchSkin, fireflies, lookOf, TABOSHI_L, type Quality } from './gfx';
 
 const V = THREE.Vector3;
@@ -155,7 +156,7 @@ export function startGame(canvas: HTMLCanvasElement) {
   let time = 0, portalCd = 0, loading = false, camInit = false, hubTotalLabel: THREE.Sprite | null = null, faceTargetHub = new V();
   const isPaused = () => !!cut || menuIsOpen() || dlgActive() || journalOpen() || shareOpen() || creditsOn || accountOpen() || !!missions?.open || !!obs?.open || !!summer?.open || !!photo?.on;
   let solidGuard: { p: THREE.Vector3; r: number; k: string }[] = []; /* M9l: points solids must keep clear */
-  let photo: Photo | null = null; /* NB29 */ let pur: Purify | null = null; let ab: Abilities | null = null, poundReq = false, pounding = false; /* NB29 #1 */
+  let photo: Photo | null = null; /* NB29 */ let pur: Purify | null = null; let shr: Shrines | null = null; let ab: Abilities | null = null, poundReq = false, pounding = false; /* NB29 #1 */
   let summer: Summerland | null = null; let trail: LotusTrail | null = null; let cut: { t: number; alt: THREE.Vector3; an: THREE.Vector3; pp: THREE.Vector3; pn: THREE.Vector3; side: THREE.Vector3; portal: THREE.Group | null; beam: THREE.Mesh; banner: boolean } | null = null; let camPitch = 0, camZoom = 1; let fifthHintT = -99; /* M17 */ let fifth: THREE.Group | null = null, vault: THREE.Group | null = null, vaultRead = false, fifthNear = false; /* M16 */
   let obs: Observatory | null = null; let obsHubT = 0; /* M8: the Observatory (built on first visit; derived state only) */
   let missions: Missions | null = null; let cpT = 0; // mission engine + open-world checkpoint timer
@@ -424,7 +425,8 @@ export function startGame(canvas: HTMLCanvasElement) {
     /* M9l: no solid may crowd a portal, pad, orb, node or the spawn: crowding solids shrink or drop */
     solidGuard = [...portals.map(pt => ({ p: pt.center.clone(), r: 2.2, k: 'portal' })), ...pads.map(pd => ({ p: pd.p.clone(), r: 1.3, k: 'pad' })), ...orbs.map(o => ({ p: o.p.clone(), r: 0.9, k: 'orb' })), ...nodes.map(nd => ({ p: nd.p.clone(), r: 1.2, k: 'node' })), { p: sp.p.clone(), r: 1.6, k: 'spawn' }];
     protectSolids(solidGuard);
-    pur?.build(); /* NB29 #2: corrupted patches on restored planets, hub Purity Pool */
+    pur?.build(); if (world.id === 'hub') shr?.build(pur?.pool ? [pur.pool.position.clone()] : []); else if (shr) { shr.list = []; shr.spiral = []; shr.center = null; } /* NB29 #4 */
+    /* NB29 #2: corrupted patches on restored planets, hub Purity Pool */
     ab?.build(); /* NB29 #1: Bloom Buds + updrafts on earlier worlds */
     if (world.spawn.look && !arrive) { camFwd.copy(planets[world.spawn.planet].spot(world.spawn.look).p).sub(sp.p); camFwd.addScaledVector(sp.n, -camFwd.dot(sp.n)); }
     else { camFwd.crossVectors(sp.n, new V(1, 0, 0)); if (camFwd.lengthSq() < 0.01) camFwd.crossVectors(sp.n, new V(0, 0, 1)); }
@@ -1067,7 +1069,7 @@ export function startGame(canvas: HTMLCanvasElement) {
     if (fledge() && comp.mounted && !player.grounded && player.flyTo < 0 && comp.fluttered && vn < -GLIDE_V && jumpHeld()) { vn = -GLIDE_V; comp.glides += dt; } /* M3 Fledgling: hold Jump to glide */
     if (poundReq) { poundReq = false; pounding = true; vn = -26; sfx('spin'); G$.fx.emit({ p: player.p, n: up, count: GQ.level === 'low' ? 8 : 16, color: 0xff9fd0, speed: 3, ring: true, life: 0.4, size: 0.3, drag: 3 }); } /* NB29 #1 */
     if (pounding && !comp.mounted) pounding = false;
-    pur?.tick(dt, false); /* NB29 #2 */
+    pur?.tick(dt, false); /* NB29 #2 */ shr?.tick(time, false); /* NB29 #4 */
     if (ab) vn = ab.tick(dt, time, vn, false); /* NB29 #1: updraft lift, bud hints, Sky Lotus */
     player.v.copy(vt).addScaledVector(up, vn);
     boostT = Math.max(0, boostT - dt);
@@ -1087,7 +1089,7 @@ export function startGame(canvas: HTMLCanvasElement) {
     else if (wasGrounded && !jumped && vnow < 4 && n2.d < 0.35) { player.p.addScaledVector(cn, -n2.d); player.v.addScaledVector(cn, -vnow); player.grounded = true; } // stick to convex edges
     else player.grounded = n2.d < 0.06 && vnow <= 0.01;
     if (player.grounded) { comp.fluttered = false; comp.flut2 = false; comp.flutT = 0; }
-    if (player.grounded && !wasGrounded && pounding) { pounding = false; sq.kick = Math.max(sq.kick, 0.2); ab?.pound(player.p, up, GQ.level === 'low'); (window as any).__lastPound = { t: time, w: world.id }; } /* NB29 #1 */
+    if (player.grounded && !wasGrounded && pounding) { pounding = false; sq.kick = Math.max(sq.kick, 0.2); ab?.pound(player.p, up, GQ.level === 'low'); learn('nb29pound'); (window as any).__lastPound = { t: time, w: world.id }; } /* NB29 #1 */
     if (player.grounded && !wasGrounded) { const hard = ride.vnPrev < -7 || ride.airT > 0.45; if (ride.airT > 0.12) { const imp = Math.min(1, Math.max(0.25, -ride.vnPrev / 14)); sq.v -= 3.6 * imp; if (hard) sq.kick = Math.max(sq.kick, 0.16 * imp); } if (hard) { G$.fx.emit({ p: player.p, n: up, count: comp.mounted ? 16 : 12, color: 0xa8b4c6, speed: 3, ring: true, life: 0.55, size: 0.45, drag: 4.5 }); if (comp.mounted) ride.brace = 1; } }
     ride.airT = player.grounded ? 0 : ride.airT + dt; ride.vnPrev = player.v.dot(up);
 
@@ -1232,7 +1234,7 @@ export function startGame(canvas: HTMLCanvasElement) {
       if ((hot || warn) && fogAt(hz.p)) { hot = warn = false; } // Hush's stillness fog
       hz.hot = hot;
       hz.mat.color.setHex(hot ? (Math.sin(time * 20) > 0 ? 0xffd23a : 0xff9a2a) : warn ? (Math.sin(time * 14) > 0 ? 0xff6a1a : 0x2b1d1a) : 0x2b1d1a);
-      if (hot && !hz.boss && elder() && comp.mounted && player.planet === hz.planet && player.p.distanceTo(hz.p) < hz.r + 0.25) { if (flag('nb29:bubble')) say('Lotus Bubble! Elder Hasu skims the heat. Ride across safely.', 3500); if (Math.random() < (GQ.level === 'low' ? 0.08 : 0.2)) G$.fx.emit({ p: player.p, n: up, count: 2, color: 0xbff4ff, speed: 0.8, life: 0.6, size: 0.35, drag: 2 }); continue; } /* NB29 #1: Lotus Bubble */
+      if (hot && !hz.boss && elder() && comp.mounted && player.planet === hz.planet && player.p.distanceTo(hz.p) < hz.r + 0.25) { if (flag('nb29:bubble')) { say('Lotus Bubble! Elder Hasu skims the heat. Ride across safely.', 3500); learn('nb29bubble'); } if (Math.random() < (GQ.level === 'low' ? 0.08 : 0.2)) G$.fx.emit({ p: player.p, n: up, count: 2, color: 0xbff4ff, speed: 0.8, life: 0.6, size: 0.35, drag: 2 }); continue; } /* NB29 #1: Lotus Bubble */
       if (hot && player.planet === hz.planet && player.stun <= 0 && player.p.distanceTo(hz.p) < hz.r + 0.25 && nearest(player.p, nTmp).d < 0.4) {
         player.v.copy(hz.n).multiplyScalar(11); player.stun = 0.5; player.grounded = false; player.burns++; sfx('burn');
         say('Too hot! Wait for the dark crust — patience.', 2200); if (!sess.has('tx:burn')) { sess.add('tx:burn'); transmit(TX.burned); }
@@ -1851,21 +1853,26 @@ export function startGame(canvas: HTMLCanvasElement) {
     spotPN: (pl, sp) => planets[pl].spot(sp), group: () => wg, time: () => time, spinning: () => player.spin > 0, stillT: () => stillT }, [...DEV_MISSIONS, ...SUMMER_MISSIONS]);
   photo = new Photo({ canvas, focus: () => player.p.clone().addScaledVector(camUp, PH * 0.66), up: () => camUp, fwd: () => camFwd, worldName: () => world.name, say: m => say(m, 1800),
     share: () => openShare({ kind: 'world', id: world.id }), canOpen: () => !isPaused() && !loading && !titleOn });
-  function openPhoto() { photo?.open(); }
+  function openPhoto() { if (photo?.open()) learn('nb29photo'); }
   $('bPhoto').addEventListener('click', () => { setTimeout(openPhoto, 0); });
   ab = new Abilities({ wg: () => wg, world: () => world.id, planet0: () => (planets.find(q => q.def.shape === 'sphere' && !q.moving && q.def.era === undefined && !q.def.hacked) ?? null) as any,
     avoid: () => [...orbs.map(o => o.p), ...pads.map(q => q.p), ...portals.map(q => q.center), ...props.map(q => q.g.position), ...hazards.map(h => h.p), ...solidList().map(q => new V(...q.p)), planets[0].spot(world.spawn.spot).p],
-    surface: (p, n) => { const d = nearest(p, nTmp).d; if (Math.abs(d) < 3) p.addScaledVector(n, -d); }, player: () => player.p, flags: () => save.flags, mark: k => { flag(k); },
+    surface: (p, n) => { const d = nearest(p, nTmp).d; if (Math.abs(d) < 3) p.addScaledVector(n, -d); }, player: () => player.p, flags: () => save.flags, mark: k => { flag(k); if (k.startsWith('nb29:bud:')) learn('nb29bloom'); else if (k.startsWith('nb29:sky:') || k === 'nb29:lift') learn('nb29updraft'); },
     say: (m, ms) => say(m, ms ?? 3000), sfx: k => sfx(k as any), burst: (p, n, color, count, ring) => G$.fx.emit({ p, n, count, color, speed: ring ? 5 : 3, ring: !!ring, life: 0.8, size: 0.36, drag: 3 }),
     grown: () => grown(), fledge: () => fledge(), riding: () => comp.mounted, gliding: () => fledge() && comp.mounted && !player.grounded && comp.fluttered && jumpHeld() });
   const nbAvoid = () => [...orbs.map(o => o.p), ...pads.map(q => q.p), ...portals.map(q => q.center), ...props.map(q => q.g.position), ...hazards.map(h => h.p), ...solidList().map(q => new V(...q.p)), planets[0].spot(world.spawn.spot).p];
   const nbSurface = (p: THREE.Vector3, n: THREE.Vector3) => { const d = nearest(p, nTmp).d; if (Math.abs(d) < 3) p.addScaledVector(n, -d); };
   pur = new Purify({ wg: () => wg, world: () => world.id, planets: () => planets as any, restoredSave: (w, pid) => !!save.restored[`${w}:${pid}`], avoid: nbAvoid, surface: nbSurface,
-    player: () => player.p, grounded: () => player.grounded, up: () => up, flags: () => save.flags, mark: k => { flag(k); }, say: (m, ms) => say(m, ms ?? 2500), sfx: k => sfx(k as any),
+    player: () => player.p, grounded: () => player.grounded, up: () => up, flags: () => save.flags, mark: k => { flag(k); learn('nb29purify'); }, say: (m, ms) => say(m, ms ?? 2500), sfx: k => sfx(k as any),
     burst: (p, n, color, count, ring) => G$.fx.emit({ p, n, count, color, speed: ring ? 5 : 3, ring: !!ring, life: 0.8, size: 0.36, drag: 3 }),
     allPure: () => Object.keys(save.flags).filter(k => /^nb29:pure:[^:]+:[^:]+$/.test(k) && save.flags[k]).length,
     hubSpot: () => { const pl = planets[0]; if (!pl) return null; const av = nbAvoid(); let best: { p: THREE.Vector3; n: THREE.Vector3 } | null = null, bs = -1; const sp0 = pl.spot(world.spawn.spot).p;
       for (let i = 0; i < 60; i++) { const y = 1 - (i + 0.5) / 60 * 2, r = Math.sqrt(1 - y * y), a = i * 2.399963; const s2 = pl.spot({ dir: [Math.cos(a) * r, y, Math.sin(a) * r] }); nbSurface(s2.p, s2.n); if (s2.p.distanceTo(sp0) > pl.def.size * 0.9) continue; let m = 1e9; for (const q of av) m = Math.min(m, q.distanceTo(s2.p)); if (m > bs) { bs = m; best = s2; } } return best; } });
+  const nbClearHub = (extra: THREE.Vector3[], minFromSpawn = 0) => { const pl = planets[0]; if (!pl) return null; const av = nbAvoid().concat(extra); let best: { p: THREE.Vector3; n: THREE.Vector3 } | null = null, bs = -1; const sp0 = pl.spot(world.spawn.spot).p;
+    for (let i = 0; i < 90; i++) { const y = 1 - (i + 0.5) / 90 * 2, r = Math.sqrt(1 - y * y), a = i * 2.399963; const s2 = pl.spot({ dir: [Math.cos(a) * r, y, Math.sin(a) * r] }); nbSurface(s2.p, s2.n); const ds = s2.p.distanceTo(sp0); if (ds > pl.def.size * 0.95 || ds < minFromSpawn) continue; let m = 1e9; for (const q of av) m = Math.min(m, q.distanceTo(s2.p)); if (m > bs) { bs = m; best = s2; } } return best; };
+  shr = new Shrines({ wg: () => wg, spot: av => nbClearHub(av, 6), ground: dir => { const pl = planets[0]; if (!pl) return null; const s2 = pl.spot({ dir: dir.toArray() as [number, number, number] }); nbSurface(s2.p, s2.n); return s2; }, planetC: () => planets[0].c,
+    owned: id => id === 'toby' ? rune1() : id === 'taboshi' ? act2Stones() >= ACT2_IDS.length : id === 'patience' ? rune3() : rune4(), flags: () => save.flags, mark: k => { flag(k); learn('nb29shrines'); }, play: (l, cb) => play(l, cb), busy: () => dlgActive() || !!cut,
+    player: () => player.p, say: (m, ms) => say(m, ms ?? 3000), sfx: k => sfx(k as any), addSolid: o => { o.updateMatrixWorld(true); addSolidObj(o, 0.6, 1.4, 'nb29shrine'); } });
   summer = new Summerland({ wg: () => wg, planet: () => planets[0], player, up: () => up, say: (m, ms) => say(m, ms ?? 3000), sfx: k => sfx(k as any), time: () => time, spinning: () => player.spin > 0, label: (t, c, s, sub) => lbl(t, c, s, sub),
     mainStep: () => { const d = missions!.defs.find(x => x.id === 'summer:main')!; return save.missions.done[d.id] ? 5 : Math.max(0, missions!.current(d)); } });
   trail = new LotusTrail(scene);
@@ -1878,7 +1885,7 @@ export function startGame(canvas: HTMLCanvasElement) {
     get boss() { return boss; }, bossState: () => boss ? boss.state() : null, get leaves() { return leaves; }, set leaves(v: number) { leaves = v; }, get inv() { return inv; },
     keeper, p2, fogs, keeperPulse: () => keeperPulse(), toggleCoop, cycleKeeper, unlockKeeper, get credits() { return creditsOn; }, closeCredits, startFight: () => startFight(),
     noTitle: () => { titleWant = false; titleSub = null; endTitle(false); }, /* test hook: suppress the title card */
-    comp, abilities: () => ab?.state(), purify: () => pur?.state(), get photo() { return photo ? { on: photo.on, filter: photo.filter, frame: photo.frame, shots: photo.shots } : null; }, photoUrl: () => photo?.lastUrl ?? '', photoOpen: () => photo?.open(), photoClose: () => photo?.close(), toggleRide: () => toggleRide(), seedStage: () => seedStage(), previewPlot: (n?: number) => refreshPlot(n), overview: (on: boolean, dist?: number) => { overviewOn = on; ovDist = dist ?? null; camInit = false; }, shotCam: (from: number[] | null, to?: number[], upv?: number[]) => { shotCam = from ? { from: new V(...from), to: new V(...to!), up: new V(...(upv ?? [0, 1, 0])) } : null; camInit = false; },
+    comp, abilities: () => ab?.state(), purify: () => pur?.state(), shrines: () => shr?.state(), get photo() { return photo ? { on: photo.on, filter: photo.filter, frame: photo.frame, shots: photo.shots } : null; }, photoUrl: () => photo?.lastUrl ?? '', photoOpen: () => photo?.open(), photoClose: () => photo?.close(), toggleRide: () => toggleRide(), seedStage: () => seedStage(), previewPlot: (n?: number) => refreshPlot(n), overview: (on: boolean, dist?: number) => { overviewOn = on; ovDist = dist ?? null; camInit = false; }, shotCam: (from: number[] | null, to?: number[], upv?: number[]) => { shotCam = from ? { from: new V(...from), to: new V(...to!), up: new V(...(upv ?? [0, 1, 0])) } : null; camInit = false; },
     get m4() { return { anchors, cams, sunPhase, slowF, alarmT, camBlind, motionT, bubble: !!bubble?.visible }; }, /* M4 test hook */
     get m5() { return { era, echoes: echoes.length, strings: strings.length, grains: grainCount(), rhythmN, segs: fields.segs.length }; }, setEra: (k: number) => setEra(k, false), /* M5 test hook */
     get missions() { return missions; }, get props() { return props; }, get heat() { return G$.heatLevel; }, get obs() { return obs?.state ?? null; }, obsScope: () => getObs().openScope(), obsAlcove: () => getObs().openAlcove(), obsView: (id: string) => getObs().view(id), obsFar: () => getObs().farStar(), obsList: () => getObs().showList(), obsClose: () => obs?.close(), doorMsg: (n: number) => doorMsg(n), jumpHeld: () => jumpHeld(), obsBossKeys: () => [...orreryWorlds(WORLDS).filter(w => w.boss).map(w => w.id === 'rift' ? 'riftDone' : bossKey(w.id)), ...GRAIN_WORLDS.map(w => 'grain:' + w), ...SIGNS.map((_, k) => 'sign' + k), ...PLATES.map((_, k) => PLATE_FLAG(k))], worldKnown, worldLock: (id: string) => WORLDS[id] ? worldLock(WORLDS[id]) : null, rune1, get lod() { return { n: lodSet.length, off: lodSet.filter(e => e.off).length, open: !!world.open }; }, currentPts: (i: number) => world.currents?.[i]?.pts ?? null, get m7() { return { daily: dailyG ? { isle: dailyG.userData.isle, claimed: dailyClaimed(), info: dailyInfo, pos: dailyG.position.toArray() } : null, crown: !!crown, crownParent: crown?.parent === rig.root, signs: signCount(save.flags), plates: PLATES.filter((_, j) => save.flags[PLATE_FLAG(j)]).length, spores: totalSpores() }; }, get m6() { return { tenthOpen: tenthOpen(), placed: placed(), act4All: act4All(), elder: elder(), rune4: rune4(), epi, chestBusy, sil: sil ? { yaw: silYaw, walk: silWalk, visible: sil.visible, pos: sil.position.toArray() } : null }; }, musicState, playTitle, get titleOn() { return titleOn; }, say, transmit, layoutHud, clearMessages, play, gfx: G$, rig, renderer, audioState, audioError, setQuality: (q: Quality) => setQuality(q), ride,
