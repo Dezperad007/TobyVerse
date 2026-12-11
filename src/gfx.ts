@@ -599,16 +599,18 @@ function raysGeo(n: number): THREE.BufferGeometry {
 // ---------------- screen grade: per-world tint + vignette + film grain (multiply), lift (additive, high only) ----------------
 function gradeMats() {
   const vs = `varying vec2 vUv; void main(){ vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }`;
-  const mul = new THREE.ShaderMaterial({ uniforms: { uTint: { value: new THREE.Color(1, 1, 1) }, uVig: { value: 0.38 }, uGrain: { value: 0 }, uAsp: { value: 1.7 }, uTime: shared.uTime },
+  const mul = new THREE.ShaderMaterial({ uniforms: { uTint: { value: new THREE.Color(1, 1, 1) }, uVig: { value: 0.38 }, uGrain: { value: 0 }, uAsp: { value: 1.7 }, uTime: shared.uTime, uCor: { value: 0 } },
     depthTest: false, depthWrite: false, transparent: true, toneMapped: false, premultipliedAlpha: true,
     blending: THREE.CustomBlending, blendEquation: THREE.AddEquation, blendSrc: THREE.ZeroFactor, blendDst: THREE.SrcColorFactor,
     vertexShader: vs,
-    fragmentShader: `uniform vec3 uTint; uniform float uVig, uGrain, uAsp, uTime; varying vec2 vUv;
+    fragmentShader: `uniform vec3 uTint; uniform float uVig, uGrain, uAsp, uTime, uCor; varying vec2 vUv;
       float h(vec2 p){ return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }
       void main(){ vec2 q = (vUv - 0.5) * vec2(uAsp, 1.0); float r = length(q) / (0.5 * sqrt(uAsp * uAsp + 1.0));
         float vig = 1.0 - uVig * smoothstep(0.38, 1.05, r);
         float g = 1.0 + uGrain * (h(gl_FragCoord.xy + fract(uTime * 7.13) * 917.0) - 0.5);
-        gl_FragColor = vec4(uTint * vig * g, 1.0); }` });
+        vec3 c = uTint * vig * g;
+        if (uCor > 0.001) { float sl = 0.5 + 0.5 * sin(gl_FragCoord.y * 1.7 + uTime * 30.0); c *= 1.0 - uCor * 0.07 * sl; c *= mix(vec3(1.0), vec3(1.06, 0.86, 1.1), uCor * smoothstep(0.45, 1.05, r)); } /* NB27: corrupted ground, cheap tier: scanlines + violet edge */
+        gl_FragColor = vec4(c, 1.0); }` });
   const add = new THREE.ShaderMaterial({ uniforms: { uLift: { value: new THREE.Color(0, 0, 0) } },
     depthTest: false, depthWrite: false, transparent: true, toneMapped: false, blending: THREE.AdditiveBlending,
     vertexShader: vs, fragmentShader: `uniform vec3 uLift; varying vec2 vUv; void main(){ float v = 1.0 - smoothstep(0.0, 0.85, length(vUv - 0.5)); gl_FragColor = vec4(uLift * (0.6 + 0.4 * v), 1.0); }` });
@@ -720,10 +722,15 @@ export class Gfx {
         vec3 bp(vec2 o){ vec3 c = texture2D(tMap, vUv + o * uPx).rgb; float l = max(c.r, max(c.g, c.b)); return c * smoothstep(uTh, 1.0, l); }
         void main(){ vec3 s = (bp(vec2(-1.0, -1.0)) + bp(vec2(1.0, -1.0)) + bp(vec2(-1.0, 1.0)) + bp(vec2(1.0, 1.0))) * 0.25; gl_FragColor = vec4(s * uK, 1.0); }` });
     this.finalM = new THREE.ShaderMaterial({ uniforms: { tScene: { value: null }, tA: { value: null }, tB: { value: null }, uTint: { value: new THREE.Color(1, 1, 1) }, uLift: { value: new THREE.Color(0, 0, 0) },
-        uVig: { value: 0.38 }, uGrain: { value: 0.06 }, uAsp: { value: 1.7 }, uTime: shared.uTime, uSat: { value: 1.0 }, uCon: { value: 0.05 } }, depthTest: false, depthWrite: false, toneMapped: false,
-      vertexShader: qvs, fragmentShader: `uniform sampler2D tScene, tA, tB; uniform vec3 uTint, uLift; uniform float uVig, uGrain, uAsp, uTime, uSat, uCon; varying vec2 vUv;
+        uVig: { value: 0.38 }, uGrain: { value: 0.06 }, uAsp: { value: 1.7 }, uTime: shared.uTime, uSat: { value: 1.0 }, uCon: { value: 0.05 }, uCor: { value: 0 } }, depthTest: false, depthWrite: false, toneMapped: false,
+      vertexShader: qvs, fragmentShader: `uniform sampler2D tScene, tA, tB; uniform vec3 uTint, uLift; uniform float uVig, uGrain, uAsp, uTime, uSat, uCon, uCor; varying vec2 vUv;
         float h(vec2 p){ return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }
         void main(){ vec3 s = clamp(texture2D(tScene, vUv).rgb, 0.0, 1.0); // display-encoded (tone mapped) scene
+          if (uCor > 0.001) { /* NB27: corrupted worlds: chromatic split toward the edges, rare sliding glitch bands, scanlines */
+            float band = step(0.965, fract(sin(floor(vUv.y * 38.0 + floor(uTime * 6.0) * 7.0) * 91.7) * 43758.5)); vec2 uv = vUv + vec2(band * 0.012 * uCor * sin(uTime * 40.0), 0.0);
+            vec2 off = (vUv - 0.5) * 0.009 * uCor + vec2(0.0015 * uCor, 0.0);
+            s = clamp(vec3(texture2D(tScene, uv + off).r, texture2D(tScene, uv).g, texture2D(tScene, uv - off).b), 0.0, 1.0);
+            s *= 1.0 - uCor * 0.06 * (0.5 + 0.5 * sin(gl_FragCoord.y * 1.7 + uTime * 30.0)); }
           vec3 b = pow(max(texture2D(tA, vUv).rgb, 0.0), vec3(2.2)) * 0.6 + pow(max(texture2D(tB, vUv).rgb, 0.0), vec3(2.2)) * 0.9; b = b / (1.0 + b * 0.5);
           b = pow(b, vec3(1.0 / 2.2));
           vec3 o = s + b * (1.0 - s * 0.5); // between add and screen: glows bloom without blowing out
@@ -732,6 +739,7 @@ export class Gfx {
           vec2 q = (vUv - 0.5) * vec2(uAsp, 1.0); float r = length(q) / (0.5 * sqrt(uAsp * uAsp + 1.0));
           float vig = 1.0 - uVig * smoothstep(0.38, 1.05, r); float g = 1.0 + uGrain * (h(gl_FragCoord.xy + fract(uTime * 7.13) * 917.0) - 0.5);
           o = o * uTint * vig * g + uLift * (0.6 + 0.4 * (1.0 - smoothstep(0.0, 0.85, length(vUv - 0.5))));
+          if (uCor > 0.001) o += uCor * vec3(0.10, 0.0, 0.08) * smoothstep(0.55, 1.1, r);
           gl_FragColor = vec4(o, 1.0); }` });
     this.blurM = new THREE.ShaderMaterial({ uniforms: { tMap: { value: null }, uDir: { value: new THREE.Vector2() } }, depthTest: false, depthWrite: false, toneMapped: false,
       vertexShader: `varying vec2 vUv; void main(){ vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }`,
@@ -800,6 +808,9 @@ export class Gfx {
   }
   private gradeNow: Grade | null = null; private heatK = -1;
   /** M8 Archipelago heat gradient: k 0..1 warms the world grade (tint toward ember, a little red-gold shadow lift) as you near the Deed Forge */
+  private cor = 0;
+  /** NB27: 0..1 corruption grade (Mirror Rift, hacked planets until restored); eased so it fades in and out as you walk between planets */
+  corrupt(k: number, dt: number) { this.cor += (k - this.cor) * Math.min(1, dt * 1.8); const c = this.cor < 0.002 ? 0 : this.cor; this.finalM.uniforms.uCor.value = c; this.gMul.uniforms.uCor.value = c; }
   heat(k: number) {
     const G = this.gradeNow; if (!G || Math.abs(k - this.heatK) < 0.004) return; this.heatK = k;
     const t = [G.tint[0] * (1 + 0.07 * k), G.tint[1] * (1 - 0.01 * k), G.tint[2] * (1 - 0.11 * k)] as const, l = [G.lift[0] + 0.022 * k, G.lift[1] + 0.007 * k, G.lift[2]] as const;

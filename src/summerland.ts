@@ -262,7 +262,7 @@ export class Summerland {
     { const f = fountain(); const { p } = place(f, SL.plaza); void p; solid(f, 3.0, 3.0, 'summer:fountain'); }
     { const pv = pavilion(); const g = new THREE.Group(); g.add(pv); g.name = 'summerPavilion'; place(g, SL.plaza); g.updateMatrixWorld(true);
       for (let k = 0; k < 6; k++) { const a = k / 6 * Math.PI * 2 + Math.PI / 6; addSolidObj(g, 0.5, 4.8, 'summer:pillar', Math.sin(a) * 6.2, Math.cos(a) * 6.2); } }
-    for (let k = 0; k < 8; k++) { const l = lanternPost(); l.name = 'plazaLantern'; place(l, around(SL.plaza, 0.2, k, 8, 0.2)); solid(l, 0.3, 3, 'summer:lantern'); }
+    for (let k = 0; k < 8; k++) { const ld = around(SL.plaza, 0.2, k, 8, 0.2); if ([SL.altar, SL.portal, SL.board].some(c => new V(...c).angleTo(new V(...ld)) < 0.085)) continue; /* NB27: keep 5+ m clear of the altar, board and return portal */ const l = lanternPost(); l.name = 'plazaLantern'; place(l, ld); solid(l, 0.3, 3, 'summer:lantern'); }
     { const b = questBoard(); const { p } = place(b, SL.board, 0, SL.spawn); this.boardP.copy(p); solid(b, 0.6, 3, 'summer:board'); b.add(lab(this.ctx.label('Quest Board', '#ffe8a0', 3.4, 'walk up · B'), 0, 4.2, 0)); }
     { const a = altar(); const { p } = place(a, SL.altar, 0, SL.plaza); this.altarP.copy(p); this.altarG = a; solid(a, 1.6, 2, 'summer:altar'); a.add(lab(this.ctx.label('Summerland Altar', '#bfe8ff', 3.4, 'the four Scroll Runes'), 0, 3.6, 0)); }
     // spoke signposts + path stones
@@ -276,9 +276,9 @@ export class Summerland {
       P.push(part(new THREE.TorusGeometry(2.2, 0.07, 5, 30, Math.PI * 1.8).rotateX(Math.PI / 2).rotateY(Math.PI / 2 + 0.3).translate(0, 1.5, 0), 0x7a5232), part(cyl(0.12, 0.16, 1.4, 8).translate(0.9, 1.2, -0.6), 0xd8b04a), part(cyl(0.2, 0.14, 0.9, 10).rotateX(1.1).translate(0.9, 2.0, -0.9), 0xd8b04a));
       const m = body(P); const g = new THREE.Group(); g.add(m); g.name = 'sunpetalLookout'; place(g, SL.lookout, 0, SL.plaza); g.add(lab(this.ctx.label('Sunpetal Lookout', '#fff0c0', 3.2, 'the whole summer below'), 0, 3.4, 0)); }
     { const ff = fireflies(pl.spot({ dir: SL.meadow }).p.addScaledVector(new V(...SL.meadow), 2), 2, 9, GQ.level === 'high' ? 70 : 30, 0xfff0a0, 0.3); ff.userData.noGround = true; wg.add(ff); }
-    for (let k = 0; k < 7; k++) { const t = tree(k); t.scale.setScalar(0.8); place(t, around(SL.meadow, 0.17, k, 7, 0.5)); solid(t, 0.4, 3, 'summer:tree'); }
+    for (let k = 0; k < 7; k++) { const td = around(SL.meadow, 0.17, k, 7, 0.5); if (new V(...td).angleTo(new V(...SL.lookout)) < 0.08) continue; /* NB27: no tree in the lookout */ const t = tree(k); t.scale.setScalar(0.8); place(t, td); solid(t, 0.4, 3, 'summer:tree'); }
     // Azure Lotus Lagoon: pools, stepping stones, ring dash start
-    for (let k = 0; k < 3; k++) { const pool = lotusPool(2.6 + k * 0.4); pool.name = 'lotusPool'; place(pool, around(SL.lagoon, 0.07, k, 3, 0.9)); }
+    for (let k = 0; k < 3; k++) { const pool = lotusPool(2.6 + k * 0.4); pool.name = 'lotusPool'; place(pool, around(SL.lagoon, 0.1, k, 3, 0)); } /* NB27: pools ring the lagoon clear of the Ring Dash start pad */
     { const s = sandboxPiece('pad'); s.name = 'dashStart'; s.children.forEach(c => { if ((c as THREE.Mesh).material) ((c as THREE.Mesh).material as any).color?.setHex?.(c === s.children[0] ? 0x5fc8f0 : 0xfff0a0); });
       const { p } = place(s, DASH_START); this.dashStart.copy(p); s.add(lab(this.ctx.label('Lotus Ring Dash', '#bfe8ff', 3.4, 'step on to start · 8 rings'), 0, 2.6, 0)); }
     // Sky-Lantern Terrace: stepped shrines, relay start

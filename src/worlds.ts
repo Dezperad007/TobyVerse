@@ -112,7 +112,7 @@ export const WORLDS: Record<string, WorldDef> = {
     portals: [
       { planet: 0, spot: d(1, 0.45, 0.35), to: 'pond', label: 'World 1 · The Pond', color: 0x4fb4fe },
       { planet: 0, spot: d(-1, 0.45, 0.35), to: 'sporegrove', label: 'World 2 · Sporegrove', color: 0xb07cff },
-      { planet: 0, spot: d(-0.4, 0.15, -1), to: 'emberreach', label: 'World 3 · Emberreach', color: 0xff7a3a },
+      { planet: 0, spot: d(-0.1, 0.1, -1), to: 'emberreach', label: 'World 3 · Emberreach', color: 0xff7a3a }, /* NB27: ~15 m from the Mirror Rift portal (was ~10 m and overlapped it from the garden) */
       { planet: 0, spot: d(-0.85, 0.3, -0.6), to: 'rift', label: 'Mirror Rift', color: 0xff2bd6, showIf: 'sporegrove', sub: 'Shadower is waiting', doneFlag: 'riftDone', doneSub: 'Explore · the mirror is quiet' }, /* M3: reopens for exploration after the meeting; the fight never replays */
       { planet: 0, spot: d(0, 0.8, -0.62), to: 'beyond', label: 'Past the Gates', color: 0xffd86b, showIf: 'emberreach' },
       ...TERRACE_PORTALS,

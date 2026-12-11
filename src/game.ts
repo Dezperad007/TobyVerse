@@ -124,7 +124,7 @@ export function startGame(canvas: HTMLCanvasElement) {
   spinRing.rotation.x = Math.PI / 2; spinRing.position.y = MID; spinRing.visible = false; senseiRoot.add(spinRing); glow(spinRing, false);
   // graphics polish only: Sensei's sampled colours stay exact (not tone-mapped); a thin silhouette outline + a soft blob shadow
   rig.root.traverse(o => { const m = (o as THREE.Mesh).material; if (m) (Array.isArray(m) ? m : [m]).forEach(x => { x.toneMapped = false; }); });
-  outline(rig.body, 0.026, 0x18221f); rimLight(rig.root, 0.12, 4.0); /* M9: the suit carries a thin slate-tinted line (was a 0.085 black hull) */
+  outline(rig.body, 0.026, 0x18221f); rimLight(rig.root, 0.2, 3.6); /* NB27: a touch more silhouette rim so Sensei pops against the dark skies */ /* M9: the suit carries a thin slate-tinted line (was a 0.085 black hull) */
   const shSensei = blobShadow(1.45), shComp = blobShadow(1.6), shKeeper = blobShadow(1.1); scene.add(shSensei, shComp, shKeeper);
   const ride = { lean: 0, brace: 0, prevFace: new V(0, 0, -1), sway: 0, airT: 0, vnPrev: 0 };
   /** squash & stretch spring (x > 0 stretches along up) + a small landing camera kick; whole-body scale only, the models are untouched */
@@ -527,9 +527,9 @@ export function startGame(canvas: HTMLCanvasElement) {
       /* M9l: the drum is solid: a ring of posts plus a core, with the door arc (+z) left open as the entrance */
       addSolidObj(obsBody, 1.5, 4.5, 'observatory:core', 0, -0.6); for (let k = 0; k < 12; k++) { const a = k / 12 * Math.PI * 2; if (Math.abs(Math.atan2(Math.sin(a), Math.cos(a))) < 0.62) continue; addSolidObj(obsBody, 0.75, 3.5, 'observatory:wall', Math.sin(a) * 2.25, Math.cos(a) * 2.25); } }
     // mirror pond
-    const mirror = new THREE.Mesh(new THREE.CircleGeometry(3.2, 32), new THREE.MeshBasicMaterial({ color: 0x8fd8ff })); mirror.rotation.x = -Math.PI / 2; const mg = new THREE.Group(); mg.add(mirror); mirror.position.y = 0.06; mg.add(pondEdge(3.2)); place(mg, { dir: [-0.85, 0.3, -0.6] }); /* M9: edge stones and reeds */
+    const mirror = new THREE.Mesh(new THREE.CircleGeometry(3.2, 32), new THREE.MeshBasicMaterial({ color: 0x8fd8ff })); mirror.rotation.x = -Math.PI / 2; const mg = new THREE.Group(); mg.add(mirror); mirror.position.y = 0.06; mg.add(pondEdge(3.2)); place(mg, { dir: [-0.9, -0.18, -0.4] }); /* NB27: the mirror pond sits ~9 m below the Mirror Rift portal it opened, not under it */ /* M9: edge stones and reeds */
     if (rune3()) { /* M4: Rune III — the Pond ascends (derived from the five Act III Gates) */
-      mirror.position.y = 3.4; const col = new THREE.Mesh(new THREE.CylinderGeometry(3.0, 3.2, 3.3, 28, 1, true), new THREE.MeshBasicMaterial({ color: 0x8fd8ff, transparent: true, opacity: 0.22, side: THREE.DoubleSide, depthWrite: false, blending: THREE.AdditiveBlending }));
+      mirror.position.y = 3.4; const col = new THREE.Mesh(new THREE.CylinderGeometry(3.0, 3.2, 3.3, 28, 1, true), new THREE.MeshBasicMaterial({ color: 0x8fd8ff, transparent: true, opacity: 0.16, side: THREE.DoubleSide, depthWrite: false, blending: THREE.AdditiveBlending }));
       col.position.y = 1.7; mg.add(glow(col, false)); mg.add(at(lbl('THE POND ASCENDS', '#bfe8ff', 3.6, 'Rune III'), 0, 8.8, 0)); /* above the Mirror Rift portal's own label */ mg.name = 'pondAscends'; }
     // gate monuments (lit when the world's key is collected)
     // Gate Stones: one standing stone per Act I world, lit when that world's key is home. They are markers, not doors
@@ -808,7 +808,7 @@ export function startGame(canvas: HTMLCanvasElement) {
     comp.rig = null; comp.flee = 0; comp.calling = false; comp.fluttered = false; comp.flutT = 0;
     document.body.classList.toggle('hatched', !!save.flags.hatched);
     if (!save.flags.hatched) { comp.mounted = false; document.body.classList.remove('riding'); return; }
-    comp.rig = buildCompanion(fledge(), grown(), elder()); outline(comp.rig.g, 0.022, 0x061a0a); rimLight(comp.rig.g, 0.16, 3.2); wg.add(comp.rig.g); comp.p.copy(player.p); comp.n.copy(up); comp.face.copy(player.face); comp.mounted = compWantMount;
+    comp.rig = buildCompanion(fledge(), grown(), elder()); outline(comp.rig.g, 0.022, 0x061a0a); rimLight(comp.rig.g, 0.24, 3.0); wg.add(comp.rig.g); comp.p.copy(player.p); comp.n.copy(up); comp.face.copy(player.face); comp.mounted = compWantMount;
     if (!comp.mounted) { const r = new V().crossVectors(player.face, up).normalize(); comp.p.addScaledVector(r, -1.6); }
     updateComp(0, 0);
   }
@@ -939,7 +939,7 @@ export function startGame(canvas: HTMLCanvasElement) {
     if (nd.mode !== 'patience') transmit(TX.restored, TX_SRC.restored, 5);
     learn('hackback', 'numbers');
   }
-  const pv = new V();
+  const pv = new V(); let flyTrailT = 0;
   /* NB26: world cards stay hidden until Sensei is close, then fade in; they fade out again when he walks away.
      Show radius scales with the card size (a 4 m portal card shows from ~10 m, a 2.4 m sign from ~8.8 m), hide radius is +3 m
      (hysteresis, so a card never flickers at the edge). Cards draw on top (no depth test), so they never clip into arches or roofs. */
@@ -1572,6 +1572,8 @@ export function startGame(canvas: HTMLCanvasElement) {
       for (let i = 1; i < planets.length; i++) { const pl = planets[i]; if (!pl.def.id.startsWith('reed')) continue; const dx = player.p.x - pl.c.x, dz = player.p.z - pl.c.z;
         if (Math.hypot(dx, dz) < pl.def.size + 2.5) { sess.add('reedTip'); say('Walk straight at a reed to climb it.', 3500); break; } } }
     if (world.id === 'deeds') for (const pl of planets) if (pl.def.id.startsWith('ghost') && !pl.group.userData.ghostly) { pl.group.userData.ghostly = 1; pl.mesh.material = rememberedShader(pl.mesh.material as THREE.Material); }
+    { const cp = planets[player.planet]; G$.corrupt(world.id === 'rift' ? 0.8 : cp && cp.def.hacked && !cp.restored ? 0.65 : 0, dt); } /* NB27: corrupted-world screen look */
+    if ((player.flyTo >= 0 || player.v.lengthSq() > 160) && !player.grounded) { flyTrailT -= dt; if (flyTrailT <= 0) { flyTrailT = GQ.level === 'high' ? 0.035 : 0.11; G$.fx.emit({ p: player.p.clone().addScaledVector(up, 0.6), n: up, count: GQ.level === 'high' ? 3 : 1, color: comp.mounted ? 0x9dffb0 : 0xffd8f0, speed: 0.6, life: 0.7, size: 0.22, drag: 2.5 }); } } /* NB27: sparkle streak on pad launches and big Hasu jumps */
     if (world.id === 'deeds' && planets[0]) { const dd = player.p.distanceTo(planets[0].c); G$.heat(1 - THREE.MathUtils.smoothstep(dd, 12, 52)); } /* M8: warmer near the Deed Forge */
     if (world.id === 'continent' && tenthOpen()) { const i = portals.findIndex(x => x.locked && WORLDS[x.def.to]?.tenth); /* the Tenth Gate opened this session: rebuild its portal unlocked */
       if (i >= 0) { const old = portals[i]; wg.remove(old.group); portals.splice(i, 1); buildPortal(old.def); } }

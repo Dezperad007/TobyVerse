@@ -112,7 +112,7 @@ export function runePiece(id: RuneId, opt: { lit?: boolean; lite?: boolean; anim
   const glyphM = new THREE.MeshBasicMaterial({ color: lit ? S.glyph : 0x4a5262, toneMapped: false });
   for (const sd of [1, -1]) {
     const f = new THREE.Mesh(frameG, frameM); f.position.z = sd * zf - (sd < 0 ? 0.025 : 0); if (sd < 0) { f.rotation.y = Math.PI; f.position.z = -zf; } g.add(f);
-    const gl = new THREE.Mesh(glyphG, glyphM); gl.name = 'runeGlyph'; gl.position.z = sd > 0 ? zf - 0.004 : -zf + 0.004; if (sd < 0) gl.rotation.y = Math.PI; if (lit) gl.layers.enable(BLOOM_LAYER); g.add(gl);
+    const gl = new THREE.Mesh(glyphG, glyphM); gl.name = 'runeGlyph'; gl.position.z = sd > 0 ? zf - 0.004 : -zf + 0.004; if (sd < 0) gl.rotation.y = Math.PI; g.add(gl); /* NB27: the inlay stays crisp (off the bloom layer, so TOBY no longer washes out to white on High); the halo, motes and accents carry the glow */
   }
   const spinners: THREE.Object3D[] = [];
   if (id === 'satoswap') { const ring = new THREE.Mesh(new THREE.TorusGeometry(0.82, 0.025, 4, lite ? 28 : 56), new THREE.MeshBasicMaterial({ color: lit ? S.glyph : 0x4a5262, toneMapped: false })); ring.rotation.x = 1.2; if (lit) ring.layers.enable(BLOOM_LAYER); g.add(ring); spinners.push(ring); }
