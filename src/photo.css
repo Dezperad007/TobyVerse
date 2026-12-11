@@ -15,3 +15,6 @@ body.photo #photoFrame { display: block; }
 #cometHud { display: none; position: fixed; top: calc(172px + env(safe-area-inset-top)); left: 50%; transform: translateX(-50%); z-index: 40; font: 700 14px/1.2 system-ui, sans-serif; color: #eaf6ff; background: rgba(10, 20, 44, .78); border: 1px solid rgba(127, 200, 255, .6); border-radius: 10px; padding: 7px 12px; pointer-events: none; white-space: nowrap; }
 body.comet #cometHud { display: block; }
 body.photo #cometHud { visibility: hidden; }
+#rushHud { display: none; position: fixed; top: calc(172px + env(safe-area-inset-top)); left: 50%; transform: translateX(-50%); z-index: 40; font: 700 14px/1.2 system-ui, sans-serif; color: #ffe9f8; background: rgba(36, 10, 40, .8); border: 1px solid rgba(255, 120, 220, .6); border-radius: 10px; padding: 7px 12px; pointer-events: none; white-space: nowrap; }
+body.rush #rushHud { display: block; }
+body.photo #rushHud { visibility: hidden; }
