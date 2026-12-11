@@ -100,6 +100,13 @@ const clockPillar: Recipe = k => { const P: THREE.BufferGeometry[] = [];
 const pylonRings: Recipe = k => { const P: THREE.BufferGeometry[] = []; void k;
   P.push(part(cyl(0.12, 0.3, 4.2, 6).translate(0, 2.1, 0), 0x6a7480), part(cyl(0.6, 0.7, 0.3, 6).translate(0, 0.15, 0), 0x56606b));
   P.push(part(new THREE.TorusGeometry(0.9, 0.06, 4, 24).rotateX(1.3).translate(0, 3.4, 0), 0x7fe3ff), part(new THREE.TorusGeometry(0.6, 0.05, 4, 20).rotateX(0.4).translate(0, 3.4, 0), 0x4fb4fe), part(sph(0.22).translate(0, 4.3, 0), 0xf4f8ff)); return P; };
+/* ---- M15: carved rune pillar (Observatory hall): stepped base, fluted shaft with brass bands, a capital and a crystal finial ---- */
+const runePillar: Recipe = k => { const P: THREE.BufferGeometry[] = []; void k;
+  P.push(gpart(box(1.1, 0.3, 1.1).translate(0, 0.15, 0), 0x4a5468, 0x6a7488, 0, 0.3), gpart(box(0.9, 0.25, 0.9).translate(0, 0.42, 0), 0x5a6478, 0x8a94a8, 0.3, 0.55));
+  P.push(gpart(cyl(0.3, 0.36, 4.2, 12).translate(0, 2.65, 0), 0x6a7488, 0xb8c2d2, 0.5, 4.8, 0.2));
+  for (let f = 0; f < 6; f++) { const a = f / 6 * Math.PI * 2; P.push(part(box(0.06, 3.6, 0.06).translate(Math.cos(a) * 0.33, 2.65, Math.sin(a) * 0.33), 0x5a6478)); }
+  for (const y of [1.1, 2.65, 4.2]) P.push(part(new THREE.TorusGeometry(0.36, 0.05, 5, 16).rotateX(Math.PI / 2).translate(0, y, 0), 0xd8b04a));
+  P.push(gpart(box(0.9, 0.3, 0.9).translate(0, 4.9, 0), 0x8a94a8, 0xdfe6f0, 4.75, 5.05), part(new THREE.OctahedronGeometry(0.28, 0).scale(1, 1.5, 1).translate(0, 5.5, 0), 0x9fd8ff)); return P; };
 /* ---- M9m: Observatory interior ---- */
 /** a brass lamp post: stepped stone foot, fluted shaft, scrolled arm, a glass lantern with a warm core */
 const lampPost: Recipe = k => { const P: THREE.BufferGeometry[] = []; void k;
@@ -165,7 +172,8 @@ const RECIPES: Record<string, R[]> = {
   deeds: [{ planet: 1, n: 2, r: toro, scale: 0.7, dmin: 3.5, col: [[0, 0, 0.65, 3.2]] }, { planet: 1, n: 1, r: tree(0x6fb05a), scale: 0.6, dmin: 3.5, col: [[0, 0, 0.5, 3.0]] }, { planet: 0, n: 3, r: chimney, scale: 0.8, col: [[0, 0, 1.15, 4.4]], top: true }, { planet: 4, n: 2, r: toro, scale: 0.8, col: [[0, 0, 0.65, 3.2]] }, { planet: 6, n: 2, r: tree(0x6fb05a), scale: 0.8, col: [[0, 0, 0.5, 3.0]] }],
   observatory: [{ planet: 0, n: 4, r: lampPost, scale: 1.0, dirs: [[0.75, 0.3, 0.6], [-0.75, 0.3, 0.6], [0.85, 0.15, -0.5], [-0.85, 0.15, -0.5]], col: [[0, 0, 0.42, 3.2]] },
     { planet: 0, n: 2, r: starGlobe, scale: 1.1, dirs: [[0.1, 0.55, -0.85], [0, -0.35, -0.95]], col: [[0, 0, 0.45, 2.4]] },
-    { planet: 0, n: 2, r: bookcase, scale: 1.0, face: true, dirs: [[1, -0.25, 0.05], [-1, -0.25, 0.05]], col: [[-0.6, 0, 0.35, 2.7], [0, 0, 0.35, 2.7], [0.6, 0, 0.35, 2.7]] }],
+    { planet: 0, n: 2, r: bookcase, scale: 1.0, face: true, dirs: [[1, -0.25, 0.05], [-1, -0.25, 0.05]], col: [[-0.6, 0, 0.35, 2.7], [0, 0, 0.35, 2.7], [0.6, 0, 0.35, 2.7]] },
+    { planet: 0, n: 4, r: runePillar, scale: 1.0, dirs: [[0.55, 0.45, 0.7], [-0.55, 0.45, 0.7], [0.6, 0.4, -0.7], [-0.6, 0.4, -0.7]], col: [[0, 0, 0.6, 5.6]] }],
   continent: [{ planet: 0, n: 6, r: torii(0xc8402a), scale: 1.3, col: [[-1.3, 0, 0.24, 3.8], [1.3, 0, 0.24, 3.8]], torusB: 0.15, face: true }, { planet: 0, n: 12, r: tree(0x5f9a4a), scale: 1.5, col: [[0, 0, 0.5, 3.0]], torusB: 0.55 }],
 };
 export function dressWorld(id: string, planets: Planet[], wg: THREE.Group, spawn?: { planet: number; spot: any; look?: any }, avoid: { p: THREE.Vector3; r: number }[] = []): THREE.Mesh | null {
@@ -225,7 +233,10 @@ export function dressWorld(id: string, planets: Planet[], wg: THREE.Group, spawn
       fp.forEach(f => f.addScaledVector(s.n, -sink)); if (fp.some(f => pl.sdf(f, tn) > 0.02)) continue; /* overhangs an edge: sinking can't ground it */ dm.position.copy(s.p).addScaledVector(s.n, -sink); dm.scale.setScalar(rc.scale); dm.updateMatrix();
       for (const g of rc.r(k)) G.push(g.applyMatrix4(dm.matrix)); for (const c of rc.col ?? []) addSolidStatic(new V(c[0], 0, c[1]).applyMatrix4(dm.matrix), s.n, c[2] * rc.scale, c[3] * rc.scale, id + ':piece'); busy.push(s.p.clone()); feet.push({ pl, pts: fp }); placed++; } }
   if (id === 'observatory' && planets[0]) { const R = planets[0].def.size, c = planets[0].c; /* M9m: flush brass meridian and equator inlays on the hall floor (walkable) */
-    for (const [rx, rz] of [[Math.PI / 2, 0], [0, 0], [0, Math.PI / 2]]) G.push(part(new THREE.TorusGeometry(R + 0.012, 0.055, 4, 128).rotateX(rx).rotateY(rz).translate(c.x, c.y, c.z), 0xc8a04a)); }
+    for (const [rx, rz] of [[Math.PI / 2, 0], [0, 0], [0, Math.PI / 2]]) G.push(part(new THREE.TorusGeometry(R + 0.012, 0.055, 4, 128).rotateX(rx).rotateY(rz).translate(c.x, c.y, c.z), 0xc8a04a));  /* M15: star-chart floor mosaic: latitude inlays and a spiral of jade studs */
+    for (const lat of [0.35, 0.62, 0.85]) { const y = R * lat, rr = Math.sqrt(R * R - y * y) + 0.012; G.push(part(new THREE.TorusGeometry(rr, 0.045, 4, 96).rotateX(Math.PI / 2).translate(c.x, c.y + y + 0.006, c.z), lat === 0.62 ? 0x5fd6a0 : 0xc8a04a)); }
+    for (let k = 0; k < 40; k++) { const t = k / 40, az = t * Math.PI * 5, pol = 0.12 + t * 0.95, dir = new V(Math.sin(pol) * Math.cos(az), Math.cos(pol), Math.sin(pol) * Math.sin(az));
+      const st = new THREE.CylinderGeometry(0.16, 0.16, 0.04, 6); st.translate(0, R + 0.01, 0); st.applyQuaternion(new THREE.Quaternion().setFromUnitVectors(new V(0, 1, 0), dir)); st.translate(c.x, c.y, c.z); G.push(part(st, k % 3 ? 0x5fd6a0 : 0xd8b04a)); } }
   if (!G.length) return null; const m = new THREE.Mesh(mergeGeometries(G)!, toon(0xffffff, false, { vertexColors: true })); G.forEach(g => g.dispose());
   m.userData.noGround = true; m.name = 'worldDressing'; m.raycast = () => {}; wg.add(m); m.updateMatrixWorld(true);
   m.userData.feet = feet; /* M9l: groundPass registers these, so set pieces are part of the grounding check */

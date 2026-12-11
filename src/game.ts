@@ -28,9 +28,10 @@ import { Missions, DEV_MISSIONS } from './missions';
 import { groundPass, groundLate, groundCheck } from './ground';
 import { dressWorld } from './worlddress';
 import { clearSolids, addSolidObj, addSolidBounds, addSolidStatic, protectSolids, refreshSolids, collide, solidList } from './solids';
-import { riftPiece, relayBase, sporeBasin, satobyPerch, terraceProp, mergedBody, observatoryBody, gateBase, plotBody, pondEdge, pathStones } from './hubart';
+import { riftPiece, relayBase, sporeBasin, satobyPerch, terraceProp, mergedBody, observatoryBody, observatoryGlow, gateBase, plotBody, pondEdge, pathStones } from './hubart';
 import { Observatory, OBS_ID, obsWakeSeen, markObsWake, orreryWorlds, memoryScenes } from './observatory';
 import { musicWorld, musicIntensity, musicState } from './music';
+import { portalArch, portalRunes, portalVortex, solidify, solidAudit, runeStones, clearMystic, mysticTick } from './mystic';
 import { Gfx, GQ, dressRig, counterfeitShimmer, rememberedShader, shared, toon, glow, glowBright, atmosphere, fadeAtmosphere, blobShadow, placeBlob, outline, rimLight, glitchSkin, fireflies, lookOf, TABOSHI_L, type Quality } from './gfx';
 
 const V = THREE.Vector3;
@@ -405,6 +406,10 @@ export function startGame(canvas: HTMLCanvasElement) {
     camInit = false; portalCd = 1.6;
     spawnKeeper(); spawnComp(); updateHud(); updateKeeperUi();
     buildLod();
+    { /* M15: floating rune stones around the main world, then make every opaque mesh a full bloom occluder */
+      clearMystic(); const pl0 = planets[0]; if (pl0 && world.id !== OBS_ID && !world.dev && pl0.def.shape === 'sphere') { const avoid = [...portals.map(pt => pt.center), ...pads.map(pd => pd.p), ...orbs.map(o => o.p)];
+        runeStones(wg, pl0.c, pl0.def.size, GQ.level === 'high' ? 7 : 4, lookOf(world.id).rim ?? 0x7fe3ff, world.id.length * 7 + world.planets.length, avoid); }
+      solidify(wg); }
     (window as any).__world = world.id;
     if (world.stillField) { bubble = new THREE.Mesh(new THREE.SphereGeometry(1, 24, 16), new THREE.ShaderMaterial({ /* M8c: the Stillness Field is a rippling lens (fresnel rim + rings that run outward), not a flat additive sphere */
       uniforms: { uO: { value: 0 }, uTime: { value: 0 } }, transparent: true, side: THREE.DoubleSide, depthWrite: false, blending: THREE.AdditiveBlending,
@@ -481,8 +486,11 @@ export function startGame(canvas: HTMLCanvasElement) {
     const col = locked ? 0x555a66 : pd.color;
     const ring = new THREE.Mesh(new THREE.TorusGeometry(1.5, 0.14, 10, 36), new THREE.MeshBasicMaterial({ color: col })); group.add(ring);
     const disc = new THREE.Mesh(new THREE.CircleGeometry(1.4, 28), new THREE.MeshBasicMaterial({ color: col, transparent: true, opacity: locked ? 0.12 : 0.4, side: THREE.DoubleSide, forceSinglePass: true, blending: THREE.AdditiveBlending, depthWrite: false })); group.add(disc);
-    for (const sx of [-1, 1]) { const pil = new THREE.Mesh(new THREE.BoxGeometry(0.3, 1.9, 0.3), toon(0x8892a4, true)); pil.position.set(sx * 1.5, -0.9, 0); group.add(pil); }
-    group.add(at(lbl(pd.label, locked ? "#9aa4b4" : "#ffffff", 4, (locked && shortLock(locked)) ?? (pd.doneFlag && save.flags[pd.doneFlag] ? pd.doneSub : pd.sub) ?? 'Walk in to travel'), 0, 2.9, 0));
+    { /* M15: a carved stone arch (stepped plinth, banded columns, voussoirs, keystone gems, lanterns), glowing runes and a layered vortex inside the ring */
+      group.add(portalArch(pd.color, !!locked, portals.length)); if (!locked) group.add(portalRunes(pd.color));
+      const vx = portalVortex(pd.color, !!locked); vx.position.z = 0.01; group.add(vx);
+      const halo = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTex, color: col, blending: THREE.AdditiveBlending, depthWrite: false, transparent: true, opacity: locked ? 0.08 : 0.22 })); halo.scale.setScalar(4.6); group.add(halo); }
+    group.add(at(lbl(pd.label, locked ? "#9aa4b4" : "#ffffff", 4, (locked && shortLock(locked)) ?? (pd.doneFlag && save.flags[pd.doneFlag] ? pd.doneSub : pd.sub) ?? 'Walk in to travel'), 0, 3.9, 0));
     if (!locked) { glow(ring, false); glow(disc, false); }
     wg.add(group); portals.push({ def: pd, group, center: group.position.clone(), locked, disc });
   }
@@ -491,7 +499,7 @@ export function startGame(canvas: HTMLCanvasElement) {
     const pl = planets[0]; const place = (o: THREE.Object3D, s: Spot, lift = 0) => { const { p, n } = pl.spot(s); o.position.copy(p).addScaledVector(n, lift); orient(o, n); wg.add(o); return { p, n }; };
     // observatory
     const obs = new THREE.Group();
-    const obsBody = observatoryBody(); obs.add(obsBody); /* M9: stepped plinth, panelled drum, door and steps, brass band, ribbed dome */
+    const obsBody = observatoryBody(); obs.add(obsBody); obs.add(glow(observatoryGlow(), false)); /* M15: lit windows, rune slots, lanterns */ /* M9: stepped plinth, panelled drum, door and steps, brass band, ribbed dome */
     const slit = new THREE.Mesh(new THREE.BoxGeometry(0.6, 1.6, 2.6), new THREE.MeshBasicMaterial({ color: 0x06142a })); slit.position.set(0, 2.5, 1.2); slit.rotation.x = -0.5; obs.add(slit);
     const scope = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.3, 3, 8), toon(0xffd86b)); scope.position.set(0, 3.2, 1.2); scope.rotation.x = 1.0; obs.add(scope);
     { const { n } = place(obs, { dir: HUB.obs }); faceToward(obs, n, faceTarget); obs.updateMatrixWorld(true);
@@ -533,7 +541,7 @@ export function startGame(canvas: HTMLCanvasElement) {
       const stone = toon(0x8892a4, true);
       void stone; const rb = relayBase(); g.add(rb); /* M9e: stepped hex plinth, carved panels, banded column, struts and a cradle ring */
       const core = new THREE.Mesh(new THREE.IcosahedronGeometry(0.9, 1), new THREE.MeshBasicMaterial({ color: awake ? 0xf4f8ff : 0x555a66 })); core.position.y = 3.3; g.add(core);
-      const face = new THREE.Sprite(new THREE.SpriteMaterial({ map: spiralTex('#4fb4fe', '#f4f8ff'), transparent: true, depthWrite: false, depthTest: false, color: awake ? 0xffffff : 0x666b78 })); face.renderOrder = 3; face.scale.setScalar(2.1); face.position.y = 3.3; g.add(face);
+      const face = new THREE.Sprite(new THREE.SpriteMaterial({ map: spiralTex('#4fb4fe', '#f4f8ff'), transparent: true, depthWrite: false, color: awake ? 0xffffff : 0x666b78 })); /* M15: depth-tested (it used to draw through the Observatory, pillars and Sensei) */ face.renderOrder = 3; face.scale.setScalar(2.1); face.position.y = 3.3; g.add(face);
       const rings = [new THREE.Mesh(new THREE.TorusGeometry(1.5, 0.06, 6, 40), new THREE.MeshBasicMaterial({ color: 0x4fb4fe })), new THREE.Mesh(new THREE.TorusGeometry(1.9, 0.04, 6, 40), new THREE.MeshBasicMaterial({ color: 0x7fe3ff }))];
       rings.forEach((r, i) => { r.position.y = 3.3; r.rotation.x = Math.PI / 2 + (i ? 0.5 : -0.3); g.add(r); if (awake) glow(r, false); });
       const sats = new THREE.Group(); sats.position.y = 3.3; g.add(sats);
@@ -935,7 +943,9 @@ export function startGame(canvas: HTMLCanvasElement) {
   const burst = (e: Glitch) => { e.alive = false; e.t = 0; };
   const mushNeeds = (id: string) => planets.find(p => p.def.id === id)?.restored ?? true;
 
+  let wgN = -1;
   function step(dt: number) {
+    if (wg.children.length !== wgN) { wgN = wg.children.length; solidify(wg); } /* M15: anything added to the world (isles, props, keepers) joins the bloom occluders */
     time += dt; pollAxes(); tickDialogue(dt); tickHud(dt);
     planets.forEach(pl => pl.update(dt, time));
     updateWaves(dt); fadeLabels(); silTick(dt); obsTick(dt);
@@ -1769,7 +1779,7 @@ export function startGame(canvas: HTMLCanvasElement) {
     get m4() { return { anchors, cams, sunPhase, slowF, alarmT, camBlind, motionT, bubble: !!bubble?.visible }; }, /* M4 test hook */
     get m5() { return { era, echoes: echoes.length, strings: strings.length, grains: grainCount(), rhythmN, segs: fields.segs.length }; }, setEra: (k: number) => setEra(k, false), /* M5 test hook */
     get missions() { return missions; }, get props() { return props; }, get heat() { return G$.heatLevel; }, get obs() { return obs?.state ?? null; }, obsScope: () => getObs().openScope(), obsAlcove: () => getObs().openAlcove(), obsView: (id: string) => getObs().view(id), obsFar: () => getObs().farStar(), obsList: () => getObs().showList(), obsClose: () => obs?.close(), doorMsg: (n: number) => doorMsg(n), jumpHeld: () => jumpHeld(), obsBossKeys: () => [...orreryWorlds(WORLDS).filter(w => w.boss).map(w => w.id === 'rift' ? 'riftDone' : bossKey(w.id)), ...GRAIN_WORLDS.map(w => 'grain:' + w), ...SIGNS.map((_, k) => 'sign' + k), ...PLATES.map((_, k) => PLATE_FLAG(k))], worldKnown, worldLock: (id: string) => WORLDS[id] ? worldLock(WORLDS[id]) : null, rune1, get lod() { return { n: lodSet.length, off: lodSet.filter(e => e.off).length, open: !!world.open }; }, currentPts: (i: number) => world.currents?.[i]?.pts ?? null, get m7() { return { daily: dailyG ? { isle: dailyG.userData.isle, claimed: dailyClaimed(), info: dailyInfo, pos: dailyG.position.toArray() } : null, crown: !!crown, crownParent: crown?.parent === rig.root, signs: signCount(save.flags), plates: PLATES.filter((_, j) => save.flags[PLATE_FLAG(j)]).length, spores: totalSpores() }; }, get m6() { return { tenthOpen: tenthOpen(), placed: placed(), act4All: act4All(), elder: elder(), rune4: rune4(), epi, chestBusy, sil: sil ? { yaw: silYaw, walk: silWalk, visible: sil.visible, pos: sil.position.toArray() } : null }; }, musicState, playTitle, get titleOn() { return titleOn; }, say, transmit, layoutHud, clearMessages, play, gfx: G$, rig, renderer, audioState, audioError, setQuality: (q: Quality) => setQuality(q), ride,
-    groundCheck: (eps?: number) => groundCheck(eps), solids: () => solidList(), solidGuard: () => solidGuard.map(q => ({ p: q.p.toArray(), r: q.r, k: q.k })), worldIds: () => Object.keys(WORLDS), /* M9 test hooks */
+    groundCheck: (eps?: number) => groundCheck(eps), solidAudit: () => solidAudit(wg), /* M15 */ solids: () => solidList(), solidGuard: () => solidGuard.map(q => ({ p: q.p.toArray(), r: q.r, k: q.k })), worldIds: () => Object.keys(WORLDS), /* M9 test hooks */
     lookAt: (x: number, y: number, z: number) => { camFwd.set(x, y, z).sub(player.p); camFwd.addScaledVector(up, -camFwd.dot(up)).normalize(); player.face.copy(camFwd); camInit = false; },
   };
   initStartMenu({
@@ -1778,9 +1788,9 @@ export function startGame(canvas: HTMLCanvasElement) {
     cycleGfx: () => { const order: Quality[] = ['auto', 'high', 'low']; setQuality(order[(order.indexOf(GQ.setting) + 1) % 3]); },
     muted: () => !!save.muted, toggleMute: () => { toggleMute(); updateHud(); },
   }, bootMenu);
-  const clock = new THREE.Clock();
+  const clock = new THREE.Clock(); let solidN = 0;
   // one-time iOS tip (Safari tab only): sound follows the silent switch; Home Screen gives full screen (no Fullscreen API on iPhone)
   let iosTip = IS_IOS && !IS_STANDALONE && !save.flags.iosTip;
   const tips = () => { if (iosTip && time > 6 && !isPaused() && !loading) { iosTip = false; flag('iosTip'); say('iPhone tip: sound follows the silent switch · Share ▸ Add to Home Screen plays full screen', 7000); } };
-  renderer.setAnimationLoop(() => { const dt = Math.min(clock.getDelta(), 1 / 30); step(dt); fadeAtms(); G$.frame(dt); G$.render(); tips(); });
+  renderer.setAnimationLoop(() => { const dt = Math.min(clock.getDelta(), 1 / 30); step(dt); mysticTick(shared.uTime.value); if (++solidN % 45 === 0) solidify(wg); /* M15: late-spawned meshes join the bloom occluders too */ fadeAtms(); G$.frame(dt); G$.render(); tips(); });
 }

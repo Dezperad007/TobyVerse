@@ -23,7 +23,28 @@ export function observatoryBody(): THREE.Mesh {
   P.push(part(new THREE.SphereGeometry(2.3, 28, 12, 0, Math.PI * 2, 0, Math.PI / 2).translate(0, 1.42, 0), dome));
   for (let k = 0; k < 8; k++) { const a = k / 8 * Math.PI * 2 + Math.PI / 8; P.push(part(new THREE.TorusGeometry(2.32, 0.045, 4, 20, Math.PI / 2).rotateY(Math.PI / 2).translate(0, 1.42, 0).rotateY(a), rib)); }
   P.push(part(cyl(0.18, 0.28, 0.24, 10).translate(0, 3.78, 0), brass), part(new THREE.SphereGeometry(0.16, 10, 6).translate(0, 4.0, 0), brass), part(new THREE.TorusGeometry(2.34, 0.07, 5, 40).rotateX(Math.PI / 2).translate(0, 1.44, 0), rib));
+  /* M15: colonnade on the plinth (door arc left open), an entablature ring, arched window frames with solid mullions, a rooftop armillary + spire, entrance rune pillars and lantern posts */
+  for (let k = 0; k < 16; k++) { const a = k / 16 * Math.PI * 2; if (Math.abs(Math.atan2(Math.sin(a), Math.cos(a))) < 0.45) continue; const x = Math.sin(a) * 2.74, z = Math.cos(a) * 2.74;
+    P.push(part(cyl(0.13, 0.13, 0.08, 8).translate(x, 0.5, z), trim), part(cyl(0.085, 0.1, 1.0, 8).translate(x, 1.0, z), light), part(box(0.24, 0.07, 0.24).translate(x, 1.53, z).rotateY(0), trim)); }
+  P.push(part(new THREE.TorusGeometry(2.74, 0.06, 4, 48, Math.PI * 2 - 0.9).rotateX(Math.PI / 2).rotateY(-Math.PI / 2 + 0.45).translate(0, 1.58, 0), brass));
+  for (let k = 0; k < 6; k++) { const a = (k + 0.5) / 6 * Math.PI * 2; if (Math.abs(Math.atan2(Math.sin(a), Math.cos(a))) < 0.5) continue;
+    const fr = new THREE.TorusGeometry(0.2, 0.035, 4, 12, Math.PI).translate(0, 1.1, 0); const sideL = box(0.05, 0.42, 0.05).translate(-0.2, 0.89, 0), sideR = box(0.05, 0.42, 0.05).translate(0.2, 0.89, 0), sill = box(0.5, 0.05, 0.1).translate(0, 0.68, 0), mull = box(0.03, 0.62, 0.04).translate(0, 0.98, 0);
+    for (const g of [fr, sideL, sideR, sill, mull]) P.push(part(g.translate(0, 0, 2.58).rotateY(a), brass)); }
+  P.push(part(cyl(0.035, 0.06, 1.1, 6).translate(0, 4.6, 0), brass), part(new THREE.OctahedronGeometry(0.1, 0).translate(0, 5.2, 0), brass));
+  for (const [rx, rz] of [[1.2, 0], [0, 1.0], [Math.PI / 2, 0]] as [number, number][]) P.push(part(new THREE.TorusGeometry(0.5, 0.025, 4, 28).rotateX(rx).rotateZ(rz).translate(0, 4.5, 0), brass));
+  for (const sx of [-1, 1]) { P.push(part(box(0.3, 0.2, 0.3).translate(sx * 1.05, 0.1, 3.55), trim), part(box(0.2, 1.1, 0.2).translate(sx * 1.05, 0.75, 3.55), stone), part(new THREE.ConeGeometry(0.16, 0.3, 4).rotateY(Math.PI / 4).translate(sx * 1.05, 1.45, 3.55), brass));
+    P.push(part(cyl(0.05, 0.07, 1.2, 6).translate(sx * 1.55, 0.6, 3.3), dark), part(box(0.22, 0.04, 0.22).translate(sx * 1.55, 1.22, 3.3), brass), part(new THREE.ConeGeometry(0.17, 0.16, 4).rotateY(Math.PI / 4).translate(sx * 1.55, 1.52, 3.3), brass)); }
   return body(P);
+}
+/** M15: the Observatory's glowing parts (window panes, rune slots on the entrance pillars, lantern flames): one bright mesh for the bloom layer */
+export function observatoryGlow(): THREE.Mesh {
+  const P: THREE.BufferGeometry[] = [];
+  for (let k = 0; k < 6; k++) { const a = (k + 0.5) / 6 * Math.PI * 2; if (Math.abs(Math.atan2(Math.sin(a), Math.cos(a))) < 0.5) continue;
+    P.push(new THREE.CircleGeometry(0.18, 10, 0, Math.PI).translate(0, 1.1, 2.565).rotateY(a), new THREE.PlaneGeometry(0.36, 0.42).translate(0, 0.89, 2.565).rotateY(a)); }
+  for (const sx of [-1, 1]) { for (let k = 0; k < 3; k++) P.push(new THREE.PlaneGeometry(0.07, 0.16).rotateZ(k % 2 ? 0.5 : -0.5).translate(sx * 1.05, 0.55 + k * 0.25, 3.651));
+    P.push(new THREE.OctahedronGeometry(0.1, 0).translate(sx * 1.55, 1.36, 3.3)); }
+  const clean = P.map(g => { const n = g.index ? g.toNonIndexed() : g; for (const k of Object.keys(n.attributes)) if (k !== 'position' && k !== 'normal') n.deleteAttribute(k); return n; });
+  const m = new THREE.Mesh(mergeGeometries(clean)!, new THREE.MeshBasicMaterial({ color: 0xbfeaff, side: THREE.DoubleSide })); P.forEach(g => g.dispose()); m.name = 'observatoryGlow'; return m;
 }
 /** a Gate Stone's base: a stepped octagonal plinth with an inlay ring and rubble (the stone, band and runes stay as they were) */
 export function gateBase(seed: number): THREE.Mesh {

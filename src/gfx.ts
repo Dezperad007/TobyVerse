@@ -135,6 +135,26 @@ export function planetMaterial(theme: Theme): THREE.MeshToonMaterial {
     sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vWP;')
       .replace('#include <project_vertex>', '#include <project_vertex>\nvWP = (modelMatrix * vec4(transformed, 1.0)).xyz;');
     sh.fragmentShader = sh.fragmentShader.replace('#include <common>', `#include <common>\n#define TH ${THEME_ID[theme]}\nvarying vec3 vWP; uniform float uTime; uniform vec3 uRim;\n${NOISE}`)
+      .replace('#include <color_fragment>', `#include <color_fragment>
+      { /* M15: multi-scale surface detail (biome-specific) so walkable ground reads crafted, not flat */
+        vec3 w = vWP; float d1 = gn(w * 1.7), d2 = gn(w * 4.3 + 11.0);
+        float det = (d1 - 0.5) * 0.16 ${hi ? '+ (d2 - 0.5) * 0.10 + (gn(w * 11.0 + 3.0) - 0.5) * 0.06' : ''};
+        #if TH == 0 || TH == 1
+          float tuft = smoothstep(0.62, 0.8, d2) * (1.0 - smoothstep(0.05, 0.25, vColor.b - vColor.r)); diffuseColor.rgb += vec3(0.05, 0.10, 0.03) * tuft;
+          ${hi ? 'vec2 fc = fract(w.xz * 0.55 + vec2(gn(w * 0.4)) * 0.6) - 0.5; float flag = smoothstep(0.42, 0.5, max(abs(fc.x), abs(fc.y))) * smoothstep(0.55, 0.75, gn(w * 0.18 + 2.0)); det -= flag * 0.12;' : ''}
+        #elif TH == 2
+          det += smoothstep(0.7, 0.85, d1) * 0.08;
+        #else
+          ${hi ? 'vec3 cw = fract(w * 0.7) - 0.5; float cell = 1.0 - smoothstep(0.32, 0.5, max(abs(cw.x), max(abs(cw.y), abs(cw.z)))); det -= (1.0 - cell) * 0.08;' : ''}
+        #endif
+        diffuseColor.rgb *= 1.0 + det;
+      }`)
+      .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
+      ${hi ? `{ /* M15 High: procedural bump from world-space noise (tactile ground, no textures) */
+        vec3 w = vWP * 2.2; float e = 0.15; float h0 = gn(w), hx = gn(w + vec3(e, 0.0, 0.0)), hy = gn(w + vec3(0.0, e, 0.0)), hz = gn(w + vec3(0.0, 0.0, e));
+        vec3 gW = vec3(hx - h0, hy - h0, hz - h0) / e; vec3 gV = (viewMatrix * vec4(gW, 0.0)).xyz; gV -= normal * dot(gV, normal);
+        normal = normalize(normal - gV * 0.22);
+      }` : ''}`)
       .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
       {
         vec3 w = vWP;
@@ -398,7 +418,7 @@ export function counterfeitShimmer(m: THREE.Material, u: { value: number }): THR
 /** M8c: ghost isles read as "remembered": translucent, a pale rim and a slow breathing veil (still solid ground, still one draw each) */
 export function rememberedShader(m: THREE.Material): THREE.Material {
   const c = m.clone(); const prev = m.onBeforeCompile, key = m.customProgramCacheKey.bind(m);
-  c.transparent = true; c.depthWrite = true;
+  c.transparent = true; c.depthWrite = true; c.userData.ghost = true; /* intentional: remembered isles are translucent by design (M15 audit exempt) */
   c.onBeforeCompile = (sh, r) => { prev.call(m, sh, r); sh.uniforms.uTime = shared.uTime;
     const hasWP = sh.fragmentShader.includes('varying vec3 vWP'), hasN = sh.fragmentShader.includes('vNormal');
     sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>' + (sh.fragmentShader.includes('uniform float uTime') ? '' : '\nuniform float uTime;'))
