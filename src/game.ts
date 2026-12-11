@@ -939,7 +939,7 @@ export function startGame(canvas: HTMLCanvasElement) {
     if (nd.mode !== 'patience') transmit(TX.restored, TX_SRC.restored, 5);
     learn('hackback', 'numbers');
   }
-  const pv = new V(); let flyTrailT = 0;
+  const pv = new V(); let flyTrailT = 0, emberT = 0;
   /* NB26: world cards stay hidden until Sensei is close, then fade in; they fade out again when he walks away.
      Show radius scales with the card size (a 4 m portal card shows from ~10 m, a 2.4 m sign from ~8.8 m), hide radius is +3 m
      (hysteresis, so a card never flickers at the edge). Cards draw on top (no depth test), so they never clip into arches or roofs. */
@@ -1408,6 +1408,7 @@ export function startGame(canvas: HTMLCanvasElement) {
     if (pd.name) g.add(at(lbl(pd.name, '#f4ecd0', 2.6, pd.sub), 0, pd.kind === 'pylon' ? 6.2 : pd.kind === 'gatearch' ? 4.6 : 3.2, 0)); /* M6 named props */
     const halo = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTex, color: 0xffd86b, blending: THREE.AdditiveBlending, depthWrite: false, transparent: true, opacity: 0 }));
     halo.scale.setScalar(pd.kind === 'lantern' ? 2.6 : 3.2); halo.position.set(pd.kind === 'lantern' ? 0.55 : 0, pd.kind === 'lantern' ? 2.1 : pd.kind === 'shroom' ? 1.8 : pd.kind === 'brazier' ? 1.5 : pd.kind === 'bell' ? 1.9 : pd.kind === 'crate' ? 0.8 : pd.kind === 'chime' ? 1.9 : pd.kind === 'lotus' ? 1.1 : pd.kind === 'anvil' ? 1.2 : pd.kind === 'star' ? 1.5 : pd.kind === 'glyph' ? 0.95 : pd.kind === 'pylon' ? 4.85 : pd.kind === 'gatearch' ? 2.0 : 1.5, 0); g.add(halo);
+    if (GQ.level === 'high' && pd.kind !== 'glyph') { const sh = blobShadow(pd.kind === 'gatearch' || pd.kind === 'pylon' ? 4.2 : 2.6); sh.position.y = 0.05; (sh.material as THREE.MeshBasicMaterial).opacity = 0.7; sh.name = 'contactShadow'; g.add(sh); } /* NB27b: soft contact shadow under props (High) */
     wg.add(g); { const sk = SOLID_PROPS[pd.kind]; if (sk) addSolidBounds(g, 'prop:' + pd.kind, sk[0], sk[1], 5); } /* M9l: big props are solid */
     const pr: Prop = { g, lamp, halo, kind: pd.kind, lit: pd.lit, on: false, planet: pd.planet, era: pd.era, to: pd.to, pd }; props.push(pr);
     if (pd.hidden && !(pd.flag && save.flags[pd.flag])) g.visible = false; else pr.revealed = true;
@@ -1521,7 +1522,14 @@ export function startGame(canvas: HTMLCanvasElement) {
   let dailyG: THREE.Group | null = null, dailyInfo: { isle: number; streak: number } | null = null;
   /** M7 daily isle: a bloom on today's Landmark Isle in the Archipelago */
   function buildDaily() {
-    const pi = dailyIsle(); const pl = planets[pi]; if (!pl) return; const { p, n } = pl.spot({ dir: [0, 1, 0] }); const g = new THREE.Group(); g.position.copy(p); orient(g, n);
+    const pi = dailyIsle(); const pl = planets[pi]; if (!pl) return;
+    /* NB27b: the bloom takes the isle-top spot that sits farthest from that isle's props, pads, portals and spores (it sat 3 m from The Compass) */
+    const taken = [...[...(world.pads ?? []), ...(world.portals ?? []), ...(world.orbs ?? [])].filter(o => o.planet === pi).map(o => pl.spot(o.spot).p.clone()), ...props.filter(o => o.planet === pi).map(o => o.g.getWorldPosition(new V()))];
+    let best: { p: THREE.Vector3; n: THREE.Vector3 } | null = null, bestD = -1;
+    const cands: [number, number, number][] = [[0, 1, 0]]; for (let i = 0; i < 48; i++) { const y = 1 - (i + 0.5) / 48 * 0.75, r = Math.sqrt(1 - y * y), t = i * 2.39996; cands.push([Math.cos(t) * r, y, Math.sin(t) * r]); }
+    for (const dir of cands) {
+      const s = pl.spot({ dir }); const md = taken.reduce((m, q) => Math.min(m, q.distanceTo(s.p)), 1e9); if (md > bestD + 0.5) { bestD = md; best = { p: s.p.clone(), n: s.n.clone() }; } }
+    const { p, n } = best!; const g = new THREE.Group(); g.position.copy(p); orient(g, n);
     const dp = dailyBloomParts(); g.add(dp.pad); /* M8c6: a pad, outer petals and a glowing bloom */
     const bloom = new THREE.Mesh(dp.petals, new THREE.MeshBasicMaterial({ color: 0xffb8e0 })); g.add(bloom); glow(bloom, false);
     g.add(at(lbl('Daily Isle', '#ffd8f0', 2.4, dailyClaimed() ? 'bloomed today' : 'walk into the bloom'), 0, 2.2, 0)); g.name = 'dailyBloom'; g.userData.isle = pi; wg.add(g); dailyG = g; groundLate(g, wg, planets); /* M9f: spawned after load */
@@ -1573,6 +1581,13 @@ export function startGame(canvas: HTMLCanvasElement) {
         if (Math.hypot(dx, dz) < pl.def.size + 2.5) { sess.add('reedTip'); say('Walk straight at a reed to climb it.', 3500); break; } } }
     if (world.id === 'deeds') for (const pl of planets) if (pl.def.id.startsWith('ghost') && !pl.group.userData.ghostly) { pl.group.userData.ghostly = 1; pl.mesh.material = rememberedShader(pl.mesh.material as THREE.Material); }
     { const cp = planets[player.planet]; G$.corrupt(world.id === 'rift' ? 0.8 : cp && cp.def.hacked && !cp.restored ? 0.65 : 0, dt); } /* NB27: corrupted-world screen look */
+    { /* NB27b: ember worlds: rising embers around Sensei (High 2 every 0.07 s, Low 1 every 0.22 s) and a heat shimmer (High post only) */
+      const cp = planets[player.planet]; const hot = !!cp && cp.def.theme === 'ember' && !(cp.def.hacked && !cp.restored);
+      G$.haze(hot && GQ.level === 'high' ? 0.9 : 0);
+      if (hot) { emberT -= dt; if (emberT <= 0) { const hi = GQ.level === 'high'; emberT = hi ? 0.07 : 0.22;
+        for (let i = 0; i < (hi ? 2 : 1); i++) { const q = player.p.clone().addScaledVector(up, -0.2); const t1 = new V(1, 0, 0).cross(up); if (t1.lengthSq() < 0.01) t1.set(0, 0, 1).cross(up); t1.normalize(); const t2 = up.clone().cross(t1);
+          const a = Math.random() * 6.283, r = 2 + Math.random() * 9; q.addScaledVector(t1, Math.cos(a) * r).addScaledVector(t2, Math.sin(a) * r);
+          G$.fx.emit({ p: q, n: up, dir: up, count: 1, color: Math.random() < 0.5 ? 0xff7a2a : 0xffc04a, speed: 1.6 + Math.random() * 1.4, spread: 0.35, life: 2.2, size: 0.16 + Math.random() * 0.12, grav: -0.6, drag: 0.4 }); } } } }
     if ((player.flyTo >= 0 || player.v.lengthSq() > 160) && !player.grounded) { flyTrailT -= dt; if (flyTrailT <= 0) { flyTrailT = GQ.level === 'high' ? 0.035 : 0.11; G$.fx.emit({ p: player.p.clone().addScaledVector(up, 0.6), n: up, count: GQ.level === 'high' ? 3 : 1, color: comp.mounted ? 0x9dffb0 : 0xffd8f0, speed: 0.6, life: 0.7, size: 0.22, drag: 2.5 }); } } /* NB27: sparkle streak on pad launches and big Hasu jumps */
     if (world.id === 'deeds' && planets[0]) { const dd = player.p.distanceTo(planets[0].c); G$.heat(1 - THREE.MathUtils.smoothstep(dd, 12, 52)); } /* M8: warmer near the Deed Forge */
     if (world.id === 'continent' && tenthOpen()) { const i = portals.findIndex(x => x.locked && WORLDS[x.def.to]?.tenth); /* the Tenth Gate opened this session: rebuild its portal unlocked */

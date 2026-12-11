@@ -121,7 +121,7 @@ export const ACT6_WORLDS: Record<string, WorldDef> = {
     ],
     glitches: [{ planet: 1, path: 'orbit', a: [0, 1, 0], b: [1, 0, 0], th: 0.5, sp: 0.5 }],
     nodes: [],
-    portals: [home(0, T(-0.32, PI * 0.25)), home(3, d(-0.7, 0.5, 0.5)),
+    portals: [home(0, T(-0.32, PI * 0.25)), home(3, d(-0.55, 0.1, -0.83)), /* NB27b: return portal on the far side of the isle from the Tenth Gate (was 7.5 m) */
       { planet: 3, spot: d(0.15, 0.45, 0.88), to: 'beyond', label: 'The Tenth Gate', color: 0xffd86b, sub: 'Past the Gates · the Gate Court' }],
     props: [
       ...LANDS.map((n, k): PropDef => ({ planet: 0, spot: T(CT_A(k)), kind: 'pylon', lit: `m:continent:gates:${k}`, name: `${n} Gate`, sub: `place the ${n} Stone · spin`, color: LAND_COL[k] })),

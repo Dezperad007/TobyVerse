@@ -172,7 +172,7 @@ export function planetMaterial(theme: Theme): THREE.MeshToonMaterial {
             vec3 q = w * 0.55 + vec3(uTime * 0.12, -uTime * 0.08, uTime * 0.1);
             float ca = gn(q) * gn(q * 1.9 + 3.1); float cs = smoothstep(0.18, 0.32, ca) - smoothstep(0.32, 0.5, ca);
             float rg = pow(0.5 + 0.5 * sin(length(w.xz - vec2(3.0, -2.0)) * 1.6 - uTime * 1.8), 12.0) * gn(w * 0.3 + uTime * 0.05);
-            totalEmissiveRadiance += vec3(0.35, 0.85, 0.9) * (cs * 0.22 + rg * 0.18) * wet * (TH == 0 ? 0.4 : 1.0);
+            totalEmissiveRadiance += vec3(0.35, 0.85, 0.9) * (cs * 0.3 + rg * 0.22) * wet * (TH == 0 ? 0.5 : 0.85); /* NB27b: brighter caustics */
           }` : ''}
         }
         if (TH == 2) { // mycelium bioluminescence: thin veins with slow travelling pulses
@@ -188,6 +188,12 @@ export function planetMaterial(theme: Theme): THREE.MeshToonMaterial {
           float breathe = 0.55 + 0.45 * sin(uTime * 1.7 + w.y * 0.4 + n * 5.0);
           vec3 hot = mix(vec3(1.0, 0.30, 0.05), vec3(1.0, 0.78, 0.25), pow(crack, 3.0) * breathe);
           totalEmissiveRadiance += hot * crack * breathe * 1.0 + vec3(0.25, 0.05, 0.0) * smoothstep(0.55, 0.9, n) * 0.25;
+          { /* NB27b: broad molten rivers that flow (advected noise), brighter cores, slow pulses running along them */
+            vec3 fq = w * 0.22 + vec3(0.0, -uTime * 0.05, uTime * 0.035); float rv = gn(fq) ${hi ? '+ 0.35 * gn(fq * 2.7 + vec3(uTime * 0.08, 0.0, 0.0))' : ''};
+            float river = 1.0 - smoothstep(0.0, ${hi ? '0.075' : '0.09'}, abs(rv - ${hi ? '0.68' : '0.5'}));
+            float flow = 0.6 + 0.4 * sin(dot(w, vec3(0.5, 0.3, 0.4)) * 1.3 - uTime * 2.2 + rv * 9.0);
+            totalEmissiveRadiance += mix(vec3(1.0, 0.32, 0.04), vec3(1.0, 0.85, 0.35), pow(river, 4.0)) * river * flow * 1.35;
+            diffuseColor.rgb *= 1.0 - river * 0.6; }
         }
       }`)
       .replace('#include <opaque_fragment>', `{
@@ -208,7 +214,10 @@ export function planetMaterial(theme: Theme): THREE.MeshToonMaterial {
           vec3 H = normalize(Ld + vv); float g = pow(max(dot(n2, H), 0.0), 140.0);
           float glint = smoothstep(0.35, 0.75, g) * ${rich ? 'smoothstep(0.35, 0.7, gn(q * 1.7 + 4.0))' : '0.7'};
           float sheen = ${rich ? 'pow(max(dot(normal, H), 0.0), 12.0)' : '0.0'};
-          outgoingLight += (vec3(1.0, 0.98, 0.9) * glint * ${rich ? '0.55' : '0.45'} + vec3(0.5, 0.8, 0.95) * sheen * 0.08) * wet;
+          outgoingLight += (vec3(1.0, 0.98, 0.9) * glint * ${rich ? '0.85' : '0.55'} + vec3(0.5, 0.8, 0.95) * sheen * 0.14) * wet;
+          /* NB27b: fresnel sky reflection on open water (grazing angles pick up the sky colour), plus slow wave bands */
+          float wf = pow(fr, ${hi ? '2.4' : '3.0'}); outgoingLight = mix(outgoingLight, mix(vec3(0.42, 0.72, 0.95), uRim, 0.35), wf * 0.32 * wet);
+          ${hi ? 'outgoingLight += vec3(0.25, 0.55, 0.65) * pow(0.5 + 0.5 * sin(dot(vWP, vec3(0.9, 0.4, 0.7)) * 1.4 - uTime * 1.2 + gn(vWP * 0.4) * 4.0), 8.0) * 0.12 * wet;' : ''}
         }
         #endif
       }\n#include <opaque_fragment>`);
@@ -224,7 +233,7 @@ export function atmosphere(radius: number, color: number, strength = 1): THREE.M
   const m = new THREE.ShaderMaterial({
     uniforms: { uC: { value: new THREE.Color(color) }, uS: { value: 0 } },
     vertexShader: `varying vec3 vN; varying vec3 vV; void main(){ vec4 mv = modelViewMatrix * vec4(position,1.0); vN = normalize(normalMatrix * normal); vV = normalize(-mv.xyz); gl_Position = projectionMatrix * mv; }`,
-    fragmentShader: `uniform vec3 uC; uniform float uS; varying vec3 vN; varying vec3 vV; void main(){ float f = 1.0 - clamp(dot(normalize(vN), normalize(vV)), 0.0, 1.0); float a = pow(f, 2.6) * uS; gl_FragColor = vec4(uC * a, a); \n#include <colorspace_fragment>\n }`,
+    fragmentShader: `uniform vec3 uC; uniform float uS; varying vec3 vN; varying vec3 vV; void main(){ float f = 1.0 - clamp(dot(normalize(vN), normalize(vV)), 0.0, 1.0); float a = (pow(f, 2.2) * 0.85 + pow(f, 7.0) * 0.9) * uS * 1.2; vec3 c = mix(uC, vec3(1.0), pow(f, 9.0) * 0.45); gl_FragColor = vec4(c * a, a); /* NB27b: broad halo + bright limb */ \n#include <colorspace_fragment>\n }`,
     transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false,
   });
   const mesh = new THREE.Mesh(new THREE.IcosahedronGeometry(radius, 4), m); mesh.raycast = () => {}; mesh.renderOrder = 2; mesh.userData.s = strength; mesh.userData.r = radius; return mesh;
@@ -645,10 +654,23 @@ export class Gfx {
       uniforms: { uTop: { value: new THREE.Color() }, uMid: { value: new THREE.Color() }, uBot: { value: new THREE.Color() }, uA: { value: new THREE.Color() }, uB: { value: new THREE.Color() }, uStar: { value: 1 }, uTime: shared.uTime, uHi: { value: 1 }, uRich: { value: 1 },
         uSun: { value: new V(30, 50, 20).normalize() }, uSunC: { value: new THREE.Color(0xfff0d6) },
         uP1: { value: new THREE.Vector4(0, 1, 0, 0.1) }, uP1a: { value: new THREE.Color() }, uP1b: { value: new THREE.Color() }, uRing: { value: 0 },
-        uP2: { value: new THREE.Vector4(1, 0, 0, 0.04) }, uP2c: { value: new THREE.Color() } },
+        uP2: { value: new THREE.Vector4(1, 0, 0, 0.04) }, uP2c: { value: new THREE.Color() },
+        uGal: { value: new THREE.Vector4(0, 0.5, -1, 0.22) }, uGalT: { value: 0.4 }, uUp: { value: new V(0, 1, 0) }, uAtm: { value: new THREE.Color() }, uHz: { value: 0.2 } }, /* NB27b: spiral galaxy + local horizon glow */
       side: THREE.BackSide, depthWrite: false, depthTest: false, fog: false, toneMapped: false,
       vertexShader: `varying vec3 vD; void main(){ vD = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.0); }`,
-      fragmentShader: `uniform vec3 uTop, uMid, uBot, uA, uB, uSun, uSunC, uP1a, uP1b, uP2c; uniform vec4 uP1, uP2; uniform float uStar, uTime, uHi, uRich, uRing; varying vec3 vD; ${NOISE}
+      fragmentShader: `uniform vec3 uTop, uMid, uBot, uA, uB, uSun, uSunC, uP1a, uP1b, uP2c, uUp, uAtm; uniform vec4 uP1, uP2, uGal; uniform float uStar, uTime, uHi, uRich, uRing, uGalT, uHz; varying vec3 vD; ${NOISE}
+        // NB27b: a distant two-armed spiral galaxy (analytic: log-spiral arms, bulge, star knots; same on both tiers apart from the knots)
+        void galaxy(inout vec3 col, vec3 d, vec4 G){ vec3 C = normalize(G.xyz); float b = dot(d, C); if (b < 0.6) return;
+          vec3 t1 = normalize(cross(C, vec3(0.0, 1.0, 0.0001))), t2 = cross(C, t1); vec2 q = vec2(dot(d, t1), dot(d, t2)) / G.w;
+          float ct = cos(uGalT), st = sin(uGalT); q = vec2(q.x * ct - q.y * st, q.x * st + q.y * ct); q.y /= 0.42; /* tilt: an ellipse on the sky */
+          float r = length(q); if (r > 1.25) return; float th = atan(q.y, q.x);
+          float arm = 0.5 + 0.5 * cos(2.0 * (th - log(max(r, 0.02)) * 2.6) - uTime * 0.01);
+          float disk = exp(-r * 3.2) * (1.0 - smoothstep(0.85, 1.2, r));
+          float knots = uRich > 0.5 ? smoothstep(0.62, 0.9, gn(vec3(q * 9.0, 1.7))) * pow(arm, 3.0) : 0.0;
+          vec3 armC = mix(uB, uA, smoothstep(0.1, 0.7, r)) + 0.25;
+          col += armC * disk * (0.12 + 0.75 * pow(arm, 2.2)) * 0.62 + vec3(1.0, 0.92, 0.8) * (exp(-r * r * 90.0) * 0.9 + exp(-r * 9.0) * 0.25) + vec3(0.85, 0.9, 1.0) * knots * disk * 0.6;
+          if (uRich > 0.5) col *= 1.0 - 0.35 * smoothstep(0.55, 0.9, 1.0 - arm) * disk * smoothstep(0.08, 0.3, r); /* dust between the arms */
+        }
         float fbm(vec3 p){ float s = 0.0, a = 0.5; for (int i = 0; i < 4; i++){ if (float(i) > 1.0 + 2.0*uHi) break; s += a * gn(p); p = p * 2.03 + 7.1; a *= 0.5; } return s; }
         // analytic distant planet: toon-lit banded sphere, rim + halo, optional ring plane (sorted against the sphere)
         void planet(inout vec3 col, vec3 d, vec4 P, vec3 ca, vec3 cb, float ring, float bands){
@@ -673,7 +695,12 @@ export class Gfx {
           vec3 col = mix(uBot, uMid, smoothstep(-0.7, 0.05, h)); col = mix(col, uTop, smoothstep(0.05, 0.95, h));
           float n = fbm(d * 2.3 + vec3(0.0, uTime * 0.004, 0.0)); float n2 = fbm(d * 3.7 + vec3(11.3, 2.0, -uTime * 0.003));
           float bx = abs(dot(d, normalize(vec3(0.3, 0.55, -0.78)))); float band = smoothstep(0.7, 0.0, bx), core = smoothstep(0.28, 0.0, bx);
-          col += uA * smoothstep(0.40, 0.85, n) * (0.35 + 0.65 * band) * 0.72 + uB * smoothstep(0.48, 0.92, n2) * 0.46;
+          col += uA * smoothstep(0.40, 0.85, n) * (0.35 + 0.65 * band) * 0.92 + uB * smoothstep(0.48, 0.92, n2) * 0.62;
+          { /* NB27b: a third, domain-warped layer of filaments (High), a cheap broad glow on Low */
+            if (uRich > 0.5) { float w3 = fbm(d * 1.5 + vec3(n, n2, n * n2) * 2.2 + 4.7); float fil = smoothstep(0.52, 0.62, w3) * (1.0 - smoothstep(0.62, 0.8, w3));
+              col += mix(uB, uA, n) * fil * 0.55 + mix(uA, uB, 0.5) * smoothstep(0.45, 0.8, w3) * 0.18;
+              col *= 1.0 - smoothstep(0.55, 0.75, gn(d * 5.0 + 9.0)) * smoothstep(0.35, 0.6, n) * 0.35; }
+            else col += mix(uA, uB, n2) * smoothstep(0.45, 0.9, n * n2 * 2.0) * 0.22; }
           // galactic band: a luminous core with dark dust lanes (dust lanes on High)
           col += mix(uA, vec3(1.0, 0.95, 0.9), 0.35) * (0.06 * band + 0.16 * core * core);
           if (uRich > 0.5) { float du = core > 0.0 ? smoothstep(0.30, 0.62, gn(d * 7.0 + 3.3) * 0.65 + gn(d * 15.0) * 0.35) : 0.0; col *= 1.0 - du * core * 0.55; }
@@ -690,6 +717,8 @@ export class Gfx {
               vec3 sc = mix(vec3(0.7, 0.85, 1.0), vec3(1.0, 0.85, 0.6), o2.y); col += mix(sc, uA + 0.4, 0.25) * fl * tw; } }
           // sun corona
           float sd = max(dot(d, uSun), 0.0); col += uHi > 0.5 ? uSunC * (pow(sd, 900.0) * 1.4 + pow(sd, 60.0) * 0.22 + pow(sd, 8.0) * 0.05) : uSunC * pow(sd, 60.0) * 0.3;
+          galaxy(col, d, uGal);
+          { float hu = dot(d, normalize(uUp)); col += uAtm * (exp(-abs(hu + 0.04) * 7.0) * 0.8 + exp(-abs(hu + 0.04) * 18.0) * 0.25) * uHz * step(-0.35, hu); } /* NB27b: soft local horizon glow in the planet's atmosphere colour */
           planet(col, d, uP1, uP1a, uP1b, uRing, 1.0);
           planet(col, d, uP2, uP2c, uP2c * 0.55, 0.0, 0.0);
           gl_FragColor = vec4(col, 1.0);\n#include <colorspace_fragment>\n }`,
@@ -722,10 +751,11 @@ export class Gfx {
         vec3 bp(vec2 o){ vec3 c = texture2D(tMap, vUv + o * uPx).rgb; float l = max(c.r, max(c.g, c.b)); return c * smoothstep(uTh, 1.0, l); }
         void main(){ vec3 s = (bp(vec2(-1.0, -1.0)) + bp(vec2(1.0, -1.0)) + bp(vec2(-1.0, 1.0)) + bp(vec2(1.0, 1.0))) * 0.25; gl_FragColor = vec4(s * uK, 1.0); }` });
     this.finalM = new THREE.ShaderMaterial({ uniforms: { tScene: { value: null }, tA: { value: null }, tB: { value: null }, uTint: { value: new THREE.Color(1, 1, 1) }, uLift: { value: new THREE.Color(0, 0, 0) },
-        uVig: { value: 0.38 }, uGrain: { value: 0.06 }, uAsp: { value: 1.7 }, uTime: shared.uTime, uSat: { value: 1.0 }, uCon: { value: 0.05 }, uCor: { value: 0 } }, depthTest: false, depthWrite: false, toneMapped: false,
-      vertexShader: qvs, fragmentShader: `uniform sampler2D tScene, tA, tB; uniform vec3 uTint, uLift; uniform float uVig, uGrain, uAsp, uTime, uSat, uCon, uCor; varying vec2 vUv;
+        uVig: { value: 0.38 }, uGrain: { value: 0.06 }, uAsp: { value: 1.7 }, uTime: shared.uTime, uSat: { value: 1.08 }, uCon: { value: 0.1 }, uCor: { value: 0 }, uHaze: { value: 0 } }, depthTest: false, depthWrite: false, toneMapped: false,
+      vertexShader: qvs, fragmentShader: `uniform sampler2D tScene, tA, tB; uniform vec3 uTint, uLift; uniform float uVig, uGrain, uAsp, uTime, uSat, uCon, uCor, uHaze; varying vec2 vUv;
         float h(vec2 p){ return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }
-        void main(){ vec3 s = clamp(texture2D(tScene, vUv).rgb, 0.0, 1.0); // display-encoded (tone mapped) scene
+        void main(){ vec2 hv = vUv; if (uHaze > 0.001) { float hk = uHaze * (1.0 - smoothstep(0.0, 0.75, vUv.y)); hv += vec2(sin(vUv.y * 90.0 - uTime * 5.0) * 0.0016, cos(vUv.x * 70.0 + uTime * 4.0) * 0.0011) * hk; } /* NB27b: heat shimmer (Emberreach, High) */
+          vec3 s = clamp(texture2D(tScene, hv).rgb, 0.0, 1.0); // display-encoded (tone mapped) scene
           if (uCor > 0.001) { /* NB27: corrupted worlds: chromatic split toward the edges, rare sliding glitch bands, scanlines */
             float band = step(0.965, fract(sin(floor(vUv.y * 38.0 + floor(uTime * 6.0) * 7.0) * 91.7) * 43758.5)); vec2 uv = vUv + vec2(band * 0.012 * uCor * sin(uTime * 40.0), 0.0);
             vec2 off = (vUv - 0.5) * 0.009 * uCor + vec2(0.0015 * uCor, 0.0);
@@ -798,6 +828,9 @@ export class Gfx {
     { const P = SKYP[id] ?? SKYP.pond; const d = new V(...P.d).normalize(), m = new V(...P.m).normalize(); u.uP1.value.set(d.x, d.y, d.z, P.r); u.uP1a.value.setHex(P.a); u.uP1b.value.setHex(P.b); u.uRing.value = P.ring;
       u.uP2.value.set(m.x, m.y, m.z, P.mr); u.uP2c.value.setHex(P.mc); u.uSunC.value.setHex(L.sun); }
     u.uTop.value.setHex(L.top); u.uMid.value.setHex(L.mid); u.uBot.value.setHex(L.bot); u.uA.value.setHex(L.nebA); u.uB.value.setHex(L.nebB); u.uStar.value = L.stars;
+    { let h = 0; for (const ch of id) h = (h * 31 + ch.charCodeAt(0)) >>> 0; const P = SKYP[id] ?? SKYP.pond; const pd = new V(...P.d).normalize();
+      const gd = new V(Math.sin(h * 0.37) , 0.35 + 0.3 * Math.sin(h * 0.11), Math.cos(h * 0.37)).normalize(); if (gd.dot(pd) > 0.8) gd.negate().setY(Math.abs(gd.y) + 0.2).normalize();
+      u.uGal.value.set(gd.x, gd.y, gd.z, 0.26 + (h % 7) * 0.012); u.uGalT.value = (h % 13) * 0.24; u.uAtm.value.setHex(L.atm); u.uHz.value = L.stars < 0.5 ? 0.12 : 0.2; }
     this.hemi.color.setHex(L.hemiSky); this.hemi.groundColor.setHex(L.hemiGround); this.sun.color.setHex(L.sun); this.rimL.color.setHex(L.rim); rimColor.value.setHex(L.rim); heroRim.value.setHex(L.rim);
     this.clear.setHex(sky); this.scene.background = null; if (this.scene.fog) (this.scene.fog as THREE.Fog).color.setHex(L.fog);
     this.fx.clear();
@@ -811,6 +844,8 @@ export class Gfx {
   private cor = 0;
   /** NB27: 0..1 corruption grade (Mirror Rift, hacked planets until restored); eased so it fades in and out as you walk between planets */
   corrupt(k: number, dt: number) { this.cor += (k - this.cor) * Math.min(1, dt * 1.8); const c = this.cor < 0.002 ? 0 : this.cor; this.finalM.uniforms.uCor.value = c; this.gMul.uniforms.uCor.value = c; }
+  /** NB27b: heat shimmer strength (High post only) */
+  haze(k: number) { this.finalM.uniforms.uHaze.value = k; }
   heat(k: number) {
     const G = this.gradeNow; if (!G || Math.abs(k - this.heatK) < 0.004) return; this.heatK = k;
     const t = [G.tint[0] * (1 + 0.07 * k), G.tint[1] * (1 - 0.01 * k), G.tint[2] * (1 - 0.11 * k)] as const, l = [G.lift[0] + 0.022 * k, G.lift[1] + 0.007 * k, G.lift[2]] as const;
@@ -822,7 +857,7 @@ export class Gfx {
     u.uTop.value.setHex(P[0]); u.uMid.value.setHex(P[1]); u.uSunC.value.setHex(P[2]); this.sun.color.setHex(P[2]); }
   frame(dt: number) {
     shared.uTime.value += dt; this.fx.update(dt);
-    this.sky.position.copy(this.camera.position); this.rays.position.copy(this.camera.position); if (this.silhouette) this.silhouette.position.copy(this.camera.position); this.near.position.copy(this.camera.position).multiplyScalar(0.85);
+    this.sky.position.copy(this.camera.position); (this.skyMat.uniforms.uUp.value as THREE.Vector3).copy(this.camera.up); this.rays.position.copy(this.camera.position); if (this.silhouette) this.silhouette.position.copy(this.camera.position); this.near.position.copy(this.camera.position).multiplyScalar(0.85);
     // Auto quality: p95 frame time over 3 s windows with hysteresis. Steps down after two slow windows (p95 > 25 ms,
     // i.e. under ~40 fps); desktops may step back up once after three fast windows (p95 < 14 ms). Phones only step down.
     const now = performance.now(), fdt = this.lastT ? now - this.lastT : 16.7; this.lastT = now;

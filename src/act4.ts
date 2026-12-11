@@ -56,7 +56,7 @@ export const RN_ISLES: { pos: V3; size: number }[] = [
   { pos: along(1, 0.2, 0.3, 27), size: 4 }, { pos: along(0.3, 0.5, 1, 31), size: 3.5 }, { pos: along(-0.9, 0.6, 0.5, 33), size: 4.5 },
   { pos: along(-0.8, -0.2, -0.7, 30), size: 3.5 }, { pos: along(0.4, -0.5, -0.9, 32), size: 3 }, { pos: along(0.9, 0.8, -0.5, 34), size: 3 },
 ];
-export const RN_MEMORY: V3[] = [[0.2, 1, 0.1], [0.75, 0.6, 0.2], [0.3, 0.6, 0.75], [-0.6, 0.7, 0.3], [-0.3, 0.7, -0.6]];
+export const RN_MEMORY: V3[] = [[0.2, 1, 0.1], [0.95, 0.15, 0.3], [0.3, 0.6, 0.75], [-0.6, 0.7, 0.3], [-0.3, 0.7, -0.6]];
 /** Starstring: pulse Decode beside a star stone and a string of light carries you to the next isle (8 s) */
 export const RN_STRING_T = 8;
 

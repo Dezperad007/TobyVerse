@@ -75,7 +75,7 @@ export const ACT2_WORLDS: Record<string, WorldDef> = {
       { planet: 2, path: 'orbit', a: [0, 1, 0], b: [1, 0, 0], th: 0, sp: 0.5 },
       { planet: 4, path: 'orbit', a: [0, 1, 0], b: [0, 0, 1], th: 1.5, sp: -0.5 },
     ],
-    nodes: [], portals: [home(0, T(-1.15))],
+    nodes: [], portals: [home(0, T(-0.95))], /* NB27b: clear of the Root Isle launch pad (was 2.9 m) */
     props: WS_ISLE.map((_, i): PropDef => ({ planet: i + 1, spot: d(0, 1, 0), kind: 'stone', lit: `m:way:link:${i}` })),
     boss: { kind: 'cairn', planet: 6, spot: d(0, 0.3, -1), arena: d(0, 0.6, 0.8), intro: 'cairnIntro', win: 'cairnWin' },
     enterScript: 'wayIntro', enterJournal: ['waystone'],
