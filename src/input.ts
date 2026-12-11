@@ -3,7 +3,7 @@ export const input: InputState = { x: 0, y: 0, jump: false, spin: false, decode:
 /** Player 2 (Keeper co-op): arrow keys + Enter / Numpad0 / '/', or a click / tap on the world. */
 export const p2 = { x: 0, y: 0, act: false, tap: null as null | { x: number; y: number }, toggle: false, cycle: false };
 const coop = () => document.body.classList.contains('coop');
-const blocked = () => document.body.classList.contains('dlg') || document.body.classList.contains('journal') || document.body.classList.contains('acct') || document.body.classList.contains('startmenu');
+const blocked = () => document.body.classList.contains('dlg') || document.body.classList.contains('journal') || document.body.classList.contains('acct') || document.body.classList.contains('startmenu') || document.body.classList.contains('photo');
 
 const keys = new Set<string>();
 let bJumpHeld = false;

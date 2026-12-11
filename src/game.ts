@@ -16,7 +16,7 @@ import { initAccount, accountOpen } from './account';
 import { wantStartMenu, initStartMenu, openStartMenu } from './startmenu';
 import { menuIsOpen, setMenuOpen, holdPersist } from './save';
 import { save, persist, totalSpores, unlock } from './save';
-import { initShare, shareOpen, shareChip } from './sharehook';
+import { initShare, shareOpen, shareChip, openShare } from './sharehook';
 import { play, tickDialogue, advance, skipAll, dlgActive, dlgState, openJournal, closeJournal, journalOpen, journalBadge } from './dialogue';
 import { say, transmit, tickHud, layoutHud, clearMessages, initHud, num, iconText } from './hud';
 import { SCRIPTS, TX, TX_SRC, sat0Hint, COMPANION, JOURNAL, epilogueLines } from './story';
@@ -35,6 +35,7 @@ import { portalArch, portalRunes, portalVortex, solidify, solidAudit, runeStones
 import { Summerland, SUMMER_ID, SUMMER_MISSIONS, fifthPerch, FIFTH_DIR, setFifthState, tickFifth, sanctuaryFloor, SANCT_PORTAL_DIR, FIFTH_HINT, summerArch, relicVault, VAULT_DIR, VAULT_TEXT, LotusTrail } from './summerland';
 import { runeSvg, runeTablet, SCROLL_RUNES, type RuneId } from './scrollrunes';
 import { chime } from './audio';
+import { Photo } from './photo'; /* NB29 */
 import { Gfx, GQ, dressRig, counterfeitShimmer, rememberedShader, shared, toon, glow, glowBright, atmosphere, fadeAtmosphere, blobShadow, placeBlob, outline, rimLight, glitchSkin, fireflies, lookOf, TABOSHI_L, type Quality } from './gfx';
 
 const V = THREE.Vector3;
@@ -150,8 +151,9 @@ export function startGame(canvas: HTMLCanvasElement) {
   const anchors: { p: THREE.Vector3; planet: number; g: THREE.Group }[] = [];
   const cams: { g: THREE.Group; head: THREE.Object3D; cone: THREE.Mesh; p: THREE.Vector3; n: THREE.Vector3; planet: number; ph: number }[] = [];
   let time = 0, portalCd = 0, loading = false, camInit = false, hubTotalLabel: THREE.Sprite | null = null, faceTargetHub = new V();
-  const isPaused = () => !!cut || menuIsOpen() || dlgActive() || journalOpen() || shareOpen() || creditsOn || accountOpen() || !!missions?.open || !!obs?.open || !!summer?.open;
+  const isPaused = () => !!cut || menuIsOpen() || dlgActive() || journalOpen() || shareOpen() || creditsOn || accountOpen() || !!missions?.open || !!obs?.open || !!summer?.open || !!photo?.on;
   let solidGuard: { p: THREE.Vector3; r: number; k: string }[] = []; /* M9l: points solids must keep clear */
+  let photo: Photo | null = null; /* NB29 */
   let summer: Summerland | null = null; let trail: LotusTrail | null = null; let cut: { t: number; alt: THREE.Vector3; an: THREE.Vector3; pp: THREE.Vector3; pn: THREE.Vector3; side: THREE.Vector3; portal: THREE.Group | null; beam: THREE.Mesh; banner: boolean } | null = null; let camPitch = 0, camZoom = 1; let fifthHintT = -99; /* M17 */ let fifth: THREE.Group | null = null, vault: THREE.Group | null = null, vaultRead = false, fifthNear = false; /* M16 */
   let obs: Observatory | null = null; let obsHubT = 0; /* M8: the Observatory (built on first visit; derived state only) */
   let missions: Missions | null = null; let cpT = 0; // mission engine + open-world checkpoint timer
@@ -1764,6 +1766,7 @@ export function startGame(canvas: HTMLCanvasElement) {
     camUp.lerp(up, 1 - Math.exp(-7 * dt)).normalize();
     const cf = t1.copy(camFwd).addScaledVector(camUp, -camFwd.dot(camUp)).normalize();
     const focus = t2.copy(player.p).addScaledVector(camUp, PH * 0.66); // camera frames the compact body a touch closer
+    if (photo?.on) { photo.apply(camera); return; } /* NB29: photo mode free camera */
     if (cutCam) { camera.position.copy(cutCam.from); camera.up.copy(cutCam.up); camera.lookAt(cutCam.to); return; }
     if (shotCam) { camera.position.copy(shotCam.from); camera.up.copy(shotCam.up); camera.lookAt(shotCam.to); return; }
     if (menuIsOpen() && planets[0]) { // start menu: a slow, high orbit around the current world's home body
@@ -1801,6 +1804,7 @@ export function startGame(canvas: HTMLCanvasElement) {
   initAudioLifecycle();
   $('cutSkip').addEventListener('click', e => { e.preventDefault(); if (cut) cutDone(); });
   addEventListener('keydown', e => {
+    if (photo?.on) { if (!e.repeat) photo.key(e); e.preventDefault(); return; } /* NB29 */
     if (cut) { if (e.code === 'Escape' || e.code === 'Space' || e.code === 'Enter') { e.preventDefault(); cutDone(); } return; } /* M17 */
     if (accountOpen() || menuIsOpen() || shareOpen()) return;
     if (creditsOn) { if (e.code === 'Escape' || e.code === 'Enter') closeCredits(); return; }
@@ -1811,6 +1815,7 @@ export function startGame(canvas: HTMLCanvasElement) {
     if (e.code === 'KeyB' && world.id === SUMMER_ID) { summer?.openBoard(); return; } /* M16: the Quest Board */
     if (e.code === 'KeyT' && save.flags.fifthRuneFound) { setTrail(!save.flags.lotusTrail); return; }
     if (e.code === 'KeyB' && missions?.openBoard()) return; // mission board: only in worlds that have missions
+    if (e.code === 'KeyV') { openPhoto(); return; } /* NB29: photo mode */
     if (e.code === 'KeyL') { openJournal(); return; }
     if (e.code === 'KeyM') { toggleMute(); updateHud(); }
     if (e.code === 'KeyG') $('bGfx').click();
@@ -1833,6 +1838,10 @@ export function startGame(canvas: HTMLCanvasElement) {
   missions = new Missions({ world: () => world.id, player: () => player.p, riding: () => comp.mounted, coop: () => !!save.coop && !!keeper.rig, orbGot: i => !!orbs.find(o => o.idx === i)?.got, orbPos: i => orbs.find(o => o.idx === i)?.p ?? null,
     spot: (pl, sp) => planets[pl].spot(sp).p, camera: () => camera, say: m => say(m, 2600), sfx: k => sfx(k),
     spotPN: (pl, sp) => planets[pl].spot(sp), group: () => wg, time: () => time, spinning: () => player.spin > 0, stillT: () => stillT }, [...DEV_MISSIONS, ...SUMMER_MISSIONS]);
+  photo = new Photo({ canvas, focus: () => player.p.clone().addScaledVector(camUp, PH * 0.66), up: () => camUp, fwd: () => camFwd, worldName: () => world.name, say: m => say(m, 1800),
+    share: () => openShare({ kind: 'world', id: world.id }), canOpen: () => !isPaused() && !loading && !titleOn });
+  function openPhoto() { photo?.open(); }
+  $('bPhoto').addEventListener('click', () => { setTimeout(openPhoto, 0); });
   summer = new Summerland({ wg: () => wg, planet: () => planets[0], player, up: () => up, say: (m, ms) => say(m, ms ?? 3000), sfx: k => sfx(k as any), time: () => time, spinning: () => player.spin > 0, label: (t, c, s, sub) => lbl(t, c, s, sub),
     mainStep: () => { const d = missions!.defs.find(x => x.id === 'summer:main')!; return save.missions.done[d.id] ? 5 : Math.max(0, missions!.current(d)); } });
   trail = new LotusTrail(scene);
@@ -1845,7 +1854,7 @@ export function startGame(canvas: HTMLCanvasElement) {
     get boss() { return boss; }, bossState: () => boss ? boss.state() : null, get leaves() { return leaves; }, set leaves(v: number) { leaves = v; }, get inv() { return inv; },
     keeper, p2, fogs, keeperPulse: () => keeperPulse(), toggleCoop, cycleKeeper, unlockKeeper, get credits() { return creditsOn; }, closeCredits, startFight: () => startFight(),
     noTitle: () => { titleWant = false; titleSub = null; endTitle(false); }, /* test hook: suppress the title card */
-    comp, toggleRide: () => toggleRide(), seedStage: () => seedStage(), previewPlot: (n?: number) => refreshPlot(n), overview: (on: boolean, dist?: number) => { overviewOn = on; ovDist = dist ?? null; camInit = false; }, shotCam: (from: number[] | null, to?: number[], upv?: number[]) => { shotCam = from ? { from: new V(...from), to: new V(...to!), up: new V(...(upv ?? [0, 1, 0])) } : null; camInit = false; },
+    comp, get photo() { return photo ? { on: photo.on, filter: photo.filter, frame: photo.frame, shots: photo.shots } : null; }, photoUrl: () => photo?.lastUrl ?? '', photoOpen: () => photo?.open(), photoClose: () => photo?.close(), toggleRide: () => toggleRide(), seedStage: () => seedStage(), previewPlot: (n?: number) => refreshPlot(n), overview: (on: boolean, dist?: number) => { overviewOn = on; ovDist = dist ?? null; camInit = false; }, shotCam: (from: number[] | null, to?: number[], upv?: number[]) => { shotCam = from ? { from: new V(...from), to: new V(...to!), up: new V(...(upv ?? [0, 1, 0])) } : null; camInit = false; },
     get m4() { return { anchors, cams, sunPhase, slowF, alarmT, camBlind, motionT, bubble: !!bubble?.visible }; }, /* M4 test hook */
     get m5() { return { era, echoes: echoes.length, strings: strings.length, grains: grainCount(), rhythmN, segs: fields.segs.length }; }, setEra: (k: number) => setEra(k, false), /* M5 test hook */
     get missions() { return missions; }, get props() { return props; }, get heat() { return G$.heatLevel; }, get obs() { return obs?.state ?? null; }, obsScope: () => getObs().openScope(), obsAlcove: () => getObs().openAlcove(), obsView: (id: string) => getObs().view(id), obsFar: () => getObs().farStar(), obsList: () => getObs().showList(), obsClose: () => obs?.close(), doorMsg: (n: number) => doorMsg(n), jumpHeld: () => jumpHeld(), obsBossKeys: () => [...orreryWorlds(WORLDS).filter(w => w.boss).map(w => w.id === 'rift' ? 'riftDone' : bossKey(w.id)), ...GRAIN_WORLDS.map(w => 'grain:' + w), ...SIGNS.map((_, k) => 'sign' + k), ...PLATES.map((_, k) => PLATE_FLAG(k))], worldKnown, worldLock: (id: string) => WORLDS[id] ? worldLock(WORLDS[id]) : null, rune1, get lod() { return { n: lodSet.length, off: lodSet.filter(e => e.off).length, open: !!world.open }; }, currentPts: (i: number) => world.currents?.[i]?.pts ?? null, get m7() { return { daily: dailyG ? { isle: dailyG.userData.isle, claimed: dailyClaimed(), info: dailyInfo, pos: dailyG.position.toArray() } : null, crown: !!crown, crownParent: crown?.parent === rig.root, signs: signCount(save.flags), plates: PLATES.filter((_, j) => save.flags[PLATE_FLAG(j)]).length, spores: totalSpores() }; }, get m6() { return { tenthOpen: tenthOpen(), placed: placed(), act4All: act4All(), elder: elder(), rune4: rune4(), epi, chestBusy, sil: sil ? { yaw: silYaw, walk: silWalk, visible: sil.visible, pos: sil.position.toArray() } : null }; }, musicState, playTitle, get titleOn() { return titleOn; }, say, transmit, layoutHud, clearMessages, play, gfx: G$, rig, renderer, audioState, audioError, setQuality: (q: Quality) => setQuality(q), ride,
@@ -1925,5 +1934,5 @@ export function startGame(canvas: HTMLCanvasElement) {
   // one-time iOS tip (Safari tab only): sound follows the silent switch; Home Screen gives full screen (no Fullscreen API on iPhone)
   let iosTip = IS_IOS && !IS_STANDALONE && !save.flags.iosTip;
   const tips = () => { if (iosTip && time > 6 && !isPaused() && !loading) { iosTip = false; flag('iosTip'); say('iPhone tip: sound follows the silent switch · Share ▸ Add to Home Screen plays full screen', 7000); } };
-  renderer.setAnimationLoop(() => { const dt = Math.min(clock.getDelta(), 1 / 30); step(dt); mysticTick(shared.uTime.value); if (++solidN % 45 === 0) solidify(wg); /* M15: late-spawned meshes join the bloom occluders too */ fadeAtms(); G$.frame(dt); G$.render(); tips(); });
+  renderer.setAnimationLoop(() => { const dt = Math.min(clock.getDelta(), 1 / 30); step(dt); mysticTick(shared.uTime.value); if (++solidN % 45 === 0) solidify(wg); /* M15: late-spawned meshes join the bloom occluders too */ fadeAtms(); G$.frame(dt); G$.render(); photo?.afterRender(); tips(); });
 }

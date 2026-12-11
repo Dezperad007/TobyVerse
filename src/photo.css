@@ -1,0 +1,14 @@
+#photoUi { display: none; }
+body.photo #photoUi { display: block; }
+body.photo #hud, body.photo #hudbtns, body.photo #btns, body.photo #stickZone, body.photo #msgs, body.photo #compHud, body.photo #shareChip, body.photo .tvLabelLayer { visibility: hidden !important; }
+#photoPad { position: fixed; inset: 0; z-index: 60; touch-action: none; cursor: grab; }
+#photoBar { position: fixed; left: 50%; transform: translateX(-50%); bottom: calc(14px + env(safe-area-inset-bottom)); z-index: 62; display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; max-width: calc(100vw - 20px); }
+#photoBar button { font: 700 13px/1 system-ui, sans-serif; color: #eafff0; background: rgba(8, 30, 20, .78); border: 1px solid rgba(127, 224, 160, .55); border-radius: 10px; padding: 10px 12px; min-width: 44px; min-height: 40px; }
+#photoBar button b { color: #ffd86b; font-weight: 700; }
+#photoTip { position: fixed; top: calc(10px + env(safe-area-inset-top)); left: 50%; transform: translateX(-50%); z-index: 62; font: 12px system-ui, sans-serif; color: #dff; background: rgba(0, 0, 0, .45); padding: 6px 10px; border-radius: 8px; pointer-events: none; white-space: nowrap; }
+body.touch #photoTip { display: none; }
+#photoFrame { display: none; position: fixed; inset: 0; z-index: 59; pointer-events: none; }
+body.photo #photoFrame { display: block; }
+#photoFrame.f1 { box-shadow: inset 0 0 0 10px #7fe0a0, inset 0 0 0 18px transparent, inset 0 0 0 20px #ffd86b; }
+#photoFrame.f2 { border-top: 11vh solid #000; border-bottom: 11vh solid #000; }
+#photoFrame.f3 { box-shadow: inset 0 0 0 14px #fbf6e8; border-bottom: 44px solid #fbf6e8; }
