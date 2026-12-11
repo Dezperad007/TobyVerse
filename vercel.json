@@ -2,9 +2,20 @@
   "functions": {
     "api/card.js": {
       "includeFiles": "api/_cards/**"
+    },
+    "api/preview.js": {
+      "includeFiles": "api/_preview/**"
     }
   },
   "rewrites": [
+    {
+      "source": "/preview/fc.jpg",
+      "destination": "/api/preview?type=fc"
+    },
+    {
+      "source": "/preview/og.jpg",
+      "destination": "/api/preview?type=og"
+    },
     {
       "source": "/privacy",
       "destination": "/privacy.html"
