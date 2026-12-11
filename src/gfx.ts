@@ -188,12 +188,12 @@ export function planetMaterial(theme: Theme): THREE.MeshToonMaterial {
           float breathe = 0.55 + 0.45 * sin(uTime * 1.7 + w.y * 0.4 + n * 5.0);
           vec3 hot = mix(vec3(1.0, 0.30, 0.05), vec3(1.0, 0.78, 0.25), pow(crack, 3.0) * breathe);
           totalEmissiveRadiance += hot * crack * breathe * 1.0 + vec3(0.25, 0.05, 0.0) * smoothstep(0.55, 0.9, n) * 0.25;
-          { /* NB27b: broad molten rivers that flow (advected noise), brighter cores, slow pulses running along them */
-            vec3 fq = w * 0.22 + vec3(0.0, -uTime * 0.05, uTime * 0.035); float rv = gn(fq) ${hi ? '+ 0.35 * gn(fq * 2.7 + vec3(uTime * 0.08, 0.0, 0.0))' : ''};
-            float river = 1.0 - smoothstep(0.0, ${hi ? '0.075' : '0.09'}, abs(rv - ${hi ? '0.68' : '0.5'}));
+          ${hi ? `{ /* NB27b: broad molten rivers that flow (advected noise), brighter cores, slow pulses running along them */
+            vec3 fq = w * 0.22 + vec3(0.0, -uTime * 0.05, uTime * 0.035); float rv = gn(fq) + 0.35 * gn(fq * 2.7 + vec3(uTime * 0.08, 0.0, 0.0));
+            float river = 1.0 - smoothstep(0.0, 0.075, abs(rv - 0.68));
             float flow = 0.6 + 0.4 * sin(dot(w, vec3(0.5, 0.3, 0.4)) * 1.3 - uTime * 2.2 + rv * 9.0);
             totalEmissiveRadiance += mix(vec3(1.0, 0.32, 0.04), vec3(1.0, 0.85, 0.35), pow(river, 4.0)) * river * flow * 1.35;
-            diffuseColor.rgb *= 1.0 - river * 0.6; }
+            diffuseColor.rgb *= 1.0 - river * 0.6; }` : ''} /* Low: off */
         }
       }`)
       .replace('#include <opaque_fragment>', `{
@@ -216,7 +216,7 @@ export function planetMaterial(theme: Theme): THREE.MeshToonMaterial {
           float sheen = ${rich ? 'pow(max(dot(normal, H), 0.0), 12.0)' : '0.0'};
           outgoingLight += (vec3(1.0, 0.98, 0.9) * glint * ${rich ? '0.85' : '0.55'} + vec3(0.5, 0.8, 0.95) * sheen * 0.14) * wet;
           /* NB27b: fresnel sky reflection on open water (grazing angles pick up the sky colour), plus slow wave bands */
-          float wf = pow(fr, ${hi ? '2.4' : '3.0'}); outgoingLight = mix(outgoingLight, mix(vec3(0.42, 0.72, 0.95), uRim, 0.35), wf * 0.32 * wet);
+          ${hi ? `float wf = pow(fr, 2.4); outgoingLight = mix(outgoingLight, mix(vec3(0.42, 0.72, 0.95), uRim, 0.35), wf * 0.32 * wet);` : ''}
           ${hi ? 'outgoingLight += vec3(0.25, 0.55, 0.65) * pow(0.5 + 0.5 * sin(dot(vWP, vec3(0.9, 0.4, 0.7)) * 1.4 - uTime * 1.2 + gn(vWP * 0.4) * 4.0), 8.0) * 0.12 * wet;' : ''}
         }
         #endif
@@ -233,7 +233,7 @@ export function atmosphere(radius: number, color: number, strength = 1): THREE.M
   const m = new THREE.ShaderMaterial({
     uniforms: { uC: { value: new THREE.Color(color) }, uS: { value: 0 } },
     vertexShader: `varying vec3 vN; varying vec3 vV; void main(){ vec4 mv = modelViewMatrix * vec4(position,1.0); vN = normalize(normalMatrix * normal); vV = normalize(-mv.xyz); gl_Position = projectionMatrix * mv; }`,
-    fragmentShader: `uniform vec3 uC; uniform float uS; varying vec3 vN; varying vec3 vV; void main(){ float f = 1.0 - clamp(dot(normalize(vN), normalize(vV)), 0.0, 1.0); float a = (pow(f, 2.2) * 0.85 + pow(f, 7.0) * 0.9) * uS * 1.2; vec3 c = mix(uC, vec3(1.0), pow(f, 9.0) * 0.45); gl_FragColor = vec4(c * a, a); /* NB27b: broad halo + bright limb */ \n#include <colorspace_fragment>\n }`,
+    fragmentShader: `uniform vec3 uC; uniform float uS; varying vec3 vN; varying vec3 vV; void main(){ float f = 1.0 - clamp(dot(normalize(vN), normalize(vV)), 0.0, 1.0); ${GQ.level === 'high' ? 'float f2 = f * f, f4 = f2 * f2; float a = (pow(f, 2.2) * 0.85 + f4 * f2 * f * 0.9) * uS * 1.2; vec3 c = mix(uC, vec3(1.0), f4 * f4 * f * 0.45); gl_FragColor = vec4(c * a, a);' : 'float a = pow(f, 2.6) * uS; gl_FragColor = vec4(uC * a, a);'} /* NB27b: broad halo + bright limb */ \n#include <colorspace_fragment>\n }`,
     transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false,
   });
   const mesh = new THREE.Mesh(new THREE.IcosahedronGeometry(radius, 4), m); mesh.raycast = () => {}; mesh.renderOrder = 2; mesh.userData.s = strength; mesh.userData.r = radius; return mesh;
@@ -700,7 +700,7 @@ export class Gfx {
             if (uRich > 0.5) { float w3 = fbm(d * 1.5 + vec3(n, n2, n * n2) * 2.2 + 4.7); float fil = smoothstep(0.52, 0.62, w3) * (1.0 - smoothstep(0.62, 0.8, w3));
               col += mix(uB, uA, n) * fil * 0.55 + mix(uA, uB, 0.5) * smoothstep(0.45, 0.8, w3) * 0.18;
               col *= 1.0 - smoothstep(0.55, 0.75, gn(d * 5.0 + 9.0)) * smoothstep(0.35, 0.6, n) * 0.35; }
-            else col += mix(uA, uB, n2) * smoothstep(0.45, 0.9, n * n2 * 2.0) * 0.22; }
+          }
           // galactic band: a luminous core with dark dust lanes (dust lanes on High)
           col += mix(uA, vec3(1.0, 0.95, 0.9), 0.35) * (0.06 * band + 0.16 * core * core);
           if (uRich > 0.5) { float du = core > 0.0 ? smoothstep(0.30, 0.62, gn(d * 7.0 + 3.3) * 0.65 + gn(d * 15.0) * 0.35) : 0.0; col *= 1.0 - du * core * 0.55; }
@@ -717,8 +717,8 @@ export class Gfx {
               vec3 sc = mix(vec3(0.7, 0.85, 1.0), vec3(1.0, 0.85, 0.6), o2.y); col += mix(sc, uA + 0.4, 0.25) * fl * tw; } }
           // sun corona
           float sd = max(dot(d, uSun), 0.0); col += uHi > 0.5 ? uSunC * (pow(sd, 900.0) * 1.4 + pow(sd, 60.0) * 0.22 + pow(sd, 8.0) * 0.05) : uSunC * pow(sd, 60.0) * 0.3;
-          galaxy(col, d, uGal);
-          { float hu = dot(d, normalize(uUp)); col += uAtm * (exp(-abs(hu + 0.04) * 7.0) * 0.8 + exp(-abs(hu + 0.04) * 18.0) * 0.25) * uHz * step(-0.35, hu); } /* NB27b: soft local horizon glow in the planet's atmosphere colour */
+          if (uHi > 0.5) galaxy(col, d, uGal); /* Low: off (keeps the sky pass as cheap as before) */
+          if (uHi > 0.5) { float hu = dot(d, normalize(uUp)); col += uAtm * (exp(-abs(hu + 0.04) * 7.0) * 0.8 + exp(-abs(hu + 0.04) * 18.0) * 0.25) * uHz * step(-0.35, hu); } /* NB27b: soft local horizon glow in the planet's atmosphere colour */
           planet(col, d, uP1, uP1a, uP1b, uRing, 1.0);
           planet(col, d, uP2, uP2c, uP2c * 0.55, 0.0, 0.0);
           gl_FragColor = vec4(col, 1.0);\n#include <colorspace_fragment>\n }`,
