@@ -1018,7 +1018,7 @@ export function startGame(canvas: HTMLCanvasElement) {
     const jumpEdge = input.jump;
     if (input.jump) { player.jumpBuf = 0.15; input.jump = false; } else player.jumpBuf = Math.max(0, player.jumpBuf - dt);
     if (input.ride) { input.ride = false; toggleRide(); }
-    if (input.spin && grown() && comp.mounted && !player.grounded && player.flyTo < 0 && player.stun <= 0 && !pounding && Math.hypot(input.x, input.y) < 0.3) { input.spin = false; poundReq = true; } /* NB29 #1: Bloom Pound */
+    if (input.spin && grown() && comp.mounted && !player.grounded && player.flyTo < 0 && player.stun <= 0 && !pounding && Math.hypot(input.x, input.y) < 0.3 && !(boss && !boss.done)) poundReq = true; /* NB29 #1: never during a boss fight; the spin still happens too */ /* NB29 #1: Bloom Pound */
     if (input.spin) { if (player.spin <= 0 && player.spinCd <= 0) { player.spin = SPIN_T; player.spinAngle = 0; player.spinId++; sfx('spin');
         /* M4 Bushido Dash: a spin in mid-air while moving lunges forward (once per jump; still counts as a spin) */
         if (katas() && !player.grounded && !player.dashUsed && player.flyTo < 0 && player.stun <= 0 && Math.hypot(input.x, input.y) > 0.3) dashReq = true; } input.spin = false; }
