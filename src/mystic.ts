@@ -37,7 +37,10 @@ export function solidAudit(root: THREE.Object3D) {
 const cyl = (rt: number, rb: number, h: number, s = 10) => new THREE.CylinderGeometry(rt, rb, h, s);
 const box = (x: number, y: number, z: number) => new THREE.BoxGeometry(x, y, z);
 /** M15: a carved stone arch around a portal ring (ring radius 1.5, ground at y = -1.85 in the portal's frame) */
-export function portalArch(col: number, locked: boolean, seed: number): THREE.Mesh {
+/** NB34: where the flanking lantern for side sx stands (x, y shift, z): beside the column on flat ground; on a tube the arch is only as wide as the tube lets it be, so the lamps stand on the cradle slab, in front of and behind the columns */
+export const portalLamp = (sx: number, seated: boolean): [number, number, number] => seated ? [sx * 1.95, -0.28, sx * 0.98] : [sx * 2.75, 0, 0.25];
+/** NB34: seat = a ring planet's tube (arch-local units: the tube's minor radius and how far the plinth is sunk): the arch gets a stone cradle slab whose underside is the tube's own curve, so the plinth never overhangs the edge */
+export function portalArch(col: number, locked: boolean, seed: number, seat?: { tube: number; sink: number }): THREE.Mesh {
   const P: THREE.BufferGeometry[] = []; const stone = locked ? 0x5a6070 : 0x8a92a6, dark = locked ? 0x3a3f4a : 0x5a6276, lite = locked ? 0x70788a : 0xb4bccc;
   const bronze = locked ? 0x6a6458 : 0xc89a4a, gem = locked ? 0x4a5060 : col; const G = -1.85;
   // stepped plinth across the whole arch
@@ -48,22 +51,28 @@ export function portalArch(col: number, locked: boolean, seed: number): THREE.Me
     for (const y of [G + 1.05, G + 2.55]) P.push(part(new THREE.TorusGeometry(0.3, 0.05, 5, 14).rotateX(Math.PI / 2).translate(x, y, 0), bronze));
     P.push(part(box(0.72, 0.22, 0.72).translate(x, G + 2.92, 0), lite));
     // flanking lantern on the outer face
-    const lx = sx * 2.75; P.push(part(cyl(0.1, 0.14, 0.9, 6).translate(lx, G + 0.75, 0.25), dark), part(box(0.34, 0.06, 0.34).translate(lx, G + 1.22, 0.25), bronze), part(new THREE.ConeGeometry(0.26, 0.24, 4).rotateY(Math.PI / 4).translate(lx, G + 1.72, 0.25), bronze));
+    const [lx, ly, lz] = portalLamp(sx, !!seat); P.push(part(cyl(0.1, 0.14, 0.9, 6).translate(lx, G + 0.75 + ly, lz), dark), part(box(0.34, 0.06, 0.34).translate(lx, G + 1.22 + ly, lz), bronze), part(new THREE.ConeGeometry(0.26, 0.24, 4).rotateY(Math.PI / 4).translate(lx, G + 1.72 + ly, lz), bronze));
   }
   // the arch over the ring, with carved voussoir bands and a keystone emblem
   const AY = G + 3.03; P.push(part(new THREE.TorusGeometry(1.95, 0.3, 8, 28, Math.PI).translate(0, AY, 0), stone), part(new THREE.TorusGeometry(1.95, 0.08, 5, 28, Math.PI).translate(0, AY, 0.3), bronze), part(new THREE.TorusGeometry(1.95, 0.08, 5, 28, Math.PI).translate(0, AY, -0.3), bronze));
   for (let k = 1; k < 8; k++) { const a = k / 8 * Math.PI; P.push(part(box(0.1, 0.66, 0.66).rotateZ(a - Math.PI / 2).translate(Math.cos(a) * 1.95, AY + Math.sin(a) * 1.95, 0), dark)); }
   P.push(part(box(0.62, 0.74, 0.74).translate(0, AY + 1.95, 0), lite), part(new THREE.OctahedronGeometry(0.26, 0).scale(0.8, 1.2, 0.5).translate(0, AY + 1.95, 0.4), gem), part(new THREE.OctahedronGeometry(0.26, 0).scale(0.8, 1.2, 0.5).translate(0, AY + 1.95, -0.4), gem));
-  // rubble at the foot
-  for (let k = 0; k < 4; k++) { const a = seed * 2.3 + k * 1.7, r = 0.12 + 0.05 * (k % 2); P.push(part(new THREE.DodecahedronGeometry(r, 0).scale(1.2, 0.6, 1).translate((k < 2 ? -1 : 1) * (2.3 + 0.2 * Math.sin(a)), G + 0.06, 0.65 * Math.cos(a)), k % 2 ? dark : stone)); }
+  if (seat) { /* NB34: the cradle: a slab under the plinth, cut to the tube's curve (and 0.3 below it), so both ends sit on the flanks instead of hanging past them */
+    const hw = 2.45, top = G + 0.04, ys = (x: number) => G + seat.sink - seat.tube + Math.sqrt(Math.max(0, seat.tube * seat.tube - x * x)); const sh = new THREE.Shape(); sh.moveTo(-hw, top); sh.lineTo(hw, top);
+    for (let i = 0; i <= 16; i++) { const x = hw - 2 * hw * i / 16; sh.lineTo(x, ys(x) - 0.3); } sh.closePath();
+    P.push(part(new THREE.ExtrudeGeometry(sh, { depth: 2.4, bevelEnabled: false, steps: 1 }).translate(0, 0, -1.2), stone));
+    for (const sz of [-1, 1]) P.push(part(box(4.7, 0.05, 0.06).translate(0, top + 0.01, sz * 1.19), bronze)); /* a thin bronze edge on the slab's two long sides */
+  }
+  // rubble at the foot (flat ground only)
+  if (!seat) for (let k = 0; k < 4; k++) { const a = seed * 2.3 + k * 1.7, r = 0.12 + 0.05 * (k % 2); P.push(part(new THREE.DodecahedronGeometry(r, 0).scale(1.2, 0.6, 1).translate((k < 2 ? -1 : 1) * (2.3 + 0.2 * Math.sin(a)), G + 0.06, 0.65 * Math.cos(a)), k % 2 ? dark : stone)); }
   const m = new THREE.Mesh(mergeGeometries(P)!, toon(0xffffff, true, { vertexColors: true })); P.forEach(g => g.dispose());
   m.name = 'portalArch'; m.userData.solidArch = true; return m;
 }
 /** glowing parts of the arch (runes on the column faces, lantern flames, keystone gems): one additive-free bright mesh on the bloom layer */
-export function portalRunes(col: number): THREE.Mesh {
+export function portalRunes(col: number, seated = false): THREE.Mesh {
   const P: THREE.BufferGeometry[] = []; const G = -1.85;
   for (const sx of [-1, 1]) { const x = sx * 1.95; for (let k = 0; k < 3; k++) P.push(new THREE.BoxGeometry(0.1, 0.24, 0.03).rotateZ(k % 2 ? 0.5 : -0.5).translate(x, G + 1.35 + k * 0.4, 0.29), new THREE.BoxGeometry(0.1, 0.24, 0.03).rotateZ(k % 2 ? 0.5 : -0.5).translate(x, G + 1.35 + k * 0.4, -0.29));
-    P.push(new THREE.OctahedronGeometry(0.12, 0).translate(sx * 2.75, G + 1.45, 0.25)); }
+    { const [lx, ly, lz] = portalLamp(sx, seated); P.push(new THREE.OctahedronGeometry(0.12, 0).translate(lx, G + 1.45 + ly, lz)); } }
   for (const g of P) { if (g.index) { /* noop */ } }
   const clean = P.map(g => { const n = g.index ? g.toNonIndexed() : g; for (const k of Object.keys(n.attributes)) if (k !== 'position' && k !== 'normal') n.deleteAttribute(k); return n; });
   const m = new THREE.Mesh(mergeGeometries(clean)!, new THREE.MeshBasicMaterial({ color: new THREE.Color(col).lerp(new THREE.Color(0xffffff), 0.35) })); m.name = 'portalRunes'; glow(m, false); return m;

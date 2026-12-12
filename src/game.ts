@@ -518,16 +518,22 @@ export function startGame(canvas: HTMLCanvasElement) {
     if (pd.showIfFlag && !save.flags[pd.showIfFlag]) return;
     locked = worldLock(target); if (target.tenth && !tenthOpen() && world.id === 'hub' && pd.planet === 0) locked = save.gates.beyond ? 'Sealed again — the way past the Gates is now the Tenth Gate, on the Continent' : 'Sealed — the way past the Gates is the Tenth Gate, on the Continent'; /* M6 re-lock (derived) */
     const { p, n } = planets[pd.planet].spot(pd.spot);
-    const group = new THREE.Group(); group.position.copy(p).addScaledVector(n, 1.9); faceToward(group, n, pd.to === SUMMER_ID && world.id === 'hub' ? planets[0].spot({ dir: FIFTH_DIR }).p : portalFace); /* M17: the Summerland arch faces its altar */
+    /* NB34: on a ring (torus) planet the arch is seated on the tube: upright on the true surface normal, walk-through along the tube (tangent to the ring's main circle), narrowed to fit the tube's width, base sunk into a cradle slab that follows the tube's curve */
+    const ringPl = planets[pd.planet].def.shape === 'torus' ? planets[pd.planet].def : null, S = ringPl ? Math.min(1, 0.7 * (ringPl.tube ?? 3) / 2.45) : 1, SINK = 0.12;
+    const group = new THREE.Group(); group.position.copy(p).addScaledVector(n, ringPl ? 1.85 * S - SINK : 1.9); faceToward(group, n, pd.to === SUMMER_ID && world.id === 'hub' ? planets[0].spot({ dir: FIFTH_DIR }).p : portalFace); /* M17: the Summerland arch faces its altar */
+    if (ringPl) { const a = pd.spot.a ?? 0, tg = new V(-Math.sin(a), 0, Math.cos(a)); tg.addScaledVector(n, -tg.dot(n)).normalize(); if (tg.dot(new V(0, 0, 1).applyQuaternion(group.quaternion)) < 0) tg.negate();
+      group.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(new V().crossVectors(n, tg).normalize(), n, tg)); }
+    const host = new THREE.Group(); if (ringPl) { host.scale.setScalar(S); group.add(host); } /* the arch and everything inside it scale together; the label stays full size */
+    const hadd = (o: THREE.Object3D) => (ringPl ? host : group).add(o);
     const col = locked ? 0x555a66 : pd.color;
-    const ring = new THREE.Mesh(new THREE.TorusGeometry(1.5, 0.14, 10, 36), new THREE.MeshBasicMaterial({ color: col })); group.add(ring);
-    const disc = new THREE.Mesh(new THREE.CircleGeometry(1.4, 28), new THREE.MeshBasicMaterial({ color: col, transparent: true, opacity: locked ? 0.12 : 0.4, side: THREE.DoubleSide, forceSinglePass: true, blending: THREE.AdditiveBlending, depthWrite: false })); group.add(disc);
+    const ring = new THREE.Mesh(new THREE.TorusGeometry(1.5, 0.14, 10, 36), new THREE.MeshBasicMaterial({ color: col })); hadd(ring);
+    const disc = new THREE.Mesh(new THREE.CircleGeometry(1.4, 28), new THREE.MeshBasicMaterial({ color: col, transparent: true, opacity: locked ? 0.12 : 0.4, side: THREE.DoubleSide, forceSinglePass: true, blending: THREE.AdditiveBlending, depthWrite: false })); hadd(disc);
     { /* M15: a carved stone arch (stepped plinth, banded columns, voussoirs, keystone gems, lanterns), glowing runes and a layered vortex inside the ring */
-      group.add(portalArch(pd.color, !!locked, portals.length)); if (!locked) group.add(portalRunes(pd.color));
-      const vx = portalVortex(pd.color, !!locked); vx.position.z = 0.01; group.add(vx);
-      const halo = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTex, color: col, blending: THREE.AdditiveBlending, depthWrite: false, transparent: true, opacity: locked ? 0.08 : 0.22 })); halo.scale.setScalar(4.6); group.add(halo); }
+      hadd(portalArch(pd.color, !!locked, portals.length, ringPl ? { tube: (ringPl.tube ?? 3) / S, sink: SINK / S } : undefined)); if (!locked) hadd(portalRunes(pd.color, !!ringPl));
+      const vx = portalVortex(pd.color, !!locked); vx.position.z = 0.01; hadd(vx);
+      const halo = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTex, color: col, blending: THREE.AdditiveBlending, depthWrite: false, transparent: true, opacity: locked ? 0.08 : 0.22 })); halo.scale.setScalar(4.6); hadd(halo); }
     if (pd.to === SUMMER_ID) group.add(summerArch()); /* M16: the one sunlit archway */
-    group.add(at(lbl(pd.label, locked ? "#9aa4b4" : "#ffffff", 4, (locked && shortLock(locked)) ?? (pd.doneFlag && save.flags[pd.doneFlag] ? pd.doneSub : pd.sub) ?? 'Walk in to travel'), 0, pd.to === SUMMER_ID ? 5.7 : 4.1, 0)); /* NB26: clear of the arch crowns */
+    group.add(at(lbl(pd.label, locked ? "#9aa4b4" : "#ffffff", 4, (locked && shortLock(locked)) ?? (pd.doneFlag && save.flags[pd.doneFlag] ? pd.doneSub : pd.sub) ?? 'Walk in to travel'), 0, pd.to === SUMMER_ID ? 5.7 : ringPl ? 3.5 * S + 0.6 : 4.1, 0)); /* NB26: clear of the arch crowns */
     if (!locked) { glow(ring, false); glow(disc, false); }
     wg.add(group); portals.push({ def: pd, group, center: group.position.clone(), locked, disc });
   }
