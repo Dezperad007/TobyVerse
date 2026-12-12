@@ -68,7 +68,7 @@ function memRecipe(key: string, inf: MemInfo | undefined): string {
   const L = lookOf(inf.world), ov = L.ov ?? '';
   if (inf.mood === 'guardian') return `${L.pal} ${L.fg} | boss:${inf.boss} | ${ov} glitch`;
   if (inf.mood === 'victory') return `${L.pal} ${L.fg} | boss:${inf.boss}@0.9 | ${ov}`;
-  if (inf.mood === 'key') return `${L.pal} ${L.fg} | gate@0.95 runes@0.45 | ${ov}`;
+  if (inf.mood === 'key') return `${L.pal} ${L.fg} | gate@0.95 runes@0.62 | ${ov}`;
   return `${L.pal} ${L.fg} | ${L.land.replace(/@[\d.]+/, '')}@0.8 pad@0.55 ${L.extra ?? ''} | ${ov}`;
 }
 export function memoryItems(): ShareItem[] {

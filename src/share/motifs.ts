@@ -1,4 +1,4 @@
-import { paintRune, SCROLL_RUNES } from '../scrollrunes';
+import { SCROLL_RUNES, paintRunePiece, runeGlowColor, RUNE_ORDER, type RuneId } from '../scrollrunes';
 /* The motif library: each painter draws one art-directed subject (a world landmark, a character, a guardian,
    a relic) at (x, y) with scale s (1 = about 220 px tall), in the stage palette. x,y is the base/ground point
    for grounded subjects and the centre for floating ones. */
@@ -306,15 +306,41 @@ export const spiral: Motif = (S, x, y, s, v) => {
   c.restore(); circle(c, x, y, 16 * s, dark ? '#000' : '#ffffff'); if (!dark) glow(c, x, y, 60 * s, '#ffffff', 0.8);
 };
 /** M16: the four Scroll Runes (and optionally the blue lily pad) on parchment discs, as painted on the Tobyworld scroll */
-export const scrollrunes: Motif = (S, x, y, s, v) => { const c = S.c, r = 150 * s; glow(c, x, y, 260 * s, S.pal.glow, 0.35);
-  SCROLL_RUNES.forEach((ru, i) => { const a = -Math.PI / 2 + i * TAU / 4, px = x + Math.cos(a) * r, py = y + Math.sin(a) * r; circle(c, px, py, 64 * s, '#efe0bc'); paintRune(c, ru.id, px, py, 100 * s); });
-  if (v === 'five') { circle(c, x, y, 72 * s, '#efe0bc'); glow(c, x, y, 140 * s, '#6fb8ff', 0.6); paintRune(c, 'lily', x, y, 120 * s); } };
+export const scrollrunes: Motif = (S, x, y, s, v) => { const c = S.c, r = (v === 'five' ? 178 : 150) * s; glow(c, x, y, 260 * s, S.pal.glow, 0.35);
+  /* NB32: the four runes as the carved pieces the game uses (same shapes and colours as the 3D shrines), in gold-rimmed sockets */
+  const socket = (px: number, py: number, Rr: number, id: RuneId) => { const col = runeGlowColor(id); glow(c, px, py, Rr * 2.2, col, 0.45);
+    circle(c, px, py, Rr, rad(c, px - Rr * 0.25, py - Rr * 0.3, Rr * 0.1, Rr * 1.05, [[0, '#1a2c40'], [1, '#050a14']]));
+    c.strokeStyle = lin(c, px - Rr, py - Rr, px + Rr, py + Rr, [[0, '#ffe7a3'], [0.5, '#b8862e'], [1, '#fff0c0']]); c.lineWidth = Math.max(3, Rr * 0.07); c.stroke();
+    c.strokeStyle = rgba(col, 0.55); c.lineWidth = 1.5; circle(c, px, py, Rr * 0.9); c.stroke(); paintRunePiece(c, id, px, py + Rr * 0.04, Rr * 1.5, { glow: 0.16 }); };
+  c.strokeStyle = rgba(S.pal.glow, 0.35); c.lineWidth = 2; c.beginPath(); c.arc(x, y, r, 0, TAU); c.stroke();
+  SCROLL_RUNES.forEach((ru, i) => { const a = -Math.PI / 2 + i * TAU / 4; socket(x + Math.cos(a) * r, y + Math.sin(a) * r, 64 * s, ru.id); });
+  if (v === 'five') { glow(c, x, y, 140 * s, '#6fb8ff', 0.6); socket(x, y, 72 * s, 'lily'); } };
+/** NB32: a ring of the game's own runes (Toby, Taboshi, Patience, SatoSwap): the very pieces the 3D shrines, plinths and the Observatory use,
+    set into gold-rimmed sockets on a double ring. Eight slots = the four runes at the compass points with a gold stud between; six = four runes and two studs. */
 export const runes: Motif = (S, x, y, s, v) => { if (v === 'four') return scrollrunes(S, x, y, s * 1.1, '');
-  const c = S.c, R = S.R; const n = v === 'four' ? 4 : v === 'six' ? 6 : 8; const r = 190 * s; c.save(); c.translate(x, y);
-  c.strokeStyle = rgba(S.pal.glow, 0.5); c.lineWidth = 2; c.beginPath(); c.arc(0, 0, r, 0, TAU); c.stroke(); c.beginPath(); c.arc(0, 0, r * 0.82, 0, TAU); c.stroke();
-  for (let i = 0; i < n; i++) { const a = i * TAU / n - Math.PI / 2; c.save(); c.translate(Math.cos(a) * r * 0.91, Math.sin(a) * r * 0.91); c.rotate(a + Math.PI / 2); circle(c, 0, 0, 22 * s, rgba(shade(S.pal.sky[1], -0.3), 0.9));
-    c.strokeStyle = S.pal.glow; c.lineWidth = 3 * s; c.shadowColor = S.pal.glow; c.shadowBlur = 12; c.beginPath(); const g = Math.floor(R() * 5); if (g === 0) { c.moveTo(0, -12 * s); c.lineTo(0, 12 * s); c.moveTo(-8 * s, -4 * s); c.lineTo(0, 2 * s); c.lineTo(8 * s, -4 * s); } else if (g === 1) { c.arc(0, 0, 9 * s, 0.4, TAU - 0.4); } else if (g === 2) { c.moveTo(-10 * s, 10 * s); c.lineTo(0, -12 * s); c.lineTo(10 * s, 10 * s); c.closePath(); } else if (g === 3) { c.moveTo(-10 * s, -8 * s); c.lineTo(10 * s, 8 * s); c.moveTo(10 * s, -8 * s); c.lineTo(-10 * s, 8 * s); } else { spiralPath(c, 0, 0, 11 * s, 1.6); } c.stroke(); c.shadowBlur = 0; c.restore(); }
-  c.restore(); glow(c, x, y, r * 1.2, S.pal.glow, 0.15);
+  const c = S.c, R = S.R; const n = v === 'six' ? 6 : 8; const r = 190 * s; const rolls = Array.from({ length: n }, () => R());
+  const off = Math.floor(rolls[0] * 4); const slot = (i: number): RuneId | null => n === 8 ? (i % 2 ? null : RUNE_ORDER[(i / 2 + off) % 4]) : ([null, 0, 1, null, 2, 3] as (number | null)[])[i] === null ? null : RUNE_ORDER[(([null, 0, 1, null, 2, 3] as number[])[i] + off) % 4];
+  const gold = mix(S.pal.glow, '#ffe7a3', 0.6), dark = shade(S.pal.sky[0], -0.5);
+  c.save(); c.translate(x, y);
+  // deep inner well + halo so the ring reads against any sky
+  circle(c, 0, 0, r * 0.84, rad(c, 0, 0, 0, r * 0.84, [[0, rgba(dark, 0.62)], [0.7, rgba(dark, 0.38)], [1, rgba(dark, 0.12)]]));
+  glow(c, 0, 0, r * 1.35, S.pal.glow, 0.2);
+  // double ring with a soft bloom, fine ticks between the rings and a faint outer halo ring
+  c.lineCap = 'round'; c.shadowColor = S.pal.glow; c.shadowBlur = 16 * s; c.strokeStyle = rgba(gold, 0.85); c.lineWidth = 3 * s; c.beginPath(); c.arc(0, 0, r, 0, TAU); c.stroke();
+  c.shadowBlur = 8 * s; c.strokeStyle = rgba(S.pal.glow, 0.7); c.lineWidth = 2 * s; c.beginPath(); c.arc(0, 0, r * 0.8, 0, TAU); c.stroke(); c.shadowBlur = 0;
+  c.strokeStyle = rgba(S.pal.glow, 0.3); c.lineWidth = 1.2; c.beginPath(); c.arc(0, 0, r * 1.07, 0, TAU); c.stroke();
+  c.strokeStyle = rgba(gold, 0.4); c.lineWidth = 1.4; for (let i = 0; i < 72; i++) { const a = i * TAU / 72, l0 = r * (i % 6 ? 0.84 : 0.82), l1 = r * (i % 6 ? 0.9 : 0.96); c.beginPath(); c.moveTo(Math.cos(a) * l0, Math.sin(a) * l0); c.lineTo(Math.cos(a) * l1, Math.sin(a) * l1); c.stroke(); }
+  if (v !== 'log') { // as the main subject the ring holds the Quantum Spiral in its well
+    c.save(); c.globalCompositeOperation = 'lighter'; c.lineCap = 'round'; for (let i = 0; i < 3; i++) { c.strokeStyle = rgba(i % 2 ? S.pal.neb[1] : S.pal.glow, 0.85 - i * 0.2); c.lineWidth = (6 - i * 1.6) * s; spiralPath(c, 0, 0, r * 0.5 - i * 11 * s, 3, 1, i * 0.8); c.stroke(); } c.restore();
+    glow(c, 0, 0, r * 0.5, S.pal.glow, 0.4); circle(c, 0, 0, 7 * s, '#ffffff'); }
+  for (let i = 0; i < n; i++) { const a = i * TAU / n - Math.PI / 2, px = Math.cos(a) * r * 0.9, py = Math.sin(a) * r * 0.9, id = slot(i);
+    if (!id) { c.save(); c.translate(px, py); c.rotate(Math.PI / 4); c.fillStyle = '#ffe7a3'; c.fillRect(-6.5 * s, -6.5 * s, 13 * s, 13 * s); c.strokeStyle = rgba('#fff8e0', 0.9); c.lineWidth = 1.5; c.strokeRect(-6.5 * s, -6.5 * s, 13 * s, 13 * s); c.restore(); glow(c, px, py, 26 * s, '#ffe7a3', 0.5); continue; }
+    const Rr = (n === 8 ? 38 : 40) * s, col = runeGlowColor(id); glow(c, px, py, Rr * 2.1, col, 0.42);
+    circle(c, px, py, Rr, rad(c, px - Rr * 0.25, py - Rr * 0.3, Rr * 0.1, Rr * 1.05, [[0, '#17283a'], [1, '#050a14']]));
+    c.strokeStyle = lin(c, px - Rr, py - Rr, px + Rr, py + Rr, [[0, '#ffe7a3'], [0.5, '#b8862e'], [1, '#fff0c0']]); c.lineWidth = 3.2 * s; c.stroke();
+    c.strokeStyle = rgba(col, 0.55); c.lineWidth = 1.2; circle(c, px, py, Rr - 5.5 * s); c.stroke();
+    paintRunePiece(c, id, px, py + Rr * 0.04, Rr * 1.5, { glow: 0.16 }); }
+  c.restore();
 };
 export const signs: Motif = (S, x, y, s, v) => {
   const c = S.c; const items = v === 'six' ? ['spiral', 'tri', 'dot', 'leaf', 'eye', 'wave'] : ['spiral', 'tri', 'dot', 'leaf']; const n = items.length;

@@ -93,6 +93,37 @@ const STYLES: Record<RuneId, PieceStyle> = {
     shape: () => { const s = new THREE.Shape(); s.absarc(0, 0, 0.6, Math.PI + 0.18, Math.PI - 0.18 + Math.PI * 2, false); s.lineTo(-0.04, -0.03); s.lineTo(-0.04, 0.03); s.closePath(); return s; },
     glyphs: () => [strip(t => { const a = -1.2 + t * 2.1; return [Math.cos(a) * R0 * 0.62, Math.sin(a) * R0 * 0.62]; }, 0.045, 40), ...[0, 1, 2].map(k => { const s = new THREE.Shape(); s.absarc(R0 * (0.15 + k * 0.17) - 0.18, -R0 * 0.25 + k * 0.08, 0.035, 0, Math.PI * 2, false); return s; })] },
 };
+/* NB32: the flat (2D) version of a rune PIECE, drawn from the very same STYLES the 3D pieces are built from (one source of truth):
+   the carved body silhouette in its stone colour, the gold frame band that follows the outline, and the glowing glyph inlay.
+   Used by the share cards' rune rings. (x, y) = centre, size = pixel height of a piece (a piece is about 1.5 units tall). */
+function shapePath(c: CanvasRenderingContext2D, shapes: THREE.Shape[], k: number, x: number, y: number) {
+  const ring = (pts: THREE.Vector2[]) => { pts.forEach((p, i) => { const px = x + p.x * k, py = y - p.y * k; if (i) c.lineTo(px, py); else c.moveTo(px, py); }); c.closePath(); };
+  c.beginPath(); for (const s of shapes) { const e = s.extractPoints(14); ring(e.shape); for (const h of e.holes) ring(h); }
+}
+const hex6 = (n: number) => '#' + n.toString(16).padStart(6, '0');
+const lighten = (n: number, t: number) => { const r = (n >> 16) & 255, g = (n >> 8) & 255, b = n & 255; const f = (v: number) => Math.round(t >= 0 ? v + (255 - v) * t : v * (1 + t)); return `rgb(${f(r)},${f(g)},${f(b)})`; };
+export function paintRunePiece(c: CanvasRenderingContext2D, id: RuneId, x: number, y: number, size: number, opt: { glow?: number } = {}) {
+  const S = STYLES[id], k = size / 1.5, shape = S.shape(); c.save(); c.lineJoin = 'round';
+  // carved body: lit from the top, with a lighter bevel edge
+  shapePath(c, [shape], k, x, y); const g = c.createLinearGradient(x, y - 0.75 * k, x, y + 0.75 * k); g.addColorStop(0, lighten(S.body, 0.32)); g.addColorStop(0.55, hex6(S.body)); g.addColorStop(1, lighten(S.body, -0.38));
+  c.fillStyle = g; c.fill(); c.strokeStyle = lighten(S.body, 0.55); c.lineWidth = Math.max(1, size * 0.028); c.stroke();
+  // gold frame band that follows the outline
+  const cy = id === 'patience' ? -0.05 : 0; shapePath(c, [frameOf(shape, 0.9, 0.8, cy)], k, x, y); c.fillStyle = hex6(S.frame); c.fill('evenodd');
+  // glowing glyph inlay
+  const gl = S.glyphs(); const glow = opt.glow ?? 0.14;
+  shapePath(c, gl, k, x, y); c.shadowColor = hex6(S.glyph); c.shadowBlur = size * glow; c.fillStyle = hex6(S.glyph); c.fill('evenodd'); c.shadowBlur = 0;
+  c.fillStyle = lighten(S.glyph, 0.45); c.globalAlpha = 0.55; shapePath(c, gl, k * 0.94, x, y + size * 0.004); c.fill('evenodd'); c.globalAlpha = 1;
+  // the 3D pieces' accents: Toby's crown ring, Patience's cap, SatoSwap's orbit
+  c.strokeStyle = hex6(S.glyph); c.lineWidth = Math.max(1, size * 0.03);
+  if (id === 'satoswap') { c.globalAlpha = 0.7; c.beginPath(); c.ellipse(x, y, 0.78 * k, 0.78 * k * 0.36, -0.35, 0, Math.PI * 2); c.stroke(); }
+  else if (id === 'toby') { c.globalAlpha = 0.9; c.beginPath(); c.ellipse(x, y - 0.8 * k, 0.16 * k, 0.05 * k, 0, 0, Math.PI * 2); c.stroke(); }
+  else if (id === 'patience') { c.globalAlpha = 0.95; c.fillStyle = '#ffd890'; c.beginPath(); c.moveTo(x, y - 0.8 * k); c.lineTo(x + 0.07 * k, y - 0.7 * k); c.lineTo(x, y - 0.6 * k); c.lineTo(x - 0.07 * k, y - 0.7 * k); c.closePath(); c.fill(); }
+  c.restore();
+}
+/** the colour of a rune's glowing inlay (same value the 3D piece uses) */
+export const runeGlowColor = (id: RuneId) => hex6(STYLES[id].glyph);
+/** the four Scroll Runes in story order, for any painter that wants to show them (share art) */
+export const RUNE_ORDER: RuneId[] = ['toby', 'taboshi', 'patience', 'satoswap'];
 let haloTex: THREE.Texture | null = null;
 function halo(): THREE.Texture { if (haloTex) return haloTex; const c = document.createElement('canvas'); c.width = c.height = 64; const x = c.getContext('2d')!; const g = x.createRadialGradient(32, 32, 0, 32, 32, 32);
   g.addColorStop(0, 'rgba(255,255,255,1)'); g.addColorStop(0.35, 'rgba(255,255,255,.35)'); g.addColorStop(1, 'rgba(255,255,255,0)'); x.fillStyle = g; x.fillRect(0, 0, 64, 64);

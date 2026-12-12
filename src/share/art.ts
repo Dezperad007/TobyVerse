@@ -33,7 +33,7 @@ export function parse(r: string): Parsed {
 }
 
 // ---------- backgrounds ----------
-function sky(S: Stage, day: boolean) {
+function sky(S: Stage, day: boolean, avoid?: { x: number; y: number; r: number }) {
   const c = S.c, p = S.pal; c.fillStyle = lin(c, 0, 0, 0, CH, [[0, p.sky[0]], [0.55, p.sky[1]], [1, p.sky[2]]]); c.fillRect(0, 0, CW, CH);
   const R = S.R; c.save(); c.globalCompositeOperation = 'screen';
   for (let i = 0; i < 7; i++) wash(c, 200 + R() * 900, 60 + R() * 360, 180 + R() * 260, 70 + R() * 120, i % 2 ? p.neb[1] : p.neb[0], R, day ? 0.06 : 0.09, 3);
@@ -42,7 +42,8 @@ function sky(S: Stage, day: boolean) {
     for (let i = 0; i < 4; i++) star4(c, 560 + R() * 620, 30 + R() * 260, 6 + R() * 8, p.glow, 0.8); }
   else { for (let i = 0; i < 6; i++) { const x = R() * CW, y = 40 + R() * 260; c.save(); c.globalAlpha = 0.5; for (let k = 0; k < 5; k++) { blob(c, x + k * 40 + R() * 20, y + R() * 16, 60 + R() * 40, 18 + R() * 12, R, 0.2); c.fillStyle = rgba('#ffffff', 0.35); c.fill(); } c.restore(); } }
   // a far planet or two
-  const n = 1 + Math.floor(R() * 2); for (let i = 0; i < n; i++) { const x = 620 + R() * 520, y = 50 + R() * 170, r = 10 + R() * 34; const col = hueShift(p.neb[i % 2], (R() - 0.5) * 70);
+  const n = 1 + Math.floor(R() * 2); for (let i = 0; i < n; i++) { const x = 620 + R() * 520; let y = 50 + R() * 170; const r = 10 + R() * 34;
+    if (avoid && Math.hypot(x - avoid.x, y - avoid.y) < avoid.r + r + 16) y = Math.max(46 + r, Math.min(y, avoid.y - avoid.r - r - 14));   /* NB32: far planets never sit on the rune ring */ const col = hueShift(p.neb[i % 2], (R() - 0.5) * 70);
     circle(c, x, y, r, rad(c, x - r * 0.4, y - r * 0.4, r * 0.1, r * 1.1, [[0, shade(col, 0.4)], [1, shade(col, -0.55)]])); if (R() < 0.4) { c.strokeStyle = rgba(p.warm, 0.4); c.lineWidth = 2; c.beginPath(); c.ellipse(x, y, r * 1.8, r * 0.4, -0.3, 0, TAU); c.stroke(); } }
 }
 function ground(S: Stage, fg: string) {
@@ -109,7 +110,7 @@ function frame(c: C2, kind: CardKind, R: () => number) {
 }
 function textPanel(c: C2, spec: CardSpec) {
   const acc = KC[spec.kind];
-  c.fillStyle = lin(c, 0, 0, 760, 0, [[0, 'rgba(3,10,14,0.86)'], [0.55, 'rgba(3,10,14,0.55)'], [1, 'rgba(3,10,14,0)']]); c.fillRect(0, 0, 760, CH);
+  c.fillStyle = lin(c, 0, 0, 760, 0, [[0, 'rgba(3,10,14,0.9)'], [0.5, 'rgba(3,10,14,0.7)'], [0.8, 'rgba(3,10,14,0.32)'], [1, 'rgba(3,10,14,0)']]); c.fillRect(0, 0, 760, CH);
   const x = 64; let y = 92;
   // kicker
   c.save(); c.translate(x + 7, y - 7); c.rotate(Math.PI / 4); c.fillStyle = acc; c.fillRect(-6, -6, 12, 12); c.restore(); glow(c, x + 7, y - 7, 22, acc, 0.6);
@@ -122,12 +123,12 @@ function textPanel(c: C2, spec: CardSpec) {
   c.shadowBlur = 0;
   if (spec.big) { y += 96; c.font = '700 92px Fredoka, sans-serif'; c.shadowColor = acc; c.shadowBlur = 28; c.fillStyle = '#fff4d0'; c.fillText(spec.big, x, y); c.shadowBlur = 0; }
   if (spec.stats) { y += 22; for (const [ic, val, lab] of spec.stats) { y += 62; statIcon(c, ic, x + 22, y - 18); c.font = '700 40px Fredoka, sans-serif'; c.fillStyle = '#ffffff'; c.fillText(val, x + 58, y); const vw = c.measureText(val).width; c.font = '500 22px Fredoka, sans-serif'; c.fillStyle = rgba('#d6e6ee', 0.9); c.fillText(lab, x + 70 + vw, y - 2); } }
-  if (spec.quote) { y += 26; const q = plain(spec.quote); c.font = '400 25px Fredoka, sans-serif'; const ql = wrap(c, q, maxW - 30, spec.big || spec.stats ? 2 : (lines.length > 1 ? 4 : 5));
+  if (spec.quote) { y += 26; const q = plain(spec.quote); c.font = '500 25px Fredoka, sans-serif'; const ql = wrap(c, q, maxW - 30, spec.big || spec.stats ? 2 : (lines.length > 1 ? 4 : 5));
     c.fillStyle = lin(c, 0, y, 0, y + ql.length * 36, [[0, acc], [1, rgba(acc, 0.1)]]); rrect(c, x, y + 6, 4, ql.length * 36 - 6, 2); c.fill();
-    c.fillStyle = rgba('#e6f5ee', 0.94); for (const l of ql) { y += 36; c.fillText(l, x + 24, y); } }
+    c.fillStyle = rgba('#f2fbf6', 0.98); c.shadowColor = 'rgba(0,0,0,0.6)'; c.shadowBlur = 7; for (const l of ql) { y += 36; c.fillText(l, x + 24, y); } c.shadowBlur = 0; }
   if (spec.meta) { y += 40; c.font = '600 17px Fredoka, sans-serif'; c.fillStyle = rgba(acc, 0.85); (c as any).letterSpacing = '1.5px'; c.fillText(plain(spec.meta).toUpperCase(), x, Math.min(y, CH - 104)); (c as any).letterSpacing = '0px'; }
   badge(c, x - 4, CH - 90);
-  c.font = '600 16px Fredoka, sans-serif'; c.fillStyle = rgba('#ffffff', 0.55); c.textAlign = 'right'; c.fillText('#TobyWorld', CW - 52, CH - 50); c.textAlign = 'left';
+  c.font = '600 16px Fredoka, sans-serif'; c.fillStyle = rgba('#ffffff', 0.78); c.shadowColor = 'rgba(0,0,0,0.7)'; c.shadowBlur = 6; c.textAlign = 'right'; c.fillText('#TobyWorld', CW - 52, CH - 50); c.textAlign = 'left'; c.shadowBlur = 0;
 }
 function statIcon(c: C2, ic: string, x: number, y: number) {
   if (ic === 'spore') { c.save(); c.translate(x, y); c.rotate(Math.PI / 4); c.fillStyle = '#a8ffe0'; c.fillRect(-11, -11, 22, 22); c.restore(); glow(c, x, y, 30, '#a8ffe0', 0.6); }
@@ -145,7 +146,12 @@ export function paintCard(c: C2, spec: CardSpec) {
   if (spec.mood === 'victory') pal = { ...pal, sky: [pal.sky[0], mix(pal.sky[1], pal.warm, 0.15), mix(pal.sky[2], pal.warm, 0.35)] };
   const S: Stage = { c, R, pal, gy: FG_Y[P0.fg] ?? 520, opt: {} };
   c.save(); c.clearRect(0, 0, CW, CH);
-  sky(S, DAY.has(P0.pal));
+  const RING_HERO = new Set(['runes', 'scrollrunes', 'signs']);
+  const heroF = FLOAT.has(P0.hero[0]);
+  const ringHero = (P0.hero[0] === 'runes' && P0.hero[1] !== 'four') || P0.extras.some(e => e[0] === 'runes' && e[1] !== 'four');
+  const logRing = spec.kind === 'log' && !RING_HERO.has(P0.hero[0]) && !P0.extras.some(e => RING_HERO.has(e[0]));
+  const LOG_S = 1.12, ringCY = heroF ? 300 : S.gy - 105;
+  sky(S, DAY.has(P0.pal), logRing ? { x: 880, y: ringCY, r: 190 * LOG_S * 1.1 } : ringHero && P0.hero[0] === 'runes' ? { x: 880, y: ringCY, r: 190 * P0.hero[2] * 1.1 } : undefined);
   if (spec.mood === 'victory' || spec.kind === 'journey') OVERLAYS.rays(S, 900, 60, 1);
   // overlays that sit behind the subject
   for (const o of P0.overlays) { const [n] = tok(o); if (n === 'aurora' || n === 'rays') OVERLAYS[n](S, 900, 60, 1); }
@@ -158,8 +164,10 @@ export function paintCard(c: C2, spec: CardSpec) {
   let gi = 0, fi = 0;
   const drawExtra = ([n, v, sc]: [string, string | undefined, number]) => { const m = MOTIFS[n]; if (!m) return; const fl = FLOAT.has(n); const sl = fl ? slotsF[fi++ % 4] : slotsG[gi++ % 4];
     const x = sl[0] + (R() - 0.5) * 40, y = sl[1] + (fl ? (R() - 0.5) * 30 : 0); if (!fl && P0.fg === 'void') rock(S, x, y, 90 * sc); m(S, x, y, sl[2] * sc * 1.6, v); };
+  /* NB32: journal cards sit on a ring of the game's own runes, drawn behind the planets and centred on the hero (its own random stream, so the rest of the card keeps its layout) */
+  if (logRing) { c.save(); c.globalAlpha = 0.86; MOTIFS.runes({ ...S, R: mkRng(seed ^ 0x9e3779b1) }, hx, heroFloat ? hy : S.gy - 105, LOG_S, 'log'); c.restore(); }
   P0.extras.filter(e => FLOAT.has(e[0])).forEach(drawExtra);
-  if (spec.kind === 'log') { c.save(); c.globalAlpha = 0.35; MOTIFS.runes(S, hx, heroFloat ? hy : S.gy - 170, 1.25, 'log'); c.restore(); }
+  if (spec.kind === 'log') for (let i = 0; i < 8; i++) R();   // the ring used to draw 8 from the card's stream; keep it so every card's layout is unchanged
   if (spec.kind === 'world') { MOTIFS.moons(S, hx, hy, 1.0); }
   if (!heroFloat && P0.fg === 'void') rock(S, hx, hy, 170 * hScale);
   if (spec.mood === 'victory') { c.save(); c.globalAlpha = 0.5; }

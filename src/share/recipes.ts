@@ -31,6 +31,22 @@ export const WORLD_LOOK: Record<string, WorldLook> = {
 export const lookOf = (w: string): WorldLook => WORLD_LOOK[w] ?? WORLD_LOOK.hub;
 
 export const LOG_ART: Record<string, string> = {
+  /* NB32: fitting scenes for the newer journal entries (they used to fall through to keyword guesses: Leaf Glide got a lotus pond) */
+  fifthRune: 'hub water | scrollrunes:five | lilypads fireflies aurora',
+  summerland: 'dawn water | lotus:blue@1.1 | lilypads@0.6 sun@0.4 petals fireflies',
+  starRelic: 'obs interior | chest:open@0.9 | constellation@0.55 rays',
+  nb29photo: 'dawn hills | duo@0.9 | sun@0.5 constellation@0.4 aurora',
+  nb29updraft: 'meadow hills | hasu:fly@1.45 | leaf@0.75 leaf@0.5 petals rays',
+  nb29pound: 'jade curve | hasu@1.45 | lotus@0.55 seed@0.35 petals fireflies',
+  nb29bloom: 'meadow hills | lotus@1.05 | seed@0.4 mushrooms@0.4 petals fireflies',
+  nb29bubble: 'ember lava | hasu@1.4 | lotus@0.45 crystals:ice@0.4 embers',
+  nb29purify: 'rift curve | planet:hack | sporesFloat petals',
+  nb29comets: 'nebula void | ribbon | constellation@0.5 sporesFloat',
+  nb29garden: 'meadow hills | seed:sprout | lotus@0.6 mushrooms@0.5 petals fireflies',
+  nb29sling: 'current void | raceRings | constellation@0.4 sporesFloat',
+  nb29rush: 'sat0 curve | relay@1.1 | spiral@0.35 rays',
+  nb29shrines: 'hub water | runes | lilypads fireflies aurora',
+  nb30mirror: 'pond water | mirror | lilypads@0.6 ripples fireflies',
   still: 'hub water | lotus | lilypads ripples fireflies',
   runes: 'jade void | runes:four | constellation@0.5 aurora',
   sensei: 'hub curve | sensei@1.15 | sporesFloat',
