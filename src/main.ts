@@ -5,6 +5,7 @@ import './touch.css';
 const fontReady: Promise<unknown> = Promise.race([document.fonts?.load('600 40px Fredoka').catch(() => null) ?? Promise.resolve(), new Promise(r => setTimeout(r, 700))]);
 import { webgl2Support, showNotice, installTouchGuards } from './platform';
 import { inject as injectAnalytics } from '@vercel/analytics';
+import { injectSpeedInsights } from '@vercel/speed-insights';
 import { initInstallTracking, trackingOn } from './track';
 import { initFarcaster } from './farcaster';
 const params = new URLSearchParams(location.search);
@@ -17,6 +18,7 @@ if (view === 'sensei' || view === 'toby') {
   installTouchGuards();
   // page-view analytics + anonymous install tracking: never on automated browsers or localhost (see track.ts)
   if (trackingOn() && !(window as any).__trackForce) { try { injectAnalytics(); } catch { /* analytics must never break the game */ } }
+  if (trackingOn()) { try { injectSpeedInsights(); } catch { /* speed insights must never break the game */ } }
   initInstallTracking();
   initFarcaster();     // no-op outside a Farcaster client
   const gl = webgl2Support();
