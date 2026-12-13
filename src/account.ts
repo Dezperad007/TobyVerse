@@ -193,7 +193,7 @@ function renderPanel() {
     <h4>Your journey</h4>${progressHtml()}
     <div class="arow">${ok && !hasG ? '<button id="aLinkG">LINK GOOGLE</button>' : ''}${ok && WALLET_LOGIN ? '<button id="aLinkW">LINK A WALLET</button>' : ''}${ok && (cloud === 'error' || cloud === 'offline') ? '<button id="aRetry" class="pri">RETRY SYNC</button>' : ''}<button id="aOut" class="warn">LOG OUT</button></div>
     <p class="anote">${cloudNote()}</p>
-    <p class="alegal"><a href="/privacy" target="_blank" rel="noopener">Privacy</a> · <a href="/terms" target="_blank" rel="noopener">Terms</a></p>`;
+    <p class="alegal"><a href="/privacy" target="_blank" rel="noopener">privacy</a> · <a href="/terms" target="_blank" rel="noopener">terms</a></p>`;
   if (html === lastHtml && $('acctBox').firstElementChild) return;   // nothing changed: leave the card (and any button being pressed) alone
   lastHtml = html; $('acctBox').innerHTML = html;
 
