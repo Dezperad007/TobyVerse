@@ -9,10 +9,11 @@
 <link rel="canonical" href="https://tobyverse.fun/privacy"/>
 <link rel="icon" type="image/png" href="./icons/icon-192.png"/>
 <style>
+@font-face{font-family:'Fredoka';font-style:normal;font-display:swap;font-weight:300 700;src:url('/fonts/fredoka-latin-wght.woff2') format('woff2')}
 :root{--ink:#e6fff0;--dim:#9dbfae;--g:#36d654;--gd:#2d8b36;--vio:#a66bff;--cy:#7fe3ff}
 *{box-sizing:border-box}
 html{background:#06142a}
-body{margin:0;min-height:100vh;color:var(--ink);font:16px/1.65 ui-rounded,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
+body{margin:0;min-height:100vh;color:var(--ink);font:16px/1.65 'Fredoka',ui-rounded,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
   background:radial-gradient(1200px 700px at 15% -10%,rgba(166,107,255,.22),transparent 60%),radial-gradient(900px 600px at 100% 10%,rgba(54,214,84,.14),transparent 60%),linear-gradient(180deg,#06142a,#030a16 70%);background-attachment:fixed}
 .wrap{max-width:760px;margin:0 auto;padding:28px 20px 64px}
 .back{display:inline-block;color:var(--cy);text-decoration:none;font-size:14px;padding:6px 0;opacity:.9}
@@ -31,45 +32,54 @@ code{background:rgba(255,255,255,.08);padding:1px 6px;border-radius:6px;font-siz
 </style></head><body><div class="wrap">
 <a class="back" href="/">← Back to TobyVerse</a>
 <h1>Privacy Policy</h1>
-<p class="upd">Last updated: December 10, 2026</p>
+<p class="upd">Last updated: December 12, 2026</p>
 <main class="card">
-<p>TobyVerse (“TobyVerse”, “the game”, “we”) is a free browser game at <a href="https://tobyverse.fun">tobyverse.fun</a>, which can also be added to your home screen. This policy explains, in plain language, what the game stores and why. We collect as little as we can.</p>
-<h2>What stays on your device</h2>
+<p>TobyVerse (tobyverse.fun) is a free, fan-made browser game set in Tobyworld, and it also runs as a Farcaster Mini App. This page explains, in plain English, what the game handles and why. We collect as little as we can.</p>
+
+<h2>What we collect</h2>
 <ul>
-<li><b>Your game progress</b> (up to three save slots), settings such as sound and graphics quality, and your best race times are stored in your browser’s local storage on your own device.</li>
-<li>A random anonymous <b>device ID</b> (a random number the game makes for itself, <code>tobyverse_did</code>) and a few small flags that stop the same event from being counted twice.</li>
+<li><b>Saved on your device.</b> Your game progress (up to three save slots), settings such as sound, graphics quality and co-op, best race times, photo mode choices and a few small flags are stored in your browser's local storage. Clearing this site's data in your browser removes them.</li>
+<li><b>A random device ID.</b> The game makes a random ID for itself (<code>tobyverse_did</code>) so anonymous usage counts aren't doubled. It isn't linked to your name or account.</li>
+<li><b>Optional sign-in.</b> You can play without an account. If you choose to log in with Google or email, sign-in is handled by our login provider, Privy. We receive your Privy account ID, and your Google name or email (or the email you signed in with) is shown in your account panel. A small copy of your display name is kept on your device so it can show while you reconnect. Wallet login is switched off.</li>
+<li><b>Cloud saves (only if you log in).</b> Your journey progress is stored in our database hosted by Supabase, keyed to your Privy account ID, so it can follow you between devices. Device settings stay on your device. Your browser never talks to the database directly: our server checks your login first.</li>
+<li><b>Anonymous usage counts.</b> The game records a few anonymous events with the random device ID: starting a play session, installing to the home screen, and saving, copying or sharing an art card (with which card it was). These contain no name, email or location.</li>
+<li><b>Analytics.</b> Vercel Web Analytics and Speed Insights collect anonymous, aggregated visit and page-speed data. They don't use cookies to track you across sites.</li>
+<li><b>Technical data.</b> Like most websites, our host processes standard request details such as your IP address and browser type to deliver the game and keep it secure.</li>
 </ul>
-<h2>Optional sign-in and cloud saves</h2>
+
+<h2>Photo mode and share cards</h2>
+<p>Photos and art cards are made in your browser and saved to your device, or sent only where you choose to send them. Posting to X happens on X under X's own terms and privacy policy. Nothing is posted for you automatically.</p>
+
+<h2>Why we use it</h2>
+<p>To save your progress, sync cloud saves for players who log in, understand how the game is played and how it performs, and keep it running well.</p>
+
+<h2>Services we use</h2>
 <ul>
-<li>You can play without any account. If you choose to sign in with <b>Google or email</b>, sign-in is handled by our login provider, <b>Privy</b> (privy.io). We use your account only as an identifier so your save can follow you between devices. We do not use it for advertising or marketing.</li>
-<li>When you are signed in, your save data (progress, collected items, settings) is stored in our database hosted by <b>Supabase</b>, keyed to your Privy account ID. It is reachable only through our server, which checks your login first.</li>
+<li><b>Vercel</b> hosts the game and its server functions, and provides analytics and speed data.</li>
+<li><b>Privy</b> handles optional Google or email login.</li>
+<li><b>Supabase</b> stores cloud saves and anonymous usage counts.</li>
+<li><b>Farcaster</b>, only to fit into the Farcaster client when you open the game as a Mini App.</li>
 </ul>
-<h2>Anonymous usage counts</h2>
+<p>Fonts are served from the game itself. We don't sell your information, and there are no ads or advertising trackers.</p>
+
+<h2>Wallets and keys</h2>
+<p>TobyVerse doesn't ask you to connect a crypto wallet, and we never hold anyone's private keys or funds.</p>
+
+<h2>Children</h2>
+<p>TobyVerse is not directed at children under 13. If you believe a child under 13 has given us personal information, contact us and we'll delete it.</p>
+
+<h2>Your choices and deletion</h2>
 <ul>
-<li>To learn how many people play and which features are used, the game sends a few anonymous events with your random device ID: starting a play session, installing to the home screen, and saving, copying or sharing an art card (with which card it was). These contain no name, email, location or other personal information.</li>
-<li>We use <b>Vercel Web Analytics</b> for privacy-friendly page-view and visitor counts. It does not use cookies and does not track you across other sites.</li>
-<li>Our host, <b>Vercel</b>, processes standard technical request data (such as IP address and browser type) to deliver the site and keep it secure.</li>
+<li>You can play as a guest without logging in.</li>
+<li>You can delete a save slot from the Start Menu, or clear everything on your device by clearing the site data for tobyverse.fun in your browser.</li>
+<li>To delete your cloud save and its link to your account, message us on X at <a href="https://x.com/Bushid0toadz7" target="_blank" rel="noopener noreferrer">@Bushid0toadz7</a> and tell us the email or Google account you signed in with. We will delete it and confirm back.</li>
 </ul>
-<h2>Sharing art cards</h2>
-<p>When you choose “Post to X”, “Share”, “Copy” or “Save” on an art card, the card or its link goes where you send it. Posting to X happens on X under X’s own terms and privacy policy. Nothing is posted for you automatically.</p>
-<h2>What we do not do</h2>
-<ul>
-<li>We do not sell your data and we do not share it for advertising.</li>
-<li>There are no ads and no third-party advertising trackers in the game.</li>
-<li>We do not knowingly collect personal information from children. The game is made for a general audience; if you are under 13 (or the age required where you live), please play with a parent’s or guardian’s permission and skip the optional sign-in.</li>
-</ul>
-<h2>Data &amp; account deletion</h2>
-<p>You are in control of your data:</p>
-<ul>
-<li><b>Delete a save slot:</b> open the Start Menu (the <b>SAVES</b> button in the in-game menu) and use the delete option on any slot. This clears that slot’s progress on your device. A copy already synced to your cloud save is removed when you request cloud deletion (below).</li>
-<li><b>Clear everything on this device:</b> clear the site data for tobyverse.fun in your browser settings (or remove the home-screen app). This removes local saves and the anonymous device ID.</li>
-<li><b>Delete your cloud save and account link:</b> message us on X at <a href="https://x.com/Bushid0toadz7" rel="noopener">@Bushid0toadz7</a> from any account, say you want your TobyVerse cloud save deleted, and tell us the email or Google account you signed in with. We will delete the save and its link to your account and confirm back. To also remove your login profile itself, ask us to include that in the request.</li>
-<li><b>Anonymous usage events</b> are tied only to a random device ID with no personal details. If you want yours removed, clear your site data and send us the request above.</li>
-</ul>
-<h2>Security and retention</h2>
-<p>Cloud saves are accessed only through our server after your login is verified, and are kept until you ask us to delete them. Anonymous usage events carry only a random device ID and are kept for as long as they are useful for understanding how the game is used.</p>
-<h2>Changes and contact</h2>
-<p>If this policy changes, we will update the date above. Questions or requests: <a href="https://x.com/Bushid0toadz7" rel="noopener">@Bushid0toadz7 on X</a>.</p>
+
+<h2>Contact</h2>
+<p>Questions about privacy? Reach us on X at <a href="https://x.com/Bushid0toadz7" target="_blank" rel="noopener noreferrer">@Bushid0toadz7</a>.</p>
+
+<h2>Changes</h2>
+<p>We may update this policy as the game changes. The "Last updated" date at the top shows when it last changed.</p>
 </main>
-<p class="foot"><a href="/privacy">Privacy Policy</a> · <a href="/terms">Terms of Use</a> · <a href="/">TobyVerse</a></p>
+<p class="foot"><a href="/privacy">privacy</a> · <a href="/terms">terms</a> · <a href="/">TobyVerse</a></p>
 </div></body></html>

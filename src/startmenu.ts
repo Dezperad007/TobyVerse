@@ -131,7 +131,7 @@ function render() {
     + (host.trail?.() != null ? `<button id="smTrail" class="smChip${host.trail!() ? '' : ' off'}" aria-pressed="${!!host.trail!()}"><i class="ci lotus" aria-hidden="true"></i><span>Lotus trail ${host.trail!() ? 'on' : 'off'}</span></button>` : '');
   { const n = root.querySelector('.smNote')!;
     n.textContent = note || (SLOT ? 'Your three slots sync to your account.' : 'Progress saves automatically on this device.');
-    n.insertAdjacentHTML('beforeend', '<span class="smLegal"><a href="/privacy" target="_blank" rel="noopener">Privacy</a> · <a href="/terms" target="_blank" rel="noopener">Terms</a></span>'); }
+    n.insertAdjacentHTML('beforeend', '<span class="smLegal"><a href="/privacy" target="_blank" rel="noopener">privacy</a> · <a href="/terms" target="_blank" rel="noopener">terms</a></span>'); }
   if (confirmN) { const b = root.querySelector('.smErase') as HTMLButtonElement | null; if (b) { b.disabled = true; clearTimeout(armT); armT = window.setTimeout(() => { b.disabled = false; b.classList.remove('arming'); }, 900); } }
 }
 function build() {
