@@ -45,7 +45,7 @@ import { Sling } from './sling'; /* NB29 #5 */
 import { PondLift } from './pondlift'; /* NB30 */
 import { BUD_WORLDS, SKY_WORLDS } from './abilities';
 import { Rush, weeklyFloors, weekKey } from './rush'; /* NB29 #7 */
-import { Gfx, GQ, dressRig, counterfeitShimmer, rememberedShader, shared, toon, glow, glowBright, atmosphere, fadeAtmosphere, blobShadow, placeBlob, outline, rimLight, glitchSkin, fireflies, lookOf, TABOSHI_L, type Quality } from './gfx';
+import { Gfx, GQ, castShadows, dressRig, counterfeitShimmer, rememberedShader, shared, toon, glow, glowBright, atmosphere, fadeAtmosphere, blobShadow, placeBlob, outline, rimLight, glitchSkin, fireflies, lookOf, TABOSHI_L, type Quality } from './gfx';
 
 const V = THREE.Vector3;
 const Yv = new V(0, 1, 0);
@@ -134,7 +134,7 @@ export function startGame(canvas: HTMLCanvasElement) {
   spinRing.rotation.x = Math.PI / 2; spinRing.position.y = MID; spinRing.visible = false; senseiRoot.add(spinRing); glow(spinRing, false);
   // graphics polish only: Sensei's sampled colours stay exact (not tone-mapped); a thin silhouette outline + a soft blob shadow
   rig.root.traverse(o => { const m = (o as THREE.Mesh).material; if (m) (Array.isArray(m) ? m : [m]).forEach(x => { x.toneMapped = false; }); });
-  outline(rig.body, 0.026, 0x18221f); rimLight(rig.root, 0.2, 3.6); /* NB27: a touch more silhouette rim so Sensei pops against the dark skies */ /* M9: the suit carries a thin slate-tinted line (was a 0.085 black hull) */
+  outline(rig.body, 0.026, 0x18221f); rimLight(rig.root, 0.2, 3.6); castShadows(rig.root); /* NB37 */ /* NB27: a touch more silhouette rim so Sensei pops against the dark skies */ /* M9: the suit carries a thin slate-tinted line (was a 0.085 black hull) */
   const shSensei = blobShadow(1.45), shComp = blobShadow(1.6), shKeeper = blobShadow(1.1); scene.add(shSensei, shComp, shKeeper);
   const ride = { lean: 0, brace: 0, prevFace: new V(0, 0, -1), sway: 0, airT: 0, vnPrev: 0 };
   /** squash & stretch spring (x > 0 stretches along up) + a small landing camera kick; whole-body scale only, the models are untouched */
@@ -527,14 +527,14 @@ export function startGame(canvas: HTMLCanvasElement) {
     const hadd = (o: THREE.Object3D) => (ringPl ? host : group).add(o);
     const col = locked ? 0x555a66 : pd.color;
     const ring = new THREE.Mesh(new THREE.TorusGeometry(1.5, 0.14, 10, 36), new THREE.MeshBasicMaterial({ color: col })); hadd(ring);
-    const disc = new THREE.Mesh(new THREE.CircleGeometry(1.4, 28), new THREE.MeshBasicMaterial({ color: col, transparent: true, opacity: locked ? 0.12 : 0.4, side: THREE.DoubleSide, forceSinglePass: true, blending: THREE.AdditiveBlending, depthWrite: false })); hadd(disc);
+    const disc = new THREE.Mesh(new THREE.CircleGeometry(1.4, 28), new THREE.MeshBasicMaterial({ color: col, transparent: true, opacity: locked ? 0.08 : 0.16, side: THREE.DoubleSide, forceSinglePass: true, blending: THREE.AdditiveBlending, depthWrite: false })); disc.position.z = -0.02; hadd(disc); /* NB37: a faint glow behind the tunnel window */
     { /* M15: a carved stone arch (stepped plinth, banded columns, voussoirs, keystone gems, lanterns), glowing runes and a layered vortex inside the ring */
       hadd(portalArch(pd.color, !!locked, portals.length, ringPl ? { tube: (ringPl.tube ?? 3) / S, sink: SINK / S } : undefined)); if (!locked) hadd(portalRunes(pd.color, !!ringPl));
       const vx = portalVortex(pd.color, !!locked); vx.position.z = 0.01; hadd(vx);
-      const halo = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTex, color: col, blending: THREE.AdditiveBlending, depthWrite: false, transparent: true, opacity: locked ? 0.08 : 0.22 })); halo.scale.setScalar(4.6); hadd(halo); }
+      const halo = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTex, color: col, blending: THREE.AdditiveBlending, depthWrite: false, transparent: true, opacity: locked ? 0.06 : 0.16 })); halo.scale.setScalar(4.6); hadd(halo); }
     if (pd.to === SUMMER_ID) group.add(summerArch()); /* M16: the one sunlit archway */
     group.add(at(lbl(pd.label, locked ? "#9aa4b4" : "#ffffff", 4, (locked && shortLock(locked)) ?? (pd.doneFlag && save.flags[pd.doneFlag] ? pd.doneSub : pd.sub) ?? 'Walk in to travel'), 0, pd.to === SUMMER_ID ? 5.7 : ringPl ? 3.5 * S + 0.6 : 4.1, 0)); /* NB26: clear of the arch crowns */
-    if (!locked) { glow(ring, false); glow(disc, false); }
+    if (!locked) glow(ring, false); /* NB37: the disc no longer blooms (it washed the tunnel out to white) */
     wg.add(group); portals.push({ def: pd, group, center: group.position.clone(), locked, disc });
   }
 
@@ -655,6 +655,7 @@ export function startGame(canvas: HTMLCanvasElement) {
   }
   function bossDefeated() {
     if (!boss) return;
+    { const q = player.p.clone().addScaledVector(up, 1.2); G$.fx.emit({ p: q, n: up, count: 70, color: 0xfff2b8, speed: 11, ring: true, life: 1.1, size: 0.42, drag: 1.8 }); G$.fx.emit({ p: q, n: up, count: 50, color: 0x9dffb0, speed: 4, spread: 0.5, life: 2.0, size: 0.34, drag: 0.7, grav: -1.5 }); } /* NB37: the dark lifts: a gold shock ring and rising motes */
     if (rush?.on && rush.world === world.id) { boss.started = false; $('boss').classList.remove('show'); sfx('restore'); const next = rush.floorDone(); (window as any).__lastDefeat = { world: world.id, kind: boss.def.kind, t: time, rush: true }; /* NB29 #7: rush floors never touch the story */
       if (next) { say(`Floor cleared! Next: ${WORLDS[next].name}`, 2200); setTimeout(() => { if (rush?.on) go(next); }, 1800); }
       else { const r = rush.last!; say(`SPIRE RUSH complete in ${r.t.toFixed(1)} s${r.best ? ' · new weekly best!' : ''}`, 6000); learn('nb29rush'); setTimeout(() => { go('hub'); setTimeout(() => shareChip({ kind: 'journey', id: 'journey' }, `Spire Rush · ${r.t.toFixed(1)} s · week ${r.week}`, 12000), 600); }, 2200); }
@@ -698,7 +699,7 @@ export function startGame(canvas: HTMLCanvasElement) {
   function spawnKeeper() {
     const k = save.keeper as KeeperKind;
     if (!k || !save.keepers.includes(k) || !planets.length) { keeper.kind = null; keeper.rig = null; return; }
-    keeper.kind = k; keeper.rig = buildKeeper(k); keeper.rig.g.scale.setScalar(0.8); wg.add(keeper.rig.g);
+    keeper.kind = k; keeper.rig = buildKeeper(k); keeper.rig.g.scale.setScalar(0.8); castShadows(keeper.rig.g); wg.add(keeper.rig.g);
     keeper.p.copy(player.p).addScaledVector(up, 2.2).addScaledVector(player.face, -1.6); keeper.target = null; keeper.cd = 0; keeper.aiCd = 1.5;
   }
   function unlockKeeper(k: KeeperKind) {
@@ -837,7 +838,7 @@ export function startGame(canvas: HTMLCanvasElement) {
     comp.rig = null; comp.flee = 0; comp.calling = false; comp.fluttered = false; comp.flutT = 0;
     document.body.classList.toggle('hatched', !!save.flags.hatched);
     if (!save.flags.hatched) { comp.mounted = false; document.body.classList.remove('riding'); return; }
-    comp.rig = buildCompanion(fledge(), grown(), elder()); gdn?.dress(comp.rig.g); /* NB29 #6 */ outline(comp.rig.g, 0.022, 0x061a0a); rimLight(comp.rig.g, 0.24, 3.0); wg.add(comp.rig.g); comp.p.copy(player.p); comp.n.copy(up); comp.face.copy(player.face); comp.mounted = compWantMount;
+    comp.rig = buildCompanion(fledge(), grown(), elder()); gdn?.dress(comp.rig.g); /* NB29 #6 */ outline(comp.rig.g, 0.022, 0x061a0a); rimLight(comp.rig.g, 0.24, 3.0); castShadows(comp.rig.g); wg.add(comp.rig.g); comp.p.copy(player.p); comp.n.copy(up); comp.face.copy(player.face); comp.mounted = compWantMount;
     if (!comp.mounted) { const r = new V().crossVectors(player.face, up).normalize(); comp.p.addScaledVector(r, -1.6); }
     updateComp(0, 0);
   }
@@ -962,6 +963,7 @@ export function startGame(canvas: HTMLCanvasElement) {
     { const nn = new V(); nearest(nd.p, nn); G$.fx.emit({ p: nd.p.clone().addScaledVector(nn, 1.5), n: nn, count: 90, color: 0x66ffb0, speed: 10, ring: true, life: 1.2, size: 0.4, drag: 1.6 }); G$.fx.emit({ p: nd.p.clone().addScaledVector(nn, 2.7), n: nn, count: 40, color: 0x2bf0ff, speed: 6, life: 1.0, size: 0.3 }); } const pl = planets[nd.planet]; if (nd.cage) nd.cage.visible = false;
     const pr = nd.g.userData.pring as THREE.Mesh | undefined; if (pr) pr.visible = false;
     { const old = nd.g.userData.lab as THREE.Sprite; nd.g.remove(old); const nl = at(lbl('NODE RESTORED', '#66ffb0', 3.6, 'shadow lifted'), 0, 4.4, 0); nd.g.add(nl); nd.g.userData.lab = nl; ((nd.g.userData.spiral as THREE.Sprite).material as THREE.SpriteMaterial).color.setHex(0x66ffb0); }
+    G$.fx.emit({ p: nd.p.clone().addScaledVector(planets[nd.planet].c.clone().sub(nd.p).normalize(), -0.6), n: nd.p.clone().sub(planets[nd.planet].c).normalize(), count: 46, color: 0xfff0b0, speed: 3.2, spread: 0.35, life: 1.9, size: 0.32, drag: 0.6, grav: -1.2 }); /* NB37: purified light rising from the node */
     pl.startRestore(nd.p); save.restored[`${world.id}:${nd.planetId}`] = true; persist(); sfx('restore');
     glitches.filter(g => g.shadow && g.planet === nd.planet && g.alive).forEach(g => { burst(g); });
     say(`HACKED BACK! ${pl.def.name} is restored — the shadow lifts.`, 6000);
@@ -1859,10 +1861,11 @@ export function startGame(canvas: HTMLCanvasElement) {
     if (e.code === 'KeyP' && world.id !== 'hub') go('hub'); // P = back to the Pond-side hub garden (M8: the H alias is gone; it was too easy to hit by accident)
   });
   $('bMute').addEventListener('click', () => { toggleMute(); updateHud(); });
-  const gfxLabel = () => { const st = GQ.setting; $('bGfx').textContent = st === 'auto' ? `GFX AUTO·${GQ.level === 'high' ? 'HI' : 'LO'}` : `GFX ${st === 'high' ? 'HIGH' : 'LOW'}`; };
+  const lvName = () => GQ.level === 'low' ? 'Low' : GQ.mid ? 'Medium' : 'High';
+  const gfxLabel = () => { const st = GQ.setting; $('bGfx').textContent = st === 'auto' ? `GFX AUTO·${GQ.level === 'low' ? 'LO' : GQ.mid ? 'MED' : 'HI'}` : `GFX ${st === 'high' ? 'HIGH' : st === 'medium' ? 'MED' : 'LOW'}`; };
   function setQuality(q: Quality) { (save as any).quality = q; persist(); G$.setSetting(q); gfxLabel(); }
   G$.onLevel = () => gfxLabel(); gfxLabel();
-  $('bGfx').addEventListener('click', () => { const order: Quality[] = ['auto', 'high', 'low']; const q = order[(order.indexOf(GQ.setting) + 1) % 3]; setQuality(q); say(`Graphics: ${q === 'auto' ? 'auto (drops to low if the frame rate dips)' : q}`, 2200); });
+  $('bGfx').addEventListener('click', () => { const order: Quality[] = ['auto', 'high', 'medium', 'low']; const q = order[(order.indexOf(GQ.setting) + 1) % 4]; setQuality(q); say(`Graphics: ${q === 'auto' ? 'auto (steps down if the frame rate dips)' : q}`, 2200); });
   $('b2P').addEventListener('click', () => { if (!isPaused()) toggleCoop(); });
   $('bKeeper').addEventListener('click', () => { if (!isPaused()) cycleKeeper(); });
   $('credClose').addEventListener('click', () => closeCredits());
@@ -1953,8 +1956,8 @@ export function startGame(canvas: HTMLCanvasElement) {
   };
   initStartMenu({
     resume: () => { camInit = false; const f = pendingArrive; pendingArrive = null; f?.(); },
-    gfxLabel: () => { const st = GQ.setting; return st === 'auto' ? `Auto (${GQ.level === 'high' ? 'High' : 'Low'})` : st === 'high' ? 'High' : 'Low'; },
-    cycleGfx: () => { const order: Quality[] = ['auto', 'high', 'low']; setQuality(order[(order.indexOf(GQ.setting) + 1) % 3]); },
+    gfxLabel: () => { const st = GQ.setting; return st === 'auto' ? `Auto (${lvName()})` : st === 'high' ? 'High' : st === 'medium' ? 'Medium' : 'Low'; },
+    cycleGfx: () => { const order: Quality[] = ['auto', 'high', 'medium', 'low']; setQuality(order[(order.indexOf(GQ.setting) + 1) % 4]); },
     muted: () => !!save.muted, toggleMute: () => { toggleMute(); updateHud(); },
     trail: () => save.flags.fifthRuneFound ? !!save.flags.lotusTrail : null, toggleTrail: () => { save.flags.lotusTrail = !save.flags.lotusTrail; persist(); },
   }, bootMenu);
@@ -2023,5 +2026,5 @@ export function startGame(canvas: HTMLCanvasElement) {
   // one-time iOS tip (Safari tab only): sound follows the silent switch; Home Screen gives full screen (no Fullscreen API on iPhone)
   let iosTip = IS_IOS && !IS_STANDALONE && !save.flags.iosTip;
   const tips = () => { if (iosTip && time > 6 && !isPaused() && !loading) { iosTip = false; flag('iosTip'); say('iPhone tip: sound follows the silent switch · Share ▸ Add to Home Screen plays full screen', 7000); } };
-  renderer.setAnimationLoop(() => { const dt = Math.min(clock.getDelta(), 1 / 30); step(dt); mysticTick(shared.uTime.value); if (++solidN % 45 === 0) solidify(wg); /* M15: late-spawned meshes join the bloom occluders too */ fadeAtms(); G$.frame(dt); G$.render(); photo?.afterRender(); tips(); });
+  renderer.setAnimationLoop(() => { const dt = Math.min(clock.getDelta(), 1 / 30); step(dt); mysticTick(shared.uTime.value); if (++solidN % 45 === 0) solidify(wg); /* M15: late-spawned meshes join the bloom occluders too */ fadeAtms(); G$.frame(dt); G$.focus(player.p); G$.render(); photo?.afterRender(); tips(); });
 }

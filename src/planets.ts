@@ -224,7 +224,7 @@ export class Planet {
     if (def.hacked && !this.restored) { this.mat = makeHackMaterial(this.shadowC); m = this.mat; }
     else m = planetMaterial(def.theme);
     if (def.shape === 'shell' || def.shape === 'ribbon') m.side = THREE.DoubleSide; // walkable inside / both faces of the band
-    this.mesh = new THREE.Mesh(geo, m); this.mesh.layers.enable(OCC);
+    this.mesh = new THREE.Mesh(geo, m); this.mesh.layers.enable(OCC); this.mesh.receiveShadow = true; /* NB37: hero shadows (only drawn on full High) */
     this.group.add(this.mesh);
     if (def.shape === 'shell' && def.hole) { /* M2 polish: a soft glowing rim marks the mouth of a hollow world */
       const T = def.thick ?? 1.2, Ro = def.size + T, tO = Math.asin(Math.min(1, def.hole / Ro)), tI = Math.asin(Math.min(1, def.hole / def.size));

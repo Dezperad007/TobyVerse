@@ -32,7 +32,7 @@ export class MacroTerrain {
       const [n, u, v] = FACES[f]; const uc = -1 + (i + 0.5) * span, vc = -1 + (j + 0.5) * span;
       const dir = n.clone().addScaledVector(u, uc).addScaledVector(v, vc).normalize();
       const corner = n.clone().addScaledVector(u, uc + span / 2).addScaledVector(v, vc + span / 2).normalize();
-      const mesh = new THREE.Mesh(undefined, mat); mesh.visible = false; mesh.layers.enable(2); mesh.raycast = () => {}; this.group.add(mesh);
+      const mesh = new THREE.Mesh(undefined, mat); mesh.visible = false; mesh.layers.enable(2); mesh.raycast = () => {}; mesh.receiveShadow = true; /* NB37 */ this.group.add(mesh);
       this.chunks.push({ f, i, j, dir, ang: Math.acos(Math.min(1, dir.dot(corner))), mesh, lod: -1, want: -1 });
     }
   }

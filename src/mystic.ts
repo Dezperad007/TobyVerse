@@ -79,14 +79,25 @@ export function portalRunes(col: number, seated = false): THREE.Mesh {
 }
 /** the luminous inner vortex: two counter-turning spiral layers (additive, behind the solid frame by depth) */
 export function portalVortex(col: number, locked: boolean): THREE.Mesh {
-  const mat = new THREE.ShaderMaterial({ uniforms: { uC: { value: new THREE.Color(col) }, uTime: shared.uTime, uK: { value: locked ? 0.2 : 0.7 } },
-    transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide, toneMapped: false,
+  /* NB37: the gate is a window into a swirling tunnel (deep, dark centre, arms twisting into depth, stars streaming toward a far light, a bright lip)
+     instead of stacked additive glows, which washed out to a white disc under High bloom. Locked gates stay a dim, still-grey veil. */
+  const mat = new THREE.ShaderMaterial({ uniforms: { uC: { value: new THREE.Color(col) }, uTime: shared.uTime, uK: { value: locked ? 0.35 : 1.0 }, uL: { value: locked ? 1 : 0 } },
+    transparent: true, depthWrite: false, side: THREE.DoubleSide, toneMapped: false,
     vertexShader: `varying vec2 vU; void main(){ vU = position.xy / 1.4; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`,
-    fragmentShader: `uniform vec3 uC; uniform float uTime, uK; varying vec2 vU; void main(){ float r = length(vU); if (r > 1.0) discard; float a = atan(vU.y, vU.x);
-      float s1 = 0.5 + 0.5 * sin(a * 3.0 + r * 9.0 - uTime * 2.2), s2 = 0.5 + 0.5 * sin(-a * 5.0 + r * 14.0 - uTime * 1.3);
-      float core = exp(-r * r * 5.0), edge = smoothstep(0.7, 0.98, r) * (1.0 - smoothstep(0.98, 1.0, r));
-      vec3 c = uC * (pow(s1, 3.0) * 0.55 * (1.0 - r) + pow(s2, 4.0) * 0.3 * r + edge * 0.6) + mix(uC, vec3(1.0), 0.4) * core * 0.3;
-      gl_FragColor = vec4(c * uK, 1.0); }` });
+    fragmentShader: `uniform vec3 uC; uniform float uTime, uK, uL; varying vec2 vU;
+      float hh(vec2 p){ return fract(sin(dot(p, vec2(41.3, 289.1))) * 45758.5453); }
+      void main(){ float r = length(vU); if (r > 1.0) discard; float a = atan(vU.y, vU.x); float sp = uTime * (1.0 - uL * 0.85);
+      float d = 1.0 / (r + 0.18); float tw = a + d * 1.9 - sp * 1.3;
+      float arms = pow(0.5 + 0.5 * sin(tw * 3.0), 2.5), fine = pow(0.5 + 0.5 * sin(-a * 5.0 + d * 3.2 - sp * 2.1), 6.0);
+      vec3 deep = uC * 0.10 + vec3(0.012, 0.006, 0.03);
+      vec3 c = mix(deep, uC * 1.05, arms * (0.18 + 0.82 * r)) + mix(uC, vec3(1.0), 0.5) * fine * 0.25 * r;
+      vec2 sc = vec2(floor(a * 9.549 * 2.0), floor(d * 6.0 + sp * 3.0)); float st = step(0.93, hh(sc)) * smoothstep(0.15, 0.6, r);
+      c += mix(uC, vec3(1.0), 0.7) * st * 0.8;
+      c += mix(uC, vec3(1.0), 0.65) * exp(-r * r * 22.0) * 0.9; /* the far light */
+      c += mix(uC, vec3(1.0), 0.35) * smoothstep(0.8, 0.985, r) * 0.95; /* the lip */
+      if (uL > 0.5) c = mix(vec3(dot(c, vec3(0.3, 0.5, 0.2))), c, 0.25);
+      float al = (0.9 - 0.25 * (1.0 - r) * uL) * (1.0 - smoothstep(0.975, 1.0, r));
+      gl_FragColor = vec4(c * uK, al * mix(1.0, 0.55, uL)); }` });
   const m = new THREE.Mesh(new THREE.CircleGeometry(1.4, 40), mat); m.name = 'portalVortex'; return m;
 }
 

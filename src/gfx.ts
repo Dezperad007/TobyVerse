@@ -4,12 +4,17 @@ import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js
 // TobyVerse graphics layer: quality, sky domes, selective bloom, atmospheres, planet shading, particles,
 // blob shadows, outlines and hub ambience. Everything here is visual only (no gameplay state).
 
-export type Quality = 'auto' | 'high' | 'low';
-export const GQ = { level: 'high' as 'high' | 'low', setting: 'auto' as Quality };
+export type Quality = 'auto' | 'high' | 'medium' | 'low';
+/** level drives what gets built (High vs Low assets); mid = Medium: High assets + post, without the costliest extras (AO, hero shadows, edge fringe) and a lower pixel budget */
+export const GQ = { level: 'high' as 'high' | 'low', setting: 'auto' as Quality, mid: false };
 export const BLOOM = 1, OCC = 2;
 /** touch devices: High skips the costliest per-pixel extras (flare stars, dust lanes, noisy water glints) */
 export const PHONE = typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches;
 export const shared = { uTime: { value: 0 } };
+/** NB37: the costliest High extras (screen-space AO, real hero shadows, lens fringe) run only on full High on desktop */
+export const richFx = () => GQ.level === 'high' && !GQ.mid && !PHONE;
+/** NB37: mark a rig as a real-shadow caster (solid meshes only; outlines, glows and transparent bits never cast) */
+export function castShadows(root: THREE.Object3D) { root.traverse(o => { const m = o as THREE.Mesh; if (!m.isMesh) return; const mt = m.material as THREE.Material; if (!mt || Array.isArray(mt) || mt.transparent || mt.side === THREE.BackSide || (mt as any).isShaderMaterial || m.layers.isEnabled(BLOOM)) return; m.castShadow = true; }); return root; }
 const V = THREE.Vector3;
 
 /** Taboshi green, sampled from the official TABOSHI leaf token art (most common leaf-face pixel). See the plan Page. */
@@ -99,29 +104,29 @@ const SKYP: Record<string, SkyP> = {
 };
 export const lookOf = (id: string) => LOOKS[id] ?? LOOKS.pond;
 /** per-world colour grade: multiply tint, additive shadow lift, god-ray colour / strength, distant-silhouette colours */
-interface Grade { tint: [number, number, number]; lift: [number, number, number]; ray: number; rayK: number; sil: number; silGlow: number }
+interface Grade { tint: [number, number, number]; lift: [number, number, number]; ray: number; rayK: number; sil: number; silGlow: number; exp?: number }
 const GRADES: Record<string, Grade> = {
-  summerland: { tint: [1.05, 1.02, 0.95], lift: [0.018, 0.014, 0.008], ray: 0xfff0c0, rayK: 0.75, sil: 0x4a6a5a, silGlow: 0xffd890 },
-  hub:        { tint: [0.99, 1.0, 1.02], lift: [0.004, 0.008, 0.016], ray: 0xfff0d0, rayK: 0.55, sil: 0x0a1630, silGlow: 0x5fd0ff },
+  summerland: { tint: [1.05, 1.02, 0.95], lift: [0.018, 0.014, 0.008], ray: 0xfff0c0, rayK: 0.75, sil: 0x4a6a5a, silGlow: 0xffd890, exp: 0.94 },
+  hub:        { tint: [0.99, 1.0, 1.02], lift: [0.004, 0.008, 0.016], ray: 0xfff0d0, rayK: 0.55, sil: 0x0a1630, silGlow: 0x5fd0ff, exp: 0.97 },
   pond:       { tint: [0.95, 1.0, 1.02], lift: [0.0, 0.010, 0.016], ray: 0xd8fff4, rayK: 0.5, sil: 0x061424, silGlow: 0x5ff0d0 },
   sporegrove: { tint: [0.99, 0.95, 1.03], lift: [0.010, 0.004, 0.018], ray: 0xe8d0ff, rayK: 0.45, sil: 0x120a26, silGlow: 0xc070ff },
   emberreach: { tint: [1.04, 0.96, 0.88], lift: [0.018, 0.005, 0.0], ray: 0xffb070, rayK: 0.6, sil: 0x1a0604, silGlow: 0xff6a20 },
   waystone:   { tint: [1.03, 1.0, 0.94], lift: [0.012, 0.010, 0.006], ray: 0xffe0a0, rayK: 0.6, sil: 0x1a140a, silGlow: 0x3ad0c0 },
   mossmere:   { tint: [0.94, 1.01, 1.03], lift: [0.0, 0.012, 0.014], ray: 0xa8fff0, rayK: 0.4, sil: 0x041814, silGlow: 0x4ff0d8 },
-  meadow:     { tint: [1.04, 1.0, 0.95], lift: [0.016, 0.012, 0.008], ray: 0xfff0c8, rayK: 0.7, sil: 0x3a2a3a, silGlow: 0xffd890 },
-  reeds:      { tint: [0.97, 0.98, 0.96], lift: [0.010, 0.010, 0.010], ray: 0xfff8e8, rayK: 0.5, sil: 0x0e0e0e, silGlow: 0x36d654 },
+  meadow:     { tint: [1.04, 1.0, 0.95], lift: [0.016, 0.012, 0.008], ray: 0xfff0c8, rayK: 0.7, sil: 0x3a2a3a, silGlow: 0xffd890, exp: 0.93 },
+  reeds:      { tint: [0.97, 0.98, 0.96], lift: [0.010, 0.010, 0.010], ray: 0xfff8e8, rayK: 0.5, sil: 0x0e0e0e, silGlow: 0x36d654, exp: 0.86 },
   drift:      { tint: [0.98, 0.97, 1.04], lift: [0.008, 0.006, 0.018], ray: 0xe0d0ff, rayK: 0.5, sil: 0x100c24, silGlow: 0x8fe0ff },
   rift:       { tint: [1.02, 0.94, 1.03], lift: [0.012, 0.0, 0.014], ray: 0xffb8f0, rayK: 0.4, sil: 0x16061e, silGlow: 0xff4be0 },
   beyond:     { tint: [1.03, 0.99, 0.92], lift: [0.012, 0.009, 0.004], ray: 0xffe8b0, rayK: 0.7, sil: 0x1a1020, silGlow: 0xffd070 },
-  frostveil:  { tint: [0.96, 1.0, 1.05], lift: [0.0, 0.012, 0.014], ray: 0xe8f4ff, rayK: 0.4, sil: 0x041814, silGlow: 0x4ff0d8 },
-  sunfield:   { tint: [1.06, 1.0, 0.92], lift: [0.016, 0.012, 0.008], ray: 0xffd890, rayK: 0.7, sil: 0x3a2a3a, silGlow: 0xffd890 },
-  vault:      { tint: [0.97, 1.02, 0.99], lift: [0.0, 0.012, 0.014], ray: 0xd8ffe8, rayK: 0.4, sil: 0x041814, silGlow: 0x4ff0d8 },
+  frostveil:  { tint: [0.96, 1.0, 1.05], lift: [0.0, 0.012, 0.014], ray: 0xe8f4ff, rayK: 0.4, sil: 0x041814, silGlow: 0x4ff0d8, exp: 0.9 },
+  sunfield:   { tint: [1.06, 1.0, 0.92], lift: [0.016, 0.012, 0.008], ray: 0xffd890, rayK: 0.7, sil: 0x3a2a3a, silGlow: 0xffd890, exp: 0.84 },
+  vault:      { tint: [0.97, 1.02, 0.99], lift: [0.0, 0.012, 0.014], ray: 0xd8ffe8, rayK: 0.4, sil: 0x041814, silGlow: 0x4ff0d8, exp: 0.88 },
   echoes:     { tint: [1.05, 0.99, 0.96], lift: [0.014, 0.006, 0.01], ray: 0xffc890, rayK: 0.6, sil: 0x200a10, silGlow: 0xff8a4a },
   epoch:      { tint: [0.98, 1.0, 1.04], lift: [0.004, 0.008, 0.016], ray: 0xd8e8ff, rayK: 0.5, sil: 0x0a1020, silGlow: 0x8ab0ff },
   current:    { tint: [0.96, 1.02, 1.05], lift: [0.0, 0.012, 0.016], ray: 0xc8ffff, rayK: 0.5, sil: 0x041420, silGlow: 0x4ff0ff },
   nebula:     { tint: [1.02, 0.97, 1.05], lift: [0.012, 0.004, 0.018], ray: 0xf0d8ff, rayK: 0.45, sil: 0x140620, silGlow: 0xd08aff },
   deeds:      { tint: [1.04, 1.0, 0.98], lift: [0.012, 0.008, 0.012], ray: 0xffe0b0, rayK: 0.55, sil: 0x140c1c, silGlow: 0xffc890 },
-  continent:  { tint: [1.0, 1.03, 0.98], lift: [0.006, 0.012, 0.006], ray: 0xf0ffd8, rayK: 0.55, sil: 0x0c1a10, silGlow: 0xa8ffb0 },
+  continent:  { tint: [1.0, 1.03, 0.98], lift: [0.006, 0.012, 0.006], ray: 0xf0ffd8, rayK: 0.55, sil: 0x0c1a10, silGlow: 0xa8ffb0, exp: 0.95 },
   toll:       { tint: [1.04, 0.97, 0.93], lift: [0.012, 0.0, 0.014], ray: 0xffc870, rayK: 0.4, sil: 0x16061e, silGlow: 0xff4be0 },
   root:       { tint: [0.98, 1.03, 0.95], lift: [0.0, 0.010, 0.016], ray: 0xe0ffc8, rayK: 0.5, sil: 0x061424, silGlow: 0x5ff0d0 },
 };
@@ -209,12 +214,19 @@ export function planetMaterial(theme: Theme): THREE.MeshToonMaterial {
         #if TH <= 1
         { // water: noise-broken sun glints + a broad sheen on the bluer low-lying colours
           float wet = smoothstep(0.05, 0.25, vColor.b - vColor.r);
-          vec3 q = vWP * 2.6 + vec3(uTime * 0.6, 0.0, -uTime * 0.45);
-          ${rich ? 'vec3 n2 = normalize(normal + (vec3(gn(q), gn(q + 5.2), gn(q + 9.7)) - 0.5) * 0.55);' : 'vec3 n2 = normalize(normal + vec3(sin(q.x * 1.7 + q.z), sin(q.z * 1.3 - q.y * 0.7), cos(q.y * 1.1 + q.x * 0.9)) * 0.18);'}
-          vec3 H = normalize(Ld + vv); float g = pow(max(dot(n2, H), 0.0), 140.0);
-          float glint = smoothstep(0.35, 0.75, g) * ${rich ? 'smoothstep(0.35, 0.7, gn(q * 1.7 + 4.0))' : '0.7'};
-          float sheen = ${rich ? 'pow(max(dot(normal, H), 0.0), 12.0)' : '0.0'};
-          outgoingLight += (vec3(1.0, 0.98, 0.9) * glint * ${rich ? '0.85' : '0.55'} + vec3(0.5, 0.8, 0.95) * sheen * 0.14) * wet;
+          /* NB37: finer, twinkling sun sparkles (the old ones were big white flakes) along a soft sun path; tinted by the world's sun */
+          vec3 q = vWP * 6.2 + vec3(uTime * 0.9, uTime * 0.2, -uTime * 0.7);
+          ${rich ? 'vec3 n2 = normalize(normal + (vec3(gn(q), gn(q + 5.2), gn(q + 9.7)) - 0.5) * 0.42);' : 'vec3 n2 = normalize(normal + vec3(sin(q.x * 1.7 + q.z), sin(q.z * 1.3 - q.y * 0.7), cos(q.y * 1.1 + q.x * 0.9)) * 0.12);'}
+          vec3 H = normalize(Ld + vv); float g = pow(max(dot(n2, H), 0.0), 260.0);
+          float tw = 0.55 + 0.45 * sin(uTime * 7.0 + dot(vWP, vec3(13.1, 7.7, 11.3)));
+          float glint = smoothstep(0.25, 0.8, g) * tw * ${rich ? 'smoothstep(0.3, 0.65, gn(q * 1.3 + 4.0))' : '0.6'};
+          float sheen = pow(max(dot(normal, H), 0.0), ${rich ? '18.0' : '10.0'});
+          #if NUM_DIR_LIGHTS > 0
+          vec3 sunC = directionalLights[0].color / max(0.001, max(directionalLights[0].color.r, max(directionalLights[0].color.g, directionalLights[0].color.b)));
+          #else
+          vec3 sunC = vec3(1.0, 0.96, 0.88);
+          #endif
+          outgoingLight += (mix(vec3(1.0), sunC, 0.35) * glint * ${rich ? '0.75' : '0.45'} + mix(vec3(0.5, 0.8, 0.95), sunC, 0.4) * sheen * ${rich ? '0.16' : '0.08'}) * wet;
           /* NB27b: fresnel sky reflection on open water (grazing angles pick up the sky colour), plus slow wave bands */
           ${hi ? `float wf = pow(fr, 2.4); outgoingLight = mix(outgoingLight, mix(vec3(0.42, 0.72, 0.95), uRim, 0.35), wf * 0.32 * wet);` : ''}
           ${hi ? 'outgoingLight += vec3(0.25, 0.55, 0.65) * pow(0.5 + 0.5 * sin(dot(vWP, vec3(0.9, 0.4, 0.7)) * 1.4 - uTime * 1.2 + gn(vWP * 0.4) * 4.0), 8.0) * 0.12 * wet;' : ''}
@@ -222,7 +234,7 @@ export function planetMaterial(theme: Theme): THREE.MeshToonMaterial {
         #endif
       }\n#include <opaque_fragment>`);
   };
-  m.customProgramCacheKey = () => 'planet2' + theme + hi + (rich ? 'r' : '');
+  m.customProgramCacheKey = () => 'planet3' + theme + hi + (rich ? 'r' : '');
   return m;
 }
 
@@ -331,6 +343,7 @@ export class Particles {
   clear() { this.dead = 0; for (let i = 0; i < this.N; i++) this.tl[i * 4] = -1e6; this.dirty = [[0, this.N]]; this.points.visible = false; }
 }
 
+const _sunD = new V();
 const _ec = new THREE.Color(), _et = new V(), _eb = new V(), _ed = new V(), _er = new V(), Xv = new V(1, 0, 0);
 // ---------------- fireflies + star bits (GPU-animated) ----------------
 const STARBITS = [0xffe14a, 0xff7ac8, 0x6fd3ff, 0x8cff7a, 0xc89aff, 0xffffff];
@@ -465,7 +478,7 @@ export function bossShade(root: THREE.Object3D) {
 }
 
 /** M8: the full boss dressing, once per rig: soft-toon shading, ink outline (High), bloom on glow parts, rim light */
-export function dressRig(g: THREE.Object3D) { if (g.userData.dressed) return g; g.userData.dressed = true; bossShade(g);
+export function dressRig(g: THREE.Object3D) { if (g.userData.dressed) return g; g.userData.dressed = true; bossShade(g); castShadows(g); /* NB37 */
   if (GQ.level === 'high') outline(g, 0.03, 0x0b0d18, o => ((o as THREE.Mesh).material as THREE.Material)?.transparent === true);
   glowBright(g, 0.6); rimLight(g, 0.45, 2.4); return g; }
 
@@ -641,10 +654,13 @@ export class Gfx {
   constructor(public renderer: THREE.WebGLRenderer, public scene: THREE.Scene, public camera: THREE.PerspectiveCamera, setting: Quality) {
     renderer.toneMapping = THREE.NeutralToneMapping; renderer.toneMappingExposure = 1.05; renderer.outputColorSpace = THREE.SRGBColorSpace;
     renderer.info.autoReset = false;
-    GQ.setting = setting; GQ.level = setting === 'low' ? 'low' : setting === 'high' ? 'high' : Gfx.guess();
+    GQ.setting = setting; { const g0 = setting === 'auto' ? Gfx.guess() : setting; GQ.level = g0 === 'low' ? 'low' : 'high'; GQ.mid = g0 === 'medium'; }
+    renderer.shadowMap.type = THREE.PCFSoftShadowMap; renderer.shadowMap.autoUpdate = false; renderer.shadowMap.enabled = false;
     // lights: hemisphere fill + warm key + cool rim from behind
     this.hemi = new THREE.HemisphereLight(0xbfe9ff, 0x2a2050, 0.85); scene.add(this.hemi);
-    this.sun = new THREE.DirectionalLight(0xfff2d0, 1.45); this.sun.position.set(30, 50, 20); scene.add(this.sun);
+    this.sun = new THREE.DirectionalLight(0xfff2d0, 1.45); this.sun.position.set(30, 50, 20); scene.add(this.sun); scene.add(this.sun.target);
+    { /* NB37: real hero shadows (full High, desktop): a small 1024 shadow box that follows the hero; only rigs marked by castShadows() draw into it */
+      const sh = this.sun.shadow, c = sh.camera as THREE.OrthographicCamera; sh.mapSize.set(1024, 1024); c.left = -6.5; c.right = 6.5; c.top = 6.5; c.bottom = -6.5; c.near = 20; c.far = 75; sh.bias = -0.0008; sh.normalBias = 0.04; (sh as any).intensity = 0.62; c.updateProjectionMatrix(); }
     this.rimL = new THREE.DirectionalLight(0x8fd8ff, 0.9); this.rimL.position.set(-40, 10, -35); scene.add(this.rimL);
     // lights live on every layer so the bloom / occlusion passes see the same light state as the main pass
     // (otherwise every lit material in the glow layer flips programs twice per frame)
@@ -721,6 +737,7 @@ export class Gfx {
           if (uHi > 0.5) { float hu = dot(d, normalize(uUp)); col += uAtm * (exp(-abs(hu + 0.04) * 7.0) * 0.8 + exp(-abs(hu + 0.04) * 18.0) * 0.25) * uHz * step(-0.35, hu); } /* NB27b: soft local horizon glow in the planet's atmosphere colour */
           planet(col, d, uP1, uP1a, uP1b, uRing, 1.0);
           planet(col, d, uP2, uP2c, uP2c * 0.55, 0.0, 0.0);
+          col += (fract(sin(dot(gl_FragCoord.xy, vec2(12.9898, 78.233))) * 43758.5453) - 0.5) * 0.0045; /* NB37: dither the gradients */
           gl_FragColor = vec4(col, 1.0);\n#include <colorspace_fragment>\n }`,
     });
     this.sky = new THREE.Mesh(new THREE.SphereGeometry(500, 32, 16), this.skyMat); this.sky.renderOrder = -10; this.sky.frustumCulled = false; this.sky.raycast = () => {}; scene.add(this.sky);
@@ -743,6 +760,8 @@ export class Gfx {
       const ms = Math.min(4, (renderer.capabilities as any).maxSamples ?? 0);
       this.sceneRT = new THREE.WebGLRenderTarget(4, 4, { type: THREE.HalfFloatType, depthBuffer: true, samples: ms, magFilter: THREE.LinearFilter, minFilter: THREE.LinearFilter });
       (this.sceneRT as any).isXRRenderTarget = true; this.sceneRT.texture.colorSpace = THREE.SRGBColorSpace; this.post = true;
+      /* NB37: the resolved depth feeds the screen-space ambient occlusion in the final pass (full High only) */
+      try { const dt = new THREE.DepthTexture(4, 4); dt.type = THREE.UnsignedIntType; this.sceneRT.depthTexture = dt; } catch { /* no depth texture: AO stays off */ }
     }
     const qvs = `varying vec2 vUv; void main(){ vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }`;
     // soft glow from the brightest parts of the frame (on top of the selective bloom layer)
@@ -751,11 +770,25 @@ export class Gfx {
         vec3 bp(vec2 o){ vec3 c = texture2D(tMap, vUv + o * uPx).rgb; float l = max(c.r, max(c.g, c.b)); return c * smoothstep(uTh, 1.0, l); }
         void main(){ vec3 s = (bp(vec2(-1.0, -1.0)) + bp(vec2(1.0, -1.0)) + bp(vec2(-1.0, 1.0)) + bp(vec2(1.0, 1.0))) * 0.25; gl_FragColor = vec4(s * uK, 1.0); }` });
     this.finalM = new THREE.ShaderMaterial({ uniforms: { tScene: { value: null }, tA: { value: null }, tB: { value: null }, uTint: { value: new THREE.Color(1, 1, 1) }, uLift: { value: new THREE.Color(0, 0, 0) },
-        uVig: { value: 0.38 }, uGrain: { value: 0.06 }, uAsp: { value: 1.7 }, uTime: shared.uTime, uSat: { value: 1.08 }, uCon: { value: 0.1 }, uCor: { value: 0 }, uHaze: { value: 0 } }, depthTest: false, depthWrite: false, toneMapped: false,
-      vertexShader: qvs, fragmentShader: `uniform sampler2D tScene, tA, tB; uniform vec3 uTint, uLift; uniform float uVig, uGrain, uAsp, uTime, uSat, uCon, uCor, uHaze; varying vec2 vUv;
+        uVig: { value: 0.38 }, uGrain: { value: 0.06 }, uAsp: { value: 1.7 }, uTime: shared.uTime, uSat: { value: 1.08 }, uCon: { value: 0.1 }, uCor: { value: 0 }, uHaze: { value: 0 },
+        tDepth: { value: null }, uAO: { value: 0 }, uCA: { value: 0 }, uNear: { value: 0.1 }, uFar: { value: 1000 }, uProjY: { value: 1.7 }, uHiT: { value: new THREE.Color(1, 1, 1) }, uLoT: { value: new THREE.Color(0.3, 0.6, 1) } }, depthTest: false, depthWrite: false, toneMapped: false,
+      vertexShader: qvs, fragmentShader: `uniform sampler2D tScene, tA, tB, tDepth; uniform vec3 uTint, uLift, uHiT, uLoT; uniform float uVig, uGrain, uAsp, uTime, uSat, uCon, uCor, uHaze, uAO, uCA, uNear, uFar, uProjY; varying vec2 vUv;
         float h(vec2 p){ return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }
+        float lz(vec2 uv){ float z = texture2D(tDepth, uv).r * 2.0 - 1.0; return 2.0 * uNear * uFar / (uFar + uNear - z * (uFar - uNear)); }
+        /* NB37: ambient occlusion from depth only. 1/z is linear across any flat surface in screen space, so the second difference of 1/z
+           across opposite taps is ~0 on open ground (no grazing-angle self shadowing) and positive in creases and where props meet the ground.
+           Taps that jump far in front (an object passing in front) or behind (sky) are rejected, so silhouettes never get dark halos. */
+        float ssao(){ float d0 = texture2D(tDepth, vUv).r; if (d0 > 0.99995) return 0.0; float z0 = lz(vUv); float w0 = 1.0 / z0;
+          float rad = clamp(0.75 * uProjY / z0, 0.004, 0.06); float rot = h(gl_FragCoord.xy) * 6.2832; float occ = 0.0;
+          for (int i = 0; i < 6; i++) { float a = rot + float(i) * 0.5236; float rr = rad * (0.45 + 0.55 * fract(float(i) * 0.618 + 0.3)); vec2 o = vec2(cos(a) / uAsp, sin(a)) * rr;
+            float z1 = lz(vUv + o), z2 = lz(vUv - o); float c = (1.0 / z1 + 1.0 / z2 - 2.0 * w0) / w0;
+            float keep = (1.0 - smoothstep(0.9, 2.2, z0 - z1)) * (1.0 - smoothstep(0.9, 2.2, z0 - z2));
+            occ += clamp(c * 9.0, 0.0, 1.0) * keep; }
+          return occ / 6.0 * (1.0 - smoothstep(30.0, 70.0, z0)); }
         void main(){ vec2 hv = vUv; if (uHaze > 0.001) { float hk = uHaze * (1.0 - smoothstep(0.0, 0.75, vUv.y)); hv += vec2(sin(vUv.y * 90.0 - uTime * 5.0) * 0.0016, cos(vUv.x * 70.0 + uTime * 4.0) * 0.0011) * hk; } /* NB27b: heat shimmer (Emberreach, High) */
           vec3 s = clamp(texture2D(tScene, hv).rgb, 0.0, 1.0); // display-encoded (tone mapped) scene
+          if (uCA > 0.5 && uCor < 0.001) { vec2 cd = vUv - 0.5; vec2 ck = cd * dot(cd, cd) * 0.006; s.r = clamp(texture2D(tScene, hv + ck).r, 0.0, 1.0); s.b = clamp(texture2D(tScene, hv - ck).b, 0.0, 1.0); } /* NB37: faint lens fringe at the far corners only */
+          if (uAO > 0.5) { float ao = ssao(); s *= 1.0 - ao * 0.42; }
           if (uCor > 0.001) { /* NB27: corrupted worlds: chromatic split toward the edges, rare sliding glitch bands, scanlines */
             float band = step(0.965, fract(sin(floor(vUv.y * 38.0 + floor(uTime * 6.0) * 7.0) * 91.7) * 43758.5)); vec2 uv = vUv + vec2(band * 0.012 * uCor * sin(uTime * 40.0), 0.0);
             vec2 off = (vUv - 0.5) * 0.009 * uCor + vec2(0.0015 * uCor, 0.0);
@@ -763,13 +796,17 @@ export class Gfx {
             s *= 1.0 - uCor * 0.06 * (0.5 + 0.5 * sin(gl_FragCoord.y * 1.7 + uTime * 30.0)); }
           vec3 b = pow(max(texture2D(tA, vUv).rgb, 0.0), vec3(2.2)) * 0.6 + pow(max(texture2D(tB, vUv).rgb, 0.0), vec3(2.2)) * 0.9; b = b / (1.0 + b * 0.5);
           b = pow(b, vec3(1.0 / 2.2));
-          vec3 o = s + b * (1.0 - s * 0.5); // between add and screen: glows bloom without blowing out
+          float sl = dot(s, vec3(0.2126, 0.7152, 0.0722)); b *= 1.0 - 0.45 * smoothstep(0.62, 1.0, sl); /* NB37: bloom eases off over already-bright areas, so lit glass and sunlit sand keep their detail */
+          vec3 o = s + b * (1.0 - s * 0.6); // between add and screen: glows bloom without blowing out
           float l = dot(o, vec3(0.2126, 0.7152, 0.0722)); o = mix(vec3(l), o, uSat);
           o = clamp(o, 0.0, 1.0); o = mix(o, o * o * (3.0 - 2.0 * o), uCon);
           vec2 q = (vUv - 0.5) * vec2(uAsp, 1.0); float r = length(q) / (0.5 * sqrt(uAsp * uAsp + 1.0));
           float vig = 1.0 - uVig * smoothstep(0.38, 1.05, r); float g = 1.0 + uGrain * (h(gl_FragCoord.xy + fract(uTime * 7.13) * 917.0) - 0.5);
+          { float lo = dot(o, vec3(0.2126, 0.7152, 0.0722)); /* NB37 split tone: the world's glow colour seeps into the shadows, its sun colour into the highlights */
+            o = mix(o, o * mix(vec3(1.0), uLoT * 1.6 + 0.35, 0.10), 1.0 - smoothstep(0.05, 0.45, lo)); o = mix(o, o * mix(vec3(1.0), uHiT * 0.5 + 0.55, 0.22), smoothstep(0.55, 0.95, lo)); }
           o = o * uTint * vig * g + uLift * (0.6 + 0.4 * (1.0 - smoothstep(0.0, 0.85, length(vUv - 0.5))));
           if (uCor > 0.001) o += uCor * vec3(0.10, 0.0, 0.08) * smoothstep(0.55, 1.1, r);
+          o += (h(gl_FragCoord.xy * 0.731 + fract(uTime) * 61.0) - 0.5) / 255.0; /* NB37: dither, no banding in the sky gradients */
           gl_FragColor = vec4(o, 1.0); }` });
     this.blurM = new THREE.ShaderMaterial({ uniforms: { tMap: { value: null }, uDir: { value: new THREE.Vector2() } }, depthTest: false, depthWrite: false, toneMapped: false,
       vertexShader: `varying vec2 vUv; void main(){ vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }`,
@@ -797,26 +834,31 @@ export class Gfx {
   /** starting level for Auto (FPS monitoring can still step it down). iOS reports neither memory nor a real core
    *  count (Safari always says 4 cores, the GPU string is just "Apple GPU"), so iPhones are judged by screen size:
    *  ≤736 pt long side = iPhone SE / 6s–8 Plus class (A9–A11, 2–3 GB RAM) → low; notch / Dynamic Island iPhones → high. */
-  static guess(): 'high' | 'low' {
+  static guess(): 'high' | 'medium' | 'low' {
+    /* NB37: phones and tablets (touch-first, and every iPhone / iPad) start on Low so play stays smooth; they can still pick Medium / High in the menu.
+       Small desktops (<= 4 GB or <= 4 cores, e.g. entry Chromebooks) start on Medium; FPS monitoring still steps any desktop down or back up. */
     const coarse = matchMedia?.('(pointer: coarse)').matches; const mem = (navigator as any).deviceMemory ?? 8; const cores = navigator.hardwareConcurrency ?? 8;
-    if (IS_IOS) { const long = Math.max(screen.width, screen.height); return /iPhone|iPod/.test(navigator.userAgent) && long <= 736 ? 'low' : 'high'; }
-    return coarse && (mem <= 4 || cores <= 4) ? 'low' : 'high';
+    if (coarse || IS_IOS) return 'low';
+    return mem <= 4 || cores <= 4 ? 'medium' : 'high';
   }
-  setSetting(s: Quality) { GQ.setting = s; const lv = s === 'auto' ? GQ.level : s; this.slow = 0; if (lv !== GQ.level) { GQ.level = lv; this.applyLevel(); } }
+  setSetting(s: Quality) { GQ.setting = s; this.slow = 0; this.good = 0; const lv = s === 'auto' ? GQ.level : s === 'low' ? 'low' : 'high', mid = s === 'auto' ? GQ.mid : s === 'medium';
+    if (lv !== GQ.level || mid !== GQ.mid) { GQ.level = lv; GQ.mid = mid; this.applyLevel(); } }
   applyLevel() {
     const hi = GQ.level === 'high';
-    this.skyMat.uniforms.uHi.value = hi ? 1 : 0; this.skyMat.uniforms.uRich.value = hi && !PHONE ? 1 : 0; this.rays.visible = hi; this.gMul.uniforms.uGrain.value = hi ? 0.07 : 0; this.resize(); this.onLevel?.(GQ.level);
+    this.skyMat.uniforms.uHi.value = hi ? 1 : 0; this.skyMat.uniforms.uRich.value = hi && !PHONE ? 1 : 0; this.rays.visible = hi; this.gMul.uniforms.uGrain.value = hi ? 0.07 : 0;
+    const rich = richFx(); this.renderer.shadowMap.enabled = rich; this.sun.castShadow = rich; this.finalM.uniforms.uAO.value = rich && this.sceneRT?.depthTexture ? 1 : 0; this.finalM.uniforms.uCA.value = rich ? 1 : 0;
+    this.resize(); this.onLevel?.(GQ.level);
   }
   /** pixel ratio: capped per quality (phones 1.35 on high, iPhone DPR 3 never renders at 3) and by a pixel budget,
    *  so big / high-DPR screens don't shade more than ~2.4 MP (high) or ~1.2 MP (low) */
-  static dpr(hi: boolean) {
+  static dpr(hi: boolean, mid = false) {
     const mobile = matchMedia?.('(pointer: coarse)').matches, d = window.devicePixelRatio || 1;
-    const base = hi ? Math.min(d, mobile ? 1.35 : 2) : Math.min(d, 1); // phones 1.35 on high (M1b trim: ~19% fewer pixels than 1.5, edges still crisp)
-    const css = Math.max(1, innerWidth * innerHeight), cap = Math.sqrt((hi ? 2.4e6 : 1.2e6) / css);
+    const base = hi ? Math.min(d, mobile ? (mid ? 1.15 : 1.35) : (mid ? 1.25 : 2)) : Math.min(d, 1); // phones 1.35 on high (M1b trim: ~19% fewer pixels than 1.5, edges still crisp); Medium trims again
+    const css = Math.max(1, innerWidth * innerHeight), cap = Math.sqrt((hi ? (mid ? 1.6e6 : 2.4e6) : 1.2e6) / css);
     return Math.max(Math.min(1, d), Math.min(base, cap));
   }
   resize() {
-    const want = Gfx.dpr(GQ.level === 'high'); if (Math.abs(this.renderer.getPixelRatio() - want) > 1e-3) this.renderer.setPixelRatio(want);
+    const want = Gfx.dpr(GQ.level === 'high', GQ.mid); if (Math.abs(this.renderer.getPixelRatio() - want) > 1e-3) this.renderer.setPixelRatio(want);
     const s = new THREE.Vector2(); this.renderer.getDrawingBufferSize(s);
     const w1 = Math.max(4, Math.round(s.x / 4)), h1 = Math.max(4, Math.round(s.y / 4));
     this.sceneRT?.setSize(s.x, s.y); this.brightM.uniforms.uPx.value.set(1 / s.x, 1 / s.y);
@@ -835,7 +877,8 @@ export class Gfx {
     this.clear.setHex(sky); this.scene.background = null; if (this.scene.fog) (this.scene.fog as THREE.Fog).color.setHex(L.fog);
     this.fx.clear();
     this.heatK = -1; const Gd = gradeOf(id); this.gradeNow = Gd; this.gMul.uniforms.uTint.value.setRGB(...Gd.tint); this.gAdd.uniforms.uLift.value.setRGB(...Gd.lift); this.finalM.uniforms.uTint.value.setRGB(...Gd.tint); this.finalM.uniforms.uLift.value.setRGB(...Gd.lift);
-    this.raysMat.uniforms.uC.value.setHex(Gd.ray); this.raysMat.uniforms.uK.value = Gd.rayK;
+    this.raysMat.uniforms.uC.value.setHex(Gd.ray); this.raysMat.uniforms.uK.value = Gd.rayK; this.renderer.toneMappingExposure = 1.05 * (Gd.exp ?? 1); /* NB37: bright worlds (Sunfield, Reeds, Vault, Frostveil…) sit a little lower so their highlights keep detail */
+    this.finalM.uniforms.uHiT.value.setHex(Gd.ray); this.finalM.uniforms.uLoT.value.setHex(Gd.silGlow);
     if (this.silhouette) { this.silhouette.removeFromParent(); this.silhouette.geometry.dispose(); (this.silhouette.material as THREE.Material).dispose(); this.silhouette = null; }
     this.silhouette = skyline(id, Gd.sil, Gd.silGlow, L.mid); if (this.silhouette) this.scene.add(this.silhouette);
   }
@@ -867,14 +910,20 @@ export class Gfx {
     if (this.winT >= 3000) {
       const a = this.ft.sort((x, y) => x - y); this.p95 = a[Math.min(a.length - 1, Math.floor(a.length * 0.95))] ?? 0; this.ft = []; this.winT = 0;
       if (GQ.setting === 'auto' && !(window as any).__noAutoQ) {
-        if (GQ.level === 'high') { this.good = 0; this.slow = this.p95 > 25 ? this.slow + 1 : 0; if (this.slow >= 2) { this.slow = 0; this.downs++; GQ.level = 'low'; this.applyLevel(); } }
-        else { const desk = !matchMedia?.('(pointer: coarse)').matches; this.good = this.p95 < 14 ? this.good + 1 : 0;
-          if (desk && this.downs < 2 && this.good >= 3) { this.good = 0; GQ.level = 'high'; this.applyLevel(); } }
+        /* NB37 ladder: High -> Medium -> Low on two slow windows; desktops climb back one rung after three fast windows (at most twice per session) */
+        const desk = !matchMedia?.('(pointer: coarse)').matches;
+        if (GQ.level === 'high') { this.slow = this.p95 > 25 ? this.slow + 1 : 0; this.good = this.p95 < 12 ? this.good + 1 : 0;
+          if (this.slow >= 2) { this.slow = 0; this.good = 0; this.downs++; if (!GQ.mid) GQ.mid = true; else { GQ.level = 'low'; GQ.mid = false; } this.applyLevel(); }
+          else if (GQ.mid && desk && this.downs < 2 && this.good >= 3) { this.good = 0; GQ.mid = false; this.applyLevel(); } }
+        else { this.good = this.p95 < 14 ? this.good + 1 : 0;
+          if (desk && this.downs < 2 && this.good >= 3) { this.good = 0; GQ.level = 'high'; GQ.mid = true; this.applyLevel(); } }
       }
     }
   }
+  /** NB37: keep the hero shadow box centred on the hero (light direction never changes) */
+  focus(p: THREE.Vector3) { if (!this.sun.castShadow) return; const d = _sunD.copy(this.sun.position).sub(this.sun.target.position).normalize(); this.sun.target.position.copy(p); this.sun.position.copy(p).addScaledVector(d, 45); this.sun.target.updateMatrixWorld(); }
   render() {
-    const r = this.renderer; r.info.reset();
+    const r = this.renderer; r.info.reset(); if (r.shadowMap.enabled) r.shadowMap.needsUpdate = true; /* drawn once, by the main pass only */
     const post = this.post && GQ.level === 'high' && this.sceneRT;
     if (post) { r.setRenderTarget(this.sceneRT); r.setClearColor(this.clear, 1); r.clear(true, true, true); r.render(this.scene, this.camera); }
     else { r.setClearColor(this.clear, 1); r.render(this.scene, this.camera); }
@@ -891,6 +940,7 @@ export class Gfx {
     pass(this.rt1, this.rt2, 1.5, 0); pass(this.rt2, this.rt2b, 0, 1.5);
     pass(this.rt2b, this.rt2, 2.5, 0); pass(this.rt2, this.rt2b, 0, 2.5);
     if (post) { const f = this.finalM.uniforms; f.tScene.value = this.sceneRT!.texture; f.tA.value = this.rt1.texture; f.tB.value = this.rt2b.texture; f.uAsp.value = this.camera.aspect;
+      f.tDepth.value = this.sceneRT!.depthTexture ?? null; f.uNear.value = this.camera.near; f.uFar.value = this.camera.far; f.uProjY.value = this.camera.projectionMatrix.elements[5] * 0.5; if (!f.tDepth.value) f.uAO.value = 0;
       r.setRenderTarget(null); this.quad.material = this.finalM; r.render(this.qScene, this.qCam); r.autoClear = ac; this.calls = r.info.render.calls; return; }
     r.setRenderTarget(null); this.quad.material = this.compM; this.compM.uniforms.tA.value = this.rt1.texture; this.compM.uniforms.tB.value = this.rt2b.texture;
     r.render(this.qScene, this.qCam); r.autoClear = ac;

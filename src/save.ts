@@ -11,7 +11,7 @@ export interface Save {
   keepers: string[];                  // Keepers unlocked (satoby, hush, og)
   keeper: string;                     // active Keeper
   coop: boolean;                      // Player 2 steers the Keeper
-  quality?: 'auto' | 'high' | 'low';  // graphics quality setting
+  quality?: 'auto' | 'high' | 'medium' | 'low';  // graphics quality setting
   v?: number;                         // save schema version (3 = missions + checkpoints)
   missions: MissionSave;              // mission progress (v3)
   checkpoint: Record<string, Checkpoint>; // last safe spot per open world (v3 autosave)
