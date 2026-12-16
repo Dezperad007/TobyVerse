@@ -478,7 +478,7 @@ export function bossShade(root: THREE.Object3D) {
 }
 
 /** M8: the full boss dressing, once per rig: soft-toon shading, ink outline (High), bloom on glow parts, rim light */
-export function dressRig(g: THREE.Object3D) { if (g.userData.dressed) return g; g.userData.dressed = true; bossShade(g); castShadows(g); /* NB37 */
+export function dressRig(g: THREE.Object3D) { if (g.userData.dressed) return g; g.userData.dressed = true; bossShade(g);
   if (GQ.level === 'high') outline(g, 0.03, 0x0b0d18, o => ((o as THREE.Mesh).material as THREE.Material)?.transparent === true);
   glowBright(g, 0.6); rimLight(g, 0.45, 2.4); return g; }
 
@@ -771,8 +771,8 @@ export class Gfx {
         void main(){ vec3 s = (bp(vec2(-1.0, -1.0)) + bp(vec2(1.0, -1.0)) + bp(vec2(-1.0, 1.0)) + bp(vec2(1.0, 1.0))) * 0.25; gl_FragColor = vec4(s * uK, 1.0); }` });
     this.finalM = new THREE.ShaderMaterial({ uniforms: { tScene: { value: null }, tA: { value: null }, tB: { value: null }, uTint: { value: new THREE.Color(1, 1, 1) }, uLift: { value: new THREE.Color(0, 0, 0) },
         uVig: { value: 0.38 }, uGrain: { value: 0.06 }, uAsp: { value: 1.7 }, uTime: shared.uTime, uSat: { value: 1.08 }, uCon: { value: 0.1 }, uCor: { value: 0 }, uHaze: { value: 0 },
-        tDepth: { value: null }, uAO: { value: 0 }, uCA: { value: 0 }, uNear: { value: 0.1 }, uFar: { value: 1000 }, uProjY: { value: 1.7 }, uHiT: { value: new THREE.Color(1, 1, 1) }, uLoT: { value: new THREE.Color(0.3, 0.6, 1) } }, depthTest: false, depthWrite: false, toneMapped: false,
-      vertexShader: qvs, fragmentShader: `uniform sampler2D tScene, tA, tB, tDepth; uniform vec3 uTint, uLift, uHiT, uLoT; uniform float uVig, uGrain, uAsp, uTime, uSat, uCon, uCor, uHaze, uAO, uCA, uNear, uFar, uProjY; varying vec2 vUv;
+        tDepth: { value: null }, uAO: { value: 0 }, uCA: { value: 0 }, uNear: { value: 0.1 }, uFar: { value: 1000 }, uProjY: { value: 1.7 }, uHiT: { value: new THREE.Color(1, 1, 1) }, uLoT: { value: new THREE.Color(0.3, 0.6, 1) }, uAir: { value: new THREE.Color(0.2, 0.3, 0.5) }, uAirK: { value: 0 } }, depthTest: false, depthWrite: false, toneMapped: false,
+      vertexShader: qvs, fragmentShader: `uniform sampler2D tScene, tA, tB, tDepth; uniform vec3 uTint, uLift, uHiT, uLoT, uAir; uniform float uVig, uGrain, uAsp, uTime, uSat, uCon, uCor, uHaze, uAO, uCA, uNear, uFar, uProjY, uAirK; varying vec2 vUv;
         float h(vec2 p){ return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }
         float lz(vec2 uv){ float z = texture2D(tDepth, uv).r * 2.0 - 1.0; return 2.0 * uNear * uFar / (uFar + uNear - z * (uFar - uNear)); }
         /* NB37: ambient occlusion from depth only. 1/z is linear across any flat surface in screen space, so the second difference of 1/z
@@ -789,6 +789,7 @@ export class Gfx {
           vec3 s = clamp(texture2D(tScene, hv).rgb, 0.0, 1.0); // display-encoded (tone mapped) scene
           if (uCA > 0.5 && uCor < 0.001) { vec2 cd = vUv - 0.5; vec2 ck = cd * dot(cd, cd) * 0.006; s.r = clamp(texture2D(tScene, hv + ck).r, 0.0, 1.0); s.b = clamp(texture2D(tScene, hv - ck).b, 0.0, 1.0); } /* NB37: faint lens fringe at the far corners only */
           if (uAO > 0.5) { float ao = ssao(); s *= 1.0 - ao * 0.42; }
+          if (uAirK > 0.001 && texture2D(tDepth, vUv).r < 0.99995) { float za = lz(vUv); s = mix(s, uAir, smoothstep(38.0, 260.0, za) * uAirK); } /* NB37: aerial perspective, far planets sink into the sky colour */
           if (uCor > 0.001) { /* NB27: corrupted worlds: chromatic split toward the edges, rare sliding glitch bands, scanlines */
             float band = step(0.965, fract(sin(floor(vUv.y * 38.0 + floor(uTime * 6.0) * 7.0) * 91.7) * 43758.5)); vec2 uv = vUv + vec2(band * 0.012 * uCor * sin(uTime * 40.0), 0.0);
             vec2 off = (vUv - 0.5) * 0.009 * uCor + vec2(0.0015 * uCor, 0.0);
@@ -846,7 +847,7 @@ export class Gfx {
   applyLevel() {
     const hi = GQ.level === 'high';
     this.skyMat.uniforms.uHi.value = hi ? 1 : 0; this.skyMat.uniforms.uRich.value = hi && !PHONE ? 1 : 0; this.rays.visible = hi; this.gMul.uniforms.uGrain.value = hi ? 0.07 : 0;
-    const rich = richFx(); this.renderer.shadowMap.enabled = rich; this.sun.castShadow = rich; this.finalM.uniforms.uAO.value = rich && this.sceneRT?.depthTexture ? 1 : 0; this.finalM.uniforms.uCA.value = rich ? 1 : 0;
+    const rich = richFx(); this.renderer.shadowMap.enabled = rich; this.sun.castShadow = rich; this.finalM.uniforms.uAO.value = rich && this.sceneRT?.depthTexture ? 1 : 0; this.finalM.uniforms.uCA.value = rich ? 1 : 0; this.finalM.uniforms.uAirK.value = this.sceneRT?.depthTexture ? 0.16 : 0;
     this.resize(); this.onLevel?.(GQ.level);
   }
   /** pixel ratio: capped per quality (phones 1.35 on high, iPhone DPR 3 never renders at 3) and by a pixel budget,
@@ -878,7 +879,7 @@ export class Gfx {
     this.fx.clear();
     this.heatK = -1; const Gd = gradeOf(id); this.gradeNow = Gd; this.gMul.uniforms.uTint.value.setRGB(...Gd.tint); this.gAdd.uniforms.uLift.value.setRGB(...Gd.lift); this.finalM.uniforms.uTint.value.setRGB(...Gd.tint); this.finalM.uniforms.uLift.value.setRGB(...Gd.lift);
     this.raysMat.uniforms.uC.value.setHex(Gd.ray); this.raysMat.uniforms.uK.value = Gd.rayK; this.renderer.toneMappingExposure = 1.05 * (Gd.exp ?? 1); /* NB37: bright worlds (Sunfield, Reeds, Vault, Frostveil…) sit a little lower so their highlights keep detail */
-    this.finalM.uniforms.uHiT.value.setHex(Gd.ray); this.finalM.uniforms.uLoT.value.setHex(Gd.silGlow);
+    this.finalM.uniforms.uHiT.value.setHex(Gd.ray); this.finalM.uniforms.uLoT.value.setHex(Gd.silGlow); this.finalM.uniforms.uAir.value.setHex(L.mid);
     if (this.silhouette) { this.silhouette.removeFromParent(); this.silhouette.geometry.dispose(); (this.silhouette.material as THREE.Material).dispose(); this.silhouette = null; }
     this.silhouette = skyline(id, Gd.sil, Gd.silGlow, L.mid); if (this.silhouette) this.scene.add(this.silhouette);
   }
@@ -940,7 +941,7 @@ export class Gfx {
     pass(this.rt1, this.rt2, 1.5, 0); pass(this.rt2, this.rt2b, 0, 1.5);
     pass(this.rt2b, this.rt2, 2.5, 0); pass(this.rt2, this.rt2b, 0, 2.5);
     if (post) { const f = this.finalM.uniforms; f.tScene.value = this.sceneRT!.texture; f.tA.value = this.rt1.texture; f.tB.value = this.rt2b.texture; f.uAsp.value = this.camera.aspect;
-      f.tDepth.value = this.sceneRT!.depthTexture ?? null; f.uNear.value = this.camera.near; f.uFar.value = this.camera.far; f.uProjY.value = this.camera.projectionMatrix.elements[5] * 0.5; if (!f.tDepth.value) f.uAO.value = 0;
+      f.tDepth.value = this.sceneRT!.depthTexture ?? null; f.uNear.value = this.camera.near; f.uFar.value = this.camera.far; f.uProjY.value = this.camera.projectionMatrix.elements[5] * 0.5; if (!f.tDepth.value) { f.uAO.value = 0; f.uAirK.value = 0; }
       r.setRenderTarget(null); this.quad.material = this.finalM; r.render(this.qScene, this.qCam); r.autoClear = ac; this.calls = r.info.render.calls; return; }
     r.setRenderTarget(null); this.quad.material = this.compM; this.compM.uniforms.tA.value = this.rt1.texture; this.compM.uniforms.tB.value = this.rt2b.texture;
     r.render(this.qScene, this.qCam); r.autoClear = ac;

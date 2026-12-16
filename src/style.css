@@ -100,7 +100,10 @@ body.riding #btns #bRide{background:rgba(95,191,154,.65)}
   #btns #bRide{width:48px;height:48px}
 }
 
-#fade{position:fixed;inset:0;background:#000;opacity:0;pointer-events:none;transition:opacity .3s;z-index:8}#fade.on{opacity:1}
+/* NB37: travel fade = a soft iris into deep blue with a faint spiral ring (was flat black); out is gentler than in */
+#fade{position:fixed;inset:0;background:radial-gradient(ellipse at 50% 55%,#0f2448 0%,#070a1c 48%,#000 82%);opacity:0;pointer-events:none;transition:opacity .5s ease-out;z-index:8}#fade.on{opacity:1;transition:opacity .28s ease-in}
+#fade::after{content:'';position:absolute;left:50%;top:50%;width:44vmin;height:44vmin;margin:-22vmin 0 0 -22vmin;border-radius:50%;border:1px solid rgba(160,230,255,.35);box-shadow:0 0 48px 10px rgba(110,210,255,.22),inset 0 0 36px 6px rgba(110,210,255,.16);opacity:0;transform:scale(.55) rotate(0deg);transition:transform .7s cubic-bezier(.2,.7,.2,1),opacity .35s}
+#fade.on::after{opacity:1;transform:scale(1.12) rotate(40deg)}
 #glitchfx{position:fixed;inset:0;pointer-events:none;opacity:0;z-index:2;background:repeating-linear-gradient(0deg,rgba(255,40,220,.10) 0 2px,transparent 2px 5px);mix-blend-mode:screen;transition:opacity .4s}
 #glitchfx.on{opacity:1;animation:gl 0.9s steps(2) infinite}
 @keyframes gl{0%{transform:translateX(0)}25%{transform:translateX(3px);filter:hue-rotate(40deg)}50%{transform:translateX(-4px)}75%{transform:translateX(2px);filter:hue-rotate(-30deg)}100%{transform:translateX(0)}}
