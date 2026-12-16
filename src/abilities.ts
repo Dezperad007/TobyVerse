@@ -15,7 +15,7 @@ export interface AbEnv {
   say(m: string, ms?: number): void; sfx(k: string): void; burst(p: THREE.Vector3, n: THREE.Vector3, color: number, count: number, ring?: boolean): void;
   grown(): boolean; fledge(): boolean; riding(): boolean; gliding(): boolean;
 }
-interface Bud { key: string; g: THREE.Group; petals: THREE.Object3D[]; star: THREE.Object3D; p: THREE.Vector3; n: THREE.Vector3; open: boolean; t: number; hintT: number }
+interface Bud { key: string; g: THREE.Group; petals: THREE.Object3D[]; star: THREE.Object3D; p: THREE.Vector3; n: THREE.Vector3; open: boolean; t: number; hintT: number; beam?: THREE.Mesh }
 interface Sky { key: string; col: THREE.Mesh; star: THREE.Group; base: THREE.Vector3; n: THREE.Vector3; top: THREE.Vector3; got: boolean; hintT: number }
 const fib = (i: number, N: number): [number, number, number] => { const y = 1 - (i + 0.5) / N * 2, r = Math.sqrt(1 - y * y), a = i * 2.399963; return [Math.cos(a) * r, y, Math.sin(a) * r]; };
 export class Abilities {
@@ -41,7 +41,10 @@ export class Abilities {
     const lf = new THREE.Mesh(new THREE.CircleGeometry(0.9, 14), toon(0x3faa52)); lf.rotation.x = -Math.PI / 2; lf.position.y = 0.04; g.add(lf);
     const star = new THREE.Mesh(new THREE.OctahedronGeometry(0.32), new THREE.MeshBasicMaterial({ color: 0xffd86b })); star.position.y = 1.1; star.visible = false; glow(star); g.add(star);
     outline(g, 0.02, 0x2a0a1c, o => o === star);
-    this.e.wg().add(g); const b: Bud = { key, g, petals, star, p: p.clone(), n: n.clone(), open, t: open ? 1 : 0, hintT: -99 }; this.pose(b); return b;
+    /* NB37: once the Mirror of the Pond has been read (it names the sealed buds), each unopened bud sends up a faint pink light so it can be found from afar */
+    let beam: THREE.Mesh | undefined; if (!open && this.e.flags()['nb30:mirror']) { const H = 11; beam = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.42, H, GQ.level === 'low' ? 8 : 14, 1, true), new THREE.MeshBasicMaterial({ color: 0xff9fd0, transparent: true, opacity: 0.2, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending }));
+      beam.name = 'nb37budHint'; beam.position.y = H / 2 + 0.6; beam.renderOrder = 2; g.add(beam); }
+    this.e.wg().add(g); const b: Bud = { key, g, petals, star, p: p.clone(), n: n.clone(), open, t: open ? 1 : 0, hintT: -99, beam }; this.pose(b); return b;
   }
   private makeSky(key: string, p: THREE.Vector3, n: THREE.Vector3, got: boolean): Sky {
     const H = 15, col = new THREE.Mesh(new THREE.CylinderGeometry(1.6, 2.2, H, GQ.level === 'low' ? 10 : 20, 1, true), new THREE.MeshBasicMaterial({ color: 0x8dffb0, transparent: true, opacity: 0.16, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending }));
@@ -55,7 +58,7 @@ export class Abilities {
   /** Bloom Pound landed at p: open buds in reach; returns how many opened */
   pound(p: THREE.Vector3, n: THREE.Vector3, low: boolean) {
     this.pounds++; this.e.burst(p, n, 0xff9fd0, low ? 14 : 30, true); this.e.burst(p, n, 0x9dffb0, low ? 8 : 18, false); this.e.sfx('restore');
-    let o = 0; for (const b of this.buds) if (!b.open && b.p.distanceTo(p) < 4.2) { b.open = true; o++; this.e.mark(b.key); this.e.mark(b.key + ':got'); this.e.burst(b.p, b.n, 0xffd86b, low ? 12 : 26, false); this.e.sfx('key');
+    let o = 0; for (const b of this.buds) if (!b.open && b.p.distanceTo(p) < 4.2) { b.open = true; o++; if (b.beam) { b.beam.visible = false; } this.e.mark(b.key); this.e.mark(b.key + ':got'); this.e.burst(b.p, b.n, 0xffd86b, low ? 12 : 26, false); this.e.sfx('key');
       this.e.say(`Bloom Bud opened · Bloom Stars ${this.count()} / ${BUD_WORLDS.length + SKY_WORLDS.length}`, 3500); }
     return o;
   }
@@ -63,7 +66,7 @@ export class Abilities {
   /** per frame: updraft lift (returns the new vertical speed), hints, bud animation, Sky Lotus pickup */
   tick(dt: number, time: number, vn: number, paused: boolean): number {
     const pp = this.e.player();
-    for (const b of this.buds) { if (b.open && b.t < 1) { b.t = Math.min(1, b.t + dt * 1.6); this.pose(b); } b.star.rotation.y += dt * 1.5;
+    for (const b of this.buds) { if (b.open && b.t < 1) { b.t = Math.min(1, b.t + dt * 1.6); this.pose(b); } b.star.rotation.y += dt * 1.5; if (b.beam?.visible) (b.beam.material as THREE.MeshBasicMaterial).opacity = 0.14 + 0.08 * Math.sin(time * 2.2) * Math.min(1, b.p.distanceTo(pp) / 10);
       if (!b.open && !paused && b.p.distanceTo(pp) < 3.2 && time - b.hintT > 12) { b.hintT = time; this.e.say(this.e.grown() ? 'A sealed Bloom Bud. Ride Hasu, jump above it, let go of the stick and Spin to Bloom Pound it open.' : 'A sealed Bloom Bud. It will only open for a grown Hasu\u2019s Bloom Pound.', 4200); } }
     for (const s of this.skies) { if (s.got) continue; s.star.rotation.y += dt; (s.col.material as THREE.MeshBasicMaterial).opacity = 0.12 + 0.06 * Math.sin(time * 3);
       const rel = pp.clone().sub(s.base), h = rel.dot(s.n), side = rel.addScaledVector(s.n, -h).length();
@@ -73,5 +76,5 @@ export class Abilities {
       if (!paused && pp.distanceTo(s.top) < 1.8) { s.got = true; s.star.visible = false; this.e.mark(s.key); this.e.burst(s.top, s.n, 0xffd86b, 24, true); this.e.sfx('key'); this.e.say(`Sky Lotus found · Bloom Stars ${this.count()} / ${BUD_WORLDS.length + SKY_WORLDS.length}`, 3500); } }
     return vn;
   }
-  state() { return { buds: this.buds.map(b => ({ key: b.key, p: b.p.toArray(), n: b.n.toArray(), open: b.open })), skies: this.skies.map(s => ({ key: s.key, base: s.base.toArray(), n: s.n.toArray(), top: s.top.toArray(), got: s.got })), pounds: this.pounds, lifts: this.lifts, count: this.count() }; }
+  state() { return { buds: this.buds.map(b => ({ key: b.key, p: b.p.toArray(), n: b.n.toArray(), open: b.open, hint: !!b.beam?.visible })), skies: this.skies.map(s => ({ key: s.key, base: s.base.toArray(), n: s.n.toArray(), top: s.top.toArray(), got: s.got })), pounds: this.pounds, lifts: this.lifts, count: this.count() }; }
 }

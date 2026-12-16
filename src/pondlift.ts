@@ -22,7 +22,7 @@ const colFrag = `uniform float uTime, uLow; varying vec3 vP; varying vec3 vN; va
     float ends = smoothstep(0.0, 0.25, y) * (1.0 - smoothstep(3.05, 3.3, y)) * 0.85 + 0.15;
     vec3 deep = vec3(0.08, 0.36, 0.74), bright = vec3(0.55, 0.86, 1.0);
     vec3 c = mix(deep, bright, flow * 0.4 + lines * 0.45 + caus * 0.5) + bright * fres * 0.7;
-    float al = (0.30 + flow * 0.10 + lines * 0.20 + caus * 0.22 + fres * 0.42) * ends;
+    float al = (0.30 + flow * 0.10 + lines * 0.20 + caus * 0.22 + fres * 0.42) * ends; if (uLow < 0.5) al *= 0.66; /* NB37: High stacks two layers + caustics; dimmer so the Mirror and Sensei read through it */
     gl_FragColor = vec4(c, al); }`;
 const topFrag = `uniform float uTime, uLow; varying vec3 vP;
   void main(){ float r = length(vP.xy); float a = atan(vP.y, vP.x);
