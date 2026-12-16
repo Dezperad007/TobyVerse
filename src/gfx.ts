@@ -734,7 +734,7 @@ export class Gfx {
           // sun corona
           float sd = max(dot(d, uSun), 0.0); col += uHi > 0.5 ? uSunC * (pow(sd, 900.0) * 1.4 + pow(sd, 60.0) * 0.22 + pow(sd, 8.0) * 0.05) : uSunC * pow(sd, 60.0) * 0.3;
           if (uHi > 0.5) galaxy(col, d, uGal); /* Low: off (keeps the sky pass as cheap as before) */
-          if (uHi > 0.5) { float hu = dot(d, normalize(uUp)); col += uAtm * (exp(-abs(hu + 0.04) * 7.0) * 0.8 + exp(-abs(hu + 0.04) * 18.0) * 0.25) * uHz * step(-0.35, hu); } /* NB27b: soft local horizon glow in the planet's atmosphere colour */
+          if (uHi > 0.5) { float hu = dot(d, normalize(uUp)); col += uAtm * (exp(-abs(hu + 0.04) * 7.0) * 0.8 + exp(-abs(hu + 0.04) * 18.0) * 0.25) * uHz * smoothstep(-0.95, -0.35, hu); } /* NB27b: soft local horizon glow in the planet's atmosphere colour; NB38: smoothstep, not step: the hard cut at hu -0.35 left a visible curved seam across the sky */
           planet(col, d, uP1, uP1a, uP1b, uRing, 1.0);
           planet(col, d, uP2, uP2c, uP2c * 0.55, 0.0, 0.0);
           col += (fract(sin(dot(gl_FragCoord.xy, vec2(12.9898, 78.233))) * 43758.5453) - 0.5) * 0.0045; /* NB37: dither the gradients */
