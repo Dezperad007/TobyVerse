@@ -128,15 +128,15 @@ export function buildRichProp2(kind: string, g: THREE.Group, lamp: THREE.MeshBas
     P.push(part(new THREE.SphereGeometry(0.16, 6, 4).translate(0.2, 1.9, 0.15), 0x6a8a3a));
     g.add(body(P)); const ring = lampMesh([new THREE.TorusGeometry(0.45, 0.09, 6, 16)], lamp); ring.position.y = 2.3; g.add(ring); return true;
   }
-  if (kind === 'plate') { /* a memory plate: a bronze disc in a stone ring, with eight engraved spokes; the inner ring is the lamp */
-    P.push(part(cyl(1.45, 1.5, 0.1, 24).translate(0, 0.05, 0), 0x6a6a70), part(cyl(1.25, 1.35, 0.14, 24).translate(0, 0.08, 0), 0x8a6a3e));
-    for (let k = 0; k < 8; k++) P.push(part(box(0.06, 0.03, 0.5).translate(0, 0.16, 0.45).rotateY(k * Math.PI / 4), 0x5a4220));
-    P.push(part(cyl(0.22, 0.22, 0.04, 12).translate(0, 0.17, 0), 0xb08a4a));
-    /* M9e: a bevelled bronze rim, eight set stones round the ring, moss in the joints and a low lotus marker post */
-    P.push(part(new THREE.TorusGeometry(1.3, 0.04, 4, 32).rotateX(Math.PI / 2).translate(0, 0.15, 0), 0xb08a4a));
-    for (let k = 0; k < 8; k++) { const a = k / 8 * Math.PI * 2 + Math.PI / 8; P.push(part(box(0.34, 0.12, 0.2).translate(0, 0.08, 1.56).rotateY(a), k % 2 ? 0x7a7a82 : 0x6a6a72), part(new THREE.SphereGeometry(0.09, 6, 4).scale(1, 0.5, 1).translate(0.2, 0.08, 1.55).rotateY(a), 0x4f8a4a)); }
-    P.push(part(box(0.14, 0.7, 0.14).translate(0, 0.35, -1.85), 0x6a6a72), part(new THREE.SphereGeometry(0.14, 8, 5).scale(1, 0.6, 1).translate(0, 0.74, -1.85), 0xf2b8d0));
-    g.add(body(P)); const ring = lampMesh([new THREE.TorusGeometry(0.9, 0.06, 6, 24)], lamp); ring.rotation.x = Math.PI / 2; ring.position.y = 0.16; g.add(ring); return true;
+  if (kind === 'plate') { /* NB39: a Ripple Stone (was the memory plate): a pale stone disc holding a pool of still water, a carved ripple ring in the rim, and a small lamp stone at its centre (the lamp) */
+    P.push(part(cyl(1.5, 1.62, 0.12, 28).translate(0, 0.06, 0), 0x7d828c), part(cyl(1.3, 1.42, 0.1, 28).translate(0, 0.14, 0), 0x9aa0aa));
+    P.push(part(cyl(1.2, 1.2, 0.03, 28).translate(0, 0.2, 0), 0x1f4f66)); /* the still water */
+    for (let k = 0; k < 12; k++) { const a = k / 12 * Math.PI * 2; P.push(part(box(0.3, 0.1, 0.18).translate(0, 0.1, 1.58).rotateY(a), k % 2 ? 0x8a909a : 0x767c86)); }
+    for (let k = 0; k < 4; k++) { const a = k / 4 * Math.PI * 2 + Math.PI / 4; P.push(part(new THREE.SphereGeometry(0.08, 6, 4).scale(1, 0.5, 1).translate(0, 0.2, 1.38).rotateY(a), 0x4f8a4a)); } /* moss on the rim */
+    P.push(part(box(0.14, 0.62, 0.14).translate(0, 0.31, -1.9), 0x767c86), part(new THREE.SphereGeometry(0.13, 8, 5).scale(1, 0.6, 1).translate(0, 0.66, -1.9), 0xa8e6ff)); /* low marker post with a water-blue bud */
+    g.add(body(P));
+    const rim = new THREE.Mesh(new THREE.TorusGeometry(1.3, 0.035, 5, 36).rotateX(Math.PI / 2).translate(0, 0.19, 0), new THREE.MeshBasicMaterial({ color: 0x5f8fa8 })); g.add(rim); /* carved ring in the stone rim */
+    const lampStone = lampMesh([new THREE.SphereGeometry(0.2, 10, 7).scale(1, 0.55, 1)], lamp); lampStone.position.y = 0.22; g.add(lampStone); return true;
   }
   if (kind === 'glyph') { /* a carved glyph slab: chamfered top, a base step and a recessed panel; the era mark is the lamp */
     P.push(part(box(1.1, 1.3, 0.22).translate(0, 0.75, 0), 0x4a5060), part(box(0.78, 0.78, 0.22).rotateZ(Math.PI / 4).scale(1, 0.4, 1).translate(0, 1.4, 0), 0x4a5060), part(box(1.3, 0.16, 0.42).translate(0, 0.08, 0), 0x3a4050), part(box(0.8, 0.8, 0.02).translate(0, 0.95, 0.115), 0x343a48));

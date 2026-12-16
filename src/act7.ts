@@ -52,12 +52,12 @@ export const REGION_EVENTS = [
   'a warm wind crosses the {r} region', 'frogs sing all at once in the {r} region', 'starlight pools on the {r} region',
 ];
 
-// ---------- 4. memory plates: stand still on one and it remembers an Act for you ----------
+// ---------- 4. Ripple Stones (NB39, formerly memory plates): stand still on one and it remembers an Act for you. Flags stay plate0-3 / platesAll ----------
 export const PLATES: { world: string; planet: number; spot: Spot; name: string }[] = [
-  { world: 'hub', planet: 0, spot: d(-0.72, 0.68, 0.05), name: 'Memory Plate · the Pond' } /* NB26: its own clearing between the Observatory, the Gate Stones and the Sporegrove portal (was 2.5 m from a Gate Stone) */,
-  { world: 'deeds', planet: 0, spot: d(-0.35, 1, 0.3), name: 'Memory Plate · the Lands' },
-  { world: 'continent', planet: 0, spot: T(CA(6) + 0.3), name: 'Memory Plate · the Vault' },
-  { world: 'beyond', planet: 0, spot: d(-0.45, 0.85, -0.25), name: 'Memory Plate · the Gates' },
+  { world: 'hub', planet: 0, spot: d(-0.72, 0.68, 0.05), name: 'Ripple Stone · the Pond' } /* NB26: its own clearing between the Observatory, the Gate Stones and the Sporegrove portal (was 2.5 m from a Gate Stone) */,
+  { world: 'deeds', planet: 0, spot: d(-0.35, 1, 0.3), name: 'Ripple Stone · the Lands' },
+  { world: 'continent', planet: 0, spot: T(CA(6) + 0.3), name: 'Ripple Stone · the Vault' },
+  { world: 'beyond', planet: 0, spot: d(-0.45, 0.85, -0.25), name: 'Ripple Stone · the Gates' },
 ];
 export const PLATE_FLAG = (k: number) => `plate${k}`;
 
@@ -89,6 +89,6 @@ export function applyAct7(W: Record<string, WorldDef>) {
       w.pads.push({ planet: pi, spot: dirTo(GHOST_POS[j], landP(g.from), 0.4), kind: 'launch', target: g.from });
       w.orbs.push(spore(pi, d(0.2, 1, 0.1)));                                      // deeds 12, 13: one spore on each ghost isle
     }); }
-  PLATES.forEach((pl, k) => (W[pl.world].props ??= []).push({ planet: pl.planet, spot: pl.spot, kind: 'plate', lit: PLATE_FLAG(k), name: pl.name, sub: 'stand still on it' }));
+  PLATES.forEach((pl, k) => (W[pl.world].props ??= []).push({ planet: pl.planet, spot: pl.spot, kind: 'plate', lit: PLATE_FLAG(k), name: pl.name, sub: 'stand still · watch the water' }));
   W.hub.orbs.push(spore(0, d(-0.3, 0.9, 0.55), { needs: 'platesAll' }));  // hub 1: all four memories
 }

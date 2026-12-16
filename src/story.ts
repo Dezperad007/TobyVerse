@@ -285,8 +285,8 @@ export const JOURNAL: Entry[] = [
   { id: 'crown', title: 'The Lotus Crown', kind: 'fiction',
     body: 'Three hundred Lotus Spores gathered from every world. They settle into a ring of petals that floats over Sensei and turns slowly, like a lily on still water.',
     sources: [{ label: 'original game design' }] },
-  { id: 'plates', title: 'Memory Plates', kind: 'fiction',
-    body: 'Four bronze plates set in the ground, one for each Act: the Pond, the Lands, the Vault and the Gates. Stand still on one and it remembers the way you came.',
+  { id: 'plates', title: 'Ripple Stones', kind: 'fiction',
+    body: 'Four stones set in the ground, one for each Act: the Pond, the Lands, the Vault and the Gates. Each holds a little pool of still water. Stand still on one and the water remembers: above the still water, one sees every ripple, and the ripple shows the way you came.',
     sources: [{ label: 'original game design' }] },
   { id: 'extras7', title: 'After the Gates', kind: 'fiction',
     body: 'The Gates are open and the lands are quiet, so there is time: the Hasu Gallop Cup round the Continent, fires at the Keepers’ camps, ghost isles past the Archipelago ring, a bloom on one isle each day, and a trial in the Gate Court for two.',
@@ -355,19 +355,19 @@ export const SCRIPTS: Record<string, Line[]> = {
     { who: 'og', text: 'good fire. stay a bit.' },
   ],
   plate0: [
-    { who: 'narrator', text: 'The plate remembers the Pond: still water, a seed planted in silence, and a small green Taboshi hatching beside you.' },
+    { who: 'narrator', text: 'The Ripple Stone remembers the Pond: still water, a seed planted in silence, and a small green Taboshi hatching beside you.' },
     { who: 'sensei', text: 'Hasu was no bigger than my hand.' },
   ],
   plate1: [
-    { who: 'narrator', text: 'The plate remembers the Lands: Waystones turning, Mossmere’s glade, the long Drift, and Rune II waking over the Lily Terrace.' },
+    { who: 'narrator', text: 'The Ripple Stone remembers the Lands: Waystones turning, Mossmere’s glade, the long Drift, and Rune II waking over the Lily Terrace.' },
     { who: 'og', text: 'long walk. good walk.' },
   ],
   plate2: [
-    { who: 'narrator', text: 'The plate remembers the Vault: frost on the peaks, the sundial in Dawnwalk, and a chest that would only open for patience.' },
+    { who: 'narrator', text: 'The Ripple Stone remembers the Vault: frost on the peaks, the sundial in Dawnwalk, and a chest that would only open for patience.' },
     { who: 'hush', text: 'the waiting was the work.' },
   ],
   plate3: [
-    { who: 'narrator', text: 'The plate remembers the Gates: nine arches lit in the Court, Shadower’s toll undone, and Rune IV glowing over the pond.' },
+    { who: 'narrator', text: 'The Ripple Stone remembers the Gates: nine arches lit in the Court, Shadower’s toll undone, and Rune IV glowing over the pond.' },
     { who: 'sat0', text: 'all four glow. memory saved.' },
   ],
   signsAll: [

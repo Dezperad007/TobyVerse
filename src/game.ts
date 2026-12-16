@@ -1435,6 +1435,14 @@ export function startGame(canvas: HTMLCanvasElement) {
       buildRichProp(pd.kind, g, lamp);
     } else if (pd.kind === 'plate') { /* M7: a memory plate, a round bronze disc set flush in the ground */
       buildRichProp2(pd.kind, g, lamp);
+      { /* NB39: three concentric ripple rings on the still water (progress + idle shimmer) and one shockwave ring */
+        const seg = GQ.level === 'low' ? 24 : 48; const rings: THREE.Mesh[] = [];
+        [0.42, 0.7, 0.98].forEach((r, i) => { const m = new THREE.Mesh(new THREE.TorusGeometry(r, 0.035, 5, seg), new THREE.MeshBasicMaterial({ color: 0x6fb8d8, transparent: true, opacity: 0.38, depthWrite: false }));
+          m.rotation.x = Math.PI / 2; m.position.y = 0.225; m.name = 'ripple' + i; g.add(m); rings.push(m); });
+        const wave = new THREE.Mesh(new THREE.TorusGeometry(1, 0.06, 5, seg), new THREE.MeshBasicMaterial({ color: 0xd8fbff, transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false }));
+        wave.rotation.x = Math.PI / 2; wave.position.y = 0.25; wave.visible = false; wave.name = 'rippleWave'; g.add(wave);
+        g.userData.ripple = { rings, wave, waveT: -1, prog: 0, litK: 0 };
+      }
     } else if (pd.kind === 'sign') { /* M7: a Sign Fragment, a leaning slab with a spiral cut into it; Decode reads it */
       buildRichProp(pd.kind, g, lamp);
     } else if (pd.kind === 'gatearch') { /* M6: one of the Nine Gates in the Gate Court (M9j: modelled) */
@@ -1448,7 +1456,7 @@ export function startGame(canvas: HTMLCanvasElement) {
     }
     if (pd.name) g.add(at(lbl(pd.name, '#f4ecd0', 2.6, pd.sub), 0, pd.kind === 'pylon' ? 6.2 : pd.kind === 'gatearch' ? 4.6 : 3.2, 0)); /* M6 named props */
     const halo = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTex, color: 0xffd86b, blending: THREE.AdditiveBlending, depthWrite: false, transparent: true, opacity: 0 }));
-    halo.scale.setScalar(pd.kind === 'lantern' ? 2.6 : 3.2); halo.position.set(pd.kind === 'lantern' ? 0.55 : 0, pd.kind === 'lantern' ? 2.1 : pd.kind === 'shroom' ? 1.8 : pd.kind === 'brazier' ? 1.5 : pd.kind === 'bell' ? 1.9 : pd.kind === 'crate' ? 0.8 : pd.kind === 'chime' ? 1.9 : pd.kind === 'lotus' ? 1.1 : pd.kind === 'anvil' ? 1.2 : pd.kind === 'star' ? 1.5 : pd.kind === 'glyph' ? 0.95 : pd.kind === 'pylon' ? 4.85 : pd.kind === 'gatearch' ? 2.0 : 1.5, 0); g.add(halo);
+    halo.scale.setScalar(pd.kind === 'lantern' ? 2.6 : 3.2); halo.position.set(pd.kind === 'lantern' ? 0.55 : 0, pd.kind === 'lantern' ? 2.1 : pd.kind === 'shroom' ? 1.8 : pd.kind === 'brazier' ? 1.5 : pd.kind === 'bell' ? 1.9 : pd.kind === 'crate' ? 0.8 : pd.kind === 'chime' ? 1.9 : pd.kind === 'lotus' ? 1.1 : pd.kind === 'anvil' ? 1.2 : pd.kind === 'star' ? 1.5 : pd.kind === 'glyph' ? 0.95 : pd.kind === 'pylon' ? 4.85 : pd.kind === 'gatearch' ? 2.0 : pd.kind === 'plate' ? 0.6 : 1.5, 0); g.add(halo);
     if (GQ.level === 'high' && pd.kind !== 'glyph') { const sh = blobShadow(pd.kind === 'gatearch' || pd.kind === 'pylon' ? 4.2 : 2.6); sh.position.y = 0.05; (sh.material as THREE.MeshBasicMaterial).opacity = 0.7; sh.name = 'contactShadow'; g.add(sh); } /* NB27b: soft contact shadow under props (High) */
     wg.add(g); { const sk = SOLID_PROPS[pd.kind]; if (sk) addSolidBounds(g, 'prop:' + pd.kind, sk[0], sk[1], 5); } /* M9l: big props are solid */
     const pr: Prop = { g, lamp, halo, kind: pd.kind, lit: pd.lit, on: false, planet: pd.planet, era: pd.era, to: pd.to, pd }; props.push(pr);
@@ -1583,6 +1591,93 @@ export function startGame(canvas: HTMLCanvasElement) {
     const ring = new THREE.Mesh(new THREE.TorusGeometry(0.95, 0.09, 6, 24), new THREE.MeshBasicMaterial({ color: 0x5fe6a0 })); ring.rotation.x = Math.PI / 2; g.add(ring); glow(ring, false);
     g.scale.setScalar(1.8); g.position.y = SENSEI_TOTAL + 1.1; rig.root.add(g); return g;
   }
+
+  // ---------- NB39 Ripple Stones (formerly memory plates) ----------
+  const RIPPLE_NEED = 2.4; /* seconds standing still on the stone */
+  const RIPPLE_ACTS = ['Act I · The Pond Remembers', 'Act II · Taboshi Rests in the Pond', 'Act III · The Rootwalker Walks', 'Act IV · The Spiral Turns'];
+  const RIPPLE_LINES: string[][] = [
+    ['The water remembers the Pond: still water, a seed planted in silence, and a small green Taboshi hatching beside you.', 'Above the still water, one sees every ripple.'],
+    ['The water remembers the Lands: Waystones turning, Mossmere’s glade, the long Drift, and Rune II waking over the Lily Terrace.', 'Long walk. Every step left a ring on the water.'],
+    ['The water remembers the Vault: frost on the peaks, the sundial in Dawnwalk, and a chest that would only open for patience.', 'The waiting was the work. Still water keeps what hurrying hands spill.'],
+    ['The water remembers the Gates: nine arches lit in the Court, Shadower’s toll undone, and Rune IV glowing over the pond.', 'All four glow now. What you carried this far is saved in the water.'],
+  ];
+  let rippleOn: Prop | null = null, rippleT = 0, rippleHint: Prop | null = null, rippleReplay: Prop | null = null, rippleChimed = 0;
+  let rippleMem: { k: number; t: number; replay: boolean } | null = null;
+  let ripplePend: { k: number; replay: boolean; t: number; n: number } | null = null, rippleWorld = '';
+  const rippleCount = () => PLATES.filter((_, j) => save.flags[PLATE_FLAG(j)]).length;
+  const richFxG = () => GQ.level === 'high' && !GQ.mid;
+  function rippleShow(k: number, replay: boolean) {
+    let el = document.getElementById('rippleMem');
+    if (!el) { el = document.createElement('div'); el.id = 'rippleMem'; el.innerHTML = '<div class="rk"></div><div class="rt"></div><p class="l1"></p><p class="l2"></p>'; document.body.appendChild(el); }
+    (el.querySelector('.rk') as HTMLElement).textContent = replay ? 'Ripple Stone · remembered' : 'Ripple Stone · memory';
+    (el.querySelector('.rt') as HTMLElement).textContent = RIPPLE_ACTS[k];
+    (el.querySelector('.l1') as HTMLElement).textContent = RIPPLE_LINES[k][0];
+    (el.querySelector('.l2') as HTMLElement).textContent = RIPPLE_LINES[k][1];
+    el.classList.remove('show'); void el.offsetWidth; el.classList.add('show');
+    rippleMem = { k, t: 0, replay };
+    (window as any).__ripple = { k, replay, t: time };
+  }
+  function rippleHide() { rippleMem = null; document.getElementById('rippleMem')?.classList.remove('show'); }
+  function rippleBurst(pr: Prop) {
+    const R = pr.g.userData.ripple; const low = GQ.level === 'low';
+    if (R) { R.waveT = 0; R.wave.visible = true; }
+    const n = pr.g.getWorldPosition(new V()).clone().sub(planets[pr.planet].c).normalize();
+    G$.fx.emit({ p: pr.g.position.clone().addScaledVector(n, 0.3), n, count: low ? 18 : richFxG() ? 70 : 44, color: 0xbff6ff, speed: 6, ring: true, life: 1.0, size: 0.32, drag: 2 });
+    if (!low) G$.fx.emit({ p: pr.g.position.clone().addScaledVector(n, 0.4), n, count: richFxG() ? 36 : 20, color: 0xbff6ff, speed: 2.2, spread: 1, life: 1.4, size: 0.26, drag: 1.2 });
+  }
+  function rippleTick(dt: number) {
+    const stones = props.filter(x => x.kind === 'plate' && x.lit);
+    if (world.id !== rippleWorld) { rippleWorld = world.id; ripplePend = null; rippleOn = null; rippleHint = null; rippleT = 0; if (rippleMem) rippleHide(); } /* a vignette never carries over into the next world */
+    if (ripplePend) { ripplePend.t -= dt; if (ripplePend.t <= 0) { const P = ripplePend; ripplePend = null; rippleShow(P.k, P.replay); if (!P.replay) say('Ripple Stones ' + P.n + '/4', 3200); } }
+    if (!stones.length) { rippleOn = null; rippleHint = null; if (rippleMem) rippleHide(); return; }
+    const busy = dlgActive() || journalOpen();
+    const stillNow = player.grounded && Math.hypot(input.x, input.y) < 0.05 && player.spin <= 0 && player.stun <= 0 && player.v.lengthSq() < 0.5;
+    let onStone: Prop | null = null, nearStone: Prop | null = null, nearD = 1e9;
+    for (const pr of stones) { const d = pr.g.position.distanceTo(player.p); if (d < 2.3 && (!onStone || d < onStone.g.position.distanceTo(player.p))) onStone = pr; if (d < nearD) { nearD = d; nearStone = pr; } }
+    if (nearStone && nearD < 7.5 && !busy) { if (rippleHint !== nearStone) { rippleHint = nearStone; const lit = !!save.flags[nearStone.lit!];
+        say(lit ? nearStone.pd.name + ' · the water is awake. Stand still to see it again' : nearStone.pd.name + ' · stand still on it and watch the water', 3200); } }
+    else if (nearD > 9.5) rippleHint = null;
+    if (onStone !== rippleOn) { rippleOn = onStone; rippleT = 0; rippleChimed = 0; }
+    if (rippleReplay && rippleReplay.g.position.distanceTo(player.p) > 4.5) rippleReplay = null; /* a lit stone replays once per visit */
+    if (onStone && !busy && !ripplePend) {
+      const done = !!save.flags[onStone.lit!];
+      if (stillNow) rippleT += dt; else rippleT = Math.max(0, rippleT - dt * 2.5);
+      const prog = Math.min(1, rippleT / RIPPLE_NEED);
+      const R = onStone.g.userData.ripple;
+      if (R) R.prog = done ? 0 : prog;
+      if (!done || rippleReplay !== onStone) {
+        const c = Math.floor(prog * 3 + 1e-6); if (c > rippleChimed) { rippleChimed = c; if (c < 3) chime(520 + c * 130, 0.07); }
+        if (prog >= 1) {
+          const k = PLATES.findIndex((_, j) => PLATE_FLAG(j) === onStone!.lit);
+          rippleBurst(onStone); chime(880, 0.14); setTimeout(() => chime(1318, 0.09), 160);
+          if (!done) {
+            flag(onStone.lit!); lightProp(onStone, false);
+            const n = rippleCount();
+            ripplePend = { k, replay: false, t: 0.65, n };
+            if (PLATES.every((_, j) => save.flags[PLATE_FLAG(j)]) && flag('platesAll')) { learn('plates'); setTimeout(() => say('All four Ripple Stones glow · something waits in the garden', 4200), 3800); }
+          } else { rippleReplay = onStone; ripplePend = { k, replay: true, t: 0.65, n: 0 }; }
+          rippleT = 0; rippleChimed = 0; if (R) R.prog = 0;
+        }
+      }
+    } else if (rippleOn && rippleT > 0) { rippleT = Math.max(0, rippleT - dt * 2.5); const R = rippleOn.g.userData.ripple; if (R && !save.flags[rippleOn.lit!]) R.prog = Math.min(1, rippleT / RIPPLE_NEED); }
+    for (const pr of stones) {
+      const R = pr.g.userData.ripple; if (!R) continue; const lit = !!save.flags[pr.lit!];
+      R.litK += ((lit ? 1 : 0) - R.litK) * Math.min(1, dt * 3);
+      const rings: THREE.Mesh[] = R.rings;
+      rings.forEach((m, i) => { const mat = m.material as THREE.MeshBasicMaterial;
+        const idle = GQ.level === 'low' ? 0.34 : 0.3 + 0.1 * Math.sin(time * 1.6 - i * 0.9);
+        const filled = !lit && R.prog > 0 ? Math.max(0, Math.min(1, R.prog * 3 - i)) : 0;
+        const want = Math.max(idle, filled, R.litK * (0.8 + (GQ.level === 'low' ? 0 : 0.15 * Math.sin(time * 2 - i))));
+        mat.opacity += (want - mat.opacity) * Math.min(1, dt * 8);
+        mat.color.setHex(lit || R.litK > 0.5 ? 0xb8f8ff : filled > 0.05 ? 0xd8fbff : 0x6fb8d8);
+        m.scale.setScalar(filled > 0 && filled < 1 ? 0.92 + 0.08 * filled : 1);
+      });
+      if (lit) { const hm = pr.halo.material as THREE.SpriteMaterial; hm.opacity = Math.max(hm.opacity, 0.55 + (GQ.level === 'low' ? 0 : 0.15 * Math.sin(time * 1.8))); }
+      if (R.waveT >= 0) { R.waveT += dt; const w: THREE.Mesh = R.wave; const u = R.waveT / 1.3;
+        if (u >= 1) { R.waveT = -1; w.visible = false; } else { w.visible = true; w.scale.setScalar(0.4 + u * 5.2); (w.material as THREE.MeshBasicMaterial).opacity = 0.9 * (1 - u) * (1 - u); } }
+    }
+    if (rippleMem) { rippleMem.t += dt; if (rippleMem.t > 5.6 || busy) rippleHide(); }
+  }
   function act7Tick(dt: number) {
     if ((save.flags.gallopCup || save.flags.ascended || save.flags.keepersTrial) && !save.journal.includes('extras7')) learn('extras7'); /* set by finishing an M7 side mission */
     const tot = totalSpores(); if (crownSeen < 0) crownSeen = tot;
@@ -1599,9 +1694,7 @@ export function startGame(canvas: HTMLCanvasElement) {
     if (world.id === 'deeds') { if (!dailyG || !dailyG.parent) buildDaily();
       if (dailyG && dailyG.position.distanceTo(player.p) < 2.4) { const r = claimDaily(); if (r.fresh) { dailyInfo = { isle: dailyG.userData.isle, streak: r.streak }; sfx('restore'); G$.fx.emit({ p: dailyG.position, n: up, count: 50, color: 0xffb8e0, speed: 6, life: 0.9, size: 0.3, drag: 2 }); say(`The daily isle blooms for you · ${r.streak}-day streak`, 4000); } }
       if (dailyG) dailyG.rotation.y += dt * 0.4; } else if (dailyG) dailyG = null;
-    if (stillT > 2.5 && !dlgActive()) for (const pr of props) if (pr.kind === 'plate' && pr.lit && !save.flags[pr.lit] && pr.g.position.distanceTo(player.p) < 2.8) {
-      const k = PLATES.findIndex((_, j) => PLATE_FLAG(j) === pr.lit); flag(pr.lit); lightProp(pr, true); sfx('learn'); runScript('plate' + k);
-      if (PLATES.every((_, j) => save.flags[PLATE_FLAG(j)]) && flag('platesAll')) { learn('plates'); say('All four memories · something waits in the garden', 4000); } break; }
+    rippleTick(dt); /* NB39: Ripple Stones (proximity hint, ring fill while standing still, shockwave, memory vignette) */
     if (signCount(save.flags) >= SIGNS.length && flag('signsAll')) { learn('sixsigns'); runScript('signsAll'); }
   }
   function act6Tick(dt: number) {
@@ -1728,7 +1821,7 @@ export function startGame(canvas: HTMLCanvasElement) {
     (window as any).__lastDive = { to: out ? 'below' : 'above', t: time };
   }
   function lightProp(pr: Prop, fx: boolean) {
-    const LIT: Record<string, number> = { seam: 0xffd86b, pylon: 0xffd86b, relocker: 0xff2bd6, gatearch: 0xffd86b, lantern: 0xffd86b, stone: 0x7fe3ff, shroom: 0xd8a0ff, brazier: 0xff8a3a, bell: 0xffe8a0, crate: 0xa8ffe0, chime: 0xfff0c8, lotus: 0xffa8d8, sundial: 0xffd890, chest: 0x5fd6a0, terminal: 0xffc04a, camera: 0xff3048, anchor: 0x9aff8a, anvil: 0xffa04a, altar: 0xffd86b, erastone: 0x9ab8ff, glyph: 0xbfe8ff, star: 0xfff0c8 } as const;
+    const LIT: Record<string, number> = { seam: 0xffd86b, pylon: 0xffd86b, relocker: 0xff2bd6, gatearch: 0xffd86b, lantern: 0xffd86b, stone: 0x7fe3ff, shroom: 0xd8a0ff, brazier: 0xff8a3a, bell: 0xffe8a0, crate: 0xa8ffe0, chime: 0xfff0c8, lotus: 0xffa8d8, sundial: 0xffd890, chest: 0x5fd6a0, terminal: 0xffc04a, camera: 0xff3048, anchor: 0x9aff8a, anvil: 0xffa04a, altar: 0xffd86b, erastone: 0x9ab8ff, glyph: 0xbfe8ff, star: 0xfff0c8, plate: 0x9ff0ff } as const;
     const col = pr.pd?.color ?? LIT[pr.kind]; LIT[pr.kind] = col; /* M6: pylons and Gate arches light in their Land's colour */
     pr.on = true; pr.lamp.color.setHex(LIT[pr.kind]); glow(pr.g.children.find(c => (c as THREE.Mesh).material === pr.lamp) as THREE.Mesh);
     (pr.halo.material as THREE.SpriteMaterial).opacity = 0.85; (pr.halo.material as THREE.SpriteMaterial).color.setHex(LIT[pr.kind]);
