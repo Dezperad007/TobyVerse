@@ -2,6 +2,7 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { part } from './propart';
+import { lite, em, fl, sp, flame, sparks } from './structart';
 import { toon } from './gfx';
 const cyl = (rt: number, rb: number, h: number, s = 12, open = false) => new THREE.CylinderGeometry(rt, rb, h, s, 1, open);
 const box = (x: number, y: number, z: number) => new THREE.BoxGeometry(x, y, z);
@@ -116,21 +117,40 @@ export function satobyPerch(): THREE.Mesh {
 const cone = (r: number, h: number, s = 6) => new THREE.ConeGeometry(r, h, s);
 /** terrace dressing: lily stone lanterns (Lily Terrace) or basalt braziers with embers (Ember Terrace), one merged body */
 export function terraceProp(kind: 'lily' | 'ember', seed: number): THREE.BufferGeometry[] {
-  const P: THREE.BufferGeometry[] = [];
-  if (kind === 'lily') {
+  const P: THREE.BufferGeometry[] = [], lo = lite();
+  if (kind === 'lily') { /* NB40: a small kasuga-style stone lantern: hex base, ringed post, a lotus platform, a six-post fire box with a glowing core, a hex roof with curled corners and a jewel */
     const st = 0x9aa8b0, dk = 0x6a7880;
-    P.push(part(cyl(0.34, 0.42, 0.16, 8).translate(0, 0.08, 0), dk), part(cyl(0.12, 0.16, 0.7, 8).translate(0, 0.5, 0), st), part(box(0.5, 0.42, 0.5).translate(0, 1.05, 0), st));
-    P.push(part(box(0.3, 0.26, 0.52).translate(0, 1.06, 0), 0xffe9a8), part(box(0.52, 0.26, 0.3).translate(0, 1.06, 0), 0xffe9a8));
-    P.push(part(cone(0.5, 0.32, 4).rotateY(Math.PI / 4).translate(0, 1.42, 0), dk), part(new THREE.SphereGeometry(0.07, 6, 4).translate(0, 1.6, 0), st));
+    P.push(part(cyl(0.34, 0.42, 0.16, 6).translate(0, 0.08, 0), dk), part(cyl(0.24, 0.3, 0.08, 6).translate(0, 0.2, 0), st), part(cyl(0.1, 0.13, 0.56, lo ? 6 : 10).translate(0, 0.52, 0), st));
+    P.push(part(cyl(0.3, 0.15, 0.12, 6).translate(0, 0.86, 0), dk), part(cyl(0.27, 0.27, 0.04, 6).translate(0, 0.94, 0), st), part(cyl(0.27, 0.27, 0.04, 6).translate(0, 1.22, 0), st));
+    for (let i = 0; i < 6; i++) { const a = i * Math.PI / 3; P.push(part(box(0.05, 0.26, 0.05).translate(Math.sin(a) * 0.22, 1.08, Math.cos(a) * 0.22), st)); }
+    P.push(em(part(cyl(0.18, 0.18, 0.24, 6).translate(0, 1.08, 0), 0xffe2a0)));
+    P.push(part(cyl(0.5, 0.48, 0.05, 6).translate(0, 1.265, 0), dk), part(cyl(0.08, 0.48, 0.22, 6).translate(0, 1.4, 0), dk), part(new THREE.SphereGeometry(0.075, 8, 6).scale(1, 1.25, 1).translate(0, 1.57, 0), st));
+    if (!lo) { P.push(part(new THREE.TorusGeometry(0.12, 0.02, 4, 10).rotateX(Math.PI / 2).translate(0, 0.52, 0), dk));
+      for (let i = 0; i < 6; i++) P.push(part(cone(0.035, 0.13, 4).translate(0, 0.065, 0).rotateX(0.75).translate(0, 1.27, 0.5).rotateY(i * Math.PI / 3), dk)); }
     P.push(part(new THREE.CircleGeometry(0.34, 10).rotateX(-Math.PI / 2).translate(0.5, 0.02, 0.2), 0x3f9a5a));
-  } else {
-    const st = 0x3a3036, dk = 0x2a2226;
-    P.push(part(cyl(0.38, 0.48, 0.2, 7).translate(0, 0.1, 0), dk), part(cyl(0.18, 0.28, 0.6, 7).translate(0, 0.5, 0), st), part(cyl(0.5, 0.26, 0.3, 9).translate(0, 0.95, 0), st));
-    P.push(part(cyl(0.44, 0.44, 0.04, 9).translate(0, 1.09, 0), 0xff7a2a), part(new THREE.SphereGeometry(0.16, 6, 4).scale(1, 0.6, 1).translate(0.1, 1.12, 0), 0xffb84a), part(cone(0.14, 0.4, 5).translate(-0.06, 1.3, 0.04), 0xffd86b));
+  } else { /* NB40: a basalt brazier: footed base and banded shaft, a turned bowl with a gilt rim, a glowing coal bed with living flames and sparks */
+    const st = 0x3a3036, dk = 0x2a2226, gild = 0xb8904a;
+    P.push(part(cyl(0.38, 0.48, 0.2, 7).translate(0, 0.1, 0), dk), part(cyl(0.18, 0.28, 0.6, 7).translate(0, 0.5, 0), st));
+    P.push(part(new THREE.LatheGeometry([[0.2, 0.8], [0.3, 0.84], [0.44, 0.96], [0.5, 1.08], [0.53, 1.11], [0.5, 1.13], [0.42, 1.06]].map(([r, y]) => new THREE.Vector2(r, y)), lo ? 9 : 18), st));
+    P.push(part(new THREE.TorusGeometry(0.52, 0.025, 4, lo ? 12 : 24).rotateX(Math.PI / 2).translate(0, 1.115, 0), gild), part(new THREE.TorusGeometry(0.22, 0.03, 4, 12).rotateX(Math.PI / 2).translate(0, 0.62, 0), gild));
+    P.push(part(cyl(0.44, 0.44, 0.04, 9).translate(0, 1.08, 0), 0x2a1410), em(part(new THREE.SphereGeometry(0.2, 8, 4).scale(1, 0.35, 1).translate(0.04, 1.1, 0), 0xd8501a))); /* dark coal bed, a glowing heart */
+    if (!lo) for (let k = 0; k < 7; k++) { const a = k * 0.9 + seed, rr = 0.16 + 0.1 * (k % 3); P.push(em(part(new THREE.DodecahedronGeometry(0.045, 0).translate(Math.cos(a) * rr, 1.11, Math.sin(a) * rr), k % 2 ? 0xff8a2a : 0xb83a12))); }
     for (let k = 0; k < 3; k++) { const a = seed + k * 2.1; P.push(part(new THREE.CylinderGeometry(0.06, 0.12, 0.7 - k * 0.15, 5).rotateZ(0.2).translate(Math.cos(a) * 0.75, 0.3, Math.sin(a) * 0.75), 0x2a2026)); }
+    P.push(...fl(flame(0, 1.08, 0, 0.75, 0.6, seed * 1.3)), ...fl(flame(0.14, 1.07, 0.06, 0.45, 0.35, seed * 1.3 + 2)));
+    const s = sp(sparks(0, 1.15, 0, 1.6, 8, seed)); if (s) P.push(s);
   }
   return P;
 }
+/** NB40: a Gate pylon on the Continent: a stepped drum, an entasis fluted shaft with carved bronze bands, corbelled capital and claws cradling the crystal (same base footprint as before) */
+export function pylonBody(): THREE.Mesh { const P: THREE.BufferGeometry[] = [], lo = lite(), st = 0x8a8478, dk = 0x6a6458, lt = 0xb0aa98, br = 0x9a7a3a, sg = lo ? 8 : 16;
+  P.push(part(cyl(1.1, 1.4, 0.4, sg).translate(0, 0.2, 0), dk), part(cyl(0.82, 0.98, 0.18, sg).translate(0, 0.49, 0), st), part(new THREE.TorusGeometry(0.66, 0.06, 4, sg * 2).rotateX(Math.PI / 2).translate(0, 0.6, 0), lt));
+  P.push(part(cyl(0.45, 0.6, 3.6, sg).translate(0, 2.2, 0), st));
+  if (!lo) for (let i = 0; i < 12; i++) { const a = i / 12 * Math.PI * 2; P.push(part(box(0.06, 2.6, 0.04).translate(0, 2.3, 0.55).rotateX(-0.04).rotateY(a), dk)); }
+  for (const y of [3.65, 3.9]) P.push(part(new THREE.TorusGeometry(0.5, 0.045, 4, sg * 2).rotateX(Math.PI / 2).translate(0, y, 0), br));
+  P.push(part(cyl(0.75, 0.5, 0.35, sg).translate(0, 4.1, 0), lt), part(cyl(0.8, 0.8, 0.08, sg).translate(0, 4.31, 0), st));
+  if (!lo) for (let i = 0; i < 4; i++) P.push(part(box(0.16, 0.3, 0.2).translate(0, 3.9, 0.62).rotateY(i * Math.PI / 2 + Math.PI / 4), dk));
+  for (let i = 0; i < 4; i++) P.push(part(cone(0.06, 0.6, 4).rotateZ(-0.35).translate(0.36, 4.62, 0).rotateY(i * Math.PI / 2), br));
+  const m = body(P, true); return m; }
 export const mergedBody = (P: THREE.BufferGeometry[]) => body(P, true);
 /** M9g Mirror Rift dressing: jagged standing mirror shards (violet glass with a cyan edge) and broken Gate stubs, mirrored from the garden */
 export function riftPiece(seed: number): THREE.BufferGeometry[] {

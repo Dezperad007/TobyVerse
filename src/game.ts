@@ -28,6 +28,8 @@ import { Missions, DEV_MISSIONS } from './missions';
 import { groundPass, groundLate, groundCheck } from './ground';
 import { dressWorld } from './worlddress';
 import { clearSolids, addSolidObj, addSolidBounds, addSolidStatic, protectSolids, refreshSolids, collide, solidList } from './solids';
+import { pylonBody } from './hubart';
+import { craftBody } from './structart';
 import { sat0Spire, riftPiece, relayBase, sporeBasin, satobyPerch, terraceProp, mergedBody, observatoryBody, observatoryGlow, gateBase, plotBody, pondEdge, pathStones } from './hubart';
 import { Observatory, OBS_ID, obsWakeSeen, markObsWake, orreryWorlds, memoryScenes } from './observatory';
 import { musicWorld, musicIntensity, musicState } from './music';
@@ -580,7 +582,7 @@ export function startGame(canvas: HTMLCanvasElement) {
         for (let k = 0; k < 6; k++) for (const db of [-0.45, 0.45]) { if ((k + (db > 0 ? 1 : 0)) % 2) continue; const { p, n } = tp.spot({ a: TA + k * Math.PI / 3 + (kind === 'ember' ? 0.12 : 0), b: Math.PI / 2 + db });
           dummy.position.copy(p).addScaledVector(n, -0.06); dummy.quaternion.setFromUnitVectors(new V(0, 1, 0), n); dummy.rotateY(k * 1.3); dummy.scale.setScalar(1.7); dummy.updateMatrix();
           for (const gg of terraceProp(kind, k)) G.push(gg.applyMatrix4(dummy.matrix)); addSolidStatic(p, n, 0.62, 2.6, 'terrace:' + kind); }
-        const m = mergedBody(G); m.userData.noGround = true; m.name = 'terraceDressing'; wg.add(m); } }
+        const m = craftBody(G, true); m.userData.noGround = true; m.name = 'terraceDressing'; wg.add(m); } } /* NB40: glowing lantern cores and living brazier flames ride along as children */
     // sat0's spiral relay
     {
       const g = new THREE.Group(); const awake = !!save.gates.pond;
@@ -1424,7 +1426,7 @@ export function startGame(canvas: HTMLCanvasElement) {
       { const parts: THREE.BufferGeometry[] = []; for (let k = 0; k < 4; k++) parts.push(new THREE.BoxGeometry(0.14, 0.55, 0.14).rotateZ((k % 2 ? 0.5 : -0.5)).translate((k % 2 ? 0.12 : -0.12), 0.3 + k * 0.45, 0)); const m = new THREE.Mesh(mergeGeometries(parts), lamp); g.add(m); }
       lamp.color.setHex(0xff2bd6); g.add(at(lbl('Seam', '#ffb0f0', 2.2, 'spin it shut'), 0, 2.8, 0));
     } else if (pd.kind === 'pylon') { /* M6: a Gate pylon on the Continent; its crystal takes the Land Stone */
-      { const parts: THREE.BufferGeometry[] = [new THREE.CylinderGeometry(1.1, 1.4, 0.4, 8).translate(0, 0.2, 0), new THREE.CylinderGeometry(0.45, 0.6, 3.6, 8).translate(0, 2.2, 0), new THREE.CylinderGeometry(0.75, 0.5, 0.35, 8).translate(0, 4.1, 0)]; g.add(new THREE.Mesh(mergeGeometries(parts), toon(0x8a8478, true))); }
+      g.add(pylonBody()); /* NB40: carved pylon (same base drum) */
       const cr = new THREE.Mesh(new THREE.OctahedronGeometry(0.55, 0), lamp); cr.position.y = 4.85; cr.scale.set(1, 1.4, 1); g.add(cr);
       const band = new THREE.Mesh(new THREE.TorusGeometry(0.62, 0.07, 6, 18), new THREE.MeshBasicMaterial({ color: pd.color ?? 0xffd86b })); band.rotation.x = Math.PI / 2; band.position.y = 1.2; g.add(band);
     } else if (pd.kind === 'relocker') { /* M6: a relocker, a magenta padlock clamped on a Gate */
@@ -1823,7 +1825,7 @@ export function startGame(canvas: HTMLCanvasElement) {
   function lightProp(pr: Prop, fx: boolean) {
     const LIT: Record<string, number> = { seam: 0xffd86b, pylon: 0xffd86b, relocker: 0xff2bd6, gatearch: 0xffd86b, lantern: 0xffd86b, stone: 0x7fe3ff, shroom: 0xd8a0ff, brazier: 0xff8a3a, bell: 0xffe8a0, crate: 0xa8ffe0, chime: 0xfff0c8, lotus: 0xffa8d8, sundial: 0xffd890, chest: 0x5fd6a0, terminal: 0xffc04a, camera: 0xff3048, anchor: 0x9aff8a, anvil: 0xffa04a, altar: 0xffd86b, erastone: 0x9ab8ff, glyph: 0xbfe8ff, star: 0xfff0c8, plate: 0x9ff0ff } as const;
     const col = pr.pd?.color ?? LIT[pr.kind]; LIT[pr.kind] = col; /* M6: pylons and Gate arches light in their Land's colour */
-    pr.on = true; pr.lamp.color.setHex(LIT[pr.kind]); glow(pr.g.children.find(c => (c as THREE.Mesh).material === pr.lamp) as THREE.Mesh);
+    pr.on = true; pr.lamp.color.setHex(LIT[pr.kind]); for (const nm of ['propFlame', 'propSparks']) { const o = pr.g.getObjectByName(nm); if (o) o.visible = true; } /* NB40: braziers and altars catch fire */ glow(pr.g.children.find(c => (c as THREE.Mesh).material === pr.lamp) as THREE.Mesh);
     (pr.halo.material as THREE.SpriteMaterial).opacity = 0.85; (pr.halo.material as THREE.SpriteMaterial).color.setHex(LIT[pr.kind]);
     if (fx) G$.fx.emit({ p: pr.halo.getWorldPosition(new V()), count: 22, color: LIT[pr.kind], speed: 3, spread: 1, life: 0.8, size: 0.28 });
   }

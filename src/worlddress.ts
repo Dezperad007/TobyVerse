@@ -6,9 +6,13 @@ import { toon } from './gfx';
 import { addSolidStatic } from './solids';
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
 import type { Planet } from './planets';
+import { lite, em, fl, sp, flame, sparks, curvedBeam, craftBody } from './structart';
 const V = THREE.Vector3;
 const rock = (r: number, seed: number) => { const g = new THREE.DodecahedronGeometry(r, 0); g.scale(1 + 0.25 * Math.sin(seed * 3.1), 0.6 + 0.2 * Math.cos(seed * 1.7), 1 + 0.2 * Math.sin(seed * 5.3)); g.rotateY(seed); return g; };
 type Recipe = (k: number) => THREE.BufferGeometry[];
+/** NB40: freeze a recipe's placement measure (height, base radius) at its pre-upgrade value, so richer models keep every spot, footprint and spacing exactly */
+const fix = (r: Recipe, h: number, foot: number): Recipe => Object.assign(r, { meas: [h, foot] });
+const lathe = (pts: number[][], s: number) => new THREE.LatheGeometry(pts.map(([r, y]) => new THREE.Vector2(r, y)), s);
 /** a stacked cairn of three to five flat stones with a moss cap */
 const cairn: Recipe = k => { const P: THREE.BufferGeometry[] = []; let y = 0; const n = 3 + (k % 3);
   for (let i = 0; i < n; i++) { const r = 0.42 - i * 0.07, h = r * 0.55; P.push(part(rock(r, k * 7 + i).translate(0.04 * Math.sin(i * 2 + k), y + h * 0.5, 0.04 * Math.cos(i * 3 + k)), i % 2 ? 0x8a8f98 : 0x9aa0a8)); y += h * 0.85; }
@@ -19,9 +23,15 @@ const fern: Recipe = k => { const P: THREE.BufferGeometry[] = [];
   if (k % 2 === 0) { P.push(part(rock(0.5, k).translate(0.7, 0.18, 0.2), 0x6a7a70), part(new THREE.SphereGeometry(0.42, 8, 5, 0, Math.PI * 2, 0, Math.PI / 2).scale(1.1, 0.45, 1).translate(0.7, 0.32, 0.2), 0x4f8a4a)); }
   return P; };
 /** a broken column drum and a fallen capital (the Gate Court) */
-const ruin: Recipe = k => { const P: THREE.BufferGeometry[] = [];
-  P.push(part(new THREE.CylinderGeometry(0.32, 0.34, 0.6 + (k % 3) * 0.35, 8).translate(0, 0.3 + (k % 3) * 0.17, 0), 0xa8a294), part(new THREE.BoxGeometry(0.8, 0.14, 0.8).translate(0, 0.07, 0), 0x8a8478));
-  P.push(part(new THREE.BoxGeometry(0.5, 0.18, 0.5).rotateY(0.5).rotateZ(0.3).translate(0.75, 0.12, 0.3), 0xa8a294), part(new THREE.SphereGeometry(0.16, 6, 4).scale(1.2, 0.5, 1).translate(-0.35, 0.05, 0.4), 0x5f8a4a)); return P; };
+const ruin: Recipe = fix(k => { const P: THREE.BufferGeometry[] = [], lo = lite(), st = 0xa8a294, sd = 0x8a8478, lt = 0xc4bea8, moss = 0x5f8a4a, h = 0.6 + (k % 3) * 0.35;
+  P.push(gpart(cyl(0.32, 0.34, h, lo ? 8 : 16).translate(0, h / 2, 0), sd, lt, 0, h + 0.1, 0.25), gpart(rbox(0.8, 0.14, 0.8, 0.03).translate(0, 0.07, 0), 0x6a6458, sd, 0, 0.14, 0.2));
+  if (!lo) { for (let i = 0; i < 12; i++) { const a = i / 12 * Math.PI * 2; P.push(part(box(0.045, h - 0.12, 0.03).translate(0, h / 2 + 0.04, 0.322).rotateY(a), mix(sd, 0x000000, 0.15))); } /* flutes */
+    for (let i = 0; i < 3; i++) { const a = k + i * 2.1; P.push(part(box(0.16, 0.08, 0.14).rotateZ(0.4 * (i - 1)).rotateY(a).translate(Math.cos(a) * 0.16, h + 0.02, Math.sin(a) * 0.16), st)); } } /* broken top */
+  const cap = new THREE.Matrix4().makeRotationY(0.5).premultiply(new THREE.Matrix4().makeRotationZ(0.3)).setPosition(0.75, 0.12, 0.3);
+  P.push(gpart(rbox(0.5, 0.18, 0.5, 0.03).applyMatrix4(cap), sd, st, 0, 0.35, 0.2));
+  if (!lo) for (const s of [-1, 1]) P.push(part(new THREE.TorusGeometry(0.07, 0.025, 4, 10).translate(0, 0, s * 0.255).applyMatrix4(cap), lt)); /* volutes on the fallen capital */
+  P.push(part(sph(0.16, 6, 4).scale(1.2, 0.5, 1).translate(-0.35, 0.05, 0.4), moss), part(sph(0.18, 7, 4).scale(1.1, 0.35, 0.9).translate(0.05, h - 0.02, 0.12), moss));
+  return P; }, 0.6, 1.17097);
 /* ---- M9k hero set pieces: 3-6 m tall, readable from the gameplay camera ---- */
 const cyl = (rt: number, rb: number, h: number, sg = 8) => new THREE.CylinderGeometry(rt, rb, h, sg);
 const box = (x: number, y: number, z: number) => new THREE.BoxGeometry(x, y, z);
@@ -35,37 +45,79 @@ const gpart = (geo: THREE.BufferGeometry, lo: number, hi: number, y0: number, y1
 const mix = (h1: number, h2: number, f: number) => new THREE.Color(h1).lerp(new THREE.Color(h2), f).getHex();
 const rbox = (x: number, y: number, z: number, r = 0.12) => new RoundedBoxGeometry(x, y, z, 2, r);
 /** a trilithon (M9l): bevelled two-tone stones, weathered lean, moss caps dripping over the lintel, a footing slab, rubble */
-const trilithon: Recipe = k => { const P: THREE.BufferGeometry[] = [], st = k % 2 ? 0x9a9fa8 : 0xa8aab0, dk = 0x6e737c, moss = 0x5f9a4a;
+const trilithon: Recipe = fix(k => { const lo = lite(); const P: THREE.BufferGeometry[] = [], st = k % 2 ? 0x9a9fa8 : 0xa8aab0, dk = 0x6e737c, moss = 0x5f9a4a;
   P.push(gpart(rbox(3.4, 0.28, 1.3, 0.1).translate(0, 0.08, 0), dk, 0x8a8f98, 0, 0.25));
   for (const sx of [-1, 1]) { P.push(gpart(rbox(0.72, 2.2, 0.66, 0.14).rotateZ(sx * 0.035).translate(sx * 1.05, 1.25, 0), dk, st, 0.2, 2.35, 0.25));
     P.push(gpart(sph(0.34, 10, 6).scale(1.2, 0.5, 1.1).translate(sx * 1.05 + 0.05, 0.3, 0.32), 0x3f7a3a, moss, 0, 0.5, 0.1)); }
   P.push(gpart(rbox(3.1, 0.55, 0.78, 0.16).rotateZ(0.025).translate(0, 2.6, 0), dk, st, 2.33, 2.9, 0.25));
   P.push(gpart(sph(0.5, 12, 6).scale(2.4, 0.32, 0.95).translate(0.25, 2.88, 0), 0x3f7a3a, 0x7ab85a, 2.75, 3.05, 0.1));
   for (const x of [-0.6, 0.9]) P.push(gpart(cyl(0.1, 0.02, 0.5, 5).translate(x, 2.2, 0.38), 0x3f7a3a, moss, 1.95, 2.45, 0.1));
-  for (let i = 0; i < 3; i++) P.push(gpart(rock(0.26, k + i).translate(-1.7 + i * 1.6, 0.12, 0.85 - i * 0.55), dk, st, 0, 0.3)); return P; };
+  for (let i = 0; i < 3; i++) P.push(gpart(rock(0.26, k + i).translate(-1.7 + i * 1.6, 0.12, 0.85 - i * 0.55), dk, st, 0, 0.3)); if (!lo) { for (let i = 0; i < 3; i++) P.push(em(part(box(0.05, 0.26, 0.02).rotateZ((i - 1) * 0.5).translate(-0.4 + i * 0.4, 2.6, 0.4), 0x8fe6c0))); P.push(part(box(2.6, 0.035, 0.02).translate(0, 2.36, 0.395), dk), part(box(2.6, 0.035, 0.02).translate(0, 2.84, 0.395), dk)); for (let i = 0; i < 5; i++) P.push(part(sph(0.07, 5, 3).scale(1, 0.3, 1).translate(-1.0 + (i % 2) * 2.1, 0.7 + i * 0.32, 0.33), 0x9ab87a)); }
+  return P; }, 3.04, 2.15954);
 /** a giant moss boulder with a fern crown and a small waterfall-free pool rim */
 const mossBoulder: Recipe = k => { const P: THREE.BufferGeometry[] = [];
   P.push(part(rock(1.6, k).translate(0, 0.9, 0), 0x6a7a70), part(sph(1.5, 12, 6).scale(1.1, 0.45, 1.0).translate(0.1, 1.6, 0.05), 0x4f8a4a));
   for (let i = 0; i < 7; i++) P.push(part(cone(0.18, 1.6, 4).scale(1, 1, 0.3).translate(0, 0.75, 0).rotateZ(0.5 + 0.12 * (i % 3)).rotateY(i * 0.9 + k).translate(0.2, 1.9, 0), i % 2 ? 0x3f8f4e : 0x5aa060));
   return P; };
 /** a tall wind banner: pole, crossbar, long streamer and a stone foot */
-const banner = (col: number): Recipe => k => { const P: THREE.BufferGeometry[] = [];
-  P.push(part(cyl(0.08, 0.1, 4.6, 6).translate(0, 2.3, 0), 0x6a5030), part(box(1.4, 0.08, 0.08).translate(0.5, 4.3, 0), 0x6a5030), part(cyl(0.4, 0.5, 0.3, 8).translate(0, 0.15, 0), 0x8a8f98));
-  const cl = new THREE.PlaneGeometry(1.1, 2.4, 1, 6); { const q = cl.attributes.position; for (let i = 0; i < q.count; i++) { const y = q.getY(i); q.setZ(i, 0.18 * Math.sin(y * 2.2 + k)); } }
-  P.push(part(cl.translate(0.55, 3.05, 0), col), part(cl.clone().rotateY(Math.PI).translate(1.1, 0, 0), col)); return P; };
+const banner = (col: number): Recipe => fix(k => { const P: THREE.BufferGeometry[] = [], lo = lite(), brass = 0xc8a04a, st = 0x8a8f98, sd = 0x6a6f78, trim = mix(col, 0x000000, 0.5), emb = mix(col, 0xffffff, 0.8), dot = mix(col, 0x401010, 0.35);
+  P.push(gpart(cyl(0.4, 0.5, 0.2, lo ? 8 : 14).translate(0, 0.1, 0), sd, st, 0, 0.2, 0.2), gpart(cyl(0.24, 0.33, 0.16, lo ? 8 : 14).translate(0, 0.28, 0), sd, st, 0.2, 0.36, 0.2));
+  P.push(gpart(cyl(0.062, 0.085, 4.5, 8).translate(0, 2.58, 0), 0x241208, 0x5a3a22, 0.3, 4.8, 0.1));
+  for (const y of lo ? [0.45, 4.27] : [0.45, 1.05, 4.27]) P.push(part(cyl(0.092, 0.092, 0.07, 8).translate(0, y, 0), brass));
+  P.push(part(sph(0.085, 8, 6).scale(1, 1.35, 1).translate(0, 4.9, 0), brass), part(cone(0.03, 0.16, 6).translate(0, 5.06, 0), brass), part(cyl(0.05, 0.07, 0.08, 8).translate(0, 4.8, 0), brass));
+  P.push(part(cyl(0.028, 0.028, 1.24, 6).rotateZ(Math.PI / 2).translate(0.62, 4.3, 0), 0x3a2418), part(sph(0.045, 6, 4).translate(1.24, 4.3, 0), brass));
+  /* the nobori cloth: a rippling panel painted with a dark border and a pale crest disc, double-faced */
+  const W = 1.05, H = 2.5, cl = new THREE.PlaneGeometry(W, H, lo ? 3 : 18, lo ? 8 : 44); { const q = cl.attributes.position; for (let i = 0; i < q.count; i++) { const x = q.getX(i), y = q.getY(i); q.setZ(i, 0.16 * Math.sin(y * 2.2 + k) * (0.35 + 0.65 * (x + W / 2) / W) + 0.03 * Math.sin(x * 6 + y)); } }
+  const front = part(cl, col); { const q = front.attributes.position, c = front.attributes.color, C = new THREE.Color();
+    for (let i = 0; i < q.count; i++) { const u = (q.getX(i) + W / 2) / W, v = (q.getY(i) + H / 2) / H, dx = (u - 0.5) * W, dy = (v - 0.76) * H, r = Math.hypot(dx, dy);
+      C.setHex(u < 0.09 || u > 0.93 || v > 0.955 || v < 0.035 ? trim : lo ? col : r < 0.1 ? dot : r < 0.25 ? emb : (r < 0.29 ? trim : col)); const sh = 0.85 + 0.15 * v; c.setXYZ(i, C.r * sh, C.g * sh, C.b * sh); } }
+  const back = front.clone(); { const q = back.attributes.position, n = back.attributes.normal, c = back.attributes.color; for (let i = 0; i < q.count; i += 3) for (const A of [q, n, c]) { const x = A.getX(i + 1), y = A.getY(i + 1), z = A.getZ(i + 1); A.setXYZ(i + 1, A.getX(i + 2), A.getY(i + 2), A.getZ(i + 2)); A.setXYZ(i + 2, x, y, z); }
+    for (let i = 0; i < n.count; i++) n.setXYZ(i, -n.getX(i), -n.getY(i), -n.getZ(i)); back.translate(0, 0, -0.006); }
+  P.push(front.translate(0.6, 3.02, 0), back.translate(0.6, 3.02, 0));
+  if (!lo) { for (const y of [2.2, 3.0, 3.8]) P.push(part(new THREE.TorusGeometry(0.1, 0.018, 4, 10).rotateX(Math.PI / 2).translate(0.02, y, 0), brass)); /* chi loops on the pole */
+    for (const x of [0.1, 1.1]) P.push(part(cone(0.04, 0.16, 5).rotateX(Math.PI).translate(x, 1.7, 0.16 * Math.sin(-1.25 * 2.2 + k) * (0.35 + 0.65 * (x - 0.075) / W)), brass)); }
+  return P; }, 4.6, 0.5);
 /** a torii gate */
-const torii = (col: number): Recipe => k => { const P: THREE.BufferGeometry[] = []; void k;
-  for (const sx of [-1, 1]) P.push(part(cyl(0.16, 0.2, 3.6, 10).translate(sx * 1.3, 1.8, 0), col), part(cyl(0.26, 0.26, 0.3, 10).translate(sx * 1.3, 0.15, 0), 0x2a2226));
-  const beam = new THREE.BoxGeometry(3.8, 0.24, 0.36, 10, 1, 1); { const q = beam.attributes.position; for (let i = 0; i < q.count; i++) { const x = q.getX(i); q.setY(i, q.getY(i) + 0.04 * x * x); } }
-  P.push(part(beam.translate(0, 3.7, 0), 0x2a2226), part(box(3.1, 0.18, 0.26).translate(0, 3.1, 0), col), part(box(0.24, 0.6, 0.12).translate(0, 3.4, 0.1), col)); return P; };
+const torii = (col: number): Recipe => fix(k => { const P: THREE.BufferGeometry[] = [], lo = lite(), blk = 0x1b1719, stone = 0x8c8a84, stoneD = 0x5e5c58, gold = 0xd8b04a, wood = 0x3a2418, moss = 0x5f8a4a;
+  const colD = mix(col, 0x000000, 0.32), colL = mix(col, 0xffd8b0, 0.16), sg = lo ? 10 : 18;
+  for (const sx of [-1, 1]) { const x = sx * 1.3;
+    P.push(gpart(lathe([[0.001, 0], [0.36, 0], [0.37, 0.08], [0.34, 0.19], [0.28, 0.29], [0.22, 0.34], [0.001, 0.34]], lo ? 8 : 16).translate(x, 0, 0), stoneD, stone, 0, 0.34, 0.15)); /* kamebara stone base */
+    P.push(gpart(cyl(0.222, 0.236, 0.36, sg).translate(x, 0.5, 0), 0x0e0c0e, blk, 0.32, 0.68, 0.1)); /* nemaki: black lacquer collar */
+    P.push(gpart(cyl(0.165, 0.2, 2.86, sg).translate(0, 1.43, 0).rotateZ(sx * 0.022).translate(x, 0.66, 0), colD, colL, 0.66, 3.6, 0.15)); /* hashira, leaning in a touch */
+    P.push(part(box(0.07, 0.32, 0.12).translate(x + sx * 0.24, 2.98, 0), wood)); /* kusabi wedge through the nuki */
+    if (!lo) { P.push(part(new THREE.TorusGeometry(0.229, 0.018, 4, 18).rotateX(Math.PI / 2).translate(x, 0.685, 0), gold), part(cyl(0.2, 0.2, 0.1, 16).translate(x - sx * 0.062, 3.43, 0), blk)); /* brass lip, daiwa */
+      if ((k + (sx > 0 ? 1 : 0)) % 2) P.push(part(new THREE.SphereGeometry(0.22, 8, 5, 0, Math.PI * 2, 0, Math.PI / 2).scale(1.3, 0.45, 1.1).translate(x + sx * 0.12, 0.16, 0.18), moss)); }
+  }
+  P.push(gpart(box(3.52, 0.2, 0.17).translate(0, 2.95, 0), colD, colL, 2.85, 3.05, 0.2)); /* nuki tie-beam, running through and past both pillars */
+  if (!lo) for (const sx of [-1, 1]) P.push(part(box(0.03, 0.2, 0.17).translate(sx * 1.76, 2.95, 0), blk)); /* lacquered nuki end grain */
+  P.push(gpart(box(0.13, 0.5, 0.13).translate(0, 3.27, 0), colD, colL, 3.0, 3.5, 0.15)); /* gakuzuka strut */
+  P.push(part(rbox(0.46, 0.54, 0.07, 0.02).translate(0, 3.26, 0.11), blk)); /* the plaque */
+  if (!lo) { for (const [w, h, x, y] of [[0.46, 0.03, 0, 3.52], [0.46, 0.03, 0, 3.0], [0.03, 0.54, -0.225, 3.26], [0.03, 0.54, 0.225, 3.26]]) P.push(part(box(w, h, 0.02).translate(x, y, 0.15), gold));
+    P.push(em(part(box(0.05, 0.28, 0.012).translate(0, 3.27, 0.152), 0xffd98a)), em(part(box(0.18, 0.035, 0.012).translate(0, 3.33, 0.152), 0xffd98a)), em(part(box(0.14, 0.035, 0.012).translate(0, 3.19, 0.152), 0xffd98a))); }
+  else P.push(em(part(box(0.05, 0.28, 0.012).translate(0, 3.27, 0.152), 0xffd98a)));
+  P.push(gpart(curvedBeam(3.76, 0.17, 0.3, 0.1, lo ? 8 : 14).translate(0, 3.58, 0), 0x0e0c0e, 0x2a2428, 3.48, 3.75, 0.1)); /* shimaki: dark under-beam */
+  P.push(gpart(curvedBeam(4.22, 0.22, 0.4, 0.34, lo ? 10 : 22).translate(0, 3.8, 0), colD, colL, 3.68, 4.25, 0.25)); /* kasagi: the upturned top lintel */
+  P.push(gpart(curvedBeam(4.3, 0.07, 0.46, 0.37, lo ? 10 : 22).translate(0, 3.935, 0), 0x0e0c0e, 0x3a3236, 3.9, 4.4, 0.1)); /* its black copper cap */
+  if (!lo) for (const sx of [-1, 1]) P.push(part(box(0.025, 0.24, 0.44).translate(sx * 2.12, 4.17, 0), gold)); /* gilt end plates */
+  return P; }, 3.9644, 1.54936);
 /** a cluster of big crystal spires */
 const crystals = (col: number, col2: number): Recipe => k => { const P: THREE.BufferGeometry[] = [];
   for (let i = 0; i < 5; i++) { const h = 1.6 + ((k + i * 7) % 5) * 0.5, a = i * 1.3 + k; P.push(part(new THREE.OctahedronGeometry(0.5, 0).scale(0.6, h, 0.6).rotateZ((i - 2) * 0.18).translate(Math.cos(a) * 0.6 * (i ? 1 : 0), h * 0.7, Math.sin(a) * 0.6 * (i ? 1 : 0)), i % 2 ? col : col2)); }
   P.push(part(rock(0.6, k).translate(0, 0.15, 0), 0x5a6070)); return P; };
 /** an obelisk on a stepped base with a glowing cap */
-const obelisk = (col: number, cap: number): Recipe => k => { const P: THREE.BufferGeometry[] = []; void k;
-  P.push(part(box(1.4, 0.3, 1.4).translate(0, 0.15, 0), 0x6a6458), part(box(1.0, 0.25, 1.0).translate(0, 0.42, 0), 0x7a7468), part(cyl(0.3, 0.48, 4.0, 4).rotateY(Math.PI / 4).translate(0, 2.55, 0), col), part(cone(0.32, 0.6, 4).rotateY(Math.PI / 4).translate(0, 4.85, 0), cap));
-  for (const y of [1.6, 3.0]) P.push(part(box(0.62, 0.06, 0.62).translate(0, y, 0), cap)); return P; };
+const obelisk = (col: number, cap: number): Recipe => fix(k => { const P: THREE.BufferGeometry[] = [], lo = lite(), dk = 0x5a5448, md = 0x7a7468, lt = 0x9a9486, capL = mix(cap, 0xffffff, 0.35), moss = 0x5f8a4a;
+  P.push(gpart(rbox(1.5, 0.3, 1.5, 0.05).translate(0, 0.15, 0), dk, md, 0, 0.3, 0.2), gpart(rbox(1.12, 0.24, 1.12, 0.04).translate(0, 0.42, 0), md, lt, 0.3, 0.54, 0.2));
+  P.push(gpart(rbox(0.86, 0.4, 0.86, 0.04).translate(0, 0.74, 0), md, lt, 0.54, 0.94, 0.2), gpart(rbox(0.98, 0.08, 0.98, 0.03).translate(0, 0.98, 0), lt, mix(lt, 0xffffff, 0.2), 0.94, 1.02, 0.1));
+  if (!lo) { P.push(part(box(1.54, 0.04, 1.54).translate(0, 0.27, 0), lt));
+    for (let i = 0; i < 4; i++) { P.push(part(box(0.56, 0.24, 0.03).translate(0, 0.74, 0.43).rotateY(i * Math.PI / 2), dk), em(part(box(0.11, 0.11, 0.02).rotateZ(Math.PI / 4).translate(0, 0.74, 0.452).rotateY(i * Math.PI / 2), capL))); } }
+  const y0 = 1.02, y1 = 4.55, r0 = 0.44, r1 = 0.3, hw = (y: number) => (r0 + (r1 - r0) * (y - y0) / (y1 - y0)) * Math.SQRT1_2;
+  P.push(gpart(cyl(r1, r0, y1 - y0, 4).rotateY(Math.PI / 4).translate(0, (y0 + y1) / 2, 0), mix(col, 0x000000, 0.3), mix(col, 0xffffff, 0.15), y0, y1, 0.2));
+  for (const y of [1.6, 3.0]) { const w = hw(y) * 2 + 0.05; P.push(part(box(w, 0.06, w).translate(0, y, 0), cap)); }
+  if (!lo) for (let f = 0; f < 4; f++) for (let j = 0; j < 7; j++) { const y = 1.8 + j * 0.16 + (j > 3 ? 0.55 : 0); if (y > 4.2) break; const g = j % 3 === 0 ? box(0.14, 0.035, 0.02) : j % 3 === 1 ? box(0.035, 0.11, 0.02) : box(0.07, 0.07, 0.02).rotateZ(Math.PI / 4);
+    P.push(em(part(g.translate(0, y, hw(y) + 0.004).rotateY(f * Math.PI / 2), mix(mix(cap, col, 0.45), 0x000000, 0.25)))); } /* incised glyph inlays: a soft inner light, not a beacon */
+  P.push(part(box(0.5, 0.05, 0.5).translate(0, 4.565, 0), 0xd8b04a), em(part(cone(0.32, 0.6, 4).rotateY(Math.PI / 4).translate(0, 4.89, 0), capL))); /* gilt collar + glowing pyramidion */
+  if (k % 2 === 0) P.push(part(new THREE.SphereGeometry(0.26, 8, 5, 0, Math.PI * 2, 0, Math.PI / 2).scale(1.2, 0.4, 0.9).translate(0.62, 0.28, 0.5), moss));
+  return P; }, 5.15, 0.98995);
 /** a big tree (M9l): tapered, gently curved trunk with root flares; a rounded canopy of clustered blobs, dark underneath and sunlit on top */
 const tree = (leaf: number): Recipe => k => { const P: THREE.BufferGeometry[] = [], bend = 0.35 * (k % 2 ? 1 : -1), bx = (y: number) => bend * (y / 3.2) * (y / 3.2);
   const tr = new THREE.CylinderGeometry(0.2, 0.44, 3.2, 9, 8).translate(0, 1.6, 0); { const q = tr.attributes.position; for (let i = 0; i < q.count; i++) { const y = q.getY(i); q.setX(i, q.getX(i) + bx(y)); q.setZ(i, q.getZ(i) + 0.06 * Math.sin(y * 2.1 + k)); } }
@@ -83,39 +135,82 @@ const giantLotus: Recipe = k => { const P: THREE.BufferGeometry[] = [];
   for (let i = 0; i < 6; i++) P.push(part(sph(0.45, 8, 5).scale(0.5, 0.25, 1.1).rotateX(-1.0).translate(0, 0.7, 0.35).rotateY(i * Math.PI / 3 + 0.3), 0xffc8e8));
   P.push(part(sph(0.3).translate(0, 0.9, 0), 0xffd86b)); return P; };
 /** a forge chimney: stacked stone, an iron band, a glowing mouth */
-const chimney: Recipe = k => { const P: THREE.BufferGeometry[] = []; void k;
-  P.push(part(cyl(0.9, 1.2, 1.0, 8).translate(0, 0.5, 0), 0x3a3036), part(cyl(0.6, 0.85, 3.4, 8).translate(0, 2.7, 0), 0x4a3c40), part(cyl(0.7, 0.7, 0.2, 8).translate(0, 4.4, 0), 0x2a2226));
-  P.push(part(box(0.7, 0.6, 0.2).translate(0, 0.55, 1.05), 0xff7a2a), part(new THREE.TorusGeometry(0.75, 0.06, 4, 16).rotateX(Math.PI / 2).translate(0, 2.2, 0), 0x8a6a4a)); return P; };
+const chimney: Recipe = fix(k => { const P: THREE.BufferGeometry[] = [], lo = lite(), s1 = 0x2a2226, s2 = 0x4a3c40, s3 = 0x5e4e50, rust = 0x8a6a4a, sg = lo ? 8 : 12;
+  const rb = (y: number) => 1.2 - 0.28 * y, rs = (y: number) => 0.85 - 0.25 * (y - 1.07) / 3.3;
+  P.push(gpart(cyl(0.92, 1.2, 1.0, sg).translate(0, 0.5, 0), s1, s2, 0, 1.0, 0.25), part(cyl(0.95, 0.95, 0.1, sg).translate(0, 1.03, 0), s3));
+  P.push(gpart(cyl(0.6, 0.85, 3.3, sg).translate(0, 2.72, 0), s2, s3, 1.05, 4.4, 0.2));
+  if (!lo) { for (const y of [0.33, 0.68]) P.push(part(cyl(rb(y) + 0.015, rb(y) + 0.015, 0.035, sg).translate(0, y, 0), s1));
+    for (let i = 0; i < 6; i++) { const y = 1.5 + i * 0.5; if (Math.abs(y - 2.2) < 0.15 || Math.abs(y - 3.5) < 0.15) continue; P.push(part(cyl(rs(y) + 0.012, rs(y) + 0.012, 0.03, sg).translate(0, y, 0), s1)); } }
+  for (const y of [2.2, 3.5]) { P.push(part(new THREE.TorusGeometry(rs(y) + 0.02, 0.05, 4, sg * 2).rotateX(Math.PI / 2).translate(0, y, 0), 0x2a2026));
+    if (!lo) for (let i = 0; i < 10; i++) { const a = i / 10 * Math.PI * 2; P.push(part(sph(0.035, 5, 3).translate(Math.cos(a) * (rs(y) + 0.07), y, Math.sin(a) * (rs(y) + 0.07)), rust)); } }
+  P.push(part(cyl(0.72, 0.66, 0.16, sg).translate(0, 4.43, 0), s3), part(cyl(0.78, 0.74, 0.1, sg).translate(0, 4.56, 0), s1), part(cyl(0.5, 0.5, 0.02, sg).translate(0, 4.6, 0), 0x120a0a));
+  P.push(em(part(new THREE.TorusGeometry(0.5, 0.035, 4, sg * 2).rotateX(Math.PI / 2).translate(0, 4.6, 0), 0xff6a2a)));
+  /* the firebox: an arched mouth with stone jambs, a sill and a glowing bed */
+  P.push(em(part(box(0.6, 0.5, 0.14).translate(0, 0.5, 1.07), 0xff8a3a)), part(new THREE.TorusGeometry(0.36, 0.08, 4, lo ? 6 : 10, Math.PI).translate(0, 0.74, 1.12), s3));
+  for (const sx of [-1, 1]) P.push(part(box(0.13, 0.52, 0.22).translate(sx * 0.37, 0.48, 1.08), s3)); P.push(part(box(0.92, 0.08, 0.24).translate(0, 0.21, 1.13), s3));
+  P.push(...fl(flame(0, 0.27, 1.16, 0.34, 0.4, k * 1.7)), ...fl(flame(0, 4.58, 0, 0.55, 0.6, k * 1.7 + 0.9)));
+  const s = sp(sparks(0, 4.62, 0, 2.6, 14, k)); if (s) P.push(s);
+  return P; }, 4.5, 1.20208);
 /** a stone lantern, tall (toro) */
-const toro: Recipe = k => { const P: THREE.BufferGeometry[] = []; void k;
-  P.push(part(cyl(0.6, 0.7, 0.3, 6).translate(0, 0.15, 0), 0x7a8088), part(cyl(0.2, 0.26, 1.6, 6).translate(0, 1.1, 0), 0x8a9098), part(cyl(0.55, 0.4, 0.25, 6).translate(0, 2.0, 0), 0x7a8088));
-  P.push(part(box(0.7, 0.6, 0.7).translate(0, 2.42, 0), 0x8a9098), part(box(0.45, 0.4, 0.72).translate(0, 2.42, 0), 0xffe9a8), part(box(0.72, 0.4, 0.45).translate(0, 2.42, 0), 0xffe9a8), part(cone(0.75, 0.55, 6).translate(0, 2.98, 0), 0x6a7078), part(sph(0.12).translate(0, 3.3, 0), 0x8a9098)); return P; };
+const toro: Recipe = fix(k => { const P: THREE.BufferGeometry[] = [], lo = lite(), st = 0x9aa0a6, sd = 0x6a7078, moss = 0x5f8a4a, warm = 0xffd98a;
+  P.push(gpart(cyl(0.6, 0.7, 0.24, 6).translate(0, 0.12, 0), sd, st, 0, 0.24, 0.2), gpart(cyl(0.44, 0.56, 0.14, 6).translate(0, 0.31, 0), sd, st, 0.24, 0.38, 0.2)); /* kiso */
+  if (!lo) for (let i = 0; i < 6; i++) P.push(part(sph(0.13, 6, 4).scale(1, 0.45, 0.7).translate(0, 0.37, 0.43).rotateY(i * Math.PI / 3 + Math.PI / 6), mix(st, 0xffffff, 0.12))); /* carved lotus petals */
+  P.push(gpart(cyl(0.17, 0.21, 1.22, lo ? 8 : 12).translate(0, 0.99, 0), sd, st, 0.38, 1.6, 0.15), part(new THREE.TorusGeometry(0.2, 0.035, 4, lo ? 8 : 14).rotateX(Math.PI / 2).translate(0, 0.99, 0), sd)); /* sao with its fushi node */
+  P.push(gpart(cyl(0.46, 0.24, 0.22, 6).translate(0, 1.71, 0), sd, st, 1.6, 1.82, 0.2), part(cyl(0.47, 0.47, 0.05, 6).translate(0, 1.845, 0), st)); /* chudai */
+  if (!lo) for (let i = 0; i < 6; i++) P.push(part(sph(0.1, 6, 4).scale(1, 0.5, 0.6).translate(0, 1.66, 0.31).rotateY(i * Math.PI / 3 + Math.PI / 6), st));
+  const h0 = 1.87, h1 = 2.4, hr = 0.34; /* hibukuro: six corner posts, frames, a glowing core behind shoji bars */
+  for (let i = 0; i < 6; i++) { const a = i * Math.PI / 3; P.push(part(box(0.08, h1 - h0, 0.08).translate(Math.sin(a) * hr, (h0 + h1) / 2, Math.cos(a) * hr), st)); }
+  P.push(part(cyl(0.4, 0.4, 0.05, 6).translate(0, h0 + 0.02, 0), st), part(cyl(0.4, 0.4, 0.05, 6).translate(0, h1 - 0.02, 0), st));
+  P.push(em(part(cyl(0.27, 0.27, h1 - h0 - 0.08, 6).translate(0, (h0 + h1) / 2, 0), warm)));
+  if (!lo) for (const f of [1, 2, 4, 5]) { const a = f * Math.PI / 3 + Math.PI / 6; for (const o of [-0.09, 0, 0.09]) P.push(part(box(0.022, h1 - h0 - 0.1, 0.02).translate(o, (h0 + h1) / 2, 0.3).rotateY(a), 0x3a3f46)); }
+  P.push(part(cyl(0.84, 0.8, 0.07, 6).translate(0, 2.45, 0), sd), gpart(cyl(0.12, 0.8, 0.36, 6).translate(0, 2.66, 0), sd, mix(sd, st, 0.6), 2.48, 2.84, 0.25)); /* kasa */
+  if (!lo) for (let i = 0; i < 6; i++) P.push(part(cone(0.04, 0.13, 5).translate(0, 0.065, 0).rotateX(0.45).translate(0, 2.47, 0.8).rotateY(i * Math.PI / 3), sd)); /* warabite curls */
+  P.push(part(cyl(0.1, 0.13, 0.08, 10).translate(0, 2.87, 0), sd), part(sph(0.12, 10, 8).scale(1, 1.25, 1).translate(0, 3.03, 0), st), part(cone(0.04, 0.12, 8).translate(0, 3.21, 0), st)); /* hoju */
+  P.push(part(new THREE.SphereGeometry(0.3, 8, 5, 0, Math.PI * 2, 0, Math.PI / 2).scale(1, 0.35, 0.8).translate(0.32, 0.23, 0.22), moss)); if (k % 2) P.push(part(new THREE.SphereGeometry(0.28, 8, 5, 0, Math.PI * 2, 0, Math.PI / 2).scale(1, 0.3, 0.9).translate(-0.18, 2.74, 0.12), moss));
+  return P; }, 3.42, 0.7);
 /** a broken clock pillar with a tilted ring */
-const clockPillar: Recipe = k => { const P: THREE.BufferGeometry[] = [];
-  P.push(part(cyl(0.45, 0.55, 3.2 + (k % 2) * 0.8, 10).translate(0, 1.6 + (k % 2) * 0.4, 0), 0xa8a294), part(box(1.3, 0.3, 1.3).translate(0, 0.15, 0), 0x8a8478));
-  P.push(part(new THREE.TorusGeometry(1.1, 0.09, 6, 28).rotateX(Math.PI / 2).rotateX(1.2).rotateZ(0.3).translate(0, 3.0, 0), 0xd8b04a));
-  for (let i = 0; i < 12; i++) { const a = i / 12 * Math.PI * 2; P.push(part(box(0.08, 0.22, 0.08).rotateZ(a).translate(Math.cos(a + Math.PI / 2) * 0.92, Math.sin(a + Math.PI / 2) * 0.92, 0).rotateX(Math.PI / 2).rotateX(1.2).rotateZ(0.3).translate(0, 3.0, 0), 0xf0d890)); }
-  return P; };
+const clockPillar: Recipe = fix(k => { const P: THREE.BufferGeometry[] = [], lo = lite(), st = 0xa8a294, sd = 0x8a8478, lt = 0xc8c2b0, gold = 0xd8b04a, h = 3.2 + (k % 2) * 0.8;
+  P.push(gpart(rbox(1.3, 0.3, 1.3, 0.05).translate(0, 0.15, 0), sd, st, 0, 0.3, 0.2), gpart(rbox(1.0, 0.18, 1.0, 0.04).translate(0, 0.39, 0), sd, lt, 0.3, 0.48, 0.2));
+  P.push(part(new THREE.TorusGeometry(0.52, 0.07, 5, lo ? 12 : 22).rotateX(Math.PI / 2).translate(0, 0.53, 0), lt));
+  P.push(gpart(cyl(0.45, 0.52, h - 0.55, lo ? 10 : 18).translate(0, 0.5 + (h - 0.55) / 2, 0), sd, lt, 0.5, h, 0.2));
+  if (!lo) { for (let i = 0; i < 12; i++) { const a = i / 12 * Math.PI * 2; P.push(part(box(0.05, h - 0.95, 0.03).translate(0, 0.5 + (h - 0.55) / 2, 0.475).rotateY(a), mix(sd, 0x000000, 0.12))); }
+    for (let i = 0; i < 4; i++) { const a = k + i * 1.6; P.push(part(box(0.28, 0.2 + 0.1 * (i % 2), 0.26).rotateZ(0.25 * (i - 1.5)).rotateY(a).translate(Math.cos(a) * 0.24, h - 0.02, Math.sin(a) * 0.24), st)); } }
+  const R = (g: THREE.BufferGeometry) => g.rotateX(Math.PI / 2).rotateX(1.2).rotateZ(0.3).translate(0, 3.0, 0);
+  P.push(part(R(new THREE.TorusGeometry(1.1, 0.09, 6, lo ? 28 : 48)), gold));
+  if (!lo) P.push(part(R(new THREE.TorusGeometry(0.86, 0.03, 4, 40)), 0xb8903a), part(R(new THREE.TorusGeometry(1.24, 0.025, 4, 48)), 0xb8903a));
+  for (let i = 0; i < 12; i++) { const a = i / 12 * Math.PI * 2, q = i % 3 === 0, g = box(q ? 0.12 : 0.07, q ? 0.3 : 0.2, 0.08).rotateZ(a).translate(Math.cos(a + Math.PI / 2) * 0.96, Math.sin(a + Math.PI / 2) * 0.96, 0);
+    P.push(q ? em(part(R(g), 0xfff0b0)) : part(R(g), 0xf0d890)); }
+  return P; }, 4.11128, 0.91924);
 /** a wind vane pylon with two static rings */
-const pylonRings: Recipe = k => { const P: THREE.BufferGeometry[] = []; void k;
-  P.push(part(cyl(0.12, 0.3, 4.2, 6).translate(0, 2.1, 0), 0x6a7480), part(cyl(0.6, 0.7, 0.3, 6).translate(0, 0.15, 0), 0x56606b));
-  P.push(part(new THREE.TorusGeometry(0.9, 0.06, 4, 24).rotateX(1.3).translate(0, 3.4, 0), 0x7fe3ff), part(new THREE.TorusGeometry(0.6, 0.05, 4, 20).rotateX(0.4).translate(0, 3.4, 0), 0x4fb4fe), part(sph(0.22).translate(0, 4.3, 0), 0xf4f8ff)); return P; };
+const pylonRings: Recipe = fix(k => { const P: THREE.BufferGeometry[] = [], lo = lite(), st = 0x56606b, mt = 0x6a7480, lt = 0x9aa8b8, brass = 0xc8a04a; void k;
+  P.push(gpart(cyl(0.6, 0.7, 0.24, 6).translate(0, 0.12, 0), st, mt, 0, 0.24, 0.2), gpart(cyl(0.4, 0.5, 0.18, 6).translate(0, 0.33, 0), mt, lt, 0.24, 0.42, 0.2));
+  const r = (y: number) => 0.22 - 0.11 * (y - 0.42) / 3.4; P.push(gpart(cyl(0.11, 0.22, 3.4, 8).translate(0, 2.12, 0), mt, lt, 0.42, 3.82, 0.15));
+  for (const y of lo ? [1.6] : [1.0, 1.9, 2.8]) P.push(part(cyl(r(y) + 0.04, r(y) + 0.04, 0.1, 8).translate(0, y, 0), brass));
+  if (!lo) { for (let i = 0; i < 4; i++) P.push(part(cyl(0.17 - i * 0.015, 0.17 - i * 0.015, 0.035, 10).translate(0, 3.88 + i * 0.07, 0), 0xd8e4ec));
+    for (let i = 0; i < 4; i++) P.push(part(box(0.03, 0.03, 0.8).translate(0, 3.4, 0.45).rotateY(i * Math.PI / 2), brass)); }
+  else P.push(part(cyl(0.14, 0.14, 0.2, 8).translate(0, 3.95, 0), 0xd8e4ec));
+  P.push(em(part(new THREE.TorusGeometry(0.9, 0.06, 4, lo ? 20 : 36).rotateX(1.3).translate(0, 3.4, 0), 0x7fe3ff)), em(part(new THREE.TorusGeometry(0.6, 0.05, 4, lo ? 16 : 28).rotateX(0.4).translate(0, 3.4, 0), 0x4fb4fe)));
+  P.push(part(new THREE.TorusGeometry(0.2, 0.03, 4, 12).rotateX(Math.PI / 2).translate(0, 4.14, 0), brass), em(part(sph(0.22, 12, 8).translate(0, 4.3, 0), 0xf4f8ff)));
+  return P; }, 4.52, 0.7);
 /* ---- M15: carved rune pillar (Observatory hall): stepped base, fluted shaft with brass bands, a capital and a crystal finial ---- */
-const runePillar: Recipe = k => { const P: THREE.BufferGeometry[] = []; void k;
+const runePillar: Recipe = fix(k => { const lo = lite(); const P: THREE.BufferGeometry[] = []; void k;
   P.push(gpart(box(1.1, 0.3, 1.1).translate(0, 0.15, 0), 0x4a5468, 0x6a7488, 0, 0.3), gpart(box(0.9, 0.25, 0.9).translate(0, 0.42, 0), 0x5a6478, 0x8a94a8, 0.3, 0.55));
   P.push(gpart(cyl(0.3, 0.36, 4.2, 12).translate(0, 2.65, 0), 0x6a7488, 0xb8c2d2, 0.5, 4.8, 0.2));
   for (let f = 0; f < 6; f++) { const a = f / 6 * Math.PI * 2; P.push(part(box(0.06, 3.6, 0.06).translate(Math.cos(a) * 0.33, 2.65, Math.sin(a) * 0.33), 0x5a6478)); }
   for (const y of [1.1, 2.65, 4.2]) P.push(part(new THREE.TorusGeometry(0.36, 0.05, 5, 16).rotateX(Math.PI / 2).translate(0, y, 0), 0xd8b04a));
-  P.push(gpart(box(0.9, 0.3, 0.9).translate(0, 4.9, 0), 0x8a94a8, 0xdfe6f0, 4.75, 5.05), part(new THREE.OctahedronGeometry(0.28, 0).scale(1, 1.5, 1).translate(0, 5.5, 0), 0x9fd8ff)); return P; };
+  P.push(gpart(box(0.9, 0.3, 0.9).translate(0, 4.9, 0), 0x8a94a8, 0xdfe6f0, 4.75, 5.05), em(part(new THREE.OctahedronGeometry(0.28, 0).scale(1, 1.5, 1).translate(0, 5.5, 0), 0x9fd8ff)));
+  if (!lo) for (let f = 0; f < 4; f++) for (const y of [1.85, 3.4]) P.push(em(part(box(0.07, 0.34, 0.02).translate(0, y, 0.362).rotateY(f * Math.PI / 2 + Math.PI / 4), 0x9fd8ff)));
+  return P; }, 5.92, 0.77782);
 /* ---- M9m: Observatory interior ---- */
 /** a brass lamp post: stepped stone foot, fluted shaft, scrolled arm, a glass lantern with a warm core */
-const lampPost: Recipe = k => { const P: THREE.BufferGeometry[] = []; void k;
+const lampPost: Recipe = fix(k => { const lo = lite(); const P: THREE.BufferGeometry[] = []; void k;
   P.push(gpart(cyl(0.42, 0.5, 0.22, 10).translate(0, 0.11, 0), 0x5a6478, 0x8a94a8, 0, 0.22), gpart(cyl(0.3, 0.36, 0.2, 10).translate(0, 0.32, 0), 0x6a7488, 0x9aa4b8, 0.22, 0.42));
   P.push(gpart(cyl(0.07, 0.1, 2.6, 8).translate(0, 1.7, 0), 0x8a6a2a, 0xe8c25a, 0.4, 3.0, 0.15));
   for (const y of [0.9, 2.2]) P.push(part(new THREE.TorusGeometry(0.11, 0.03, 5, 12).rotateX(Math.PI / 2).translate(0, y, 0), 0xd8b04a));
   P.push(part(new THREE.TorusGeometry(0.28, 0.03, 5, 12, Math.PI).translate(0.28, 3.0, 0), 0xd8b04a));
-  P.push(gpart(cyl(0.2, 0.14, 0.42, 6).translate(0.56, 2.72, 0), 0xfff2c0, 0xfff8e0, 2.5, 2.95, 0), part(cone(0.26, 0.22, 6).translate(0.56, 3.04, 0), 0x8a6a2a), part(sph(0.07).translate(0.56, 3.2, 0), 0xd8b04a));
-  return P; };
+  P.push(em(part(cyl(0.2, 0.14, 0.42, 6).translate(0.56, 2.72, 0), 0xffe6a0)), part(cone(0.26, 0.22, 6).translate(0.56, 3.04, 0), 0x8a6a2a), part(sph(0.07).translate(0.56, 3.2, 0), 0xd8b04a));
+  if (!lo) for (let i = 0; i < 6; i++) { const a = i * Math.PI / 3; P.push(part(box(0.02, 0.44, 0.02).translate(0.56 + Math.sin(a) * 0.18, 2.72, Math.cos(a) * 0.18), 0x8a6a2a)); }
+  return P; }, 3.31, 0.5);
 /** a star-globe on a pedestal: carved plinth, brass meridian ring and a night-blue globe with gold star dots */
 const starGlobe: Recipe = k => { const P: THREE.BufferGeometry[] = [];
   P.push(gpart(rbox(0.8, 0.22, 0.8, 0.06).translate(0, 0.11, 0), 0x5a6478, 0x8a94a8, 0, 0.22), gpart(cyl(0.18, 0.28, 0.9, 8).translate(0, 0.67, 0), 0x6a7488, 0xaab4c8, 0.2, 1.1), gpart(cyl(0.34, 0.22, 0.12, 10).translate(0, 1.16, 0), 0x8a94a8, 0xb8c2d2, 1.1, 1.22));
@@ -186,7 +281,7 @@ export function dressWorld(id: string, planets: Planet[], wg: THREE.Group, spawn
   for (const rc of list) { const pl = planets[rc.planet]; if (!pl || pl.moving) continue; let placed = 0; const clear = 2.4 + rc.scale * 1.6;
     const cands: { s: { p: THREE.Vector3; n: THREE.Vector3 }; k: number }[] = [];
     /* M9l: measure the piece: height sets how far out it must stand to be seen whole; the base outline is the footprint we sink and check */
-    let hMax = 0, foot = 0.3; for (const g of rc.r(0)) { const q = g.attributes.position; for (let i = 0; i < q.count; i++) { const y = q.getY(i); hMax = Math.max(hMax, y); if (y < 0.35) foot = Math.max(foot, Math.hypot(q.getX(i), q.getZ(i))); } g.dispose(); }
+    let hMax = 0, foot = 0.3; const ms = (rc.r as any).meas as number[] | undefined; if (ms) { hMax = ms[0]; foot = ms[1]; } else for (const g of rc.r(0)) { const q = g.attributes.position; for (let i = 0; i < q.count; i++) { const y = q.getY(i); hMax = Math.max(hMax, y); if (y < 0.35) foot = Math.max(foot, Math.hypot(q.getX(i), q.getZ(i))); } g.dispose(); }
     foot = Math.min(foot, 2.2); const H = hMax * rc.scale, bowl = pl.def.shape === 'shell', dMin = rc.dmin ?? (bowl ? 7 : Math.max(6.5, 1.7 * H)), dMax = bowl ? 12.5 : dMin + 10; /* in a bowl the floor rises away from the camera, so stay close */
     if (rc.dirs) rc.dirs.forEach((d, k) => { const s = pl.spot({ dir: d }); if (s) cands.push({ s, k }); });
     else for (let k = 0; k < rc.n * (rc.top ? 60 : 30); k++) { let s;
@@ -237,7 +332,7 @@ export function dressWorld(id: string, planets: Planet[], wg: THREE.Group, spawn
     for (const lat of [0.35, 0.62, 0.85]) { const y = R * lat, rr = Math.sqrt(R * R - y * y) + 0.012; G.push(part(new THREE.TorusGeometry(rr, 0.045, 4, 96).rotateX(Math.PI / 2).translate(c.x, c.y + y + 0.006, c.z), lat === 0.62 ? 0x5fd6a0 : 0xc8a04a)); }
     for (let k = 0; k < 40; k++) { const t = k / 40, az = t * Math.PI * 5, pol = 0.12 + t * 0.95, dir = new V(Math.sin(pol) * Math.cos(az), Math.cos(pol), Math.sin(pol) * Math.sin(az));
       const st = new THREE.CylinderGeometry(0.16, 0.16, 0.04, 6); st.translate(0, R + 0.01, 0); st.applyQuaternion(new THREE.Quaternion().setFromUnitVectors(new V(0, 1, 0), dir)); st.translate(c.x, c.y, c.z); G.push(part(st, k % 3 ? 0x5fd6a0 : 0xd8b04a)); } }
-  if (!G.length) return null; const m = new THREE.Mesh(mergeGeometries(G)!, toon(0xffffff, false, { vertexColors: true })); G.forEach(g => g.dispose());
+  if (!G.length) return null; const m = craftBody(G, false); /* NB40: toon body + one unlit glow mesh + one flame mesh (+ sparks on High/Medium) */
   m.userData.noGround = true; m.name = 'worldDressing'; m.raycast = () => {}; wg.add(m); m.updateMatrixWorld(true);
   m.userData.feet = feet; /* M9l: groundPass registers these, so set pieces are part of the grounding check */
   return m;

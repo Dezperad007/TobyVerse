@@ -41,20 +41,27 @@ const box = (x: number, y: number, z: number) => new THREE.BoxGeometry(x, y, z);
 export const portalLamp = (sx: number, seated: boolean): [number, number, number] => seated ? [sx * 1.95, -0.28, sx * 0.98] : [sx * 2.75, 0, 0.25];
 /** NB34: seat = a ring planet's tube (arch-local units: the tube's minor radius and how far the plinth is sunk): the arch gets a stone cradle slab whose underside is the tube's own curve, so the plinth never overhangs the edge */
 export function portalArch(col: number, locked: boolean, seed: number, seat?: { tube: number; sink: number }): THREE.Mesh {
-  const P: THREE.BufferGeometry[] = []; const stone = locked ? 0x5a6070 : 0x8a92a6, dark = locked ? 0x3a3f4a : 0x5a6276, lite = locked ? 0x70788a : 0xb4bccc;
+  const P: THREE.BufferGeometry[] = [], lo = GQ.level === 'low'; const stone = locked ? 0x5a6070 : 0x8a92a6, dark = locked ? 0x3a3f4a : 0x5a6276, lite = locked ? 0x70788a : 0xb4bccc;
   const bronze = locked ? 0x6a6458 : 0xc89a4a, gem = locked ? 0x4a5060 : col; const G = -1.85;
   // stepped plinth across the whole arch
   P.push(part(box(4.9, 0.22, 1.5).translate(0, G + 0.08, 0), dark), part(box(4.5, 0.18, 1.2).translate(0, G + 0.27, 0), stone));
   for (const sx of [-1, 1]) { const x = sx * 1.95;
     P.push(part(box(0.86, 0.34, 0.86).translate(x, G + 0.52, 0), lite), part(box(0.74, 0.1, 0.74).translate(x, G + 0.74, 0), bronze));
-    P.push(part(cyl(0.27, 0.31, 2.05, 12).translate(x, G + 1.8, 0), stone));
+    P.push(part(cyl(0.27, 0.31, 2.05, lo ? 12 : 20).translate(x, G + 1.8, 0), stone));
+    P.push(part(new THREE.LatheGeometry([[0.001, G + 0.78], [0.4, G + 0.78], [0.39, G + 0.85], [0.33, G + 0.93], [0.001, G + 0.93]].map(([r, y]) => new THREE.Vector2(r, y)), lo ? 10 : 18).translate(x, 0, 0), lite)); /* NB40: a moulded column base */
+    P.push(part(box(0.92, 0.1, 0.52).translate(x, G + 2.78, 0), dark)); /* corbel under the capital */
+    if (!lo) for (let f = 0; f < 10; f++) { const a = f / 10 * Math.PI * 2 + 0.31; if (Math.abs(Math.cos(a)) > 0.85) continue; P.push(part(box(0.04, 1.1, 0.03).translate(0, G + 1.8, 0.29).rotateY(a).translate(x, 0, 0), dark)); } /* flutes (the rune faces stay clear) */
     for (const y of [G + 1.05, G + 2.55]) P.push(part(new THREE.TorusGeometry(0.3, 0.05, 5, 14).rotateX(Math.PI / 2).translate(x, y, 0), bronze));
     P.push(part(box(0.72, 0.22, 0.72).translate(x, G + 2.92, 0), lite));
     // flanking lantern on the outer face
     const [lx, ly, lz] = portalLamp(sx, !!seat); P.push(part(cyl(0.1, 0.14, 0.9, 6).translate(lx, G + 0.75 + ly, lz), dark), part(box(0.34, 0.06, 0.34).translate(lx, G + 1.22 + ly, lz), bronze), part(new THREE.ConeGeometry(0.26, 0.24, 4).rotateY(Math.PI / 4).translate(lx, G + 1.72 + ly, lz), bronze));
+    /* NB40: the lantern's fire box (four posts and a top frame around the flame), an eave under the roof and a finial */
+    for (const ax of [-1, 1]) for (const az of [-1, 1]) P.push(part(box(0.035, 0.36, 0.035).translate(lx + ax * 0.13, G + 1.43 + ly, lz + az * 0.13), dark));
+    P.push(part(box(0.34, 0.04, 0.34).translate(lx, G + 1.62 + ly, lz), bronze), part(box(0.42, 0.03, 0.42).translate(lx, G + 1.615 + ly, lz), dark), part(new THREE.SphereGeometry(0.05, 6, 4).translate(lx, G + 1.88 + ly, lz), bronze));
+    if (!lo) for (let i = 0; i < 4; i++) P.push(part(new THREE.ConeGeometry(0.025, 0.1, 4).translate(0, 0.05, 0).rotateX(0.8).translate(0, G + 1.6 + ly, 0.28).rotateY(i * Math.PI / 2 + Math.PI / 4).translate(lx, 0, lz), bronze));
   }
   // the arch over the ring, with carved voussoir bands and a keystone emblem
-  const AY = G + 3.03; P.push(part(new THREE.TorusGeometry(1.95, 0.3, 8, 28, Math.PI).translate(0, AY, 0), stone), part(new THREE.TorusGeometry(1.95, 0.08, 5, 28, Math.PI).translate(0, AY, 0.3), bronze), part(new THREE.TorusGeometry(1.95, 0.08, 5, 28, Math.PI).translate(0, AY, -0.3), bronze));
+  const AY = G + 3.03; if (!lo) P.push(part(new THREE.TorusGeometry(1.64, 0.05, 4, 28, Math.PI).translate(0, AY, 0.26), dark), part(new THREE.TorusGeometry(1.64, 0.05, 4, 28, Math.PI).translate(0, AY, -0.26), dark)); P.push(part(new THREE.TorusGeometry(1.95, 0.3, 8, 28, Math.PI).translate(0, AY, 0), stone), part(new THREE.TorusGeometry(1.95, 0.08, 5, 28, Math.PI).translate(0, AY, 0.3), bronze), part(new THREE.TorusGeometry(1.95, 0.08, 5, 28, Math.PI).translate(0, AY, -0.3), bronze));
   for (let k = 1; k < 8; k++) { const a = k / 8 * Math.PI; P.push(part(box(0.1, 0.66, 0.66).rotateZ(a - Math.PI / 2).translate(Math.cos(a) * 1.95, AY + Math.sin(a) * 1.95, 0), dark)); }
   P.push(part(box(0.62, 0.74, 0.74).translate(0, AY + 1.95, 0), lite), part(new THREE.OctahedronGeometry(0.26, 0).scale(0.8, 1.2, 0.5).translate(0, AY + 1.95, 0.4), gem), part(new THREE.OctahedronGeometry(0.26, 0).scale(0.8, 1.2, 0.5).translate(0, AY + 1.95, -0.4), gem));
   if (seat) { /* NB34: the cradle: a slab under the plinth, cut to the tube's curve (and 0.3 below it), so both ends sit on the flanks instead of hanging past them */

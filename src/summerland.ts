@@ -75,12 +75,35 @@ const dailyState = () => { const s = S(), d = today(); if (!s.daily || s.daily.d
 // ---------- art helpers ----------
 const cyl = (rt: number, rb: number, h: number, s = 12) => new THREE.CylinderGeometry(rt, rb, h, s);
 const box = (x: number, y: number, z: number) => new THREE.BoxGeometry(x, y, z);
+const cone = (r: number, h: number, s = 6) => new THREE.ConeGeometry(r, h, s);
 const body = (P: THREE.BufferGeometry[]) => { const m = new THREE.Mesh(mergeGeometries(P)!, toon(0xffffff, false, { vertexColors: true })); P.forEach(g => g.dispose()); return m; };
 const basic = (c: number, o: Partial<THREE.MeshBasicMaterialParameters> = {}) => new THREE.MeshBasicMaterial({ color: c, toneMapped: false, ...o });
-function pavilion(): THREE.Mesh { const P: THREE.BufferGeometry[] = []; const jade = 0x5fae8a, stone = 0xd8cfb8, gold = 0xd8b04a, roof = 0x3f8a6a;
-  for (let k = 0; k < 6; k++) { const a = k / 6 * Math.PI * 2 + Math.PI / 6, x = Math.sin(a) * 6.2, z = Math.cos(a) * 6.2;
-    P.push(part(box(0.9, 0.35, 0.9).translate(x, 0.17, z), stone), part(cyl(0.3, 0.34, 4.2, 10).translate(x, 2.45, z), jade), part(new THREE.TorusGeometry(0.34, 0.05, 5, 12).rotateX(Math.PI / 2).translate(x, 1.2, z), gold), part(box(0.8, 0.3, 0.8).translate(x, 4.65, z), stone)); }
-  P.push(part(new THREE.TorusGeometry(6.2, 0.28, 6, 36).rotateX(Math.PI / 2).translate(0, 4.9, 0), stone), part(cyl(3.0, 7.6, 1.4, 36).translate(0, 5.8, 0), roof), part(cyl(0.6, 3.0, 1.2, 24).translate(0, 7.0, 0), roof), part(new THREE.SphereGeometry(0.5, 10, 8).translate(0, 7.8, 0), gold));
+/** NB40: a hex roof (concave, upturned at the six corners), double-faced; corners line up with the columns */
+function hexRoof(r0: number, r1: number, y0: number, y1: number, lift: number, col: number, under: number, lo: boolean): THREE.BufferGeometry[] {
+  const prof: number[][] = []; for (let i = 0; i <= 5; i++) { const t = i / 5; prof.push([r0 + (r1 - r0) * t, y0 + (y1 - y0) * (1 - Math.pow(1 - t, 1.8))]); }
+  const mk = (pts: number[][], dy: number, c: number) => { const g = new THREE.LatheGeometry(pts.map(([r, y]) => new THREE.Vector2(r, y + dy)), lo ? 12 : 36, Math.PI / 6); const q = g.attributes.position;
+    for (let i = 0; i < q.count; i++) { const x = q.getX(i), z = q.getZ(i), r = Math.hypot(x, z); if (r < 1e-4) continue; const phi = Math.atan2(x, z) - Math.PI / 6, m = ((phi % (Math.PI / 3)) + Math.PI / 3) % (Math.PI / 3), off = Math.abs(m - Math.PI / 6);
+      const hexK = Math.cos(Math.PI / 6) / Math.cos(off), s = Math.max(0, (r - r1) / (r0 - r1)); q.setX(i, x * hexK); q.setZ(i, z * hexK); q.setY(i, q.getY(i) + lift * Math.pow(off / (Math.PI / 6), 2) * s * s); }
+    g.computeVertexNormals(); return part(g, c); };
+  return [mk(prof, 0, col), mk(prof.slice().reverse(), -0.12, under)];
+}
+function pavilion(): THREE.Mesh { const P: THREE.BufferGeometry[] = [], lo = GQ.level === 'low'; const jade = 0x5fae8a, jadeD = 0x3f7a62, stone = 0xd8cfb8, gold = 0xd8b04a, roof = 0x3f8a6a, roofD = 0x2a5a48, wood = 0x8a3a2a, blk = 0x1e2a26;
+  const C: [number, number][] = []; for (let k = 0; k < 6; k++) { const a = k / 6 * Math.PI * 2 + Math.PI / 6; C.push([Math.sin(a) * 6.2, Math.cos(a) * 6.2]); }
+  for (const [x, z] of C) { P.push(part(box(0.9, 0.35, 0.9).translate(x, 0.17, z), stone), part(cyl(0.38, 0.42, 0.12, lo ? 10 : 16).translate(x, 0.41, z), 0xc8bca0));
+    P.push(part(cyl(0.36, 0.36, 0.34, lo ? 10 : 16).translate(x, 0.64, z), blk), part(cyl(0.3, 0.34, 3.74, lo ? 10 : 16).translate(x, 2.68, z), jade));
+    for (const y of lo ? [1.2] : [0.82, 1.2, 4.3]) P.push(part(new THREE.TorusGeometry(y === 0.82 ? 0.365 : 0.34, 0.05, 5, lo ? 10 : 16).rotateX(Math.PI / 2).translate(x, y, z), gold));
+    P.push(part(box(0.8, 0.3, 0.8).translate(x, 4.65, z), stone)); }
+  for (let k = 0; k < 6; k++) { const [ax, az] = C[k], [bx, bz] = C[(k + 1) % 6], mx = (ax + bx) / 2, mz = (az + bz) / 2, L = Math.hypot(bx - ax, bz - az), yaw = Math.atan2(bx - ax, bz - az) - Math.PI / 2;
+    P.push(part(box(L + 0.5, 0.34, 0.4).rotateY(yaw).translate(mx, 4.92, mz), wood), part(box(L - 0.5, 0.08, 0.14).rotateY(yaw).translate(mx, 4.5, mz), 0x6a2a1e));
+    if (!lo) for (let i = 1; i < 16; i++) { const t = i / 16; P.push(part(box(0.035, 0.24, 0.05).translate(ax + (bx - ax) * t, 4.62, az + (bz - az) * t), 0x6a2a1e)); } /* a slim lattice frieze under the beam */ }
+  P.push(...hexRoof(7.9, 3.1, 5.05, 6.45, 0.55, roof, roofD, lo), part(cyl(3.0, 3.1, 0.5, lo ? 12 : 24).translate(0, 6.65, 0), jade), part(new THREE.TorusGeometry(3.05, 0.06, 4, lo ? 16 : 36).rotateX(Math.PI / 2).translate(0, 6.85, 0), gold));
+  P.push(...hexRoof(4.4, 0.45, 6.9, 8.1, 0.35, roof, roofD, lo));
+  P.push(part(cyl(0.12, 0.16, 0.7, 10).translate(0, 8.4, 0), gold), part(new THREE.SphereGeometry(0.42, 12, 10).translate(0, 8.95, 0), gold), part(cone(0.1, 0.5, 8).translate(0, 9.55, 0), gold));
+  if (!lo) { for (const y of [8.2, 8.4, 8.6]) P.push(part(new THREE.TorusGeometry(0.2, 0.04, 4, 12).rotateX(Math.PI / 2).translate(0, y, 0), gold));
+    for (let k = 0; k < 6; k++) { const a = k / 6 * Math.PI * 2 + Math.PI / 6; for (const [r0, r1, y0, y1, lf] of [[7.9, 3.1, 5.05, 6.45, 0.55], [4.4, 0.45, 6.9, 8.1, 0.35]]) {
+        const p0 = new THREE.Vector3(Math.sin(a) * r0, y0 + lf + 0.08, Math.cos(a) * r0), p1 = new THREE.Vector3(Math.sin(a) * r1, y1 + 0.08, Math.cos(a) * r1);
+        P.push(part(new THREE.TubeGeometry(new THREE.QuadraticBezierCurve3(p0, new THREE.Vector3((p0.x + p1.x) / 2, (y0 + y1) / 2 + 0.25, (p0.z + p1.z) / 2), p1), 8, 0.09, 5), roofD));
+        P.push(part(cone(0.1, 0.42, 6).rotateX(-0.9).rotateY(a).translate(p0.x, p0.y + 0.1, p0.z), gold)); } } }
   return body(P); }
 function fountain(): THREE.Group { const g = new THREE.Group(); const P: THREE.BufferGeometry[] = []; const stone = 0xcfc6ae, jade = 0x4f9a7a, gold = 0xe8c060;
   P.push(part(cyl(3.0, 3.2, 0.6, 32).translate(0, 0.3, 0), stone), part(cyl(1.0, 1.3, 1.4, 16).translate(0, 1.0, 0), jade), part(cyl(1.8, 1.4, 0.35, 24).translate(0, 1.8, 0), stone));
@@ -90,7 +113,13 @@ function fountain(): THREE.Group { const g = new THREE.Group(); const P: THREE.B
   const water = new THREE.Mesh(new THREE.CircleGeometry(2.8, 32), basic(0x7fd8ff, { transparent: true, opacity: 0.55, depthWrite: false })); water.rotation.x = -Math.PI / 2; water.position.y = 0.62; water.userData.noGround = true; g.add(water);
   const core = new THREE.Mesh(new THREE.SphereGeometry(0.35, 12, 8), basic(0xfff0a0)); core.position.y = 2.75; g.add(glow(core, false)); return g; }
 function lanternPost(warm = 0xffc860): THREE.Group { const g = new THREE.Group(); const P: THREE.BufferGeometry[] = [];
-  P.push(part(box(0.5, 0.2, 0.5).translate(0, 0.1, 0), 0xb8b0a0), part(cyl(0.08, 0.1, 2.1, 8).translate(0, 1.15, 0), 0x6a5a3a), part(box(0.5, 0.08, 0.5).translate(0, 2.25, 0), 0x6a5a3a), part(new THREE.ConeGeometry(0.42, 0.35, 4).rotateY(Math.PI / 4).translate(0, 2.95, 0), 0x8a3a2a));
+  const lo = GQ.level === 'low', wd = 0x6a5a3a, br = 0xc8a04a;
+  P.push(part(box(0.5, 0.2, 0.5).translate(0, 0.1, 0), 0xb8b0a0), part(box(0.36, 0.1, 0.36).translate(0, 0.25, 0), 0xc8c0b0), part(cyl(0.08, 0.1, 2.0, 8).translate(0, 1.2, 0), wd), part(box(0.5, 0.06, 0.5).translate(0, 2.27, 0), wd), part(box(0.5, 0.05, 0.5).translate(0, 2.83, 0), wd));
+  for (const sx of [-1, 1]) for (const sz of [-1, 1]) P.push(part(box(0.05, 0.56, 0.05).translate(sx * 0.2, 2.55, sz * 0.2), wd));
+  if (!lo) { for (const y of [0.6, 1.9]) P.push(part(cyl(0.11, 0.11, 0.05, 8).translate(0, y, 0), br)); for (let f = 0; f < 4; f++) for (const o of [-0.09, 0, 0.09]) P.push(part(box(0.018, 0.46, 0.015).translate(o, 2.55, 0.19).rotateY(f * Math.PI / 2), 0x3a2a1a));
+    for (let f = 0; f < 4; f++) P.push(part(box(0.36, 0.018, 0.015).translate(0, 2.55, 0.19).rotateY(f * Math.PI / 2), 0x3a2a1a)); }
+  P.push(part(box(0.66, 0.05, 0.66).translate(0, 2.87, 0), 0x6a2a1e), part(new THREE.ConeGeometry(0.47, 0.35, 4).rotateY(Math.PI / 4).translate(0, 3.06, 0), 0x8a3a2a), part(new THREE.SphereGeometry(0.06, 8, 6).translate(0, 3.27, 0), br));
+  if (!lo) for (let i = 0; i < 4; i++) P.push(part(new THREE.ConeGeometry(0.03, 0.12, 4).translate(0, 0.06, 0).rotateX(0.8).translate(0, 2.88, 0.46).rotateY(i * Math.PI / 2 + Math.PI / 4), br));
   g.add(body(P)); const lamp = new THREE.Mesh(box(0.36, 0.5, 0.36), basic(warm)); lamp.position.y = 2.55; g.add(glow(lamp, false)); return g; }
 function questBoard(): THREE.Group { const g = new THREE.Group(); const P: THREE.BufferGeometry[] = []; const wood = 0x7a5232, roof = 0x3f8a6a;
   P.push(part(box(0.7, 0.3, 2.6).translate(0, 0.15, 0), 0xcfc6ae), part(box(0.22, 2.6, 0.22).translate(0, 1.4, -1.1), wood), part(box(0.22, 2.6, 0.22).translate(0, 1.4, 1.1), wood), part(box(0.16, 1.5, 2.3).translate(0, 1.75, 0), 0x9a7048));
@@ -103,13 +132,31 @@ function questBoard(): THREE.Group { const g = new THREE.Group(); const P: THREE
   return g; }
 function altar(): THREE.Group { const g = new THREE.Group(); const P: THREE.BufferGeometry[] = [];
   P.push(part(cyl(2.2, 2.4, 0.3, 8).translate(0, 0.15, 0), 0xb8b0a0), part(cyl(1.6, 1.8, 0.3, 8).translate(0, 0.45, 0), 0xd8cfb8), part(cyl(0.7, 0.8, 1.0, 8).translate(0, 1.1, 0), 0x5fae8a), part(cyl(0.95, 0.8, 0.2, 8).translate(0, 1.7, 0), 0xd8b04a));
+  if (GQ.level !== 'low') { for (let k = 0; k < 8; k++) P.push(part(new THREE.SphereGeometry(0.34, 8, 5).scale(0.55, 0.3, 1.1).rotateX(-0.35).translate(0, 0.66, 1.5).rotateY(k * Math.PI / 4 + Math.PI / 8), k % 2 ? 0xe8dcc0 : 0xd8b04a));
+    for (const [y, r] of [[0.3, 2.3], [0.6, 1.7], [1.6, 0.86]]) P.push(part(new THREE.TorusGeometry(r, 0.04, 4, 32).rotateX(Math.PI / 2).rotateY(Math.PI / 8).translate(0, y, 0), 0xd8b04a)); }
   const b = body(P); b.name = 'summerAltar'; g.add(b);
   SCROLL_RUNES.forEach((r, k) => { const t = runeTablet(r.id, true, GQ.level !== 'high'); t.scale.setScalar(0.75); const a = k / 4 * Math.PI * 2 + Math.PI / 4; t.position.set(Math.sin(a) * 3.1, 0, Math.cos(a) * 3.1); t.rotation.y = a; g.add(t); });
   const lily = runePiece('lily', { lite: GQ.level !== 'high' }); lily.scale.setScalar(0.7); lily.position.y = 2.45; lily.userData.noGround = true; g.add(lily); (lily.userData as any).baseY = 2.45; /* NB26: the lily rune piece hovers over the altar */
   return g; }
 function shrineStep(k: number): THREE.Mesh { const P: THREE.BufferGeometry[] = []; const st = [0xc8bca0, 0xb0a488, 0xd8cfb8];
   for (let i = 0; i < 3; i++) P.push(part(box(3 - i * 0.8, 0.5, 3 - i * 0.8).translate(0, 0.25 + i * 0.5, 0), st[i]));
-  P.push(part(cyl(0.18, 0.22, 1.4, 8).translate(0, 2.2, 0), 0x8a3a2a), part(new THREE.ConeGeometry(0.7, 0.6, 4).rotateY(Math.PI / 4 + k).translate(0, 3.1, 0), 0x3f8a6a)); const m = body(P); m.name = 'skyShrine'; return m; }
+  /* NB40: a small hokora on the top step: plinth, posts, plank walls, glowing shoji doors behind a lattice, a gabled copper roof with chigi and katsuogi, a shimenawa with shide and an offering box */
+  const lo = GQ.level === 'low', wd = 0x7a5232, wdD = 0x5a3a22, rf = 0x3f8a6a, rfD = 0x2a5a48, gold = 0xd8b04a; void k; const E: THREE.BufferGeometry[] = [];
+  P.push(part(box(1.1, 0.12, 0.9).translate(0, 1.56, 0), 0xa89c80), part(box(0.9, 0.06, 0.7).translate(0, 1.65, 0), wdD));
+  for (const sx of [-1, 1]) for (const sz of [-1, 1]) P.push(part(box(0.07, 0.72, 0.07).translate(sx * 0.4, 2.02, sz * 0.3), wd));
+  P.push(part(box(0.8, 0.64, 0.04).translate(0, 2.0, -0.3), wd), part(box(0.04, 0.64, 0.56).translate(-0.4, 2.0, 0), wd), part(box(0.04, 0.64, 0.56).translate(0.4, 2.0, 0), wd), part(box(0.9, 0.08, 0.7).translate(0, 2.36, 0), wdD));
+  E.push(part(box(0.7, 0.56, 0.02).translate(0, 2.0, 0.29), 0xffe6b0));
+  if (!lo) { for (const x of [-0.23, -0.115, 0, 0.115, 0.23]) P.push(part(box(0.018, 0.56, 0.02).translate(x, 2.0, 0.31), 0x3a2418)); for (const y of [1.86, 2.0, 2.14]) P.push(part(box(0.7, 0.018, 0.02).translate(0, y, 0.31), 0x3a2418)); }
+  else P.push(part(box(0.02, 0.56, 0.02).translate(0, 2.0, 0.31), 0x3a2418));
+  for (const sz of [-1, 1]) { const T = new THREE.Matrix4().makeRotationX(sz * 0.55).setPosition(0, 2.6, sz * 0.24); P.push(part(new THREE.BoxGeometry(1.2, 0.06, 0.62).applyMatrix4(T), rf)); }
+  P.push(part(new THREE.BoxGeometry(1.24, 0.08, 0.1).translate(0, 2.78, 0), rfD));
+  for (const sx of [-1, 1]) for (const s of [-1, 1]) P.push(part(new THREE.BoxGeometry(0.03, 0.3, 0.06).translate(0, 0.15, 0).rotateX(s * 0.55).translate(sx * 0.6, 2.7, 0), 0x5a3a22)); /* chigi */
+  if (!lo) for (const x of [-0.3, 0, 0.3]) P.push(part(new THREE.CylinderGeometry(0.045, 0.045, 0.2, 8).rotateX(Math.PI / 2).translate(x, 2.86, 0), gold)); /* katsuogi */
+  const ra = new THREE.Vector3(-0.42, 2.32, 0.34), rb = new THREE.Vector3(0.42, 2.32, 0.34);
+  P.push(part(new THREE.TubeGeometry(new THREE.CatmullRomCurve3([ra, new THREE.Vector3(0, 2.22, 0.36), rb]), 10, 0.03, 5), 0xd8c890));
+  for (const x of [-0.2, 0.2]) for (let i = 0; i < 3; i++) P.push(part(new THREE.BoxGeometry(0.05, 0.07, 0.01).translate(x + (i % 2 ? 0.025 : -0.025), 2.19 - i * 0.07, 0.37), 0xf6f4ec));
+  P.push(part(new THREE.BoxGeometry(0.32, 0.18, 0.2).translate(0, 1.71 - 0.12, 0.62), wdD), part(new THREE.BoxGeometry(0.34, 0.03, 0.22).translate(0, 1.69, 0.62), gold));
+  const m = body(P); m.name = 'skyShrine'; const e = new THREE.Mesh(mergeGeometries(E)!, basic(0xffffff, { vertexColors: true })); E.forEach(g => g.dispose()); glow(e, false); e.userData.noGround = true; m.add(e); return m; }
 function tree(k: number): THREE.Mesh { const P: THREE.BufferGeometry[] = [];
   P.push(part(cyl(0.22, 0.34, 2.2, 8).translate(0, 1.1, 0), 0x6a4a2a)); for (let i = 0; i < 3; i++) P.push(part(new THREE.SphereGeometry(1.25 - i * 0.25, 10, 8).translate(0.3 * Math.sin(k + i), 2.6 + i * 0.8, 0.3 * Math.cos(k * 2 + i)), i % 2 ? 0x5fae4a : 0x7fc85a));
   const m = body(P); m.name = 'groveTree'; return m; }
@@ -177,8 +224,14 @@ export function sanctuaryFloor(r: number, Rs: number): THREE.Group { const g = n
 
 // ---------- the Summerland portal's own archway (built around the normal portal ring in the garden) ----------
 export function summerArch(): THREE.Group { const g = new THREE.Group(); g.name = 'summerArch'; const P: THREE.BufferGeometry[] = []; const gold = 0xe8c060, ivory = 0xf0e6c8;
-  for (const sd of [-1, 1]) P.push(part(cyl(0.24, 0.3, 3.9, 10).translate(sd * 2.15, 0.1, 0), ivory), part(new THREE.TorusGeometry(0.3, 0.06, 5, 12).rotateX(Math.PI / 2).translate(sd * 2.15, -0.6, 0), gold), part(box(0.7, 0.3, 0.7).translate(sd * 2.15, -1.7, 0), gold));
-  P.push(part(new THREE.TorusGeometry(2.15, 0.2, 8, 30, Math.PI).translate(0, 2.05, 0), gold)); g.add(body(P));
+  const lo = GQ.level === 'low';
+  for (const sd of [-1, 1]) { const x = sd * 2.15; P.push(part(cyl(0.24, 0.3, 3.9, lo ? 10 : 18).translate(x, 0.1, 0), ivory), part(new THREE.TorusGeometry(0.3, 0.06, 5, 12).rotateX(Math.PI / 2).translate(x, -0.6, 0), gold), part(box(0.7, 0.3, 0.7).translate(x, -1.7, 0), gold));
+    P.push(part(new THREE.LatheGeometry([[0.001, -1.55], [0.42, -1.55], [0.4, -1.42], [0.33, -1.3], [0.001, -1.3]].map(([r, y]) => new THREE.Vector2(r, y)), lo ? 10 : 18).translate(x, 0, 0), gold), part(cyl(0.34, 0.34, 0.16, lo ? 10 : 18).translate(x, 1.98, 0), gold));
+    if (!lo) { P.push(part(new THREE.TorusGeometry(0.27, 0.04, 5, 14).rotateX(Math.PI / 2).translate(x, 1.0, 0), gold)); for (let i = 0; i < 10; i++) { const a = i / 10 * Math.PI * 2; P.push(part(box(0.035, 2.6, 0.03).translate(0, 0.2, 0.275).rotateY(a).translate(x, 0, 0), 0xe0d4b0)); } } }
+  P.push(part(new THREE.TorusGeometry(2.15, 0.2, 8, lo ? 30 : 48, Math.PI).translate(0, 2.05, 0), gold), part(new THREE.TorusGeometry(1.86, 0.08, 5, lo ? 24 : 40, Math.PI).translate(0, 2.05, 0), ivory));
+  if (!lo) { for (let i = 1; i < 12; i++) { const a = i / 12 * Math.PI; P.push(part(box(0.035, 0.42, 0.42).rotateZ(a - Math.PI / 2).translate(Math.cos(a) * 2.15, 2.05 + Math.sin(a) * 2.15, 0), 0xb08830)); }
+    for (const a of [0.55, Math.PI - 0.55]) { const x = Math.cos(a) * 1.86, y = 2.05 + Math.sin(a) * 1.86; P.push(part(cyl(0.008, 0.008, 0.5, 3).translate(x, y - 0.3, 0), 0xb03a2a), part(new THREE.SphereGeometry(0.11, 10, 8).translate(x, y - 0.6, 0), gold), part(box(0.16, 0.015, 0.02).translate(x, y - 0.63, 0.1), 0x3a2a10)); } } /* suzu bells */
+  g.add(body(P));
   const key = new THREE.Mesh(new THREE.CircleGeometry(0.42, 24), basic(0xffffff, { map: runeTexture('lily', false), side: THREE.DoubleSide })); key.position.set(0, 4.25, 0.05); g.add(key);
   const petals = new THREE.Points(new THREE.BufferGeometry().setAttribute('position', new THREE.BufferAttribute(new Float32Array(Array.from({ length: 120 }, (_, i) => [Math.sin(i * 2.3) * 2.2, (i % 40) / 40 * 4 - 1.6, Math.cos(i * 1.7) * 0.6]).flat()), 3)),
     new THREE.PointsMaterial({ color: 0xffd86b, size: 0.14, transparent: true, opacity: 0.9, depthWrite: false, blending: THREE.AdditiveBlending }));
