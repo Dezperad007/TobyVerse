@@ -4,6 +4,7 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { toon } from './gfx';
 import { lite, flame, flameMesh, sparks, sparkPoints, curvedBeam, rope, shide } from './structart';
+import { lilyPad, lotusPetal, curvedBlade, naturalRock, mossCushion, pebbleSkirt, fGrad } from './floraart';
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
 const rbox = (x: number, y: number, z: number, r = 0.04) => new RoundedBoxGeometry(x, y, z, 2, r);
 const C = new THREE.Color(), V2 = THREE.Vector2;
@@ -38,13 +39,18 @@ export function buildRichProp(kind: string, g: THREE.Group, lamp: THREE.MeshBasi
     g.add(body(P)); const lid = lampMesh([box(2.3, 0.22, 1.5), box(0.34, 0.22, 0.08).translate(0, -0.12, 0.77), box(2.38, 0.06, 1.58).translate(0, -0.08, 0)], lamp); lid.position.y = 1.3; g.add(lid);
     return true;
   }
-  if (kind === 'lotus') { /* the Great Lotus: a notched pad with veins and a stem, pink outer petals and a closed bud of lamp petals */
-    P.push(part(new THREE.CylinderGeometry(2.2, 2.25, 0.12, 28, 1, false, 0.25, Math.PI * 2 - 0.5).translate(0, 0.06, 0), 0x3f8f4e));
-    for (let k = 0; k < 9; k++) { const a = 0.6 + k * 0.62; P.push(part(box(1.9, 0.03, 0.05).translate(0.95, 0.13, 0).rotateY(a), 0x6fbf6a)); }
-    P.push(part(cyl(0.12, 0.16, 0.6, 8).translate(0, 0.3, 0), 0x4f9a4a));
-    for (let k = 0; k < 8; k++) { const a = k * Math.PI / 4; P.push(part(new THREE.SphereGeometry(0.42, 10, 6).scale(0.55, 1.2, 0.25).rotateX(-0.7).translate(0, 0.62, 0.62).rotateY(a), 0xf2a6cc)); }
+  if (kind === 'lotus') { /* NB41 the Great Lotus: notched upturned-lip veined pad, sculpted stem, layered cupped pink petals & closed bud of curved lamp petals */
+    const lo = lite();
+    P.push(lilyPad(2.22, 0.18, 0.25, { lip: 0.04, veins: lo ? 8 : 13, segs: lo ? 16 : 26 }).translate(0, 0.04, 0));
+    P.push(fGrad(cyl(0.12, 0.17, 0.62, lo ? 7 : 10).translate(0, 0.31, 0), 0x265c32, 0x58a850, 0, 0.62, 0.2));
+    for (let k = 0; k < 8; k++) { const a = k * Math.PI / 4;
+      P.push(lotusPetal(1.05, 0.56, 0.16, -0.45, 0xd86ca8, 0xffedf5, lo ? 3 : 4).translate(0, 0.45, 0.32).rotateY(a)); }
+    if (!lo) for (let k = 0; k < 8; k++) { const a = k * Math.PI / 4 + Math.PI / 8;
+      P.push(lotusPetal(0.82, 0.44, 0.13, -0.82, 0xe886bc, 0xfff4f8, 3).translate(0, 0.52, 0.22).rotateY(a)); }
     g.add(body(P, false));
-    const pet: THREE.BufferGeometry[] = []; for (let k = 0; k < 6; k++) pet.push(new THREE.SphereGeometry(0.5, 10, 8).scale(0.6, 1.5, 0.35).rotateX(-0.18).translate(0, 0, 0.22).rotateY(k * Math.PI / 3)); pet.push(new THREE.SphereGeometry(0.42, 10, 8).scale(1, 1.4, 1));
+    const pet: THREE.BufferGeometry[] = [];
+    for (let k = 0; k < 6; k++) pet.push(lotusPetal(1.15, 0.52, 0.16, -1.25, 0xffffff, 0xffffff, lo ? 3 : 4).translate(0, -0.35, 0.24).rotateY(k * Math.PI / 3));
+    pet.push(new THREE.SphereGeometry(0.38, 10, 8).scale(1, 1.35, 1));
     const bud = lampMesh(pet, lamp); bud.position.y = 1.15; g.add(bud); return true;
   }
   if (kind === 'sundial') { /* stepped stone dial, twelve bronze hour marks, a triangular bronze gnomon; the rim is the lamp */
@@ -177,49 +183,70 @@ export function cameraPole(): THREE.Mesh {
 export function cameraHeadDeco(): THREE.Mesh { /* hood, lens ring and a bracket, on the swinging head */
   return body([part(box(0.62, 0.08, 0.92).translate(0, 0.25, 0.05), 0x2a2a30), part(cyl(0.16, 0.16, 0.08, 12).rotateX(Math.PI / 2).translate(0, 0, 0.42), 0x1a1a1a), part(box(0.12, 0.3, 0.12).translate(0, -0.3, 0), 0x3a3440)]);
 }
-/** the daily bloom: a lily pad and two rings of petals around a glowing heart */
+/** NB41 the daily bloom: notched veined lily pad and two rings of curved cupped petals around a glowing heart */
 export function dailyBloomParts(): { pad: THREE.Mesh; petals: THREE.BufferGeometry } {
-  const P: THREE.BufferGeometry[] = [part(new THREE.CylinderGeometry(1.1, 1.15, 0.06, 20, 1, false, 0.2, Math.PI * 2 - 0.4).translate(0, 0.03, 0), 0x3f8f4e)];
-  for (let k = 0; k < 6; k++) P.push(part(new THREE.SphereGeometry(0.4, 9, 6).scale(0.55, 0.22, 1.25).rotateX(-0.25).translate(0, 0.2, 0.62).rotateY(k * Math.PI / 3 + 0.5), 0xf2a6cc));
-  const pet: THREE.BufferGeometry[] = []; for (let k = 0; k < 6; k++) pet.push(new THREE.SphereGeometry(0.45, 10, 8).scale(0.6, 0.25, 1.2).rotateX(-0.55).translate(0, 0, 0.45).rotateY(k * Math.PI / 3).translate(0, 0.38, 0));
-  pet.push(new THREE.SphereGeometry(0.2, 10, 8).translate(0, 0.45, 0));
+  const lo = lite();
+  const P: THREE.BufferGeometry[] = [lilyPad(1.12, 0.06, 0.22, { lip: 0.055, segs: lo ? 14 : 22, veins: lo ? 7 : 11 })];
+  for (let k = 0; k < 7; k++) P.push(lotusPetal(0.88, 0.44, 0.12, -0.22, 0xd86ea8, 0xfff0f6, lo ? 3 : 4).translate(0, 0.12, 0.26).rotateY(k * Math.PI * 2 / 7 + 0.4));
+  const pet: THREE.BufferGeometry[] = [];
+  for (let k = 0; k < 6; k++) pet.push(lotusPetal(0.76, 0.38, 0.11, -0.58, 0xffffff, 0xffffff, lo ? 3 : 4).translate(0, 0.18, 0.16).rotateY(k * Math.PI / 3));
+  pet.push(new THREE.SphereGeometry(0.18, 10, 8).scale(1, 0.85, 1).translate(0, 0.42, 0));
   return { pad: body(P, false), petals: mergeGeometries(pet.map(bare)) };
 }
 /** M9g world-detail pass (Pond, Sporegrove, Emberreach props): one toon body + the lamp mesh, same lamp positions as before */
 export function buildRichProp3(kind: string, g: THREE.Group, lamp: THREE.MeshBasicMaterial): boolean {
   const P: THREE.BufferGeometry[] = [];
-  if (kind === 'lantern') { /* lily lantern: a notched pad, a ringed curved stalk, two curled leaves, a bud (lamp) under a two-layer petal cap, reeds and pebbles */
-    const pad = cyl(0.78, 0.8, 0.06, 18).translate(0, 0.03, 0); P.push(part(pad, 0x3f8f4e), part(box(0.5, 0.07, 0.12).translate(0.55, 0.035, 0).rotateY(0.4), 0x2f6b3c));
+  if (kind === 'lantern') { /* NB41 lily lantern: notched veined pad, segmented bamboo-like curved stalk, arching leaves, curving reeds, faceted pebbles & cupped blossom cap */
+    const lo = lite();
+    P.push(lilyPad(0.82, 0.1, 0.28, { lip: 0.03, segs: lo ? 12 : 18, veins: lo ? 7 : 10 }).rotateY(0.4).translate(0, 0.03, 0));
     const curve = new THREE.QuadraticBezierCurve3(new THREE.Vector3(0, 0, 0), new THREE.Vector3(0.1, 1.4, 0), new THREE.Vector3(0.55, 2.35, 0));
-    P.push(part(new THREE.TubeGeometry(curve, 14, 0.075, 7), 0x2f6b3c));
-    for (const t of [0.25, 0.5, 0.72]) { const q = curve.getPoint(t); P.push(part(new THREE.TorusGeometry(0.085, 0.025, 4, 10).rotateX(Math.PI / 2).translate(q.x, q.y, q.z), 0x24563a)); }
-    for (const [t, s] of [[0.32, 1], [0.55, -1]] as [number, number][]) { const q = curve.getPoint(t); P.push(part(new THREE.SphereGeometry(0.32, 10, 6).scale(0.35, 0.08, 1).rotateX(s * 0.5).translate(q.x, q.y, q.z + s * 0.3), 0x4f9a5a)); }
-    for (let k = 0; k < 3; k++) { const a = k * 2.2 + 1; P.push(part(new THREE.ConeGeometry(0.05, 0.9 - k * 0.15, 4).translate(Math.cos(a) * 0.6, 0.45 - k * 0.07, Math.sin(a) * 0.6), 0x5a8a3a)); }
-    for (let k = 0; k < 3; k++) { const a = k * 2.0 + 0.3; P.push(part(rock(0.1, k + 1).translate(Math.cos(a) * 0.95, 0.03, Math.sin(a) * 0.95), 0x6f7a88)); }
-    for (let k = 0; k < 6; k++) P.push(part(new THREE.SphereGeometry(0.2, 8, 5).scale(0.5, 0.25, 1).rotateX(-0.9).translate(0, 0, 0.2).rotateY(k * Math.PI / 3).translate(0.55, 2.4, 0), k % 2 ? 0xffa8d8 : 0xff8ac8));
-    for (let k = 0; k < 5; k++) P.push(part(new THREE.SphereGeometry(0.14, 6, 4).scale(0.5, 0.25, 1).rotateX(-1.2).translate(0, 0, 0.12).rotateY(k * 1.26 + 0.3).translate(0.55, 2.52, 0), 0xffc8e8));
+    P.push(fGrad(new THREE.TubeGeometry(curve, lo ? 10 : 16, 0.075, lo ? 6 : 8), 0x1e4e2a, 0x4ca04c, 0, 2.35, 0.2));
+    for (const t of [0.25, 0.5, 0.72]) { const q = curve.getPoint(t); P.push(part(new THREE.TorusGeometry(0.088, 0.024, 4, 10).rotateX(Math.PI / 2).translate(q.x, q.y, q.z), 0x1d4a2e)); }
+    for (const [t, s] of [[0.32, 1], [0.55, -1]] as [number, number][]) { const q = curve.getPoint(t);
+      const lf = curvedBlade(0.24, 0.68, 0.38, lo ? 2 : 4, 0x2a6c36, 0x6ec05a).rotateZ(-0.55).rotateY(s > 0 ? Math.PI / 2 : -Math.PI / 2).translate(q.x, q.y, q.z);
+      P.push(lf); }
+    for (let k = 0; k < 4; k++) { const a = k * 1.7 + 0.8;
+      P.push(curvedBlade(0.085, 0.88 - (k % 2) * 0.16, 0.26, lo ? 2 : 3, 0x2e642c, 0x76b850).rotateY(a).translate(Math.cos(a) * 0.56, 0.04, Math.sin(a) * 0.56)); }
+    for (let k = 0; k < 3; k++) { const a = k * 2.0 + 0.3; P.push(naturalRock(0.12, k + 1, { detail: 0, sy: 0.5, baseCol: 0x4c5664, topCol: 0x8692a2 }).translate(Math.cos(a) * 0.92, 0.03, Math.sin(a) * 0.92)); }
+    for (let k = 0; k < 6; k++) P.push(lotusPetal(0.46, 0.24, 0.07, 0.38, 0xd86ca8, 0xffeef6, lo ? 2 : 3).translate(0, 0, 0.14).rotateY(k * Math.PI / 3).translate(0.55, 2.42, 0));
+    for (let k = 0; k < 5; k++) P.push(lotusPetal(0.32, 0.17, 0.05, 0.15, 0xee92c4, 0xfff6fa, 2).translate(0, 0, 0.08).rotateY(k * 1.26 + 0.3).translate(0.55, 2.52, 0));
     g.add(body(P, false)); const bud = new THREE.Mesh(new THREE.SphereGeometry(0.34, 14, 10), lamp); bud.scale.set(1, 1.25, 1); bud.position.set(0.55, 2.05, 0); g.add(bud); return true;
   }
-  if (kind === 'stone') { /* echo stone: a chamfered standing stone on a two-step plinth, carved rune cuts, moss on the shoulder, pebbles; the band is the lamp */
-    const st = new THREE.DodecahedronGeometry(0.75, 1); st.scale(0.82, 2.0, 0.68); { const q = st.attributes.position; for (let i = 0; i < q.count; i++) { const y = q.getY(i); q.setX(i, q.getX(i) * (1 - 0.12 * Math.max(0, y) / 1.5)); } }
-    P.push(part(st.translate(0, 1.25, 0), 0x6f7d8c), part(cyl(0.95, 1.05, 0.18, 8).translate(0, 0.09, 0), 0x56606b), part(cyl(0.78, 0.86, 0.14, 8).translate(0, 0.25, 0), 0x66717e));
-    for (let k = 0; k < 3; k++) P.push(part(box(0.05, 0.26, 0.08).translate(-0.12 + k * 0.12, 1.62 + (k % 2) * 0.06, 0.45), 0x3a4250)); P.push(part(box(0.22, 0.05, 0.08).translate(0, 1.15, 0.47), 0x3a4250));
-    P.push(part(new THREE.SphereGeometry(0.34, 8, 5).scale(1, 0.35, 0.8).translate(0.22, 2.55, 0.08), 0x4f8a4a), part(new THREE.SphereGeometry(0.22, 7, 4).scale(1, 0.4, 1).translate(-0.4, 0.38, 0.4), 0x4f8a4a));
-    for (let k = 0; k < 4; k++) { const a = k * 1.7 + 0.5; P.push(part(rock(0.13, k + 2).translate(Math.cos(a) * 1.25, 0.04, Math.sin(a) * 1.25), 0x7c8598)); }
+  if (kind === 'stone') { /* NB41 echo stone: chiseled faceted monolith on a two-step plinth, carved rune cuts, cushion moss & faceted pebbles; band is lamp */
+    const lo = lite();
+    const st = naturalRock(0.78, 4.2, { detail: lo ? 0 : 1, sx: 0.8, sy: 1.95, sz: 0.68, baseCol: 0x465260, topCol: 0x9aa8b8 }).translate(0, 1.28, 0);
+    P.push(st, fGrad(cyl(0.95, 1.05, 0.18, 8).translate(0, 0.09, 0), 0x3e4652, 0x6c7684, 0, 0.18, 0.2), fGrad(cyl(0.78, 0.86, 0.14, 8).translate(0, 0.25, 0), 0x4e5866, 0x7e8a98, 0.18, 0.32, 0.2));
+    for (let k = 0; k < 3; k++) P.push(part(box(0.05, 0.26, 0.08).translate(-0.12 + k * 0.12, 1.62 + (k % 2) * 0.06, 0.46), 0x2e3642)); P.push(part(box(0.22, 0.05, 0.08).translate(0, 1.15, 0.48), 0x2e3642));
+    for (const m of mossCushion(0.32, 0.13, 3, 0x285e30, 0x64b252, lo)) P.push(m.translate(0.18, 2.48, 0.08));
+    for (const m of mossCushion(0.24, 0.1, 7, 0x285e30, 0x64b252, true)) P.push(m.translate(-0.42, 0.32, 0.4));
+    P.push(...pebbleSkirt(1.18, 5, 2.4, 0x8a94a6, 0x687284, lo));
     g.add(body(P)); const band = new THREE.Mesh(new THREE.TorusGeometry(0.62, 0.07, 6, 18), lamp); band.rotation.x = Math.PI / 2; band.position.y = 1.5; band.scale.set(1, 0.85, 1); g.add(band); return true;
   }
-  if (kind === 'shroom') { /* singing toadstool: a fluted, flared stem with a skirt (ring), gills under the cap, root bumps and two baby shrooms; the cap is the lamp */
-    const stem = lathe([[0.42, 0], [0.36, 0.12], [0.26, 0.5], [0.22, 1.0], [0.24, 1.45], [0.3, 1.62], [0, 1.62]], 12); P.push(part(stem, 0xe8dcc8));
-    P.push(part(lathe([[0.24, 1.15], [0.42, 1.05], [0.46, 1.0], [0.25, 1.08]], 14), 0xd8ccb4));
-    P.push(part(cyl(0.9, 0.3, 0.12, 22).translate(0, 1.56, 0), 0xc8b0e0));
-    for (let k = 0; k < 18; k++) P.push(part(box(0.02, 0.06, 0.55).translate(0, 1.55, 0.55).rotateY(k * Math.PI / 9), 0xa890c8));
-    for (let k = 0; k < 4; k++) { const a = k * 1.57 + 0.4; P.push(part(new THREE.SphereGeometry(0.18, 7, 4).scale(1.4, 0.5, 0.8).rotateY(-a).translate(Math.cos(a) * 0.45, 0.04, Math.sin(a) * 0.45), 0xd8ccb4)); }
-    for (const [x, z, s] of [[0.85, 0.3, 0.35], [-0.6, 0.7, 0.26]]) { P.push(part(cyl(0.06 * s / 0.3, 0.08 * s / 0.3, 0.5 * s / 0.3, 6).translate(x, 0.25 * s / 0.3, z), 0xe8dcc8), part(new THREE.SphereGeometry(s, 10, 5, 0, Math.PI * 2, 0, Math.PI / 2).scale(1, 0.6, 1).translate(x, 0.5 * s / 0.3, z), 0x9a6ad8)); }
+  if (kind === 'shroom') { /* NB41 singing toadstool: fluted flared stem with scalloped skirt, radial gills, moss & mycelium roots, curved baby shrooms; cap is lamp */
+    const lo = lite();
+    const stem0 = lathe([[0.44, 0], [0.37, 0.14], [0.26, 0.5], [0.22, 1.0], [0.24, 1.45], [0.3, 1.62], [0, 1.62]], lo ? 10 : 16);
+    { const q = stem0.attributes.position; for (let i = 0; i < q.count; i++) { const x = q.getX(i), z = q.getZ(i), a = Math.atan2(z, x); const fl = 1 + 0.06 * Math.sin(a * 8); q.setX(i, x * fl); q.setZ(i, z * fl); } stem0.computeVertexNormals(); }
+    P.push(fGrad(stem0, 0xbca892, 0xf6ecdc, 0, 1.62, 0.24));
+    const sk0 = lathe([[0.24, 1.15], [0.43, 1.04], [0.48, 0.99], [0.25, 1.08]], lo ? 10 : 18);
+    { const q = sk0.attributes.position; for (let i = 0; i < q.count; i++) { const a = Math.atan2(q.getZ(i), q.getX(i)); q.setY(i, q.getY(i) + 0.025 * Math.sin(a * 9)); } sk0.computeVertexNormals(); }
+    P.push(fGrad(sk0, 0xc2b29c, 0xf0e4d2, 0.98, 1.16, 0.18));
+    P.push(fGrad(cyl(0.92, 0.3, 0.12, lo ? 14 : 24).translate(0, 1.56, 0), 0x9880b8, 0xd8c2f0, 1.5, 1.62, 0.2));
+    const nGills = lo ? 12 : 20;
+    for (let k = 0; k < nGills; k++) P.push(part(box(0.018, 0.06, 0.56).translate(0, 1.55, 0.55).rotateY(k * Math.PI * 2 / nGills), 0xa088c2));
+    for (let k = 0; k < 4; k++) { const a = k * 1.57 + 0.4; P.push(fGrad(new THREE.SphereGeometry(0.19, 7, 4).scale(1.4, 0.5, 0.8).rotateY(-a).translate(Math.cos(a) * 0.45, 0.04, Math.sin(a) * 0.45), 0xb8a690, 0xeadec8, 0, 0.14, 0.2)); }
+    if (!lo) for (const m of mossCushion(0.32, 0.12, 5, 0x325e3c, 0x62aa5e, true)) P.push(m.translate(-0.36, 0.02, -0.44));
+    for (const [x, z, s, bend] of [[0.85, 0.3, 0.35, 0.1], [-0.6, 0.7, 0.26, -0.08]] as [number, number, number, number][]) {
+      const hh = 0.52 * s / 0.3;
+      const bc = new THREE.QuadraticBezierCurve3(new THREE.Vector3(x, 0, z), new THREE.Vector3(x + bend * 0.5, hh * 0.55, z), new THREE.Vector3(x + bend, hh, z));
+      P.push(fGrad(new THREE.TubeGeometry(bc, lo ? 3 : 5, 0.065 * s / 0.3, 6, false), 0xbca892, 0xf2e8d8, 0, hh, 0.2));
+      P.push(fGrad(new THREE.SphereGeometry(s, lo ? 8 : 12, 5, 0, Math.PI * 2, 0, Math.PI / 2).scale(1, 0.62, 1).translate(x + bend, hh, z), 0x6c42a8, 0xc494f4, hh, hh + s * 0.62, 0.2));
+    }
     g.add(body(P, false));
-    const cap = new THREE.Mesh(new THREE.SphereGeometry(0.95, 18, 10, 0, Math.PI * 2, 0, Math.PI / 2), lamp); cap.scale.set(1, 0.62, 1); cap.position.y = 1.62; g.add(cap);
+    const cap = new THREE.Mesh(new THREE.SphereGeometry(0.95, lo ? 14 : 22, lo ? 8 : 12, 0, Math.PI * 2, 0, Math.PI / 2), lamp); cap.scale.set(1, 0.62, 1); cap.position.y = 1.62; g.add(cap);
     const dots: THREE.BufferGeometry[] = [], rim: THREE.BufferGeometry[] = [];
-    for (let k = 0; k < 7; k++) { const a = k * 0.9, r = k === 6 ? 0 : 0.55 - (k % 2) * 0.18; dots.push(part(new THREE.SphereGeometry(0.1 + (k % 3) * 0.02, 8, 6).translate(Math.cos(a) * r, k === 6 ? 2.2 : 1.98 + (k % 2) * 0.1, Math.sin(a) * r), 0xfff4e0)); }
-    rim.push(part(new THREE.TorusGeometry(0.92, 0.07, 6, 22).rotateX(Math.PI / 2).translate(0, 1.63, 0), 0x6b4fb0));
+    for (let k = 0; k < 9; k++) { const a = k * 2.399, r = k === 0 ? 0.06 : 0.32 + (k % 3) * 0.16; const dr = 0.075 + (k % 3) * 0.024;
+      dots.push(part(new THREE.SphereGeometry(dr, 7, 5).scale(1, 0.6, 1).translate(Math.cos(a) * r, 1.62 + Math.sqrt(Math.max(0.02, 0.9 - r * r)) * 0.62, Math.sin(a) * r), 0xfff6e4)); }
+    rim.push(part(new THREE.TorusGeometry(0.93, 0.065, 6, lo ? 16 : 26).rotateX(Math.PI / 2).translate(0, 1.63, 0), 0x6b4fb0));
     g.add(body([...dots, ...rim], false)); return true;
   }
   if (kind === 'brazier') { /* bellows-brazier: a riveted iron bowl with a lip, three clawed legs on a basalt slab, a bellows, ash and a poker; the coals are the lamp */

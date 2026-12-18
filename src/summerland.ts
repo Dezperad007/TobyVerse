@@ -12,6 +12,7 @@ import type { MissionDef } from './missions';
 import type { Planet } from './planets';
 import { makeLabel } from './planets';
 import { part } from './propart';
+import { lilyPad, lotusParts, naturalRock, mossCushion, cattailReedGeo, steppingStone, sculptedTree, pebbleSkirt, fLite, fMerge } from './floraart';
 import { toon, glow, fireflies, GQ } from './gfx';
 import { addSolidObj, addSolidStatic } from './solids';
 import { runeTablet, runePiece, runeTexture, runeSvg, SCROLL_RUNES, paintRune } from './scrollrunes';
@@ -157,21 +158,38 @@ function shrineStep(k: number): THREE.Mesh { const P: THREE.BufferGeometry[] = [
   for (const x of [-0.2, 0.2]) for (let i = 0; i < 3; i++) P.push(part(new THREE.BoxGeometry(0.05, 0.07, 0.01).translate(x + (i % 2 ? 0.025 : -0.025), 2.19 - i * 0.07, 0.37), 0xf6f4ec));
   P.push(part(new THREE.BoxGeometry(0.32, 0.18, 0.2).translate(0, 1.71 - 0.12, 0.62), wdD), part(new THREE.BoxGeometry(0.34, 0.03, 0.22).translate(0, 1.69, 0.62), gold));
   const m = body(P); m.name = 'skyShrine'; const e = new THREE.Mesh(mergeGeometries(E)!, basic(0xffffff, { vertexColors: true })); E.forEach(g => g.dispose()); glow(e, false); e.userData.noGround = true; m.add(e); return m; }
-function tree(k: number): THREE.Mesh { const P: THREE.BufferGeometry[] = [];
-  P.push(part(cyl(0.22, 0.34, 2.2, 8).translate(0, 1.1, 0), 0x6a4a2a)); for (let i = 0; i < 3; i++) P.push(part(new THREE.SphereGeometry(1.25 - i * 0.25, 10, 8).translate(0.3 * Math.sin(k + i), 2.6 + i * 0.8, 0.3 * Math.cos(k * 2 + i)), i % 2 ? 0x5fae4a : 0x7fc85a));
+function tree(k: number): THREE.Mesh {
+  const leaf = k % 2 ? 0x56ae46 : 0x6ec454;
+  const blossom = k % 3 === 0 ? 0xffd6e6 : 0xfff0a4;
+  const P = sculptedTree(leaf, k + 7, { height: 2.35, trunkR: 0.32, barkLo: 0x422b1c, barkHi: 0x825e3e, blossomHex: blossom, lo: fLite() });
   const m = body(P); m.name = 'groveTree'; return m; }
-function lotusPool(r: number): THREE.Group { const g = new THREE.Group(); const P: THREE.BufferGeometry[] = [];
-  for (let k = 0; k < 14; k++) { const a = k / 14 * Math.PI * 2; P.push(part(new THREE.DodecahedronGeometry(0.42, 0).scale(1, 0.45, 1).translate(Math.sin(a) * r, 0.12, Math.cos(a) * r), k % 2 ? 0xb8b0a0 : 0x9a9488)); }
+function lotusPool(r: number): THREE.Group { const g = new THREE.Group(), lo = fLite(); const P: THREE.BufferGeometry[] = [];
+  const n = lo ? 12 : 16;
+  for (let k = 0; k < n; k++) { const a = (k / n) * Math.PI * 2 + 0.05 * Math.sin(k * 3.1), rr = r + 0.08 * Math.sin(k * 2.3);
+    const sz = 0.38 + 0.1 * ((k * 7) % 3) / 2;
+    P.push(naturalRock(sz, k + 3, { detail: lo ? 0 : 1, sy: 0.44, baseCol: k % 2 ? 0x7a7468 : 0x6a645a, topCol: k % 2 ? 0xd2cab6 : 0xbcb4a2 }).translate(Math.sin(a) * rr, 0.12, Math.cos(a) * rr));
+    if (!lo && k % 4 === 0) for (const m of mossCushion(0.28, 0.11, k + 1, 0x2c6634, 0x68b454, true)) P.push(m.translate(Math.sin(a) * (rr + 0.18), 0.08, Math.cos(a) * (rr + 0.18)));
+  }
+  if (!lo) for (let c = 0; c < 3; c++) { const a = c * 2.1 + 0.5; const rd = cattailReedGeo(true).scale(0.62, 0.62, 0.62).rotateY(a).translate(Math.sin(a) * (r + 0.25), 0.02, Math.cos(a) * (r + 0.25)); P.push(rd); }
+  // Floating notched lilypads on the water surface
+  for (let k = 0; k < 5; k++) { const a = k * 2.4, rad = r * (0.46 + 0.1 * (k % 2));
+    P.push(lilyPad(0.52 + 0.08 * (k % 2), 0.045, 0.28, { segs: lo ? 10 : 14, rings: 2, lip: 0.025 }).rotateY(a + 1).translate(Math.sin(a) * rad, 0.08, Math.cos(a) * rad)); }
   const rim = body(P); rim.name = 'poolRim'; g.add(rim);
-  const w = new THREE.Mesh(new THREE.CircleGeometry(r - 0.2, 32), basic(0x5fc8f0, { transparent: true, opacity: 0.6, depthWrite: false })); w.rotation.x = -Math.PI / 2; w.position.y = 0.06; w.userData.noGround = true; g.add(w);
-  for (let k = 0; k < 5; k++) { const a = k * 2.4; const f = new THREE.Mesh(new THREE.ConeGeometry(0.22, 0.3, 6), basic(k % 2 ? 0x8fd0ff : 0xffe0f0)); f.position.set(Math.sin(a) * r * 0.5, 0.2, Math.cos(a) * r * 0.5); f.userData.noGround = true; g.add(glow(f, false)); }
+  const w = new THREE.Mesh(new THREE.CircleGeometry(r - 0.16, 32), basic(0x5fc8f0, { transparent: true, opacity: 0.62, depthWrite: false })); w.rotation.x = -Math.PI / 2; w.position.y = 0.06; w.userData.noGround = true; g.add(w);
+  // Real multi-petal glowing blue/blush lotus blossoms on the floating pads
+  const E: THREE.BufferGeometry[] = [];
+  for (let k = 0; k < 5; k++) { const a = k * 2.4, rad = r * (0.46 + 0.1 * (k % 2));
+    const blue = k % 2 === 1;
+    for (const lp of lotusParts(0.56, { baseCol: blue ? 0x3a82c8 : 0xc06698, midCol: blue ? 0x62aee8 : 0xde8cb8, tipCol: blue ? 0xb4dcff : 0xf4cee2, coreCol: 0xf2c850, withCore: true }))
+      E.push(lp.rotateY(a).translate(Math.sin(a) * rad, 0.125, Math.cos(a) * rad)); }
+  const fls = new THREE.Mesh(fMerge(E), basic(0xffffff, { vertexColors: true })); fls.userData.noGround = true; g.add(glow(fls, false));
   return g; }
 function hanging(col: number, r = 0.45): THREE.Group { const g = new THREE.Group(); const m = new THREE.Mesh(new THREE.SphereGeometry(r, 12, 10), basic(col)); g.add(glow(m, false));
   const cap = new THREE.Mesh(cyl(r * 0.5, r * 0.6, 0.12, 10), toon(0x8a3a2a)); cap.position.y = r * 0.95; g.add(cap); g.userData.noGround = true; return g; }
 export function sandboxPiece(k: 'lantern' | 'chime' | 'pad'): THREE.Group {
   if (k === 'lantern') { const g = lanternPost(0xffd27a); g.name = 'sbLantern'; g.scale.setScalar(0.8); return g; }
   const g = new THREE.Group();
-  if (k === 'chime') { const P: THREE.BufferGeometry[] = [part(new THREE.DodecahedronGeometry(0.5, 0).scale(0.8, 1.2, 0.8).translate(0, 0.55, 0), 0x8fa8b8)]; g.add(body(P));
+  if (k === 'chime') { const P: THREE.BufferGeometry[] = [naturalRock(0.52, 5.2, { detail: fLite() ? 0 : 1, sx: 0.82, sy: 1.18, sz: 0.82, baseCol: 0x5a7080, topCol: 0xb2ccd8 }).translate(0, 0.55, 0), ...pebbleSkirt(0.52, 4, 2.1, 0x7a92a2, 0x9ab2c0, fLite())]; g.add(body(P));
     const band = new THREE.Mesh(new THREE.TorusGeometry(0.42, 0.05, 6, 18), basic(0x9fe8ff)); band.rotation.x = Math.PI / 2; band.position.y = 0.7; g.add(glow(band, false)); g.name = 'sbChime'; }
   else { const m = new THREE.Mesh(cyl(0.9, 1.0, 0.22, 16), toon(0xffa23a)); m.position.y = 0.11; g.add(m); const r = new THREE.Mesh(new THREE.TorusGeometry(0.85, 0.07, 6, 20), basic(0xfff0a0)); r.rotation.x = Math.PI / 2; r.position.y = 0.24; g.add(glow(r, false)); g.name = 'sbPad'; }
   return g; }
@@ -327,7 +345,7 @@ export class Summerland {
     const spokes: [D3, string, string][] = [[SL.meadow, 'Sunpetal Meadow', 'north · bounce pads + lookout'], [SL.lagoon, 'Azure Lotus Lagoon', 'east · Lotus Ring Dash'], [SL.terrace, 'Sky-Lantern Terrace', 'south · Lantern Relay'], [SL.grove, "Maker's Grove", 'west · sandbox']];
     for (const [d, name, sub] of spokes) { const s = lanternPost(0xfff0c0); s.name = 'spokePost'; place(s, between(SL.plaza, d, 0.42)); solid(s, 0.3, 3, 'summer:post'); s.add(lab(this.ctx.label(name, '#fff0c0', 3.6, sub), 0, 3.8, 0));
       const pts = Array.from({ length: 18 }, (_, k) => pl.spot({ dir: between(SL.plaza, d, 0.3 + k * 0.035) })); const P: THREE.BufferGeometry[] = [];
-      pts.forEach((s2, i) => { const g = part(cyl(0.5, 0.56, 0.12, 7).rotateY(i), i % 3 ? 0xcfc6ae : 0xb8b0a0); g.applyMatrix4(new THREE.Matrix4().compose(s2.p.clone().addScaledVector(s2.n, -0.04), new THREE.Quaternion().setFromUnitVectors(new V(0, 1, 0), s2.n), new V(1, 1, 1))); P.push(g); });
+      pts.forEach((s2, i) => { const g = steppingStone(0.53, 0.12, i, 0x989080, i % 3 ? 0xd8d0b8 : 0xc2baa4); g.applyMatrix4(new THREE.Matrix4().compose(s2.p.clone().addScaledVector(s2.n, -0.04), new THREE.Quaternion().setFromUnitVectors(new V(0, 1, 0), s2.n), new V(1, 1, 1))); P.push(g); });
       const m = body(P); m.userData.noGround = true; m.name = 'summerPath'; wg.add(m); }
     // Sunpetal Meadow: lookout, fireflies, flower knolls
     { const P: THREE.BufferGeometry[] = []; P.push(part(cyl(2.2, 2.5, 0.5, 10).translate(0, 0.25, 0), 0xcfc6ae)); for (let k = 0; k < 10; k++) { if (k === 0) continue; const a = k / 10 * Math.PI * 2; P.push(part(cyl(0.09, 0.09, 1.0, 6).translate(Math.sin(a) * 2.2, 1.0, Math.cos(a) * 2.2), 0x7a5232)); }

@@ -4,6 +4,7 @@
    trim). Plantings: save.flags "nb29:plant:<i>". The chosen style is a device preference (localStorage). */
 import * as THREE from 'three';
 import { toon, glow, GQ } from './gfx';
+import { lilyPad, lotusParts, lotusPetal, fernRosette, naturalRock, crystalClusterGeo, mossCushion, fMerge, fGrad, fPart, fLite } from './floraart';
 export const PLANTS = ['Moon Lotus', 'Spiral Fern', 'Lantern Cap', 'Sun Petal', 'Jade Crystal', 'Tiny Bonsai'] as const;
 export const STYLES = [{ id: 'taboshi', name: 'Taboshi', need: 0 }, { id: 'blossom', name: 'Blossom', need: 2 }, { id: 'dew', name: 'Dew', need: 4 }, { id: 'gold', name: 'Gold Vein', need: 6 }] as const;
 export const PER = 30;
@@ -47,12 +48,38 @@ export class Garden {
   state() { return { built: !!this.group, planted: this.planted(), allowance: this.allowance(), plants: this.plants.length, styles: this.unlocked().map(s => s.id), style: this.e.getStyle() }; }
 }
 function plantMesh(i: number): THREE.Object3D {
-  const g = new THREE.Group(); const stem = (h: number, c = 0x2d8b36) => { const m = new THREE.Mesh(new THREE.CylinderGeometry(0.035, 0.05, h, 5), toon(c)); m.position.y = h / 2; g.add(m); return m; };
-  if (i === 0) { stem(0.5); const pm = toon(0xd8c8ff); for (let k = 0; k < 6; k++) { const p = new THREE.Mesh(new THREE.SphereGeometry(0.16, 8, 6), pm); p.scale.set(0.45, 0.3, 1); const a = k / 6 * Math.PI * 2; p.position.set(Math.cos(a) * 0.15, 0.55, Math.sin(a) * 0.15); p.rotation.y = -a; g.add(p); } }
-  else if (i === 1) { for (let k = 0; k < 5; k++) { const f = new THREE.Mesh(new THREE.TorusGeometry(0.18, 0.03, 4, 10, Math.PI * 1.4), toon(0x3faa52)); f.position.y = 0.25; f.rotation.set(Math.PI / 2 - 0.5, k / 5 * Math.PI * 2, 0); g.add(f); } }
-  else if (i === 2) { stem(0.35, 0xe8dcc0); const cap = new THREE.Mesh(new THREE.SphereGeometry(0.25, 10, 6, 0, Math.PI * 2, 0, Math.PI / 2), new THREE.MeshBasicMaterial({ color: 0xffb04a })); cap.position.y = 0.35; glow(cap); g.add(cap); }
-  else if (i === 3) { stem(0.7); const c = new THREE.Mesh(new THREE.CylinderGeometry(0.2, 0.2, 0.05, 12), toon(0xffcf3a)); c.position.y = 0.72; c.rotation.x = 0.5; g.add(c); }
-  else if (i === 4) { const c = new THREE.Mesh(new THREE.OctahedronGeometry(0.22), new THREE.MeshBasicMaterial({ color: 0x7dffc0 })); c.scale.y = 1.8; c.position.y = 0.4; glow(c); g.add(c); }
-  else { stem(0.3, 0x6a4a2a); const top = new THREE.Mesh(new THREE.SphereGeometry(0.26, 8, 6), toon(0x3a8a3a)); top.scale.y = 0.6; top.position.set(0.08, 0.38, 0); g.add(top); const pot = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.14, 0.14, 8), toon(0x8a5a3a)); pot.position.y = 0.07; g.add(pot); }
+  const g = new THREE.Group(), lo = fLite();
+  const vcToon = () => toon(0xffffff, false, { vertexColors: true });
+  if (i === 0) { // Moon-Lotus: notched mini pad, curved stem & layered lavender lotus
+    const P: THREE.BufferGeometry[] = [lilyPad(0.34, 0.03, 0.28, { segs: 12, rings: 2, lip: 0.02 }), fGrad(new THREE.CylinderGeometry(0.03, 0.045, 0.5, 6).translate(0, 0.25, 0), 0x245c30, 0x54a852, 0, 0.5, 0.15)];
+    for (const lp of lotusParts(0.52, { baseCol: 0x9c82e8, midCol: 0xd0bcff, tipCol: 0xf8f4ff, coreCol: 0xffe484, withCore: true })) P.push(lp.translate(0, 0.48, 0));
+    g.add(new THREE.Mesh(fMerge(P), vcToon()));
+  } else if (i === 1) { // Spiral Fern: arching botanical fern rosette
+    g.add(new THREE.Mesh(fMerge(fernRosette(0.45, 3, lo)), vcToon()));
+  } else if (i === 2) { // Lantern Mushroom: flared stem + glowing amber parasol cap with spots
+    const st = fGrad(new THREE.CylinderGeometry(0.04, 0.07, 0.36, 7).translate(0, 0.18, 0), 0xbca88e, 0xf6ebd8, 0, 0.36, 0.2);
+    g.add(new THREE.Mesh(st, vcToon()));
+    const cap = new THREE.Mesh(new THREE.SphereGeometry(0.26, 12, 7, 0, Math.PI * 2, 0, Math.PI / 2).scale(1, 0.72, 1), new THREE.MeshBasicMaterial({ color: 0xffb44c }));
+    cap.position.y = 0.35; glow(cap); g.add(cap);
+  } else if (i === 3) { // Sunflower: tall stem, golden petal ring & dark seed disc
+    const P: THREE.BufferGeometry[] = [fGrad(new THREE.CylinderGeometry(0.032, 0.05, 0.72, 6).translate(0, 0.36, 0), 0x245a2a, 0x529c46, 0, 0.72, 0.15)];
+    const disc = fPart(new THREE.CylinderGeometry(0.14, 0.15, 0.05, 12).rotateX(0.5).translate(0, 0.73, 0.02), 0x4a2e18); P.push(disc);
+    for (let k = 0; k < 10; k++) { const a = (k / 10) * Math.PI * 2;
+      P.push(lotusPetal(0.24, 0.09, 0.02, -0.1, 0xe8981a, 0xffe45a, 2).rotateY(a).rotateX(0.5).translate(0, 0.73, 0.02)); }
+    g.add(new THREE.Mesh(fMerge(P), vcToon()));
+  } else if (i === 4) { // Crystal Sprout: glowing jade crystal cluster seated on a small mineral rock
+    g.add(new THREE.Mesh(naturalRock(0.18, 2.3, { detail: 0, sy: 0.48, baseCol: 0x3e4852, topCol: 0x7a8896 }).translate(0, 0.06, 0), vcToon()));
+    const c = new THREE.Mesh(crystalClusterGeo(lo).clone().scale(1.35, 1.35, 1.35), new THREE.MeshBasicMaterial({ color: 0x7dffc0, vertexColors: true }));
+    c.position.y = 0.08; glow(c); g.add(c);
+  } else { // Bonsai: glazed pot, moss soil, gnarled trunk & layered sculpted foliage pads
+    const P: THREE.BufferGeometry[] = [
+      fGrad(new THREE.CylinderGeometry(0.2, 0.15, 0.15, 10).translate(0, 0.075, 0), 0x623a22, 0x9c6642, 0, 0.15, 0.2),
+      ...mossCushion(0.16, 0.05, 1, 0x265a2e, 0x5ca84c, true).map(m => m.translate(0, 0.14, 0)),
+      fGrad(new THREE.CylinderGeometry(0.032, 0.055, 0.34, 6).rotateZ(-0.22).translate(0.03, 0.28, 0), 0x3e281a, 0x745036, 0.14, 0.46, 0.2),
+      fGrad(new THREE.IcosahedronGeometry(0.22, 1).scale(1.15, 0.55, 1).translate(0.1, 0.44, 0), 0x1e5628, 0x6ec052, 0.32, 0.56, 0.3),
+      fGrad(new THREE.IcosahedronGeometry(0.14, 1).scale(1.1, 0.52, 1).translate(-0.08, 0.38, 0.06), 0x1e5628, 0x62b44c, 0.3, 0.46, 0.3),
+    ];
+    g.add(new THREE.Mesh(fMerge(P), vcToon()));
+  }
   return g;
 }

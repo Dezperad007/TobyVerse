@@ -7,21 +7,29 @@ import { addSolidStatic } from './solids';
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
 import type { Planet } from './planets';
 import { lite, em, fl, sp, flame, sparks, curvedBeam, craftBody } from './structart';
+import { lilyPad, lotusParts, fernRosette, mossCushion, naturalRock, pebbleSkirt, sculptedTree, fGrad, fMix, fPart } from './floraart';
 const V = THREE.Vector3;
 const rock = (r: number, seed: number) => { const g = new THREE.DodecahedronGeometry(r, 0); g.scale(1 + 0.25 * Math.sin(seed * 3.1), 0.6 + 0.2 * Math.cos(seed * 1.7), 1 + 0.2 * Math.sin(seed * 5.3)); g.rotateY(seed); return g; };
 type Recipe = (k: number) => THREE.BufferGeometry[];
 /** NB40: freeze a recipe's placement measure (height, base radius) at its pre-upgrade value, so richer models keep every spot, footprint and spacing exactly */
 const fix = (r: Recipe, h: number, foot: number): Recipe => Object.assign(r, { meas: [h, foot] });
 const lathe = (pts: number[][], s: number) => new THREE.LatheGeometry(pts.map(([r, y]) => new THREE.Vector2(r, y)), s);
-/** a stacked cairn of three to five flat stones with a moss cap */
-const cairn: Recipe = k => { const P: THREE.BufferGeometry[] = []; let y = 0; const n = 3 + (k % 3);
-  for (let i = 0; i < n; i++) { const r = 0.42 - i * 0.07, h = r * 0.55; P.push(part(rock(r, k * 7 + i).translate(0.04 * Math.sin(i * 2 + k), y + h * 0.5, 0.04 * Math.cos(i * 3 + k)), i % 2 ? 0x8a8f98 : 0x9aa0a8)); y += h * 0.85; }
-  P.push(part(new THREE.SphereGeometry(0.12, 6, 4).scale(1, 0.5, 1).translate(0, y, 0), 0x5f8a4a)); return P; };
-/** a fern clump with a mossy boulder (Mossmere) */
-const fern: Recipe = k => { const P: THREE.BufferGeometry[] = [];
-  for (let i = 0; i < 6; i++) { const f = new THREE.ConeGeometry(0.12, 1.1, 4).scale(1, 1, 0.3).translate(0, 0.5, 0).rotateZ(0.55 + 0.1 * (i % 3)).rotateY(i * 1.05 + k); P.push(part(f, i % 2 ? 0x3f8f4e : 0x4f9a5a)); }
-  if (k % 2 === 0) { P.push(part(rock(0.5, k).translate(0.7, 0.18, 0.2), 0x6a7a70), part(new THREE.SphereGeometry(0.42, 8, 5, 0, Math.PI * 2, 0, Math.PI / 2).scale(1.1, 0.45, 1).translate(0.7, 0.32, 0.2), 0x4f8a4a)); }
-  return P; };
+/** NB41: a stacked cairn of faceted stratified slate stones with a moss cushion cap & pebble skirt */
+const cairn: Recipe = fix(k => { const P: THREE.BufferGeometry[] = [], lo = lite(); let y = 0; const n = 3 + (k % 3);
+  for (let i = 0; i < n; i++) { const r = 0.42 - i * 0.068, h = r * 0.52;
+    const st = naturalRock(r, k * 7 + i + 1, { detail: lo ? 0 : 1, sy: 0.46, baseCol: i % 2 ? 0x5a606c : 0x666c78, topCol: i % 2 ? 0x9aa0aa : 0xb0b6c0 });
+    st.translate(0.04 * Math.sin(i * 2 + k), y + h * 0.48, 0.04 * Math.cos(i * 3 + k)); P.push(st); y += h * 0.82; }
+  for (const m of mossCushion(0.16, 0.08, k + 2, 0x2e6434, 0x6cb458, lo)) P.push(m.translate(0, y - 0.02, 0));
+  P.push(...pebbleSkirt(0.46, 4, k + 5, 0x868c96, 0x6c727e, lo)); return P; }, 0.55088, 0.43588);
+/** NB41: a botanical arching fern rosette with a faceted mossy boulder & pebble skirt (Mossmere) */
+const fern: Recipe = fix(k => { const P: THREE.BufferGeometry[] = [], lo = lite();
+  P.push(...fernRosette(1.05, k, lo));
+  if (k % 2 === 0) {
+    P.push(naturalRock(0.52, k + 1.5, { detail: lo ? 0 : 1, sy: 0.58, baseCol: 0x425048, topCol: 0x829488 }).translate(0.7, 0.2, 0.2));
+    for (const m of mossCushion(0.44, 0.16, k + 4, 0x2c6434, 0x64b054, lo)) P.push(m.translate(0.7, 0.36, 0.2));
+    for (const pb of pebbleSkirt(0.52, 3, k + 9, 0x76887c, 0x5c6e62, lo)) P.push(pb.translate(0.7, 0, 0.2));
+  }
+  return P; }, 0.89515, 1.2269);
 /** a broken column drum and a fallen capital (the Gate Court) */
 const ruin: Recipe = fix(k => { const P: THREE.BufferGeometry[] = [], lo = lite(), st = 0xa8a294, sd = 0x8a8478, lt = 0xc4bea8, moss = 0x5f8a4a, h = 0.6 + (k % 3) * 0.35;
   P.push(gpart(cyl(0.32, 0.34, h, lo ? 8 : 16).translate(0, h / 2, 0), sd, lt, 0, h + 0.1, 0.25), gpart(rbox(0.8, 0.14, 0.8, 0.03).translate(0, 0.07, 0), 0x6a6458, sd, 0, 0.14, 0.2));
@@ -54,11 +62,17 @@ const trilithon: Recipe = fix(k => { const lo = lite(); const P: THREE.BufferGeo
   for (const x of [-0.6, 0.9]) P.push(gpart(cyl(0.1, 0.02, 0.5, 5).translate(x, 2.2, 0.38), 0x3f7a3a, moss, 1.95, 2.45, 0.1));
   for (let i = 0; i < 3; i++) P.push(gpart(rock(0.26, k + i).translate(-1.7 + i * 1.6, 0.12, 0.85 - i * 0.55), dk, st, 0, 0.3)); if (!lo) { for (let i = 0; i < 3; i++) P.push(em(part(box(0.05, 0.26, 0.02).rotateZ((i - 1) * 0.5).translate(-0.4 + i * 0.4, 2.6, 0.4), 0x8fe6c0))); P.push(part(box(2.6, 0.035, 0.02).translate(0, 2.36, 0.395), dk), part(box(2.6, 0.035, 0.02).translate(0, 2.84, 0.395), dk)); for (let i = 0; i < 5; i++) P.push(part(sph(0.07, 5, 3).scale(1, 0.3, 1).translate(-1.0 + (i % 2) * 2.1, 0.7 + i * 0.32, 0.33), 0x9ab87a)); }
   return P; }, 3.04, 2.15954);
-/** a giant moss boulder with a fern crown and a small waterfall-free pool rim */
-const mossBoulder: Recipe = k => { const P: THREE.BufferGeometry[] = [];
-  P.push(part(rock(1.6, k).translate(0, 0.9, 0), 0x6a7a70), part(sph(1.5, 12, 6).scale(1.1, 0.45, 1.0).translate(0.1, 1.6, 0.05), 0x4f8a4a));
-  for (let i = 0; i < 7; i++) P.push(part(cone(0.18, 1.6, 4).scale(1, 1, 0.3).translate(0, 0.75, 0).rotateZ(0.5 + 0.12 * (i % 3)).rotateY(i * 0.9 + k).translate(0.2, 1.9, 0), i % 2 ? 0x3f8f4e : 0x5aa060));
-  return P; };
+/** NB41: a monumental stratified mossy boulder with companion stones, cushion moss blanket & arching fern crown */
+const mossBoulder: Recipe = fix(k => { const P: THREE.BufferGeometry[] = [], lo = lite();
+  P.push(naturalRock(1.65, k + 1, { detail: lo ? 0 : 1, sy: 0.72, baseCol: 0x3c4a44, topCol: 0x82948a }).translate(0, 0.92, 0));
+  if (!lo) {
+    P.push(naturalRock(0.72, k + 4.3, { detail: 1, sy: 0.62, baseCol: 0x384640, topCol: 0x76887e }).translate(1.18, 0.34, 0.52));
+    P.push(naturalRock(0.56, k + 8.1, { detail: 0, sy: 0.55, baseCol: 0x384640, topCol: 0x76887e }).translate(-1.05, 0.25, -0.68));
+  }
+  for (const m of mossCushion(1.48, 0.52, k + 2, 0x265c30, 0x62b050, lo)) P.push(m.translate(0.08, 1.56, 0.04));
+  for (const fr of fernRosette(1.38, k + 3, lo)) P.push(fr.translate(0.16, 1.92, 0));
+  P.push(...pebbleSkirt(1.62, 6, k + 7, 0x78887e, 0x5a6a62, lo));
+  return P; }, 3.26025, 1.30639);
 /** a tall wind banner: pole, crossbar, long streamer and a stone foot */
 const banner = (col: number): Recipe => fix(k => { const P: THREE.BufferGeometry[] = [], lo = lite(), brass = 0xc8a04a, st = 0x8a8f98, sd = 0x6a6f78, trim = mix(col, 0x000000, 0.5), emb = mix(col, 0xffffff, 0.8), dot = mix(col, 0x401010, 0.35);
   P.push(gpart(cyl(0.4, 0.5, 0.2, lo ? 8 : 14).translate(0, 0.1, 0), sd, st, 0, 0.2, 0.2), gpart(cyl(0.24, 0.33, 0.16, lo ? 8 : 14).translate(0, 0.28, 0), sd, st, 0.2, 0.36, 0.2));
@@ -100,10 +114,26 @@ const torii = (col: number): Recipe => fix(k => { const P: THREE.BufferGeometry[
   P.push(gpart(curvedBeam(4.3, 0.07, 0.46, 0.37, lo ? 10 : 22).translate(0, 3.935, 0), 0x0e0c0e, 0x3a3236, 3.9, 4.4, 0.1)); /* its black copper cap */
   if (!lo) for (const sx of [-1, 1]) P.push(part(box(0.025, 0.24, 0.44).translate(sx * 2.12, 4.17, 0), gold)); /* gilt end plates */
   return P; }, 3.9644, 1.54936);
-/** a cluster of big crystal spires */
-const crystals = (col: number, col2: number): Recipe => k => { const P: THREE.BufferGeometry[] = [];
-  for (let i = 0; i < 5; i++) { const h = 1.6 + ((k + i * 7) % 5) * 0.5, a = i * 1.3 + k; P.push(part(new THREE.OctahedronGeometry(0.5, 0).scale(0.6, h, 0.6).rotateZ((i - 2) * 0.18).translate(Math.cos(a) * 0.6 * (i ? 1 : 0), h * 0.7, Math.sin(a) * 0.6 * (i ? 1 : 0)), i % 2 ? col : col2)); }
-  P.push(part(rock(0.6, k).translate(0, 0.15, 0), 0x5a6070)); return P; };
+/** NB41: faceted hexagonal crystal spire cluster with mineral base & glowing terminations */
+const crystals = (col: number, col2: number): Recipe => fix(k => { const P: THREE.BufferGeometry[] = [], lo = lite();
+  const n = lo ? 5 : 7;
+  for (let i = 0; i < n; i++) {
+    const h = (i === 0 ? 3.5 : 1.7 + ((k + i * 7) % 5) * 0.45), r = i === 0 ? 0.36 : 0.2 + (i % 3) * 0.05;
+    const a = i * 1.3 + k, rad = i === 0 ? 0 : 0.48 + (i % 2) * 0.22;
+    const cBase = fMix(i % 2 ? col : col2, 0x1a1e30, 0.38), cTip = fMix(i % 2 ? col : col2, 0xffffff, 0.32);
+    const tip = new THREE.CylinderGeometry(0.015, r, h * 0.32, 6).translate(0, h * 0.84, 0);
+    const shaft = new THREE.CylinderGeometry(r, r * 0.86, h * 0.68, 6).translate(0, h * 0.34, 0);
+    const g = mergeGeometries([tip.toNonIndexed(), shaft.toNonIndexed()])!; tip.dispose(); shaft.dispose(); g.deleteAttribute('uv');
+    g.rotateZ((i - 2) * 0.14).rotateY(a).translate(Math.cos(a) * rad, 0.08, Math.sin(a) * rad); g.computeVertexNormals();
+    P.push(fGrad(g, cBase, cTip, 0, h, 0.16));
+    if (!lo && i < 3) {
+      const cap = new THREE.ConeGeometry(r * 0.62, h * 0.22, 6).translate(0, h * 0.92, 0).rotateZ((i - 2) * 0.14).rotateY(a).translate(Math.cos(a) * rad, 0.08, Math.sin(a) * rad);
+      P.push(em(fPart(cap, cTip)));
+    }
+  }
+  P.push(naturalRock(0.76, k + 2, { detail: lo ? 0 : 1, sy: 0.44, baseCol: 0x383e4e, topCol: 0x767e92 }).translate(0, 0.18, 0));
+  P.push(...pebbleSkirt(0.82, 5, k + 6, 0x6c7488, 0x4c5466, lo));
+  return P; }, 4.32, 0.6);
 /** an obelisk on a stepped base with a glowing cap */
 const obelisk = (col: number, cap: number): Recipe => fix(k => { const P: THREE.BufferGeometry[] = [], lo = lite(), dk = 0x5a5448, md = 0x7a7468, lt = 0x9a9486, capL = mix(cap, 0xffffff, 0.35), moss = 0x5f8a4a;
   P.push(gpart(rbox(1.5, 0.3, 1.5, 0.05).translate(0, 0.15, 0), dk, md, 0, 0.3, 0.2), gpart(rbox(1.12, 0.24, 1.12, 0.04).translate(0, 0.42, 0), md, lt, 0.3, 0.54, 0.2));
@@ -118,22 +148,13 @@ const obelisk = (col: number, cap: number): Recipe => fix(k => { const P: THREE.
   P.push(part(box(0.5, 0.05, 0.5).translate(0, 4.565, 0), 0xd8b04a), em(part(cone(0.32, 0.6, 4).rotateY(Math.PI / 4).translate(0, 4.89, 0), capL))); /* gilt collar + glowing pyramidion */
   if (k % 2 === 0) P.push(part(new THREE.SphereGeometry(0.26, 8, 5, 0, Math.PI * 2, 0, Math.PI / 2).scale(1.2, 0.4, 0.9).translate(0.62, 0.28, 0.5), moss));
   return P; }, 5.15, 0.98995);
-/** a big tree (M9l): tapered, gently curved trunk with root flares; a rounded canopy of clustered blobs, dark underneath and sunlit on top */
-const tree = (leaf: number): Recipe => k => { const P: THREE.BufferGeometry[] = [], bend = 0.35 * (k % 2 ? 1 : -1), bx = (y: number) => bend * (y / 3.2) * (y / 3.2);
-  const tr = new THREE.CylinderGeometry(0.2, 0.44, 3.2, 9, 8).translate(0, 1.6, 0); { const q = tr.attributes.position; for (let i = 0; i < q.count; i++) { const y = q.getY(i); q.setX(i, q.getX(i) + bx(y)); q.setZ(i, q.getZ(i) + 0.06 * Math.sin(y * 2.1 + k)); } }
-  tr.deleteAttribute('normal'); tr.computeVertexNormals(); P.push(gpart(tr, 0x3e2a1e, 0x7a5a3e, 0, 3.2, 0.2));
-  for (let i = 0; i < 5; i++) P.push(gpart(cyl(0.05, 0.2, 1.0, 6).rotateZ(1.15).translate(0.42, 0.16, 0).rotateY(i * 1.26 + k * 0.7), 0x3e2a1e, 0x5a4030, 0, 0.4, 0.1));
-  for (const r of [-0.9, 1.0]) P.push(gpart(cyl(0.05, 0.11, 1.1, 5).rotateZ(r).translate(bx(2.8) + r * 0.45, 2.95, 0.1 * r), 0x4a3424, 0x6a4c34, 2.6, 3.4, 0.1));
-  const top = bx(3.2), dk = mix(leaf, 0x1a2a20, 0.45), lt = mix(leaf, 0xfff2a8, 0.3);
-  for (const [x, y, z, r] of [[0, 3.75, 0, 1.45], [1.05, 3.35, 0.45, 1.0], [-0.95, 3.4, -0.35, 1.05], [0.2, 4.6, -0.15, 1.0], [-0.35, 3.55, 0.95, 0.9], [0.65, 3.65, -0.95, 0.9], [-0.5, 4.3, 0.4, 0.8]])
-    P.push(gpart(new THREE.IcosahedronGeometry(r, 2).scale(1, 0.82, 1).translate(top + x, y, z), dk, lt, 2.5, 5.4, 0.35));
-  return P; };
-/** a giant lotus: notched pad, two rings of petals, a gold heart */
-const giantLotus: Recipe = k => { const P: THREE.BufferGeometry[] = [];
-  P.push(part(new THREE.CylinderGeometry(2.0, 2.0, 0.12, 20, 1, false, 0.3, Math.PI * 2 - 0.6).translate(0, 0.06, 0), 0x3f9a5a));
-  for (let i = 0; i < 8; i++) P.push(part(sph(0.6, 8, 5).scale(0.5, 0.25, 1.3).rotateX(-0.6).translate(0, 0.5, 0.6).rotateY(i * Math.PI / 4 + k), 0xffa8d8));
-  for (let i = 0; i < 6; i++) P.push(part(sph(0.45, 8, 5).scale(0.5, 0.25, 1.1).rotateX(-1.0).translate(0, 0.7, 0.35).rotateY(i * Math.PI / 3 + 0.3), 0xffc8e8));
-  P.push(part(sph(0.3).translate(0, 0.9, 0), 0xffd86b)); return P; };
+/** NB41: sculpted canopy tree: fluted curved trunk, flaring buttress roots, spreading limbs, multi-cluster foliage & sunlit accents */
+const tree = (leaf: number): Recipe => fix(k => sculptedTree(leaf, k, { height: 3.2, trunkR: 0.44, lo: lite() }), 5.40313, 0.9524);
+/** NB41: giant lotus: notched upturned-lip veined pad, three layered rings of curved cupped petals & golden stamen crown */
+const giantLotus: Recipe = fix(k => { const P: THREE.BufferGeometry[] = [];
+  P.push(lilyPad(2.0, 0.13, 0.3, { lip: 0.11, veins: lite() ? 8 : 13 }).rotateY(k * 0.7));
+  for (const p of lotusParts(2.35, { baseCol: 0xd86aa8, midCol: 0xf4a2cc, tipCol: 0xfff0f6, coreCol: 0xffd86b, withCore: true })) P.push(p.translate(0, 0.12, 0).rotateY(k));
+  return P; }, 1.2, 2);
 /** a forge chimney: stacked stone, an iron band, a glowing mouth */
 const chimney: Recipe = fix(k => { const P: THREE.BufferGeometry[] = [], lo = lite(), s1 = 0x2a2226, s2 = 0x4a3c40, s3 = 0x5e4e50, rust = 0x8a6a4a, sg = lo ? 8 : 12;
   const rb = (y: number) => 1.2 - 0.28 * y, rs = (y: number) => 0.85 - 0.25 * (y - 1.07) / 3.3;

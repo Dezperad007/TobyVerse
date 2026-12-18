@@ -4,6 +4,7 @@ import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js
 import { part } from './propart';
 import { lite, em, fl, sp, flame, sparks } from './structart';
 import { toon } from './gfx';
+import { lilyPad, lotusParts, lotusPetal, naturalRock, mossCushion, cattailReedGeo, steppingStone } from './floraart';
 const cyl = (rt: number, rb: number, h: number, s = 12, open = false) => new THREE.CylinderGeometry(rt, rb, h, s, 1, open);
 const box = (x: number, y: number, z: number) => new THREE.BoxGeometry(x, y, z);
 const rock = (r: number, seed: number) => { const g = new THREE.DodecahedronGeometry(r, 0); g.scale(1 + 0.25 * Math.sin(seed * 3.1), 0.55 + 0.2 * Math.cos(seed * 1.7), 1 + 0.2 * Math.sin(seed * 5.3)); g.rotateY(seed * 1.3); return g; };
@@ -51,32 +52,45 @@ export function observatoryGlow(): THREE.Mesh {
 export function gateBase(seed: number): THREE.Mesh {
   const P: THREE.BufferGeometry[] = [part(cyl(1.05, 1.22, 0.2, 8).translate(0, 0.1, 0), 0x56606b), part(cyl(0.86, 0.96, 0.16, 8).translate(0, 0.28, 0), 0x6a7480),
     part(new THREE.TorusGeometry(0.9, 0.035, 4, 24).rotateX(Math.PI / 2).translate(0, 0.21, 0), 0x3a4250)];
-  for (let k = 0; k < 4; k++) { const a = seed * 1.7 + k * 1.9; P.push(part(rock(0.16 + 0.06 * (k % 2), seed + k).translate(Math.cos(a) * 1.35, 0.05, Math.sin(a) * 1.35), k % 2 ? 0x6a7384 : 0x7c8598)); }
+  for (let k = 0; k < 4; k++) { const a = seed * 1.7 + k * 1.9; P.push(naturalRock(0.16 + 0.06 * (k % 2), seed + k, { detail: 0, sy: 0.52, baseCol: 0x4c5464, topCol: k % 2 ? 0x7c8698 : 0x929cae }).translate(Math.cos(a) * 1.35, 0.05, Math.sin(a) * 1.35)); }
   return body(P, true);
 }
-/** the tend-plot: a raised soil bed with furrows, a ring of border stones of varied size, two bound Taboshi leaves */
+/** NB41: the tend-plot: raised soil bed with furrows, faceted mineral border stones, cushion moss & sculpted Taboshi leaves */
 export function plotBody(): THREE.Mesh {
+  const lo = lite();
   const P: THREE.BufferGeometry[] = [part(cyl(1.12, 1.2, 0.3, 18).translate(0, 0.15, 0), 0x3a3028), part(cyl(1.02, 1.08, 0.06, 18).translate(0, 0.31, 0), 0x4a3a2c)];
   for (const z of [-0.5, 0, 0.5]) P.push(part(box(1.6 - Math.abs(z) * 1.1, 0.06, 0.16).translate(0, 0.36, z), 0x5a4632));
-  for (let i = 0; i < 11; i++) { const a = i / 11 * Math.PI * 2; P.push(part(rock(0.26 + 0.08 * Math.sin(i * 2.3), i).translate(Math.cos(a) * 1.3, 0.14, Math.sin(a) * 1.3), i % 3 ? 0x8892a4 : 0x6f7a8c)); }
-  for (let i = 0; i < 5; i++) { const a = i * 1.3 + 0.4; P.push(part(new THREE.SphereGeometry(0.12, 6, 4).scale(1, 0.6, 1).translate(Math.cos(a) * 1.45, 0.05, Math.sin(a) * 1.45), 0x4f8a4a)); } /* moss in the gaps */
-  for (const sx of [-1, 1]) P.push(part(new THREE.SphereGeometry(0.35, 10, 6).scale(1.3, 0.2, 0.7).translate(sx * 1.7, 0.1, 0.6), 0xb2e9b4), part(cyl(0.03, 0.03, 0.5, 4).rotateZ(sx * 0.9).translate(sx * 1.45, 0.12, 0.6), 0x4f7a3a));
+  for (let i = 0; i < 11; i++) { const a = i / 11 * Math.PI * 2;
+    P.push(naturalRock(0.26 + 0.07 * Math.sin(i * 2.3), i + 1, { detail: lo ? 0 : 1, sy: 0.54, baseCol: 0x566070, topCol: i % 3 ? 0x9ca6b8 : 0x828ea0 }).translate(Math.cos(a) * 1.3, 0.14, Math.sin(a) * 1.3)); }
+  for (let i = 0; i < 5; i++) { const a = i * 1.3 + 0.4;
+    for (const m of mossCushion(0.16, 0.08, i + 2, 0x2c6434, 0x66b252, true)) P.push(m.translate(Math.cos(a) * 1.44, 0.04, Math.sin(a) * 1.44)); }
+  for (const sx of [-1, 1]) {
+    const lf = lotusPetal(0.85, 0.48, 0.09, -0.15, 0x4fa45c, 0xbef0bc, lo ? 3 : 4).rotateY(sx > 0 ? Math.PI / 2 : -Math.PI / 2).translate(sx * 1.35, 0.1, 0.6);
+    P.push(lf, part(cyl(0.03, 0.03, 0.5, 4).rotateZ(sx * 0.9).translate(sx * 1.45, 0.12, 0.6), 0x4f7a3a));
+  }
   return body(P, true);
 }
-/** the pond's edge: a ring of flat stones, reed clumps and a few lily buds around a disc of radius r */
+/** NB41: the pond's edge: faceted river stones, cushion moss, curving cattail reed clumps & floating notched lilypads */
 export function pondEdge(r: number): THREE.Mesh {
-  const P: THREE.BufferGeometry[] = []; const n = Math.round(r * 7);
+  const P: THREE.BufferGeometry[] = [], lo = lite(); const n = Math.round(r * 7);
   for (let i = 0; i < n; i++) { const a = i / n * Math.PI * 2 + Math.sin(i * 3.1) * 0.05, rr = r + 0.12 + 0.08 * Math.sin(i * 1.7);
-    P.push(part(rock(0.3 + 0.08 * Math.sin(i * 2.9), i + 3).translate(Math.cos(a) * rr, 0.05, Math.sin(a) * rr), i % 4 === 0 ? 0x6a7384 : i % 2 ? 0x8892a4 : 0x9aa4b4)); }
-  for (let c = 0; c < 5; c++) { const a = c * 1.31 + 0.5, rr = r + 0.35; for (let k = 0; k < 4; k++) { const h = 0.7 + 0.25 * Math.sin(c * 3 + k);
-    P.push(part(cyl(0.025, 0.04, h, 4).translate(0, h / 2, 0).rotateZ(0.12 * Math.sin(k * 2.1 + c)).rotateX(0.1 * Math.cos(k * 1.7)).translate(Math.cos(a) * rr + 0.1 * Math.cos(k * 2), 0, Math.sin(a) * rr + 0.1 * Math.sin(k * 2)), 0x5a8a4a)); }
-    P.push(part(cyl(0.05, 0.05, 0.22, 5).translate(Math.cos(a) * rr, 0.85 + 0.1 * Math.sin(c), Math.sin(a) * rr), 0x6a4a2a)); }
+    const colTop = i % 4 === 0 ? 0x7e8898 : i % 2 ? 0x98a2b4 : 0xb0bac8;
+    P.push(naturalRock(0.3 + 0.08 * Math.sin(i * 2.9), i + 3, { detail: lo ? 0 : 1, sy: 0.46, baseCol: 0x4c5462, topCol: colTop }).translate(Math.cos(a) * rr, 0.06, Math.sin(a) * rr));
+    if (!lo && i % 4 === 1) for (const m of mossCushion(0.22, 0.09, i + 7, 0x2a6232, 0x64b054, true)) P.push(m.translate(Math.cos(a) * (rr + 0.16), 0.05, Math.sin(a) * (rr + 0.16)));
+  }
+  for (let c = 0; c < 5; c++) { const a = c * 1.31 + 0.5, rr = r + 0.34;
+    const rd = cattailReedGeo(lo).scale(0.68, 0.64, 0.68).rotateY(a + 0.4).translate(Math.cos(a) * rr, 0.0, Math.sin(a) * rr);
+    P.push(rd); }
+  // Floating notched lilypads & small lotus buds near the pond edge
+  for (let k = 0; k < 4; k++) { const a = k * 1.55 + 0.2, rr = r * (0.58 + 0.12 * (k % 2));
+    P.push(lilyPad(0.48 + 0.08 * (k % 2), 0.045, 0.28, { segs: lo ? 10 : 14, rings: 2, lip: 0.025 }).rotateY(a).translate(Math.cos(a) * rr, 0.082, Math.sin(a) * rr));
+    if (k % 2 === 0) for (const lp of lotusParts(0.45, { withCore: true })) P.push(lp.rotateY(a).translate(Math.cos(a) * rr, 0.125, Math.sin(a) * rr)); }
   return body(P, true);
 }
-/** stepping stones along a path of points on the surface (merged; one draw) */
+/** NB41: natural beveled stepping flagstones along a path of points on the surface (merged; one draw) */
 export function pathStones(pts: { p: THREE.Vector3; n: THREE.Vector3 }[]): THREE.Mesh {
   const P: THREE.BufferGeometry[] = []; const q = new THREE.Quaternion(), m4 = new THREE.Matrix4(), Y = new THREE.Vector3(0, 1, 0);
-  pts.forEach((s, i) => { const g = part(new THREE.CylinderGeometry(0.3 + 0.06 * Math.sin(i * 2.1), 0.36, 0.12, 7).scale(1, 1, 0.75 + 0.15 * Math.cos(i * 1.3)).rotateY(i * 0.9), i % 3 ? 0x7f8a98 : 0x6f7a88);
+  pts.forEach((s, i) => { const g = steppingStone(0.34 + 0.05 * Math.sin(i * 2.1), 0.12, i, 0x566070, i % 3 ? 0x929dad : 0x7e8a9c);
     q.setFromUnitVectors(Y, s.n); m4.compose(s.p.clone().addScaledVector(s.n, -0.045), q, new THREE.Vector3(1, 1, 1)); g.applyMatrix4(m4); P.push(g); });
   const m = body(P, true); m.userData.noGround = true; return m;
 }
@@ -89,7 +103,7 @@ export function relayBase(): THREE.Mesh {
   for (const y of [1.0, 1.65, 2.3]) P.push(part(cyl(0.38 - (y - 1) * 0.05, 0.4 - (y - 1) * 0.05, 0.1, 6).translate(0, y, 0), dk));
   for (let k = 0; k < 4; k++) { const a = k * Math.PI / 2 + Math.PI / 4; const s = box(0.1, 1.3, 0.1); s.rotateZ(0.5).translate(0.55, 2.0, 0).rotateY(a); P.push(part(s, dk)); }
   P.push(part(new THREE.TorusGeometry(0.95, 0.07, 6, 24).rotateX(Math.PI / 2).translate(0, 2.42, 0), lt), part(cyl(0.5, 0.36, 0.16, 12).translate(0, 2.5, 0), dk));
-  for (let k = 0; k < 3; k++) { const a = k * 2.1 + 0.6; P.push(part(rock(0.18, k + 3).translate(Math.cos(a) * 2.0, 0.05, Math.sin(a) * 2.0), 0x6f7a8c)); }
+  for (let k = 0; k < 3; k++) { const a = k * 2.1 + 0.6; P.push(naturalRock(0.18, k + 3, { detail: 0, sy: 0.52, baseCol: 0x4c5464, topCol: 0x8692a6 }).translate(Math.cos(a) * 2.0, 0.05, Math.sin(a) * 2.0)); }
   return body(P, true);
 }
 /** the spore-total area: a stone basin with a lotus fountain and glowing spore beads in the water */
@@ -97,10 +111,9 @@ export function sporeBasin(): THREE.Mesh {
   const P: THREE.BufferGeometry[] = [], st = 0x8892a4, dk = 0x5f6a7c;
   P.push(part(cyl(1.3, 1.4, 0.22, 20).translate(0, 0.11, 0), dk), part(new THREE.TorusGeometry(1.08, 0.16, 6, 28).rotateX(Math.PI / 2).translate(0, 0.42, 0), st), part(cyl(1.0, 1.08, 0.3, 20).translate(0, 0.3, 0), st));
   P.push(part(cyl(0.98, 0.98, 0.04, 20).translate(0, 0.44, 0), 0x2f86b8), part(cyl(0.16, 0.22, 0.5, 8).translate(0, 0.66, 0), st));
-  for (let k = 0; k < 6; k++) { const a = k / 6 * Math.PI * 2; const pt = new THREE.SphereGeometry(0.2, 8, 5).scale(0.5, 0.25, 1).translate(0, 0.95, 0.18).rotateY(a); P.push(part(pt, k % 2 ? 0xf2b8d0 : 0xffd0e0)); }
-  P.push(part(new THREE.SphereGeometry(0.12, 8, 6).translate(0, 1.0, 0), 0xffd86b));
+  for (const lp of lotusParts(0.68, { withCore: true })) P.push(lp.translate(0, 0.88, 0));
   for (let k = 0; k < 7; k++) { const a = k * 2.4, r = 0.35 + 0.4 * ((k * 37) % 10) / 10; P.push(part(new THREE.SphereGeometry(0.07, 6, 4).translate(Math.cos(a) * r, 0.49, Math.sin(a) * r), 0xffe48a)); }
-  for (let k = 0; k < 3; k++) { const a = k * 2.2 + 0.3; P.push(part(new THREE.CircleGeometry(0.22, 8).rotateX(-Math.PI / 2).translate(Math.cos(a) * 0.6, 0.47, Math.sin(a) * 0.6), 0x3f9a5a)); }
+  for (let k = 0; k < 3; k++) { const a = k * 2.2 + 0.3; P.push(lilyPad(0.24, 0.025, 0.28, { segs: 10, rings: 2, lip: 0.015 }).rotateY(a).translate(Math.cos(a) * 0.6, 0.46, Math.sin(a) * 0.6)); }
   return body(P, true);
 }
 /** Satoby's spot: a low gold-trimmed stone perch with a lotus cushion, a spore basket and a little lantern */
@@ -108,7 +121,7 @@ export function satobyPerch(): THREE.Mesh {
   const P: THREE.BufferGeometry[] = [], st = 0x8892a4, gold = 0xd8b04a;
   P.push(part(cyl(0.62, 0.7, 0.36, 10).translate(0, 0.18, 0), st), part(new THREE.TorusGeometry(0.6, 0.04, 4, 24).rotateX(Math.PI / 2).translate(0, 0.36, 0), gold));
   P.push(part(cyl(0.5, 0.56, 0.12, 14).translate(0, 0.42, 0), 0x4f9a6a));
-  for (let k = 0; k < 8; k++) { const a = k / 8 * Math.PI * 2; P.push(part(new THREE.SphereGeometry(0.16, 8, 5).scale(0.6, 0.3, 1).translate(0, 0.5, 0.42).rotateY(a), k % 2 ? 0xf2b8d0 : 0xffd0e0)); }
+  for (let k = 0; k < 8; k++) { const a = k / 8 * Math.PI * 2; P.push(lotusPetal(0.34, 0.2, 0.05, -0.22, k % 2 ? 0xe498be : 0xf2b4d4, 0xfff0f6, 3).translate(0, 0.48, 0.36).rotateY(a)); }
   P.push(part(cyl(0.2, 0.15, 0.22, 8, true).translate(0.95, 0.11, 0.2), 0x9a7a4a), part(new THREE.TorusGeometry(0.2, 0.025, 4, 12).rotateX(Math.PI / 2).translate(0.95, 0.22, 0.2), 0x7a5a2a));
   for (let k = 0; k < 3; k++) P.push(part(new THREE.SphereGeometry(0.07, 6, 4).translate(0.9 + k * 0.06, 0.25, 0.16 + k * 0.05), 0xffe48a));
   P.push(part(box(0.06, 0.8, 0.06).translate(-0.9, 0.4, -0.2), 0x6a5030), part(box(0.24, 0.24, 0.24).translate(-0.9, 0.9, -0.2), 0xffd86b), part(cone(0.2, 0.16, 4).rotateY(Math.PI / 4).translate(-0.9, 1.1, -0.2), gold));
