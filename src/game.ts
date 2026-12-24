@@ -2179,5 +2179,5 @@ export function startGame(canvas: HTMLCanvasElement) {
   // one-time iOS tip (Safari tab only): sound follows the silent switch; Home Screen gives full screen (no Fullscreen API on iPhone)
   let iosTip = IS_IOS && !IS_STANDALONE && !save.flags.iosTip;
   const tips = () => { if (iosTip && time > 6 && !isPaused() && !loading) { iosTip = false; flag('iosTip'); say('iPhone tip: sound follows the silent switch · Share ▸ Add to Home Screen plays full screen', 7000); } };
-  renderer.setAnimationLoop(() => { const dt = Math.min(clock.getDelta(), 1 / 30); step(dt); mysticTick(shared.uTime.value); if (++solidN % 45 === 0) solidify(wg); /* M15: late-spawned meshes join the bloom occluders too */ fadeAtms(); G$.frame(dt); G$.focus(player.p); G$.render(); photo?.afterRender(); tips(); });
+  renderer.setAnimationLoop(() => { const dt = Math.min(clock.getDelta(), 1 / 30); const opaqueVid = cutscenes.isOpaqueVideoPlaying(); /* NB45: opaque video cutscene — keep the (paused) game tick so title/menu bookkeeping still runs, but skip WebGL render + post so decode stays smooth */ step(dt); if (opaqueVid) return; mysticTick(shared.uTime.value); if (++solidN % 45 === 0) solidify(wg); /* M15: late-spawned meshes join the bloom occluders too */ fadeAtms(); G$.frame(dt); G$.focus(player.p); G$.render(); photo?.afterRender(); tips(); });
 }

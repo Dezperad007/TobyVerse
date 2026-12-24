@@ -1,5 +1,6 @@
-/* NB43: Hybrid Milestone Cutscene Engine — supports both real-time 3D in-engine cinematics
-   and strictly on-demand fullscreen H.264 video cutscenes (zero preload on boot, zero idle draw objects).
+/* NB43/NB45: Milestone Cutscene Engine — all 8 milestones play strictly on-demand fullscreen H.264 video
+   cutscenes (zero preload on boot, zero idle draw objects), buffer-before-clock, video-locked pacing and a
+   graceful final-frame fade-out. (The real-time 3D path remains as a dormant fallback mode.)
    Seen flags are stored device-locally so boot never mutates synced cloud saves. */
 import * as THREE from 'three';
 
@@ -42,7 +43,7 @@ export const CUTSCENE_DEFS: readonly CutsceneDef[] = [
     title: 'The Still-Water Garden',
     alcoveTitle: 'Opening · The Still-Water Garden',
     videoSrc: '/cutscenes/opening.mp4',
-    duration: 6.1,
+    duration: 6.2,
     captions: [
       { at: 0.4, text: 'Still water remembers every ripple that ever crossed it.' },
       { at: 3.1, text: 'Beneath the lotus lanterns, Sensei waits for the spiral to turn.' },
@@ -52,70 +53,75 @@ export const CUTSCENE_DEFS: readonly CutsceneDef[] = [
   {
     id: 'hatch',
     order: 2,
-    mode: '3d',
+    mode: 'video',
     kicker: 'Companion Awakens',
     title: 'Hasu Hatches',
     alcoveTitle: 'Hasu Hatches',
-    duration: 5.4,
+    videoSrc: '/cutscenes/hatch.mp4',
+    duration: 6.2,
     captions: [
-      { at: 0.35, text: 'The jade pod parts in the quiet lantern light.' },
-      { at: 2.75, text: 'A lotus-born companion steps beside Sensei.' },
+      { at: 0.4, text: 'The jade pod parts in the quiet lantern light.' },
+      { at: 3.1, text: 'A lotus-born companion steps beside Sensei.' },
     ],
     notes: [523.25, 659.25, 783.99, 1046.5],
   },
   {
     id: 'riftAmbush',
     order: 3,
-    mode: '3d',
+    mode: 'video',
     kicker: 'The Glass Breaks',
     title: 'Mirror Rift & The Shadower',
     alcoveTitle: 'Mirror Rift · Shadower Reveal',
-    duration: 5.6,
+    videoSrc: '/cutscenes/riftAmbush.mp4',
+    duration: 7.2,
     captions: [
-      { at: 0.35, text: 'A fracture splits the stillness above the garden pond.' },
-      { at: 2.85, text: 'From the far side of the glass, the Shadower watches.' },
+      { at: 0.4, text: 'A fracture splits the stillness above the garden pond.' },
+      { at: 3.4, text: 'From the far side of the glass, the Shadower watches.' },
     ],
     notes: [220.0, 261.63, 311.13, 293.66],
   },
   {
     id: 'act2',
     order: 4,
-    mode: '3d',
+    mode: 'video',
     kicker: 'Act II Awakens',
     title: 'Door II Unseals',
     alcoveTitle: 'Act II · Door II Unseals',
-    duration: 5.4,
+    videoSrc: '/cutscenes/act2.mp4',
+    duration: 7.2,
     captions: [
-      { at: 0.35, text: 'Three Gates answer across the water, and Door II unseals.' },
-      { at: 2.75, text: 'Taboshi rests in the pond — the Lily Terrace opens ahead.' },
+      { at: 0.4, text: 'Three Gates answer across the water, and Door II unseals.' },
+      { at: 3.4, text: 'Taboshi rests in the pond — the Lily Terrace opens ahead.' },
     ],
     notes: [392.0, 493.88, 587.33, 783.99],
   },
   {
     id: 'tenthGate',
     order: 5,
-    mode: '3d',
+    mode: 'video',
     kicker: 'The Continent Answers',
     title: 'The Tenth Gate Opens',
     alcoveTitle: 'The Tenth Gate Opens',
-    duration: 5.8,
+    videoSrc: '/cutscenes/tenthGate.mp4',
+    duration: 7.2,
     captions: [
-      { at: 0.35, text: 'Nine Land Stones hum in unison across the Continent.' },
-      { at: 2.95, text: 'The Tenth Gate awakens — the Golden Gate Court awaits beyond.' },
+      { at: 0.4, text: 'Nine Land Stones hum in unison across the Continent.' },
+      { at: 3.4, text: 'The Tenth Gate awakens — the Golden Gate Court awaits beyond.' },
     ],
     notes: [329.63, 493.88, 659.25, 987.77],
   },
   {
     id: 'finalIntro',
     order: 6,
-    mode: '3d',
+    mode: 'video',
     kicker: 'Final Trial',
     title: 'The Golden Gate Court',
     alcoveTitle: 'Final Trial · Shadower Intro',
-    duration: 5.2,
+    videoSrc: '/cutscenes/finalIntro.mp4',
+    duration: 7.2,
     captions: [
-      { at: 0.35, text: 'At the summit of the Golden Gate Court, the Shadower stands unmasked.' },
-      { at: 2.65, text: 'Four phases of shadow against the stillness of the spiral.' },
+      { at: 0.4, text: 'At the summit of the Golden Gate Court, the Shadower stands unmasked.' },
+      { at: 3.4, text: 'Four phases of shadow against the stillness of the spiral.' },
     ],
     notes: [196.0, 233.08, 293.66, 392.0],
   },
@@ -127,10 +133,10 @@ export const CUTSCENE_DEFS: readonly CutsceneDef[] = [
     title: 'Rune IV · The Golden Gate Court',
     alcoveTitle: 'Finale · Rune IV & The Spiral',
     videoSrc: '/cutscenes/finale.mp4',
-    duration: 6.1,
+    duration: 7.2,
     captions: [
       { at: 0.4, text: 'Stardust rings the Golden Gate Court as the final rune ignites.' },
-      { at: 3.1, text: 'Every Gate across the Quantum Spiral shines as one.' },
+      { at: 3.4, text: 'Every Gate across the Quantum Spiral shines as one.' },
     ],
     notes: [523.25, 659.25, 783.99, 1046.5, 1318.5],
   },
@@ -142,10 +148,10 @@ export const CUTSCENE_DEFS: readonly CutsceneDef[] = [
     title: 'The Stone Is Warm',
     alcoveTitle: 'Dusk Epilogue · The Stone Is Warm',
     videoSrc: '/cutscenes/epilogue.mp4',
-    duration: 6.1,
+    duration: 7.2,
     captions: [
       { at: 0.4, text: 'Vermilion gates stand quiet against the fading dusk.' },
-      { at: 3.1, text: 'The stone is warm beneath your feet — the garden will always wait.' },
+      { at: 3.4, text: 'The stone is warm beneath your feet — the garden will always wait.' },
     ],
     notes: [392.0, 440.0, 523.25, 659.25],
   },
@@ -261,7 +267,18 @@ export interface CutsceneStateSnapshot {
   caption: string;
   videoReady: boolean;
   fallback: boolean;
+  buffering: boolean;
+  ended: boolean;
+  fadingOut: boolean;
+  opaque: boolean;
+  videoTime: number;
 }
+
+/** NB45 pacing constants (seconds). */
+const BUFFER_FALLBACK_S = 2.5;  // safety: if the clip never starts, run the clock anyway (no hang)
+const BUFFER_HARD_CAP_S = 8.0;  // even while data is still loading/decoding, never hold longer than this
+const DECODE_GRACE_S = 1.2;     // after fallback, a late-starting clip may still take over within this window
+const FADE_OUT_S = 1.1;        // graceful fade-out over the held final frame
 
 export class CutscenePlayer {
   private host: CutsceneHost;
@@ -275,6 +292,20 @@ export class CutscenePlayer {
   private videoReady = false;
   private fallback = false;
   private wired = false;
+
+  // NB45: buffer-before-clock + final-frame fade-out state
+  private buffering = false;
+  private bufferSince = 0;
+  private clockStarted = false;
+  private vidEnded = false;
+  private fadingOut = false;
+  private fadeStart = 0;
+  private lastVt = -1;
+  private lastAdvanceAt = 0;
+  private freeClock = false; // video stalled mid-clip: fall back to dt pacing instead of hanging
+  private clockStartAt = 0;
+  private playSeq = 0;
+  private notesArmed = false;
 
   // cached scratch vectors (allocated once, zero per-frame garbage)
   private _right = new V();
@@ -323,17 +354,24 @@ export class CutscenePlayer {
 
     if (this.vid) {
       this.vid.addEventListener('playing', () => {
-        if (!this.cur || this.cur.mode !== 'video') return;
-        this.videoReady = true;
-        this.fallback = false;
-        this.ui?.classList.add('vid-ready');
-        this.ui?.classList.remove('vid-fallback');
+        if (!this.cur || this.cur.mode !== 'video' || this.fadingOut) return;
+        this.onVideoPlaying();
       });
       this.vid.addEventListener('ended', () => {
-        if (this.cur && this.cur.mode === 'video') this.finish();
+        // NB45: never snap-finish on 'ended' — hold the final frame and fade out gracefully.
+        if (this.cur && this.cur.mode === 'video' && this.clockStarted) this.vidEnded = true;
+        this.pump();
       });
+      const mediaPump = () => this.pump();
+      this.vid.addEventListener('timeupdate', mediaPump);
+      const rvfc = (this.vid as HTMLVideoElement & { requestVideoFrameCallback?: (cb: () => void) => number }).requestVideoFrameCallback;
+      if (typeof rvfc === 'function') {
+        const onFrame = () => { this.pump(); rvfc.call(this.vid, onFrame); };
+        rvfc.call(this.vid, onFrame);
+      }
       this.vid.addEventListener('error', () => {
         if (!this.cur || this.cur.mode !== 'video') return;
+        if (!this.vid?.getAttribute('src')) return; /* unload-triggered error: ignore */
         this.activateFallback();
       });
     }
@@ -341,6 +379,15 @@ export class CutscenePlayer {
 
   get active(): boolean {
     return this.cur !== null;
+  }
+
+  /** NB45: true while an active video cutscene opaquely covers the screen (buffering or playing),
+   *  through the final-frame fade-out; false when idle. */
+  isOpaqueVideoPlaying(): boolean {
+    // NB45: stays true through the final-frame fade-out as well — resuming the heavy WebGL passes at that
+    // moment blocks the main thread on slow GPUs for longer than the fade itself, which would swallow it.
+    // The canvas still holds the paused scene from just before the cutscene, so the fade reveals it smoothly.
+    return !!this.cur && this.cur.mode === 'video';
   }
 
   list(ctx: CutsceneUnlockCtx) {
@@ -365,6 +412,11 @@ export class CutscenePlayer {
       caption: this.textEl?.textContent ?? '',
       videoReady: this.videoReady,
       fallback: this.fallback,
+      buffering: this.buffering,
+      ended: this.vidEnded,
+      fadingOut: this.fadingOut,
+      opaque: this.isOpaqueVideoPlaying(),
+      videoTime: this.vid && this.vid.getAttribute('src') ? this.vid.currentTime : 0,
     };
   }
 
@@ -382,20 +434,52 @@ export class CutscenePlayer {
     this.onDone = onDone ?? null;
     this.videoReady = false;
     this.fallback = false;
+    this.buffering = false;
+    this.clockStarted = false;
+    this.vidEnded = false;
+    this.fadingOut = false;
+    this.fadeStart = 0;
+    this.lastVt = -1;
+    this.lastAdvanceAt = 0;
+    this.freeClock = false;
+    this.notesArmed = false;
 
     this.host.releaseInput();
     document.body.classList.add('cutscene');
 
     if (this.kickerEl) this.kickerEl.textContent = def.kicker;
     if (this.titleEl) this.titleEl.textContent = def.title;
-    if (this.textEl) this.textEl.textContent = def.captions[0]?.text ?? '';
+    if (this.textEl) this.textEl.textContent = '';
 
     if (this.ui) {
-      this.ui.classList.remove('mode-video', 'mode-3d', 'vid-ready', 'vid-fallback');
+      this.ui.classList.remove('mode-video', 'mode-3d', 'vid-ready', 'vid-fallback', 'buffering', 'fading', 'cap-on');
+      this.ui.style.opacity = '';
       this.ui.classList.add('show', def.mode === 'video' ? 'mode-video' : 'mode-3d');
       this.ui.dataset.cutscene = def.id;
     }
 
+    if (def.mode === '3d') {
+      this.anchor = this.host.getAnchor(id);
+      this.clockStarted = true;
+      this.apply3DCamera(0);
+      this.armNotes(def);
+      this.updateCaption(0);
+    } else {
+      this.anchor = null;
+      this.host.setCam(null);
+      // Buffer-before-clock: hold a clean dark letterbox frame, no clock, no captions, until the video plays.
+      this.buffering = true;
+      this.bufferSince = performance.now();
+      this.ui?.classList.add('buffering');
+      this.startVideo(def);
+      this.armWatchdog();
+    }
+    return true;
+  }
+
+  private armNotes(def: CutsceneDef) {
+    if (this.notesArmed) return;
+    this.notesArmed = true;
     // Gentle WebAudio synth bed (chime no-ops cleanly if muted or audio locked)
     def.notes.forEach((freq, i) => {
       const h = window.setTimeout(() => {
@@ -403,18 +487,6 @@ export class CutscenePlayer {
       }, 280 + i * 360);
       this.timers.push(h);
     });
-
-    if (def.mode === '3d') {
-      this.anchor = this.host.getAnchor(id);
-      this.apply3DCamera(0);
-    } else {
-      this.anchor = null;
-      this.host.setCam(null);
-      this.startVideo(def);
-    }
-
-    this.updateCaption(0);
-    return true;
   }
 
   private startVideo(def: CutsceneDef) {
@@ -425,15 +497,22 @@ export class CutscenePlayer {
     }
     try {
       v.pause();
+      v.preload = 'auto';
       v.muted = true;
+      v.defaultMuted = true;
       v.playsInline = true;
+      v.setAttribute('playsinline', '');
+      v.setAttribute('muted', '');
       v.loop = false;
       v.src = def.videoSrc;
-      v.currentTime = 0;
+      const seq = ++this.playSeq;
       const p = v.play();
       if (p && typeof p.catch === 'function') {
-        p.catch(() => {
-          if (this.cur?.id === def.id && !this.videoReady) this.activateFallback();
+        p.catch((err: unknown) => {
+          // Ignore stale rejections (e.g. AbortError from a previous unload) and benign aborts.
+          if (seq !== this.playSeq || this.cur?.id !== def.id || this.videoReady) return;
+          if ((err as { name?: string } | null)?.name === 'AbortError') return;
+          this.activateFallback();
         });
       }
     } catch {
@@ -441,30 +520,151 @@ export class CutscenePlayer {
     }
   }
 
+  private onVideoPlaying() {
+    const def = this.cur;
+    if (!def) return;
+    this.videoReady = true;
+    if (this.fallback) {
+      // The clip started after the safety fallback: hand pacing back to the video if it is still near its start.
+      this.fallback = false;
+      const vt = this.vid ? this.vid.currentTime : 0;
+      if (this.vid && vt <= DECODE_GRACE_S + 0.3) this.t = Math.max(0, vt);
+    }
+    this.ui?.classList.add('vid-ready');
+    this.ui?.classList.remove('vid-fallback');
+    if (this.buffering) {
+      this.buffering = false;
+      this.ui?.classList.remove('buffering');
+      this.clockStarted = true;
+      this.clockStartAt = performance.now();
+      this.t = 0;
+      this.lastVt = -1;
+      this.lastAdvanceAt = performance.now();
+      this.armNotes(def);
+    }
+  }
+
   private activateFallback() {
+    if (!this.cur || this.fallback) return;
     this.fallback = true;
     this.videoReady = false;
+    this.buffering = false;
     this.ui?.classList.add('vid-fallback');
-    this.ui?.classList.remove('vid-ready');
+    this.ui?.classList.remove('vid-ready', 'buffering');
+    if (!this.clockStarted) {
+      this.clockStarted = true;
+      this.clockStartAt = performance.now();
+      this.t = 0;
+      this.armNotes(this.cur);
+    }
+  }
+
+  private bufferTimedOut(): boolean {
+    const waited = (performance.now() - this.bufferSince) / 1000;
+    if (waited < BUFFER_FALLBACK_S) return false;
+    if (waited >= BUFFER_HARD_CAP_S) return true;
+    const v = this.vid;
+    if (!v) return true;
+    // Still fetching/decoding (slow networks, cold decoders): keep holding the dark letterbox rather than
+    // dropping to the fallback and then popping into the middle of the clip.
+    const loading = v.networkState === HTMLMediaElement.NETWORK_LOADING || (v.readyState >= 1 && !v.error);
+    return !loading;
+  }
+
+  private videoIsPlaying(): boolean {
+    const v = this.vid;
+    return !!v && v.readyState >= 3 && !v.paused && !v.ended;
+  }
+
+  /** Advance pacing from media events / timers (dt = 0), independent of animation-frame delivery. */
+  private pump() {
+    if (!this.cur || this.cur.mode !== 'video') return;
+    this.tick(0);
+  }
+
+  private armWatchdog() {
+    const h = window.setInterval(() => this.pump(), 100);
+    this.timers.push(h as unknown as number);
   }
 
   tick(dt: number) {
-    if (!this.cur) return;
-    this.t += dt;
     const def = this.cur;
+    if (!def) return;
 
     if (def.mode === '3d') {
+      this.t += dt;
       this.apply3DCamera(this.t);
       this.updateCaption(this.t);
       if (this.t >= def.duration) this.finish();
-    } else {
-      const vt = this.vid && this.videoReady && !Number.isNaN(this.vid.currentTime) && this.vid.currentTime > 0
-        ? this.vid.currentTime
-        : this.t;
-      this.updateCaption(vt);
-      // Safety ceiling & deterministic completion for stepped playback
-      if (this.t >= def.duration + 0.5) this.finish();
+      return;
     }
+
+    // --- video mode (NB45) ---
+    if (this.buffering) {
+      if (this.videoIsPlaying()) {
+        this.onVideoPlaying();
+      } else if (this.bufferTimedOut()) {
+        this.activateFallback();
+      } else {
+        return; // clock frozen, captions hidden, dark letterbox held
+      }
+    }
+
+    const v = this.vid;
+    const live = !!v && this.videoReady && !this.fallback && !!v.getAttribute('src');
+
+    if (this.fadingOut) {
+      // Hold the final frame; the overlay fades smoothly to reveal the 3D scene beneath.
+      this.t += dt;
+      // The fade itself is a compositor CSS opacity transition (smooth even if a frame is slow).
+      this.updateCaption(this.t);
+      if ((performance.now() - this.fadeStart) / 1000 >= FADE_OUT_S + 0.05) this.finish();
+      return;
+    }
+
+    if (live && !this.vidEnded) {
+      if (v!.ended) this.vidEnded = true;
+      else {
+        const vt = v!.currentTime;
+        const now = performance.now();
+        if (Number.isFinite(vt) && vt > this.lastVt + 0.001) { this.lastVt = vt; this.lastAdvanceAt = now; this.freeClock = false; }
+        else if (now - this.lastAdvanceAt > 1500) this.freeClock = true; // stalled decode: keep pacing alive
+        // Frame-lock the clock to the video, monotonically (never jump backwards).
+        if (Number.isFinite(vt) && vt > this.t) this.t = vt;
+        if (this.freeClock) this.t += dt;
+        if (Number.isFinite(v!.duration) && v!.duration > 0 && this.t >= v!.duration) this.vidEnded = true;
+      }
+    }
+    if (this.fallback && !this.vidEnded) {
+      // Fallback clock runs on wall time so pacing stays correct even when frames are slow.
+      const el = (performance.now() - this.clockStartAt) / 1000;
+      if (el > this.t) this.t = el;
+    } else if (!live || this.vidEnded) {
+      // The clip has ended: advance smoothly by dt while holding the last frame.
+      this.t += dt;
+    }
+
+    this.updateCaption(this.t);
+
+    // Once the clip ends, hold its final frame and fade out over ~1.1 s (fallback: fade in the last 1.1 s).
+    if (this.vidEnded || this.t >= def.duration - FADE_OUT_S) this.beginFadeOut();
+  }
+
+  private beginFadeOut() {
+    if (this.fadingOut) return;
+    this.fadingOut = true;
+    this.fadeStart = performance.now();
+    if (this.ui) {
+      this.ui.style.transition = 'none';
+      this.ui.style.opacity = '1';
+      void this.ui.offsetWidth; // commit the start value before transitioning
+      this.ui.style.transition = 'opacity ' + FADE_OUT_S + 's ease-in-out';
+      this.ui.style.opacity = '0';
+    }
+    const id = this.cur?.id;
+    const h = window.setTimeout(() => { if (this.cur?.id === id && this.fadingOut) this.finish(); }, (FADE_OUT_S + 0.05) * 1000);
+    this.timers.push(h);
+    this.ui?.classList.add('fading');
   }
 
   skip() {
@@ -479,13 +679,14 @@ export class CutscenePlayer {
   }
 
   private cleanup(clearBody: boolean) {
-    for (const h of this.timers) window.clearTimeout(h);
+    for (const h of this.timers) { window.clearTimeout(h); window.clearInterval(h); }
     this.timers.length = 0;
 
     if (this.vid) {
       try {
         this.vid.pause();
         this.vid.removeAttribute('src');
+        this.vid.preload = 'none';
         this.vid.load();
       } catch {
         /* ignore cleanup errors */
@@ -497,25 +698,38 @@ export class CutscenePlayer {
     this.onDone = null;
     this.videoReady = false;
     this.fallback = false;
+    this.buffering = false;
+    this.clockStarted = false;
+    this.vidEnded = false;
+    this.fadingOut = false;
+    this.fadeStart = 0;
+    this.freeClock = false;
     this.host.setCam(null);
 
     if (this.ui) {
-      this.ui.classList.remove('show', 'mode-video', 'mode-3d', 'vid-ready', 'vid-fallback');
+      this.ui.classList.remove('show', 'mode-video', 'mode-3d', 'vid-ready', 'vid-fallback', 'buffering', 'fading', 'cap-on');
+      this.ui.style.opacity = '';
+      this.ui.style.transition = '';
       delete this.ui.dataset.cutscene;
     }
+    if (this.textEl) this.textEl.textContent = '';
     if (clearBody) document.body.classList.remove('cutscene');
   }
 
   private updateCaption(t: number) {
     const def = this.cur;
     if (!def || !this.textEl) return;
-    let idx = 0;
-    for (let i = 0; i < def.captions.length; i++) {
-      if (t >= def.captions[i].at) idx = i;
+    if (!this.clockStarted && def.mode === 'video') return;
+    const caps = def.captions;
+    // First line appears at its own timestamp (~0.4 s after playback begins).
+    let idx = -1;
+    for (let i = 0; i < caps.length; i++) {
+      if (t >= caps[i].at) idx = i;
     }
     if (idx !== this.capIdx) {
       this.capIdx = idx;
-      this.textEl.textContent = def.captions[idx]?.text ?? '';
+      this.textEl.textContent = idx >= 0 ? caps[idx]?.text ?? '' : '';
+      this.ui?.classList.toggle('cap-on', idx >= 0);
     }
   }
 
