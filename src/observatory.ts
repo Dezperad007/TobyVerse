@@ -273,10 +273,15 @@ export class Observatory {
       const id = b.dataset.copylore!;
       if (isCutsceneId(id)) copyMemoryLore(id, (m, ms) => this.ctx.say(m, ms));
     });
-    $('obsList').querySelectorAll<HTMLButtonElement>('button[data-postx]').forEach(b => b.onclick = e => {
+    $('obsList').querySelectorAll<HTMLButtonElement>('button[data-postx]').forEach(b => {
+      b.addEventListener('pointerdown', () => warm(b.dataset.postx!), { passive: true });
+      b.onclick = e => {
       e.preventDefault(); e.stopPropagation();
       const id = b.dataset.postx!;
-      if (isCutsceneId(id) && !postMemoryToX(id)) this.ctx.say('Pop-up blocked. Allow pop-ups for tobyverse.fun, or use Copy Lore.', 3600);
+      if (!isCutsceneId(id) || b.disabled) return;
+      b.disabled = true;
+      postMemoryToX(id, (m, ms) => this.ctx.say(m, ms)).finally(() => { b.disabled = false; });
+      };
     });
     $('obsList').querySelectorAll<HTMLButtonElement>('button[data-s]').forEach(b => b.onclick = () => { const s = sc[+b.dataset.s!]; this.replay(s.lines()); });
     $('obsList').querySelectorAll<HTMLButtonElement>('button[data-t]').forEach(b => b.onclick = () => { const t = tx[+b.dataset.t!]; this.replay([{ who: 'sat0', text: t.text }]); });

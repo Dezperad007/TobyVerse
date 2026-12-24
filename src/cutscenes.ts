@@ -205,39 +205,82 @@ export const MEMORY_CANONICAL_ORIGIN = 'https://tobyverse.fun';
 
 export const isCutsceneId = (v: unknown): v is CutsceneId => typeof v === 'string' && Object.prototype.hasOwnProperty.call(CUTSCENE_BY_ID, v);
 
-/** Direct watch link for a memory. Uses the page origin only on tobyverse.fun itself; otherwise the canonical domain. */
-export function memoryWatchUrl(id: CutsceneId, origin?: string): string {
-  let o = origin;
-  if (!o) {
-    try { if (typeof location !== 'undefined' && /(^|\.)tobyverse\.fun$/.test(location.hostname)) o = location.origin; } catch { /* no location */ }
-  }
-  return (o || MEMORY_CANONICAL_ORIGIN).replace(/\/+$/, '') + '/?memory=' + id;
+/** NB47: shared text carries the plain game link only — never a ?memory= watch link (that would become a clickable link card
+ *  on X and hide the attached video). The ?memory= deep link still plays if someone opens one directly (game.ts). */
+export const MEMORY_GAME_URL = MEMORY_CANONICAL_ORIGIN;
+
+/** Kept for backward compatibility: the plain game link (no ?memory= parameter). */
+export function memoryWatchUrl(_id?: CutsceneId, _origin?: string): string {
+  return MEMORY_GAME_URL;
 }
 
-/** Share caption: memory title + lore subtitle, the unique lore inscription, and the direct watch link. */
-export function formatMemoryShareText(id: CutsceneId, origin?: string): string {
+/** Copy Lore / Share Clip text: title + lore subtitle, the full unique lore inscription, and the plain game link. */
+export function formatMemoryShareText(id: CutsceneId, _origin?: string): string {
   const d = CUTSCENE_BY_ID[id];
-  return 'TobyVerse Memory · ' + d.title + '\n' + d.loreTitle + '\n\n' + d.lore + '\n\nWatch this memory: ' + memoryWatchUrl(id, origin);
+  return 'TobyVerse Memory · ' + d.title + '\n' + d.loreTitle + '\n\n' + d.lore + '\n\nPlay TobyVerse: ' + MEMORY_GAME_URL;
 }
+export const getMemoryShareText = formatMemoryShareText;
 
-/** Punchy X post text: memory title + lore subtitle + a concise lore line. */
+/** X post text: chapter / title, the concise lore line, and the plain game link (a plain clickable link beside an attached video). */
 export function formatMemoryXText(id: CutsceneId): string {
   const d = CUTSCENE_BY_ID[id];
-  return 'TobyVerse Memory · ' + d.title + ' — ' + d.loreTitle + '\n' + d.xLore;
+  return d.loreTitle + ' — ' + d.title + '\n\n' + d.xLore + '\n\n' + MEMORY_GAME_URL;
+}
+export const getMemoryXText = formatMemoryXText;
+
+/** X intent URL with the post text only (no url parameter, so no link card). */
+export function memoryXIntentUrl(id: CutsceneId): string {
+  return 'https://x.com/intent/tweet?text=' + encodeURIComponent(formatMemoryXText(id));
 }
 
-/** X intent URL, same shape as the existing share modal (text + link). */
-export function memoryXIntentUrl(id: CutsceneId, origin?: string): string {
-  return 'https://x.com/intent/tweet?text=' + encodeURIComponent(formatMemoryXText(id)) + '&url=' + encodeURIComponent(memoryWatchUrl(id, origin));
+function fileShareSupported(): boolean {
+  try { return canShareFiles(new File([], 'clip.mp4', { type: 'video/mp4' })); } catch { return false; }
 }
 
-/** Post on X: opens the intent in a new tab, matching the share modal's postToX pattern. */
-export function postMemoryToX(id: CutsceneId): boolean {
-  const url = memoryXIntentUrl(id);
-  (window as unknown as { __memoryShareLast?: unknown }).__memoryShareLast = { action: 'x', id, url };
-  const w = window.open(url, '_blank');
-  if (w) { try { w.opener = null; } catch { /* cross-origin */ } }
-  return !!w;
+export type MemoryXResult = 'shared' | 'cancelled' | 'composer' | 'failed';
+
+/** NB47 Post on X — showcase the looping MP4 itself:
+ *  mobile (file share supported): native share sheet with the MP4 attached + X text, X text also copied as a backup;
+ *  desktop / Chromebook: open the X composer synchronously (popup-safe), download the MP4, copy the X text. */
+export async function postMemoryToX(id: CutsceneId, toast: MemoryToast = () => {}): Promise<MemoryXResult> {
+  const d = CUTSCENE_BY_ID[id];
+  const text = formatMemoryXText(id);
+  const mobile = fileShareSupported();
+  let popup: Window | null = null;
+  if (!mobile) {
+    const url = memoryXIntentUrl(id);
+    (window as unknown as { __memoryShareLast?: unknown }).__memoryShareLast = { action: 'x', id, url };
+    // Synchronous inside the click gesture so popup blockers never stop the X composer tab.
+    popup = window.open(url, '_blank');
+    if (popup) { try { popup.opener = null; } catch { /* cross-origin */ } }
+  }
+  let blob: Blob;
+  try { blob = await fetchMemoryClip(id); } catch { toast('Couldn’t load this memory clip. Try again in a moment.', 3200); return 'failed'; }
+  const file = new File([blob], d.shareFilename, { type: 'video/mp4' });
+  if (mobile && canShareFiles(file)) {
+    const copiedP = copyTextSafe(text); // silent backup: some share targets drop text when a video is attached
+    try {
+      await navigator.share({ files: [file], text });
+      await copiedP;
+      toast('Shared! If the lore is missing on X, paste it — it’s on your clipboard.', 3600);
+      return 'shared';
+    } catch (e) {
+      await copiedP;
+      const name = (e as { name?: string } | null)?.name;
+      if (name === 'AbortError') return 'cancelled';
+      /* fall through to save + composer */
+    }
+    const url = memoryXIntentUrl(id);
+    (window as unknown as { __memoryShareLast?: unknown }).__memoryShareLast = { action: 'x', id, url };
+    popup = window.open(url, '_blank');
+    if (popup) { try { popup.opener = null; } catch { /* cross-origin */ } }
+  }
+  downloadBlob(blob, d.shareFilename);
+  const copied = await copyTextSafe(text);
+  toast(copied
+    ? 'Looping MP4 saved — drop it onto your X post so it auto-plays in the feed.'
+    : 'Looping MP4 saved — drop it onto your X post so it auto-plays in the feed. (Copy Lore has the text.)', 4600);
+  return 'composer';
 }
 
 export const memoryShareTitle = (id: CutsceneId) => 'TobyVerse Memory · ' + CUTSCENE_BY_ID[id].title;
@@ -997,7 +1040,7 @@ export function showMemoryWatch(id: CutsceneId, host: { replay(): void; enter():
   bX.setAttribute('aria-label', 'Post ' + d.title + ' on X');
   for (const b of [bShare, bX, bReplay, bEnter]) { b.type = 'button'; acts.appendChild(b); }
   card.appendChild(acts);
-  const status = mk('p', 'mw-status', memoryWatchUrl(id));
+  const status = mk('p', 'mw-status', MEMORY_GAME_URL);
   card.appendChild(status);
   el.appendChild(card);
   document.body.appendChild(el);
@@ -1011,7 +1054,8 @@ export function showMemoryWatch(id: CutsceneId, host: { replay(): void; enter():
     bShare.disabled = true;
     shareMemoryClip(id, (m) => { status.textContent = m; host.toast(m, 3200); }).finally(() => { bShare.disabled = false; });
   };
-  bX.onclick = () => { if (!postMemoryToX(id)) { status.textContent = 'Pop-up blocked. Allow pop-ups for tobyverse.fun, or use Share Clip.'; } };
+  bX.addEventListener('pointerdown', () => { fetchMemoryClip(id).catch(() => { /* retried on tap */ }); }, { passive: true });
+  bX.onclick = () => { if (bX.disabled) return; bX.disabled = true; postMemoryToX(id, (m) => { status.textContent = m; host.toast(m, 4200); }).finally(() => { bX.disabled = false; }); };
   bReplay.onclick = () => { close(); host.replay(); };
   bEnter.onclick = () => { close(); host.enter(); };
   requestAnimationFrame(() => el.classList.add('show'));
