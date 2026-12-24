@@ -172,3 +172,29 @@ body.cutscene #chrome,body.cutscene #touch,body.cutscene #shareChip,body.cutscen
 #memWatch .mw-status{margin:12px 0 0;font-size:11.5px;color:#9fb3c8;word-break:break-all}
 body.memwatch #chrome,body.memwatch #touch,body.memwatch #shareChip,body.memwatch #msg{visibility:hidden}
 @media (max-width:600px){#obsList .memRelic{padding:9px 10px}#obsList .memLore{font-size:12.5px}#obsList .memActs button{padding:8px 6px;font-size:11.5px}#memWatch .mw-card{padding:16px 14px 14px}#memWatch .mw-btn{min-width:0;padding:10px 8px;font-size:12.5px}}
+
+/* NB48: mobile landscape — Observatory (Telescope + Memory Alcove) and the Journal/Log scroll inside the card.
+   The card is a bounded flex column; the header stays put and the list is the touch-scrollable region. */
+#obsBox{display:flex;flex-direction:column;overflow:hidden;box-sizing:border-box;max-height:calc(100vh - 24px);max-height:calc(100dvh - 24px)}
+#obs.view #obsBox{max-height:40vh;max-height:40dvh}
+#obsTop{flex:0 0 auto}
+#obsClose{margin-left:auto}
+#obsList{flex:1 1 auto;min-height:0;overflow-y:scroll;overflow-x:hidden;-webkit-overflow-scrolling:touch;overscroll-behavior:contain;touch-action:pan-y}
+#jBox{display:flex;flex-direction:column;overflow:hidden;box-sizing:border-box;max-height:calc(100vh - 24px);max-height:calc(100dvh - 24px)}
+#jTop{flex:0 0 auto;position:relative;top:auto}
+#jList{flex:1 1 auto;min-height:0;overflow-y:scroll;overflow-x:hidden;-webkit-overflow-scrolling:touch;overscroll-behavior:contain;touch-action:pan-y}
+#obsList,#jList{scrollbar-width:thin;scrollbar-color:rgba(159,216,255,.75) rgba(255,255,255,.08)}
+#obsList::-webkit-scrollbar,#jList::-webkit-scrollbar{width:6px}
+#obsList::-webkit-scrollbar-track,#jList::-webkit-scrollbar-track{background:rgba(255,255,255,.08);border-radius:3px}
+#obsList::-webkit-scrollbar-thumb,#jList::-webkit-scrollbar-thumb{background:rgba(159,216,255,.75);border-radius:3px}
+/* NB48: toasts (e.g. "Looping MP4 saved…") must show above the Observatory overlay (z-index 10); #chrome is its own stacking layer at 6 */
+body.obsui #chrome{z-index:11}
+body.obsui #hud,body.obsui #hudbtns{visibility:hidden}
+@media (max-height:520px){
+  #obs,#journal{padding-top:max(6px,env(safe-area-inset-top,0px));padding-bottom:max(6px,env(safe-area-inset-bottom,0px))}
+  #obsBox,#jBox{max-height:calc(100vh - 12px);max-height:calc(100dvh - 12px);padding:6px 12px 8px}
+  #obsTop,#jTop{font-size:16px}
+  #jTop{margin:0 -12px;padding:4px 12px 6px}
+  #obsList h4{margin:6px 0 3px}
+  #jList article{margin:6px 0;padding:8px 10px}
+}

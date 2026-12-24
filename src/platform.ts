@@ -34,7 +34,7 @@ export function showNotice(title: string, body: string, button?: { label: string
  * rubber-band overscroll, long-press callouts and context menus. Scrollable panels (journal) keep panning.
  */
 export function installTouchGuards() {
-  const scrollable = (t: EventTarget | null) => !!(t as HTMLElement | null)?.closest?.('#jBox,#jList,#acctBox,#privyRoot,[id^="privy"],[class*="privy"],#headlessui-portal-root,[role="dialog"]');
+  const scrollable = (t: EventTarget | null) => !!(t as HTMLElement | null)?.closest?.('#jBox,#jList,#obsBox,#obsList,#mbBox,#menuSheet,#acctBox,#privyRoot,[id^="privy"],[class*="privy"],#headlessui-portal-root,[role="dialog"]');
   document.addEventListener('touchmove', e => { if (e.touches.length > 1 || !scrollable(e.target)) e.preventDefault(); }, { passive: false });
   // iOS Safari pinch gesture events
   for (const ev of ['gesturestart', 'gesturechange', 'gestureend']) document.addEventListener(ev, e => e.preventDefault(), { passive: false } as any);
