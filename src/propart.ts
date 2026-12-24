@@ -35,8 +35,19 @@ export function buildRichProp(kind: string, g: THREE.Group, lamp: THREE.MeshBasi
     P.push(part(box(2.2, 1.1, 1.4).translate(0, 0.7, 0), 0x2f6b4a), part(box(2.36, 0.16, 1.56).translate(0, 0.2, 0), 0x8a6a2e));
     for (const sx of [-1, 1]) for (const sz of [-1, 1]) { P.push(part(box(0.16, 1.16, 0.16).translate(sx * 1.1, 0.7, sz * 0.7), 0xd8b04a)); P.push(part(cyl(0.16, 0.2, 0.2, 6).translate(sx * 1.0, 0.1, sz * 0.6), 0x6a4a1e)); }
     P.push(part(box(2.24, 0.1, 1.44).translate(0, 0.95, 0), 0xd8b04a), part(box(0.42, 0.5, 0.08).translate(0, 0.85, 0.72), 0xd8b04a), part(cyl(0.08, 0.08, 0.06, 8).rotateX(Math.PI / 2).translate(0, 0.8, 0.77), 0x2a1a0a));
-    for (const sx of [-0.6, 0.6]) P.push(part(new THREE.TorusGeometry(0.16, 0.035, 5, 12).translate(sx, 0.7, 0.71), 0x9ae0b8));
-    g.add(body(P)); const lid = lampMesh([box(2.3, 0.22, 1.5), box(0.34, 0.22, 0.08).translate(0, -0.12, 0.77), box(2.38, 0.06, 1.58).translate(0, -0.08, 0)], lamp); lid.position.y = 1.3; g.add(lid);
+    for (const sx of [-0.6, 0.6]) {
+      P.push(part(new THREE.TorusGeometry(0.18, 0.04, 5, 14).translate(sx, 0.7, 0.71), 0x9ae0b8));
+      P.push(part(box(0.46, 0.46, 0.06).translate(sx, 0.7, 0.7), 0x22563a));
+    }
+    for (const sx of [-1.14, 1.14]) P.push(part(new THREE.TorusGeometry(0.16, 0.035, 5, 12).rotateY(Math.PI / 2).translate(sx, 0.74, 0), 0xd8b04a));
+    g.add(body(P));
+    const lid = lampMesh([
+      box(2.3, 0.22, 1.5),
+      box(2.1, 0.16, 1.24).translate(0, 0.17, 0),
+      box(1.75, 0.1, 0.92).translate(0, 0.28, 0),
+      box(0.36, 0.24, 0.09).translate(0, -0.12, 0.77),
+      box(2.38, 0.06, 1.58).translate(0, -0.08, 0),
+    ], lamp); lid.position.y = 1.3; g.add(lid);
     return true;
   }
   if (kind === 'lotus') { /* NB41 the Great Lotus: notched upturned-lip veined pad, sculpted stem, layered cupped pink petals & closed bud of curved lamp petals */

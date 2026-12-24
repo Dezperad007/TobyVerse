@@ -4,6 +4,7 @@
 import * as THREE from 'three';
 import { runeTablet, SCROLL_RUNES, type RuneId } from './scrollrunes';
 import { glow, GQ } from './gfx';
+import { shrineGemGeo } from './itemart';
 import type { Line } from './story';
 export const SHRINE_LORE: Partial<Record<RuneId, Line[]>> = {
   toby: [{ who: 'narrator', text: 'TOBY, the first rune. Family: the pond that raised every toad who ever looked up at the stars.' }, { who: 'sensei', text: 'We never walked alone. Every step on the Spiral was taken together.' }, { who: 'narrator', text: 'The first quarter of the Quantum Spiral wakes.' }],
@@ -25,7 +26,7 @@ export class Shrines {
       const lit = !!f['nb29:shrine:' + r.id]; const g = new THREE.Group(); g.name = 'nb29shrine'; g.position.copy(s.p); g.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), s.n);
       const sh: Shrine = { id: r.id, g, p: s.p.clone(), lit, tablet: null, hintT: -99 }; this.setTablet(sh); this.e.wg().add(g); this.e.addSolid(g); this.list.push(sh); });
     /* the spiral mosaic: 32 studs on a golden-angle spiral, a quarter per rune */
-    const N = GQ.level === 'low' ? 24 : 32, geo = new THREE.SphereGeometry(0.09, 6, 4);
+    const N = GQ.level === 'low' ? 24 : 32, geo = shrineGemGeo();
     for (let i = 0; i < N; i++) { const k = i / N, a = k * Math.PI * 5.5, r = 0.25 + k * 1.9; const dir = c.p.clone().addScaledVector(t, Math.cos(a) * r).addScaledVector(b, Math.sin(a) * r).sub(C).normalize(); const s = this.e.ground(dir); if (!s) continue;
       const m = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ color: 0x2a3a40 })); m.name = 'nb29spiral'; m.position.copy(s.p).addScaledVector(s.n, 0.05); m.userData.q = Math.min(3, Math.floor(k * 4)); this.e.wg().add(m); this.spiral.push(m); }
     this.paintSpiral();

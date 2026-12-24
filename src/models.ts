@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
+import { shadowerDeco, wardenDeco, sentinelDeco, forgeDeco } from './bossart';
 // Flat, unlit geometric models for bosses, Shadower and the Keepers (all original designs).
 const B = (c: number, o: Partial<THREE.MeshBasicMaterialParameters> = {}) => new THREE.MeshBasicMaterial({ color: c, ...o });
 const mesh = (g: THREE.BufferGeometry, m: THREE.Material, x = 0, y = 0, z = 0) => { const o = new THREE.Mesh(g, m); o.position.set(x, y, z); return o; };
@@ -25,6 +26,7 @@ export function buildShadower(): Rig {
     const c = mesh(new THREE.ConeGeometry(0.95, 2.1, 4), m, 0, 1.15, 0); c.rotation.x = Math.PI; c.rotation.y = Math.PI / 4; gh.add(c);
     g.add(gh); ghosts.push(gh);
   }
+  body.add(shadowerDeco());
   return { g, parts: { body, head, visor, shards, cubes, ghostA: ghosts[0], ghostB: ghosts[1] } };
 }
 
@@ -39,6 +41,7 @@ export function buildWarden(): Rig {
   for (let i = 0; i < 6; i++) { const s = mesh(new THREE.TetrahedronGeometry(0.28), B(i % 2 ? 0x2a2a33 : 0x2bf0ff)); const a = i / 6 * Math.PI * 2; s.position.set(Math.cos(a) * 2.2, 0, Math.sin(a) * 2.2); shards.add(s); }
   const stars = new THREE.Group(); stars.position.y = 2.6; g.add(stars); stars.visible = false;
   for (let i = 0; i < 3; i++) { const s = mesh(new THREE.OctahedronGeometry(0.18), B(0xffe14a)); const a = i / 3 * Math.PI * 2; s.position.set(Math.cos(a) * 0.7, 0, Math.sin(a) * 0.7); stars.add(s); }
+  g.add(wardenDeco());
   return { g, parts: { pad, rim, core, eye, shards, stars } };
 }
 
@@ -50,6 +53,7 @@ export function buildSentinel(): Rig {
   for (let i = 0; i < 5; i++) { const a = i / 5 * Math.PI * 2; const d = mesh(new THREE.CircleGeometry(0.22, 6), B(0xff2bd6, { side: THREE.DoubleSide })); d.position.set(Math.cos(a) * 0.95, 2.25, Math.sin(a) * 0.95); d.lookAt(Math.cos(a) * 3, 4, Math.sin(a) * 3); g.add(d); }
   const eye = mesh(new THREE.BoxGeometry(0.8, 0.12, 0.1), B(0x2bf0ff), 0, 1.05, 0.62); g.add(eye);
   const shield = mesh(new THREE.IcosahedronGeometry(2.2, 0), B(0xff2bd6, { wireframe: true }), 0, 1.3, 0); g.add(shield);
+  g.add(sentinelDeco());
   return { g, parts: { stem, cap, eye, shield } };
 }
 
@@ -64,6 +68,7 @@ export function buildForge(): Rig {
   const vents = new THREE.Group(); g.add(vents);
   for (const sx of [-1, 1]) { const v = mesh(new THREE.BoxGeometry(0.2, 0.7, 0.9), B(0xff6a1a), sx * 0.75, 1.5, 0); vents.add(v); }
   const cage = mesh(new THREE.CylinderGeometry(1.8, 1.8, 3.4, 6, 3, true), B(0xff3048, { wireframe: true }), 0, 1.7, 0); g.add(cage);
+  g.add(forgeDeco());
   return { g, parts: { base, body, hood, lid, eye, vents, cage } };
 }
 

@@ -471,8 +471,10 @@ export function bossShade(root: THREE.Object3D) {
         sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nuniform vec3 uHeroRim; varying vec3 vBN; varying vec3 vBV;')
           .replace('#include <opaque_fragment>', `{ vec3 n = normalize(vBN); float l = dot(n, normalize(vec3(0.35, 0.78, 0.52)));
             float band = smoothstep(-0.06, 0.08, l) * 0.72 + smoothstep(0.52, 0.64, l) * 0.28;
-            outgoingLight = mix(outgoingLight * vec3(0.46, 0.44, 0.64), outgoingLight * 1.1, band);
-            float fr = pow(1.0 - clamp(abs(dot(n, normalize(vBV))), 0.0, 1.0), 2.6); outgoingLight += uHeroRim * fr * 0.42; }
+            vec3 hv = normalize(normalize(vec3(0.35, 0.78, 0.52)) + normalize(vBV));
+            float spec = smoothstep(0.86, 0.94, max(dot(n, hv), 0.0)) * 0.22;
+            outgoingLight = mix(outgoingLight * vec3(0.48, 0.46, 0.66), outgoingLight * 1.12, band) + vec3(spec);
+            float fr = pow(1.0 - clamp(abs(dot(n, normalize(vBV))), 0.0, 1.0), 2.5); outgoingLight += uHeroRim * fr * 0.46; }
 #include <opaque_fragment>`); };
       mt.customProgramCacheKey = () => 'bossShade'; mt.needsUpdate = true; } });
 }

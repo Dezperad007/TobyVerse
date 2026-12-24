@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { buildRichProp, buildRichProp2, buildRichProp3, cameraPole, cameraHeadDeco, dailyBloomParts } from './propart';
+import { sporeGeo, keyGeo, keyRingGeo, grainGeo, grainRingGeo, seedGeo, loreGeo, buildSeedVessel, padGeo, buildPadRim, buildNodeBody, buildLotusCrownMesh } from './itemart';
 import { buildSensei, SENSEI_HEIGHT, SENSEI_TOTAL, SUIT } from './sensei';
 import { input, initInput, pollAxes, p2, jumpHeld } from './input';
 import { ACT2_IDS, ACT2_STD } from './act2';
@@ -300,21 +301,20 @@ export function startGame(canvas: HTMLCanvasElement) {
       const grp = new THREE.Group(); const hidden = !!od.hidden; const bloom = !!od.bloom;
       const col = key ? 0xffd86b : od.kind === 'grain' ? 0x3fbf86 : hidden ? 0x7fe3ff : od.kind === 'lore' ? 0xd9f5e8 : bloom || od.kind === 'seed' ? 0x5fd6a0 : 0xa8ffe0;
       const bm = new THREE.MeshBasicMaterial({ color: col, transparent: true });
-      let geo: THREE.BufferGeometry = key ? new THREE.IcosahedronGeometry(0.6) : new THREE.OctahedronGeometry(0.32);
-      if (od.kind === 'seed') { geo = new THREE.SphereGeometry(0.26, 12, 8); geo.scale(0.8, 1.15, 0.8); }
-      if (od.kind === 'lore') geo = new THREE.BoxGeometry(0.8, 1.0, 0.14);
-      if (od.kind === 'grain') { geo = new THREE.DodecahedronGeometry(0.34, 0); geo.scale(1, 0.7, 1); } /* M5: a weathered jade grain */
+      let geo: THREE.BufferGeometry = key ? keyGeo() : sporeGeo();
+      if (od.kind === 'seed') geo = seedGeo();
+      if (od.kind === 'lore') geo = loreGeo();
+      if (od.kind === 'grain') geo = grainGeo(); /* NB42: carved jade grain */
       grp.add(glow(new THREE.Mesh(geo, bm)));
       const gm = new THREE.SpriteMaterial({ map: glowTex, color: col, blending: THREE.AdditiveBlending, depthWrite: false, transparent: true });
       const sp = new THREE.Sprite(gm); sp.scale.setScalar(key ? 3.4 : od.kind === 'lore' ? 2.6 : 1.8); grp.add(sp);
-      if (key || od.kind === 'grain') { const r = new THREE.Mesh(new THREE.TorusGeometry(key ? 0.95 : 0.55, 0.05, 6, 24), new THREE.MeshBasicMaterial({ color: key ? col : 0xffd86b })); r.name = 'keyring'; grp.add(glow(r)); }
+      if (key || od.kind === 'grain') { const r = new THREE.Mesh(key ? keyRingGeo() : grainRingGeo(), new THREE.MeshBasicMaterial({ color: key ? col : 0xffd86b })); r.name = 'keyring'; grp.add(glow(r)); }
       const locked = (key && !!world.boss && !bossBeaten(world)) || (!!od.needs && !save.flags[od.needs]); /* the boss guards the key; reward spores wait for their mission step */
       const alt = od.alt ?? (key ? 2.1 : 1.8);
       const pos = p.clone().addScaledVector(n, alt); grp.position.copy(pos); grp.visible = !got && !locked; wg.add(grp);
       if (od.kind === 'seed' && !got) { // the Seed Vessel: a small stone bowl at the water's edge
         const v = new THREE.Group(); v.position.copy(p); orient(v, n);
-        const bowl = new THREE.Mesh(new THREE.CylinderGeometry(0.55, 0.32, 0.45, 8, 1, true), toon(0x8892a4, false, { side: THREE.DoubleSide })); bowl.position.y = 0.6; v.add(bowl);
-        const foot = new THREE.Mesh(new THREE.CylinderGeometry(0.25, 0.35, 0.4, 6), toon(0x6a7384)); foot.position.y = 0.2; v.add(foot);
+        v.add(buildSeedVessel());
         v.add(at(lbl('Seed Vessel', '#8fe6c0', 2.6, 'something small inside'), 0, 2.4, 0)); wg.add(v); grp.userData.vessel = v;
       }
       if (alt > 3 && !got) { // sky spore: a faint jade thread down to the ground hints "reach up"
@@ -328,9 +328,10 @@ export function startGame(canvas: HTMLCanvasElement) {
     world.pads.forEach(pd => {
       const { p, n } = planets[pd.planet].spot(pd.spot); const bounce = pd.kind === 'bounce';
       const mat = new THREE.MeshBasicMaterial({ color: pd.kind === 'dive' ? 0xb8a0ff : pd.kind === 'flip' ? 0x7fe3ff : bounce ? 0xffa23a : 0xff7bd0, transparent: true });
-      const m = new THREE.Mesh(new THREE.CylinderGeometry(0.9, 1.0, 0.25, 16), mat);
+      const m = new THREE.Mesh(padGeo(), mat);
       m.position.copy(p).addScaledVector(n, 0.08); orient(m, n); wg.add(m);
       const ring = new THREE.Mesh(new THREE.TorusGeometry(0.9, 0.08, 8, 24), new THREE.MeshBasicMaterial({ color: bounce ? 0xfff0a0 : 0xfff0a0 })); ring.rotation.x = Math.PI / 2; ring.position.y = 0.15; m.add(ring);
+      if (GQ.level !== 'low') m.add(buildPadRim(pd.kind));
       (ring.material as THREE.MeshBasicMaterial).transparent = true; glow(ring, false);
       if (pd.kind === 'dive') m.add(at(lbl('Mirror Dive', '#d8c8ff', 2.6, 'step in to cross the lake'), 0, 2.2, 0));
       else if (pd.kind === 'flip') m.add(at(lbl('Flip', '#bff4ff', 2.4, 'to the other side of the road'), 0, 2.2, 0));
@@ -345,9 +346,18 @@ export function startGame(canvas: HTMLCanvasElement) {
       const g = new THREE.Group(); const shards: THREE.Mesh[] = []; const tough = (gd.hp ?? 1) > 1;
       const cols = tough ? [0xff2040, 0x1a0030, 0xff2bd6, 0x000000] : [0xff2bd6, 0x2bf0ff, 0x1a1a22, 0xf8ff3a];
       const fu = { value: 0 };
-      for (let i = 0; i < 9; i++) {
-        const m = new THREE.Mesh(new THREE.BoxGeometry(0.4 + Math.random() * 0.4, 0.3 + Math.random() * 0.5, 0.4), glitchSkin(new THREE.MeshBasicMaterial({ color: cols[i % 4] }), fu));
-        m.userData.o = new V().randomDirection().multiplyScalar(tough ? 0.5 : 0.35); m.position.copy(m.userData.o); g.add(m); shards.push(m);
+      const coreM = new THREE.Mesh(new THREE.OctahedronGeometry(tough ? 0.56 : 0.44, 0), glitchSkin(new THREE.MeshBasicMaterial({ color: tough ? 0x1a0030 : 0x1a1a22 }), fu));
+      coreM.userData.o = new V(0, 0, 0); g.add(coreM); shards.push(coreM);
+      const visorM = new THREE.Mesh(new THREE.BoxGeometry(0.68, 0.11, 0.14), glitchSkin(new THREE.MeshBasicMaterial({ color: tough ? 0xff2040 : 0x2bf0ff }), fu));
+      visorM.userData.o = new V(0, 0.06, tough ? 0.44 : 0.35); visorM.position.copy(visorM.userData.o); g.add(visorM); shards.push(visorM);
+      const sn = GQ.level === 'low' ? 4 : 7;
+      for (let i = 0; i < sn; i++) {
+        const a = (i / sn) * Math.PI * 2;
+        const sg = i % 2 === 0 ? new THREE.ConeGeometry(0.18, 0.62, 4) : new THREE.OctahedronGeometry(0.24, 0);
+        const m = new THREE.Mesh(sg, glitchSkin(new THREE.MeshBasicMaterial({ color: cols[i % 4] }), fu));
+        m.rotation.set(a * 0.7, a, a * 0.5);
+        m.userData.o = new V(Math.cos(a) * (tough ? 0.78 : 0.62), Math.sin(a * 2) * 0.28, Math.sin(a) * (tough ? 0.78 : 0.62));
+        m.position.copy(m.userData.o); g.add(m); shards.push(m);
       }
       if (tough) g.scale.setScalar(1.35);
       let shieldMesh: THREE.Mesh | null = null;
@@ -360,8 +370,7 @@ export function startGame(canvas: HTMLCanvasElement) {
     world.nodes.forEach(nd => {
       const pl = planets[nd.planet]; const { p, n } = pl.spot(nd.spot); const done = pl.restored;
       const g = new THREE.Group(); g.position.copy(p); orient(g, n); wg.add(g);
-      const base = new THREE.Mesh(new THREE.BoxGeometry(1.4, 0.4, 1.4), new THREE.MeshBasicMaterial({ color: 0x15121f })); base.position.y = 0.2; g.add(base);
-      const pillar = new THREE.Mesh(new THREE.BoxGeometry(0.7, 1.9, 0.7), new THREE.MeshBasicMaterial({ color: 0x241a38 })); pillar.position.y = 1.3; g.add(pillar);
+      g.add(buildNodeBody(done));
       const mat = new THREE.MeshBasicMaterial({ color: done ? 0x66ffb0 : 0xff2bd6 });
       const ring = new THREE.Mesh(new THREE.TorusGeometry(0.85, 0.09, 8, 28), mat); ring.position.y = 2.7; g.add(glow(ring, false));
       const spiral = (() => { const c = document.createElement('canvas'); c.width = c.height = 128; const x = c.getContext('2d')!; x.strokeStyle = '#fff'; x.lineWidth = 7; x.beginPath();
@@ -1587,9 +1596,7 @@ export function startGame(canvas: HTMLCanvasElement) {
   }
   /** M7 Lotus Crown: a ring of lotus petals floating over Sensei once 300 spores are home (derived; worn, never stored) */
   function buildCrown() {
-    const g = new THREE.Group(); g.name = 'lotusCrown'; const pet = toon(0xffa8d8); const parts: THREE.BufferGeometry[] = [];
-    for (let k = 0; k < 8; k++) { const a = k * Math.PI / 4; parts.push(new THREE.ConeGeometry(0.32, 0.9, 6).translate(0, 0.45, 0).rotateX(-0.45).rotateY(a).translate(Math.sin(a) * 0.9, 0, Math.cos(a) * 0.9)); }
-    g.add(new THREE.Mesh(mergeGeometries(parts), pet));
+    const g = new THREE.Group(); g.name = 'lotusCrown'; g.add(buildLotusCrownMesh());
     const ring = new THREE.Mesh(new THREE.TorusGeometry(0.95, 0.09, 6, 24), new THREE.MeshBasicMaterial({ color: 0x5fe6a0 })); ring.rotation.x = Math.PI / 2; g.add(ring); glow(ring, false);
     g.scale.setScalar(1.8); g.position.y = SENSEI_TOTAL + 1.1; rig.root.add(g); return g;
   }

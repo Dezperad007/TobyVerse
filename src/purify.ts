@@ -5,6 +5,7 @@
    purified planet. */
 import * as THREE from 'three';
 import { toon, glow, GQ } from './gfx';
+import { buildPurifyLotus, buildPurifyPoolRim } from './itemart';
 export const PATCHES = 4;
 export interface PurEnv {
   wg(): THREE.Group; world(): string; planets(): { c: THREE.Vector3; def: { id: string; shape: string; size: number; hacked?: boolean }; restored: boolean; spot(s: { dir: [number, number, number] }): { p: THREE.Vector3; n: THREE.Vector3 } }[];
@@ -37,15 +38,14 @@ export class Purify {
     const g = new THREE.Group(); g.name = 'nb29patch'; g.position.copy(p).addScaledVector(n, 0.03); g.quaternion.setFromUnitVectors(Y, n);
     const goo = new THREE.Mesh(new THREE.CircleGeometry(1.1, GQ.level === 'low' ? 10 : 18), new THREE.MeshBasicMaterial({ color: 0xff2bd6, transparent: true, opacity: 0.75, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2 }));
     goo.rotation.x = -Math.PI / 2; g.add(goo); glow(goo);
-    const lotus = new THREE.Group(); const pm = toon(0x8fffb0); for (let i = 0; i < 5; i++) { const pt = new THREE.Mesh(new THREE.SphereGeometry(0.22, 8, 6), pm); pt.scale.set(0.5, 0.35, 1); const a = i / 5 * Math.PI * 2; pt.position.set(Math.cos(a) * 0.2, 0.12, Math.sin(a) * 0.2); pt.rotation.y = -a; lotus.add(pt); }
-    const core = new THREE.Mesh(new THREE.SphereGeometry(0.1, 8, 6), toon(0xffd86b)); core.position.y = 0.16; lotus.add(core); g.add(lotus);
+    const lotus = buildPurifyLotus(); g.add(lotus);
     goo.visible = !healed; lotus.scale.setScalar(healed ? 1 : 0.001); this.e.wg().add(g);
     return { key, pk, g, goo, lotus, p: p.clone(), n: n.clone(), healed, t: healed ? 1 : 0 };
   }
   private buildPool() {
     const s = this.e.hubSpot(); if (!s) return; const g = new THREE.Group(); g.name = 'nb29pool'; g.position.copy(s.p).addScaledVector(s.n, 0.04); g.quaternion.setFromUnitVectors(Y, s.n);
     const water = new THREE.Mesh(new THREE.CircleGeometry(1.5, 24), toon(0x3a9ad0)); water.rotation.x = -Math.PI / 2; g.add(water);
-    const rim = new THREE.Mesh(new THREE.TorusGeometry(1.55, 0.12, 6, 28), toon(0xd8d0b8)); rim.rotation.x = -Math.PI / 2; g.add(rim);
+    g.add(buildPurifyPoolRim());
     const n = 16, lit = this.e.allPure();
     for (let i = 0; i < n; i++) { const a = i / n * Math.PI * 2; const m = new THREE.Mesh(new THREE.SphereGeometry(0.11, 8, 6), new THREE.MeshBasicMaterial({ color: i < lit ? 0x9dffb0 : 0x334a3c })); m.position.set(Math.cos(a) * 1.15, 0.1, Math.sin(a) * 1.15); if (i < lit) glow(m); g.add(m); this.lamps.push(m); }
     this.e.wg().add(g); this.pool = g;

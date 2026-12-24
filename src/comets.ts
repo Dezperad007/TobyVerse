@@ -4,6 +4,7 @@
    Clears: save.flags "nb29:comet:<world>:<kind>". Best times are device-only (localStorage via bestKey). */
 import * as THREE from 'three';
 import { toon, glow, GQ } from './gfx';
+import { cometCoreGeo, sparkGeo, buildShadowWraith } from './itemart';
 export const COMET_KINDS = ['spore', 'safe', 'shadow'] as const; export type CometKind = typeof COMET_KINDS[number];
 const NAME: Record<CometKind, string> = { spore: 'SPORE RUN', safe: 'NO-DAMAGE RUN', shadow: 'SHADOW RACE' };
 const LIMIT: Record<CometKind, number> = { spore: 40, safe: 60, shadow: 34 };
@@ -18,7 +19,7 @@ export class Comets {
   build() {
     this.end(null); this.comet = null; this.cp = null; if (!this.e.cleared()) return; const s = this.e.spots(1, [])[0]; if (!s) return;
     const g = new THREE.Group(); g.name = 'nb29comet'; g.position.copy(s.p).addScaledVector(s.n, 1.3); g.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), s.n);
-    const core = new THREE.Mesh(new THREE.IcosahedronGeometry(0.45, GQ.level === 'low' ? 0 : 1), new THREE.MeshBasicMaterial({ color: 0xbfe8ff })); glow(core); g.add(core);
+    const core = new THREE.Mesh(cometCoreGeo(), new THREE.MeshBasicMaterial({ color: 0xbfe8ff })); glow(core); g.add(core);
     const tail = new THREE.Mesh(new THREE.ConeGeometry(0.42, 2.2, 10, 1, true), new THREE.MeshBasicMaterial({ color: 0x7fc8ff, transparent: true, opacity: 0.45, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide }));
     tail.rotation.z = Math.PI / 2; tail.position.x = 1.25; glow(tail); g.add(tail);
     const base = new THREE.Mesh(new THREE.TorusGeometry(0.8, 0.07, 6, 24), toon(0x3a4a6a)); base.rotation.x = Math.PI / 2; base.position.y = -1.2; g.add(base);
@@ -27,11 +28,9 @@ export class Comets {
   next(): CometKind { const w = this.e.world(), f = this.e.flags(); return COMET_KINDS.find(k => !f[`nb29:comet:${w}:${k}`]) ?? COMET_KINDS[(Object.keys(f).length) % 3]; }
   start(kind: CometKind = this.next()) {
     if (this.run || !this.cp) return false; const sp = this.e.spots(SPARKS, [this.cp]); if (sp.length < 3) return false;
-    const sparks = sp.map(s => { const m = new THREE.Mesh(new THREE.OctahedronGeometry(0.34), new THREE.MeshBasicMaterial({ color: kind === 'safe' ? 0x9dffb0 : kind === 'shadow' ? 0xd7a8ff : 0xffe28a })); m.name = 'nb29spark'; m.position.copy(s.p).addScaledVector(s.n, 1.0); glow(m); this.e.wg().add(m); return { m, p: m.position.clone(), n: s.n.clone(), got: false }; });
+    const sparks = sp.map(s => { const m = new THREE.Mesh(sparkGeo(), new THREE.MeshBasicMaterial({ color: kind === 'safe' ? 0x9dffb0 : kind === 'shadow' ? 0xd7a8ff : 0xffe28a })); m.name = 'nb29spark'; m.position.copy(s.p).addScaledVector(s.n, 1.0); glow(m); this.e.wg().add(m); return { m, p: m.position.clone(), n: s.n.clone(), got: false }; });
     let ghost: THREE.Group | null = null; const route = [this.cp.clone().addScaledVector(this.cn!, 1), ...sparks.map(s => s.p.clone())];
-    if (kind === 'shadow') { ghost = new THREE.Group(); ghost.name = 'nb29shadow'; const mat = toon(0x231436); const body = new THREE.Mesh(new THREE.CapsuleGeometry(0.32, 0.6, 4, 10), mat); body.position.y = 0.65; ghost.add(body);
-      const head = new THREE.Mesh(new THREE.SphereGeometry(0.36, 12, 10), mat); head.position.y = 1.35; ghost.add(head); for (const x of [-0.13, 0.13]) { const eye = new THREE.Mesh(new THREE.SphereGeometry(0.06, 6, 4), new THREE.MeshBasicMaterial({ color: 0xff4be0 })); eye.position.set(x, 1.4, 0.31); glow(eye); ghost.add(eye); }
-      ghost.position.copy(route[0]); this.e.wg().add(ghost); }
+    if (kind === 'shadow') { ghost = buildShadowWraith(); ghost.name = 'nb29shadow'; ghost.position.copy(route[0]); this.e.wg().add(ghost); }
     this.run = { kind, t: 0, got: 0, sparks, hit0: this.e.hit(), ghost, route, gk: 0 }; this.e.sfx('launch');
     this.e.say(`${NAME[kind]}! ${kind === 'shadow' ? 'Grab all 6 sparks before your shadow does.' : kind === 'safe' ? 'Grab all 6 sparks. One hit and it is over.' : `Grab all 6 sparks in ${LIMIT[kind]} s.`}`, 3500); this.paint(); return true;
   }
