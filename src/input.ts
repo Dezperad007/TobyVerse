@@ -70,7 +70,7 @@ export function initInput() {
   // camera drag (mouse left/right button or touch, anywhere not on controls): horizontal = yaw, vertical = pitch (M17)
   // a quick click / tap that barely moves = Player 2 sends the Keeper there (co-op only)
   let cid = -1, lx = 0, ly = 0, sx = 0, sy = 0, st = 0, moved = 0;
-  const UI = '#stickZone,#stick,#btns,#hudbtns,#menuSheet,#menuScrim,#dlg,#journal,#acct,#tx,#credits,#boss,#startMenu,#cutUI,button,a,input,textarea,select,[role=dialog]';
+  const UI = '#stickZone,#stick,#btns,#hudbtns,#menuSheet,#menuScrim,#dlg,#journal,#acct,#tx,#credits,#boss,#startMenu,#cutUI,#mcUI,button,a,input,textarea,select,[role=dialog]';
   addEventListener('pointerdown', e => { const t = e.target as HTMLElement; if (t.closest(UI) || (e.pointerType === 'mouse' && e.button !== 0 && e.button !== 2)) return; cid = e.pointerId; lx = sx = e.clientX; ly = sy = e.clientY; st = performance.now(); moved = 0; });
   addEventListener('pointermove', e => { if (e.pointerId !== cid) return; const dx = e.clientX - lx, dy = e.clientY - ly; moved = Math.max(moved, Math.hypot(e.clientX - sx, e.clientY - sy));
     if (moved > (coop() ? 10 : 3) && !blocked()) { input.camYaw += dx * 0.006; input.camPitch += dy * 0.005; } lx = e.clientX; ly = e.clientY; });

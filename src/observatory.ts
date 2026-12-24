@@ -27,6 +27,7 @@ export interface ObsCtx {
   player(): THREE.Vector3; stillT(): number; say(msg: string, ms?: number): void; sfx(k: string): void;
   label(text: string, sub?: string): THREE.Object3D; glowTex: THREE.Texture; missions: MissionDef[];
   secrets(): { kind: string; on: boolean }[]; elder(): boolean;
+  cutscenes?: { list(): { id: string; title: string; kicker: string; mode: 'video' | '3d'; on: boolean }[]; play(id: string, cb?: () => void): boolean; active(): boolean };
 }
 const V = THREE.Vector3;
 const $ = (id: string) => document.getElementById(id)!;
@@ -223,12 +224,30 @@ export class Observatory {
   }
   showMem() {
     this.clearStage(); this.flying = false; this.ctx.cam(null);
-    const sc = memoryScenes(this.ctx), tx = memoryTx(this.ctx); const on = sc.filter(s => s.on).length + tx.filter(t => t.on).length;
-    $('obsTitle').textContent = 'Memory Alcove'; $('obsSub').textContent = `${on} of ${sc.length + tx.length} remembered`;
+    const cs = this.ctx.cutscenes?.list() ?? [];
+    const sc = memoryScenes(this.ctx), tx = memoryTx(this.ctx);
+    const on = cs.filter(c => c.on).length + sc.filter(s => s.on).length + tx.filter(t => t.on).length;
+    const tot = cs.length + sc.length + tx.length;
+    $('obsTitle').textContent = 'Memory Alcove'; $('obsSub').textContent = `${on} of ${tot} remembered`;
     const scOff = sc.filter(s => !s.on).length, txOff = tx.filter(t => !t.on).length;
-    let h = '<h4>Scenes</h4><div class="obsMem">'; sc.forEach((s, i) => { if (s.on) h += `<span class="memPair"><button data-s="${i}">${esc(s.title)}</button>${shareButtonHtml({ kind: 'memory', id: s.key })}</span>`; }); if (scOff) h += `<button class="dark" disabled>${scOff} not yet remembered</button>`;
+    let h = '';
+    if (cs.length) {
+      h += '<h4>Milestone Cutscenes</h4><div class="obsMem">';
+      cs.forEach(c => {
+        const ico = c.mode === 'video' ? '🎬 ' : '✦ ';
+        if (c.on) h += `<button data-c="${esc(c.id)}">${ico}${esc(c.title)}</button>`;
+        else h += `<button class="dark" disabled>🔒 ${esc(c.title)} · locked</button>`;
+      });
+      h += '</div>';
+    }
+    h += '<h4>Scenes</h4><div class="obsMem">'; sc.forEach((s, i) => { if (s.on) h += `<span class="memPair"><button data-s="${i}">${esc(s.title)}</button>${shareButtonHtml({ kind: 'memory', id: s.key })}</span>`; }); if (scOff) h += `<button class="dark" disabled>${scOff} not yet remembered</button>`;
     h += '</div><h4>sat0 transmissions</h4><div class="obsMem">'; tx.forEach((t, i) => { if (t.on) h += `<span class="memPair"><button data-t="${i}">🌀 ${esc(t.text.split('\n')[0].slice(0, 38))}</button>${shareButtonHtml({ kind: 'memory', id: 'tx-' + t.key })}</span>`; }); if (txOff) h += `<button class="dark" disabled>${txOff} still static</button>`; h += '</div>';
     $('obsList').innerHTML = h; wireShare($('obsList'));
+    $('obsList').querySelectorAll<HTMLButtonElement>('button[data-c]').forEach(b => b.onclick = () => {
+      const id = b.dataset.c!;
+      this.mode = 'hide'; this.ui.className = '';
+      this.ctx.cutscenes?.play(id, () => this.showMem());
+    });
     $('obsList').querySelectorAll<HTMLButtonElement>('button[data-s]').forEach(b => b.onclick = () => { const s = sc[+b.dataset.s!]; this.replay(s.lines()); });
     $('obsList').querySelectorAll<HTMLButtonElement>('button[data-t]').forEach(b => b.onclick = () => { const t = tx[+b.dataset.t!]; this.replay([{ who: 'sat0', text: t.text }]); });
     this.show('mem');

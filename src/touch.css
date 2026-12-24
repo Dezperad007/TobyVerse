@@ -117,5 +117,23 @@ body:not(.touch) #hudbtns>button{min-height:38px}
 #cutBanner small{display:block;font-size:clamp(11px,2.4vw,15px);letter-spacing:3px;text-transform:uppercase;color:#bfe6ff}
 #cutBanner b{display:block;font-size:clamp(17px,4.4vw,38px);letter-spacing:clamp(1px,.5vw,5px)}
 #cutSkip{position:absolute;right:max(14px,env(safe-area-inset-right));bottom:calc(9vh + 12px);pointer-events:auto;font:700 13px/1 var(--ui,system-ui);letter-spacing:1px;color:#fff;background:rgba(0,0,0,.45);border:1px solid rgba(255,255,255,.45);border-radius:10px;padding:9px 14px}
-body.cutscene #chrome,body.cutscene #touch{visibility:hidden}
+body.cutscene #chrome,body.cutscene #touch,body.cutscene #shareChip,body.cutscene .shareChip{visibility:hidden}
+/* NB43: Hybrid milestone cutscene overlay (3D in-engine + on-demand video) */
+#mcUI{position:fixed;inset:0;z-index:45;display:none;pointer-events:auto;user-select:none;-webkit-user-select:none;font-family:var(--ui,system-ui)}
+#mcUI.show{display:block}
+#mcUI .mc-vid-wrap{position:absolute;inset:0;display:none;background:#050912;overflow:hidden}
+#mcUI.mode-video .mc-vid-wrap{display:block}
+#mcVid{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;opacity:0;transition:opacity .55s ease;pointer-events:none}
+#mcUI.vid-ready #mcVid{opacity:1}
+#mcUI .mc-fallback{position:absolute;inset:0;opacity:0;transition:opacity .5s ease;pointer-events:none;background:radial-gradient(ellipse at 50% 42%,rgba(92,168,210,.26) 0%,rgba(22,42,64,.72) 48%,rgba(5,9,18,.98) 100%)}
+#mcUI.mode-video:not(.vid-ready) .mc-fallback,#mcUI.vid-fallback .mc-fallback{opacity:1}
+#mcUI .mc-lb{position:absolute;left:0;right:0;height:9.5vh;min-height:42px;background:#000;z-index:2;pointer-events:none}
+#mcUI .mc-lb.top{top:0}#mcUI .mc-lb.bot{bottom:0}
+#mcUI .mc-cap{position:absolute;left:50%;bottom:calc(9.5vh + 16px);transform:translateX(-50%);width:min(86vw,680px);text-align:center;z-index:3;pointer-events:none;padding:10px 18px;border-radius:14px;background:linear-gradient(180deg,rgba(5,9,18,.18),rgba(5,9,18,.68));backdrop-filter:blur(4px);-webkit-backdrop-filter:blur(4px)}
+#mcKicker{display:block;font-size:clamp(10px,1.8vw,12px);letter-spacing:2.8px;text-transform:uppercase;color:#9fd8ff;margin-bottom:3px;text-shadow:0 1px 4px #000}
+#mcTitle{display:block;font-size:clamp(16px,3.2vw,26px);letter-spacing:.8px;color:#fff3cf;text-shadow:0 0 16px rgba(255,204,102,.55),0 2px 5px #000;margin-bottom:4px}
+#mcText{margin:0;font-size:clamp(12.5px,2.2vw,15.5px);line-height:1.4;color:rgba(240,247,255,.94);text-shadow:0 1px 4px #000}
+#mcSkip{position:absolute;right:max(14px,env(safe-area-inset-right));top:max(12px,env(safe-area-inset-top));z-index:4;pointer-events:auto;cursor:pointer;font:700 13px/1 var(--ui,system-ui);letter-spacing:1px;color:#fff;background:rgba(8,14,26,.62);border:1px solid rgba(255,255,255,.48);border-radius:10px;padding:9px 14px;backdrop-filter:blur(4px);-webkit-backdrop-filter:blur(4px)}
+#mcSkip:hover{background:rgba(255,255,255,.18)}
+@media (max-width:600px){#mcUI .mc-lb{height:8vh;min-height:34px}#mcUI .mc-cap{bottom:calc(8vh + 12px);width:min(92vw,420px);padding:8px 12px}#mcSkip{padding:8px 12px;font-size:12px}}
 @media (orientation:portrait){ body.touch #hud{max-width:min(60vw,300px)} } /* M17: with LOG in the menu the info card stays compact */

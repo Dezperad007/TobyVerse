@@ -33,6 +33,7 @@ import { pylonBody } from './hubart';
 import { craftBody } from './structart';
 import { sat0Spire, riftPiece, relayBase, sporeBasin, satobyPerch, terraceProp, mergedBody, observatoryBody, observatoryGlow, gateBase, plotBody, pondEdge, pathStones } from './hubart';
 import { Observatory, OBS_ID, obsWakeSeen, markObsWake, orreryWorlds, memoryScenes } from './observatory';
+import { CutscenePlayer, cutsceneSeen, hasJourneyProgress, type CutsceneId, type CutsceneUnlockCtx } from './cutscenes';
 import { musicWorld, musicIntensity, musicState } from './music';
 import { portalArch, portalRunes, portalVortex, solidify, solidAudit, runeStones, clearMystic, mysticTick } from './mystic';
 import { Summerland, SUMMER_ID, SUMMER_MISSIONS, fifthPerch, FIFTH_DIR, setFifthState, tickFifth, sanctuaryFloor, SANCT_PORTAL_DIR, FIFTH_HINT, summerArch, relicVault, VAULT_DIR, VAULT_TEXT, LotusTrail } from './summerland';
@@ -163,9 +164,10 @@ export function startGame(canvas: HTMLCanvasElement) {
   const anchors: { p: THREE.Vector3; planet: number; g: THREE.Group }[] = [];
   const cams: { g: THREE.Group; head: THREE.Object3D; cone: THREE.Mesh; p: THREE.Vector3; n: THREE.Vector3; planet: number; ph: number }[] = [];
   let time = 0, portalCd = 0, loading = false, camInit = false, hubTotalLabel: THREE.Sprite | null = null, faceTargetHub = new V();
-  const isPaused = () => !!cut || menuIsOpen() || dlgActive() || journalOpen() || shareOpen() || creditsOn || accountOpen() || !!missions?.open || !!obs?.open || !!summer?.open || !!photo?.on;
+  const isPaused = () => !!cut || cutscenes.active || menuIsOpen() || dlgActive() || journalOpen() || shareOpen() || creditsOn || accountOpen() || !!missions?.open || !!obs?.open || !!summer?.open || !!photo?.on;
   let solidGuard: { p: THREE.Vector3; r: number; k: string }[] = []; /* M9l: points solids must keep clear */
   let photo: Photo | null = null; /* NB29 */ let pur: Purify | null = null; let shr: Shrines | null = null; let gdn: Garden | null = null; let sling: Sling | null = null; let lift: PondLift | null = null; /* NB30 */ let rush: Rush | null = null, rushGate: THREE.Group | null = null, rushGateP: THREE.Vector3 | null = null, rushCool = 0; let com: Comets | null = null, nbHits = 0, nbStun = false; let ab: Abilities | null = null, poundReq = false, pounding = false; /* NB29 #1 */
+  let cutCam: { from: THREE.Vector3; to: THREE.Vector3; up: THREE.Vector3 } | null = null;
   let summer: Summerland | null = null; let trail: LotusTrail | null = null; let cut: { t: number; alt: THREE.Vector3; an: THREE.Vector3; pp: THREE.Vector3; pn: THREE.Vector3; side: THREE.Vector3; portal: THREE.Group | null; beam: THREE.Mesh; banner: boolean } | null = null; let camPitch = 0, camZoom = 1; let fifthHintT = -99; /* M17 */ let fifth: THREE.Group | null = null, vault: THREE.Group | null = null, vaultRead = false, fifthNear = false; /* M16 */
   let obs: Observatory | null = null; let obsHubT = 0; /* M8: the Observatory (built on first visit; derived state only) */
   let missions: Missions | null = null; let cpT = 0; // mission engine + open-world checkpoint timer
@@ -229,6 +231,49 @@ export function startGame(canvas: HTMLCanvasElement) {
   let relockAt = -1;
   let boostT = 0, boostSpin = -1, boostTold = false; /* M7 current boost (session only) */
   let m6Spin = -1, tenthT = 0, chestSpin = -1, chestBusy = false, epi = false;
+  const cutsceneUnlockCtx = (): CutsceneUnlockCtx => ({
+    flags: save.flags,
+    totalSpores: totalSpores(),
+    gatesCount: Object.values(save.gates).filter(Boolean).length,
+    door2Open: doorOpen(2),
+    act2Stones: act2Stones(),
+    tenthOpen: tenthOpen(),
+    rune4: rune4(),
+  });
+  const cutscenes = new CutscenePlayer({
+    setCam: pose => {
+      cutCam = pose ? { from: pose.from.clone(), to: pose.to.clone(), up: pose.up.clone() } : null;
+      if (!pose) camInit = false;
+    },
+    chime: (f, v) => chime(f, v),
+    releaseInput: () => { (input as any)._release?.(); },
+    getAnchor: (id: CutsceneId) => {
+      const n = up.clone().normalize();
+      const fwd = player.face.clone();
+      if (fwd.lengthSq() < 1e-4) fwd.copy(camFwd);
+      if (id === 'hatch') {
+        const target = comp.rig ? player.p.clone().lerp(comp.p, 0.55) : (plotG ? plotG.position.clone() : player.p.clone());
+        return { target, up: n, forward: fwd, radius: 5.2 };
+      }
+      if (id === 'riftAmbush') {
+        const rp = portals.find(x => x.def.to === 'rift')?.center;
+        return { target: player.p.clone(), secondary: rp ? rp.clone() : player.p.clone().addScaledVector(fwd, 5), up: n, forward: fwd, radius: 8.5 };
+      }
+      if (id === 'act2') {
+        const d2 = portals.find(x => WORLDS[x.def.to]?.act === 2)?.center;
+        return { target: player.p.clone(), secondary: d2 ? d2.clone() : player.p.clone().addScaledVector(fwd, 6), up: n, forward: fwd, radius: 9.0 };
+      }
+      if (id === 'tenthGate') {
+        const tg = portals.find(x => WORLDS[x.def.to]?.tenth)?.center;
+        const sec = tg ? tg.clone() : (sil ? sil.position.clone() : player.p.clone().addScaledVector(fwd, 8));
+        return { target: player.p.clone(), secondary: sec, up: n, forward: fwd, radius: 10.5 };
+      }
+      // finalIntro
+      const bp = boss && boss.p ? boss.p.clone() : player.p.clone().addScaledVector(fwd, 6);
+      return { target: bp, secondary: player.p.clone(), up: n, forward: fwd, radius: 8.5 };
+    },
+  });
+  function playCutscene(id: CutsceneId, cb?: () => void) { return cutscenes.play(id, cb); }
   let arriveAt: { world: string; planet: number; spot: Spot } | null = null;
   let sil: THREE.Group | null = null, silYaw = 0, silWalk = -1;
 
@@ -478,9 +523,11 @@ export function startGame(canvas: HTMLCanvasElement) {
       const tail = (then?: () => void) => { if (beats.length) playBeats(beats, () => { if (then) then(); else say(save.flags.hatched ? `${COMPANION} is with you. R / RIDE to ride, Jump in mid-air to flutter.` : 'The Seed grows with every rune you bring home.', 6000); }); else then?.(); };
       if (doorOpen(4) && actSeen() < 4) playTitle('Act IV · The Spiral Turns', 4); /* M5, device-local */
       else if (doorOpen(3) && actSeen() < 3) playTitle('Act III · The Rootwalker Walks', 3); /* device-local, like Act I and II: nothing in the synced save changes */
-      else if (doorOpen(2) && actSeen() < 2) playTitle('Act II · Taboshi Rests in the Pond', 2); /* device-local, like Act I: nothing in the synced save changes */
-      if (flag('prologue')) { learn('still', 'runes', 'sensei'); runScript('prologue'); }
-      else if (save.gates.sporegrove && save.decode && !save.flags.riftDone && flag('riftAmbush')) { learn('rift'); runScript('riftAmbush', () => tail(() => say('The Mirror Rift is open over the garden pond.', 6000))); }
+      else if (doorOpen(2) && actSeen() < 2) { markAct(2); if (!cutsceneSeen('act2')) playCutscene('act2', () => playTitle('Act II · Taboshi Rests in the Pond', 2)); else playTitle('Act II · Taboshi Rests in the Pond', 2); } /* device-local, like Act I: nothing in the synced save changes */
+      const freshJourney = !hasJourneyProgress(cutsceneUnlockCtx()) && !cutsceneSeen('opening');
+      if (freshJourney) { playCutscene('opening', () => { if (flag('prologue')) { learn('still', 'runes', 'sensei'); runScript('prologue'); } }); }
+      else if (flag('prologue')) { learn('still', 'runes', 'sensei'); runScript('prologue'); }
+      else if (save.gates.sporegrove && save.decode && !save.flags.riftDone && flag('riftAmbush')) { learn('rift'); playCutscene('riftAmbush', () => runScript('riftAmbush', () => tail(() => say('The Mirror Rift is open over the garden pond.', 6000)))); }
       else if (save.flags.hatchMigrated && flag('hatchMigrateMsg')) { learn('seed', 'tendplot', 'hasu', 'flutter'); say(`New: your Seed already hatched while you were away. Meet ${COMPANION}! R / RIDE to ride, Jump in mid-air to Lotus Flutter.`, 9000); }
       else if (save.gates.pond && !save.decode) tail(() => { transmit('[loading ...]', '@sat0ai · Aug 13 2026', 6); say('The relay beside the observatory is waking. Walk up to it.', 7000); });
       else if (beats.length) tail();
@@ -816,7 +863,7 @@ export function startGame(canvas: HTMLCanvasElement) {
       if (i >= names.length) return done();
       const k = names[i];
       if (k === 'seedPlant') learn('tendplot');
-      if (k === 'hatch') { startHatch(); return runScript('hatch', () => { finishHatch(); next(i + 1); }); }
+      if (k === 'hatch') { startHatch(); return playCutscene('hatch', () => runScript('hatch', () => { finishHatch(); next(i + 1); })); }
       refreshPlot(); runScript(k, () => next(i + 1));
     };
     next(0);
@@ -1191,7 +1238,7 @@ export function startGame(canvas: HTMLCanvasElement) {
       else {
         save.gates[world.id] = true; if (world.id === 'beyond') save.flags.rune4 = true; persist(); updateHud(); sfx('key');
         say(world.id === 'beyond' ? (save.flags.epilogue ? 'Rune IV wakes. All four glow.' : `Rune IV wakes. All four glow. The Jade Chest in the Vault is warm now (${CHEST_SPORES} Lotus Spores, nine Jade Grains).`) : `${world.keyName} found! ${GATES.find(g => g.world === world.id)?.name} is open. Return to the Still-Water Garden.`, 8000);
-        if (world.id === 'beyond') { learn('rune4', 'finale'); if (flag('key:rune4')) runScript('finale', showCredits); else showCredits(); }
+        if (world.id === 'beyond') { learn('rune4', 'finale'); const afterFinale = () => { if (flag('key:rune4')) runScript('finale', showCredits); else showCredits(); }; playCutscene('finale', afterFinale); }
         if (world.keyJournal) learn(world.keyJournal);
         if (world.id === 'pond') learn('keepers');
         if (world.id === 'sporegrove') transmit(TX.sporeRune, TX_SRC.sporeRune, 7);
@@ -1283,7 +1330,7 @@ export function startGame(canvas: HTMLCanvasElement) {
       const bpl = planets[boss.def.planet]; const inside = !boss.def.inner || player.p.distanceTo(bpl.c) < bpl.def.size; /* M4: a fight inside a hollow body starts once you are inside */
       if (!boss.started && boss.st !== 'dead' && player.planet === boss.def.planet && player.grounded && player.flyTo < 0 && inside) {
         const def = boss.def; const start = () => startFight();
-        if (def.intro && flag('bossIntro:' + world.id)) runScript(def.intro, start); else start();
+        if (def.intro && flag('bossIntro:' + world.id)) { if (def.kind === 'shadowFinal') playCutscene('finalIntro', () => runScript(def.intro!, start)); else runScript(def.intro, start); } else start();
       }
       if (player.dashT > 0) for (const b of boss.bolts) if (!b.ret && b.life > 0 && b.p.distanceTo(t4.copy(player.p).addScaledVector(up, MID)) < 1.8) { b.life = 0; G$.fx.emit({ p: b.p, count: 10, color: 0xfff0c8, speed: 4, spread: 1, life: 0.4, size: 0.25 }); } /* a dash cuts bolts */
       boss.update(dt * (world.stillField ? slowF : 1));
@@ -1735,7 +1782,7 @@ export function startGame(canvas: HTMLCanvasElement) {
     if (world.id === 'deeds' && planets[0]) { const dd = player.p.distanceTo(planets[0].c); G$.heat(1 - THREE.MathUtils.smoothstep(dd, 12, 52)); } /* M8: warmer near the Deed Forge */
     if (world.id === 'continent' && tenthOpen()) { const i = portals.findIndex(x => x.locked && WORLDS[x.def.to]?.tenth); /* the Tenth Gate opened this session: rebuild its portal unlocked */
       if (i >= 0) { const old = portals[i]; wg.remove(old.group); portals.splice(i, 1); buildPortal(old.def); } }
-    if (world.id === 'continent' && tenthOpen() && !save.flags.tenthSeen && player.grounded && !epi) { tenthT += dt; if (tenthT > 1.5) { flag('tenthSeen'); learn('tenth'); runScript('tenthOpen'); } }
+    if (world.id === 'continent' && tenthOpen() && !save.flags.tenthSeen && player.grounded && !epi) { tenthT += dt; if (tenthT > 1.5) { flag('tenthSeen'); learn('tenth'); playCutscene('tenthGate', () => runScript('tenthOpen')); } }
   }
   /* M8: the Sacred Pond Observatory */
   function getObs() {
@@ -1747,6 +1794,7 @@ export function startGame(canvas: HTMLCanvasElement) {
       get missions() { return missions?.defs ?? []; }, elder,
       secrets: () => [...orreryWorlds(WORLDS).filter(w => w.boss).map(w => ({ kind: 'boss', on: bossBeaten(w) })), ...GRAIN_WORLDS.map(w => ({ kind: 'grain', on: !!save.flags['grain:' + w] })),
         ...SIGNS.map((_, k) => ({ kind: 'sign', on: !!save.flags['sign' + k] })), ...PLATES.map((_, k) => ({ kind: 'plate', on: !!save.flags[PLATE_FLAG(k)] }))],
+      cutscenes: { list: () => cutscenes.list(cutsceneUnlockCtx()), play: (id, cb) => playCutscene(id as CutsceneId, cb), active: () => cutscenes.active },
     });
   }
   function obsTick(dt: number) {
@@ -1801,7 +1849,7 @@ export function startGame(canvas: HTMLCanvasElement) {
   }
   function startEpilogue() {
     SCRIPTS.epilogueNow = epilogueLines(save.flags); silWalk = 0; (window as any).__epilogue = { t: time };
-    runScript('epilogueNow', () => { flag('epilogue'); learn('epilogue'); epi = false; playTitle('Epilogue · The Stone Is Warm', 4); (window as any).__epilogue = { t: time, done: true }; });
+    runScript('epilogueNow', () => { flag('epilogue'); learn('epilogue'); epi = false; (window as any).__epilogue = { t: time, done: true }; playCutscene('epilogue', () => playTitle('Epilogue · The Stone Is Warm', 4)); });
   }
   /** M5 Starstring: Decode beside a star stone strings a ribbon of light to the next isle for a few seconds */
   function starstring(here: THREE.Vector3) {
@@ -1933,7 +1981,7 @@ export function startGame(canvas: HTMLCanvasElement) {
   const CAM_EL = Math.atan2(3.75, 6.8), CAM_D = Math.hypot(3.75, 6.8), camTmp2 = new V();
 
   // ---------- UI wiring ----------
-  const closeCard = () => { skipAll(); closeJournal(); };
+  const closeCard = () => { if (cutscenes.active) cutscenes.skip(); skipAll(); closeJournal(); };
   $('dlgBox').addEventListener('pointerdown', e => { if ((e.target as HTMLElement).id === 'dlgSkip') return; e.preventDefault(); advance(); });
   $('dlgSkip').addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); skipAll(); });
   $('bLog').addEventListener('click', () => { if (journalOpen()) closeJournal(); else if (!dlgActive()) openJournal(); });
@@ -1946,6 +1994,7 @@ export function startGame(canvas: HTMLCanvasElement) {
   $('cutSkip').addEventListener('click', e => { e.preventDefault(); if (cut) cutDone(); });
   addEventListener('keydown', e => {
     if (photo?.on) { if (!e.repeat) photo.key(e); e.preventDefault(); return; } /* NB29 */
+    if (cutscenes.active) { if (e.code === 'Escape' || e.code === 'Space' || e.code === 'Enter') { e.preventDefault(); cutscenes.skip(); } return; } /* NB43 */
     if (cut) { if (e.code === 'Escape' || e.code === 'Space' || e.code === 'Enter') { e.preventDefault(); cutDone(); } return; } /* M17 */
     if (accountOpen() || menuIsOpen() || shareOpen()) return;
     if (creditsOn) { if (e.code === 'Escape' || e.code === 'Enter') closeCredits(); return; }
@@ -2044,7 +2093,7 @@ export function startGame(canvas: HTMLCanvasElement) {
   (window as any).__game = {
     player, step, loadWorld, go, closeCard, save, persist, input,
     get world() { return world.id; }, get planets() { return planets; }, get orbs() { return orbs; }, get glitches() { return glitches; }, get nodes() { return nodes; }, get pads() { return pads; }, get portals() { return portals; },
-    get paused() { return isPaused(); }, get hazards() { return hazards; }, get sat0() { return sat0; }, dlg: dlgState, advance, skipAll, doDecode, openJournal, closeJournal, labels: () => labels, get loading() { return loading; }, get collected() { return orbs.filter(o => o.got && o.kind === 'spore').length; }, totalSpores, senseiRoot, camera, nearest, up,
+    get paused() { return isPaused(); }, get hazards() { return hazards; }, get sat0() { return sat0; }, dlg: dlgState, advance, skipAll: () => { if (cutscenes.active) cutscenes.skip(); skipAll(); }, doDecode, openJournal, closeJournal, labels: () => labels, get loading() { return loading; }, get collected() { return orbs.filter(o => o.got && o.kind === 'spore').length; }, totalSpores, senseiRoot, camera, nearest, up,
     get boss() { return boss; }, bossState: () => boss ? boss.state() : null, get leaves() { return leaves; }, set leaves(v: number) { leaves = v; }, get inv() { return inv; },
     keeper, p2, fogs, keeperPulse: () => keeperPulse(), toggleCoop, cycleKeeper, unlockKeeper, get credits() { return creditsOn; }, closeCredits, startFight: () => startFight(),
     noTitle: () => { titleWant = false; titleSub = null; endTitle(false); }, /* test hook: suppress the title card */
@@ -2052,7 +2101,7 @@ export function startGame(canvas: HTMLCanvasElement) {
     get m4() { return { anchors, cams, sunPhase, slowF, alarmT, camBlind, motionT, bubble: !!bubble?.visible }; }, /* M4 test hook */
     get m5() { return { era, echoes: echoes.length, strings: strings.length, grains: grainCount(), rhythmN, segs: fields.segs.length }; }, setEra: (k: number) => setEra(k, false), /* M5 test hook */
     get missions() { return missions; }, get props() { return props; }, get heat() { return G$.heatLevel; }, get obs() { return obs?.state ?? null; }, obsScope: () => getObs().openScope(), obsAlcove: () => getObs().openAlcove(), obsView: (id: string) => getObs().view(id), obsFar: () => getObs().farStar(), obsList: () => getObs().showList(), obsClose: () => obs?.close(), doorMsg: (n: number) => doorMsg(n), jumpHeld: () => jumpHeld(), obsBossKeys: () => [...orreryWorlds(WORLDS).filter(w => w.boss).map(w => w.id === 'rift' ? 'riftDone' : bossKey(w.id)), ...GRAIN_WORLDS.map(w => 'grain:' + w), ...SIGNS.map((_, k) => 'sign' + k), ...PLATES.map((_, k) => PLATE_FLAG(k))], worldKnown, worldLock: (id: string) => WORLDS[id] ? worldLock(WORLDS[id]) : null, rune1, get lod() { return { n: lodSet.length, off: lodSet.filter(e => e.off).length, open: !!world.open }; }, currentPts: (i: number) => world.currents?.[i]?.pts ?? null, get m7() { return { daily: dailyG ? { isle: dailyG.userData.isle, claimed: dailyClaimed(), info: dailyInfo, pos: dailyG.position.toArray() } : null, crown: !!crown, crownParent: crown?.parent === rig.root, signs: signCount(save.flags), plates: PLATES.filter((_, j) => save.flags[PLATE_FLAG(j)]).length, spores: totalSpores() }; }, get m6() { return { tenthOpen: tenthOpen(), placed: placed(), act4All: act4All(), elder: elder(), rune4: rune4(), epi, chestBusy, sil: sil ? { yaw: silYaw, walk: silWalk, visible: sil.visible, pos: sil.position.toArray() } : null }; }, musicState, playTitle, get titleOn() { return titleOn; }, say, transmit, layoutHud, clearMessages, play, gfx: G$, rig, renderer, audioState, audioError, setQuality: (q: Quality) => setQuality(q), ride,
-    get summer() { return summer?.state ?? null; }, summerBoard: () => summer?.openBoard(), summerClose: () => summer?.close(), summerPlace: (k: string) => (summer as any)?.sandbox(k), fourRunes: () => fourRunes(), fifthState: () => fifth?.userData.state ?? null, cut: () => cut ? { t: cut.t, banner: cut.banner, portalH: cut.portal ? cut.portal.position.clone().sub(cut.pp).dot(cut.pn) : null } : null, skipCut: () => { if (cut) cutDone(); }, cam: () => ({ pitch: camPitch, zoom: camZoom, pos: camera.position.toArray(), dir: camera.getWorldDirection(new V()).toArray() }), fifth: () => fifth ? { p: (fifth.userData.rune as THREE.Object3D).getWorldPosition(new V()).toArray(), found: !!save.flags.fifthRuneFound, visible: (fifth.userData.rune as THREE.Object3D).visible && fifth.parent === wg, state: fifth.userData.state } : null, vault: () => vault ? { open: !!vault.userData.relic, p: vault.position.toArray() } : null, trail: () => !!trail?.pts.visible, setTrail, runeTablets: () => { const o: string[] = []; wg.traverse(x => { if (x.name.startsWith('scrollRune:')) o.push(x.name.slice(11)); }); return o; },
+    get summer() { return summer?.state ?? null; }, summerBoard: () => summer?.openBoard(), summerClose: () => summer?.close(), summerPlace: (k: string) => (summer as any)?.sandbox(k), fourRunes: () => fourRunes(), fifthState: () => fifth?.userData.state ?? null, cut: () => cut ? { t: cut.t, banner: cut.banner, portalH: cut.portal ? cut.portal.position.clone().sub(cut.pp).dot(cut.pn) : null } : null, skipCut: () => { if (cut) cutDone(); if (cutscenes.active) cutscenes.skip(); }, playCutscene, skipCutscene: () => cutscenes.skip(), cutsceneState: () => cutscenes.state(), cutsceneList: () => cutscenes.list(cutsceneUnlockCtx()), cam: () => ({ pitch: camPitch, zoom: camZoom, pos: camera.position.toArray(), dir: camera.getWorldDirection(new V()).toArray() }), fifth: () => fifth ? { p: (fifth.userData.rune as THREE.Object3D).getWorldPosition(new V()).toArray(), found: !!save.flags.fifthRuneFound, visible: (fifth.userData.rune as THREE.Object3D).visible && fifth.parent === wg, state: fifth.userData.state } : null, vault: () => vault ? { open: !!vault.userData.relic, p: vault.position.toArray() } : null, trail: () => !!trail?.pts.visible, setTrail, runeTablets: () => { const o: string[] = []; wg.traverse(x => { if (x.name.startsWith('scrollRune:')) o.push(x.name.slice(11)); }); return o; },
     groundCheck: (eps?: number) => groundCheck(eps), solidAudit: () => solidAudit(wg), /* M15 */ solids: () => solidList(), solidGuard: () => solidGuard.map(q => ({ p: q.p.toArray(), r: q.r, k: q.k })), worldIds: () => Object.keys(WORLDS), /* M9 test hooks */
     lookAt: (x: number, y: number, z: number) => { camFwd.set(x, y, z).sub(player.p); camFwd.addScaledVector(up, -camFwd.dot(up)).normalize(); player.face.copy(camFwd); camInit = false; },
   };
@@ -2090,7 +2139,6 @@ export function startGame(canvas: HTMLCanvasElement) {
     cut = null; document.body.classList.remove('cutscene'); $('cutUI')?.classList.remove('show'); $('cutBanner')?.classList.remove('show'); camInit = false; cutCam = null;
     runScript('fifthRune', () => say('Infinite Summerland is open, on the far side of the garden beside the Fifth Leaf. The Observatory vault is open, and the Blue-Lotus trail follows you (T or MENU to toggle).', 9000));
   }
-  let cutCam: { from: THREE.Vector3; to: THREE.Vector3; up: THREE.Vector3 } | null = null;
   function cutTick(dt: number) {
     if (!cut) return; const c = cut; c.t += dt; const t = c.t, ez = (x: number) => x * x * (3 - 2 * x), cl = (x: number) => Math.min(1, Math.max(0, x));
     const runeP = c.alt.clone().addScaledVector(c.an, 1.95), portalTop = c.pp.clone().addScaledVector(c.pn, 1.9);
@@ -2113,7 +2161,7 @@ export function startGame(canvas: HTMLCanvasElement) {
   }
   /** M16: fifth rune pickup, vault inscription, Summerland, Blue-Lotus trail */
   function m16Tick(dt: number) {
-    const paused = isPaused() || loading; cutTick(dt); menuExtras();
+    const paused = isPaused() || loading; cutTick(dt); cutscenes.tick(dt); menuExtras();
     if (fifth) { tickFifth(fifth, time, dt); const st = fifth.userData.state; if (st !== 'awake') { const want = fifthState(); if (want !== st) setFifthState(fifth, want); }
       if (fifth.userData.state !== 'awake') { const r = fifth.userData.rune as THREE.Object3D; const d = r.getWorldPosition(t4).distanceTo(player.p);
         if (fifth.userData.state === 'ready') (fifth.userData.halo.material as THREE.MeshBasicMaterial).color.setHex(d < 7 ? 0x9fd8ff : 0x6fb8ff);
