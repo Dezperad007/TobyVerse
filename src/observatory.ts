@@ -13,6 +13,7 @@ import { SCRIPTS, TX, epilogueLines, type Line } from './story';
 import { buildSilhouette } from './models';
 import { shareButtonHtml, wireShare, shareOpen } from './sharehook';
 import { buildTelescopeWorld } from './obsart';
+import { CUTSCENE_BY_ID, isCutsceneId, shareMemoryClip, copyMemoryLore, fetchMemoryClip, postMemoryToX } from './cutscenes';
 
 export const OBS_ID = 'observatory';
 export const OBS_WAKE_KEY = 'tobyverse.obsWake';
@@ -28,7 +29,7 @@ export interface ObsCtx {
   player(): THREE.Vector3; stillT(): number; say(msg: string, ms?: number): void; sfx(k: string): void;
   label(text: string, sub?: string): THREE.Object3D; glowTex: THREE.Texture; missions: MissionDef[];
   secrets(): { kind: string; on: boolean }[]; elder(): boolean;
-  cutscenes?: { list(): { id: string; title: string; kicker: string; mode: 'video' | '3d'; on: boolean }[]; play(id: string, cb?: () => void): boolean; active(): boolean };
+  cutscenes?: { list(): { id: string; title: string; kicker: string; mode: 'video' | '3d'; on: boolean; loreTitle?: string; lore?: string }[]; play(id: string, cb?: () => void): boolean; active(): boolean };
 }
 const V = THREE.Vector3;
 const $ = (id: string) => document.getElementById(id)!;
@@ -231,7 +232,19 @@ export class Observatory {
       h += '<h4>Milestone Cutscenes</h4><div class="obsMem">';
       cs.forEach(c => {
         const ico = c.mode === 'video' ? '🎬 ' : '✦ ';
-        if (c.on) h += `<button data-c="${esc(c.id)}">${ico}${esc(c.title)}</button>`;
+        const def = isCutsceneId(c.id) ? CUTSCENE_BY_ID[c.id] : null;
+        if (c.on && def) {
+          /* NB46: each unlocked memory is a lore relic with Play / Share Clip / Copy Lore */
+          h += `<article class="memRelic" data-mem="${esc(c.id)}">`
+            + `<header class="memHead"><span class="memName">${ico}${esc(c.title)}</span><span class="memLoreTitle">${esc(def.loreTitle)}</span></header>`
+            + `<p class="memLore" data-lore="${esc(c.id)}">${esc(def.lore)}</p>`
+            + `<div class="memActs">`
+            + `<button type="button" class="memPlay" data-c="${esc(c.id)}" aria-label="Play ${esc(c.title)}">▶ Play</button>`
+            + `<button type="button" class="memShare" data-shareclip="${esc(c.id)}" aria-label="Share clip of ${esc(c.title)}">↗ Share Clip</button>`
+            + `<button type="button" class="memCopy" data-copylore="${esc(c.id)}" aria-label="Copy lore of ${esc(c.title)}">⧉ Copy Lore</button>`
+            + `<button type="button" class="memX" data-postx="${esc(c.id)}" aria-label="Post ${esc(c.title)} on X">𝕏 Post on X</button>`
+            + `</div></article>`;
+        } else if (c.on) h += `<button data-c="${esc(c.id)}">${ico}${esc(c.title)}</button>`;
         else h += `<button class="dark" disabled>🔒 ${esc(c.title)} · locked</button>`;
       });
       h += '</div>';
@@ -243,6 +256,27 @@ export class Observatory {
       const id = b.dataset.c!;
       this.mode = 'hide'; this.ui.className = '';
       this.ctx.cutscenes?.play(id, () => this.showMem());
+    });
+    const warm = (id: string) => { if (isCutsceneId(id)) fetchMemoryClip(id).catch(() => { /* fetched again on tap */ }); };
+    $('obsList').querySelectorAll<HTMLButtonElement>('button[data-shareclip]').forEach(b => {
+      const id = b.dataset.shareclip!;
+      b.addEventListener('pointerdown', () => warm(id), { passive: true });
+      b.onclick = e => {
+        e.preventDefault(); e.stopPropagation();
+        if (!isCutsceneId(id) || b.disabled) return;
+        b.disabled = true;
+        shareMemoryClip(id, (m, ms) => this.ctx.say(m, ms)).finally(() => { b.disabled = false; });
+      };
+    });
+    $('obsList').querySelectorAll<HTMLButtonElement>('button[data-copylore]').forEach(b => b.onclick = e => {
+      e.preventDefault(); e.stopPropagation();
+      const id = b.dataset.copylore!;
+      if (isCutsceneId(id)) copyMemoryLore(id, (m, ms) => this.ctx.say(m, ms));
+    });
+    $('obsList').querySelectorAll<HTMLButtonElement>('button[data-postx]').forEach(b => b.onclick = e => {
+      e.preventDefault(); e.stopPropagation();
+      const id = b.dataset.postx!;
+      if (isCutsceneId(id) && !postMemoryToX(id)) this.ctx.say('Pop-up blocked. Allow pop-ups for tobyverse.fun, or use Copy Lore.', 3600);
     });
     $('obsList').querySelectorAll<HTMLButtonElement>('button[data-s]').forEach(b => b.onclick = () => { const s = sc[+b.dataset.s!]; this.replay(s.lines()); });
     $('obsList').querySelectorAll<HTMLButtonElement>('button[data-t]').forEach(b => b.onclick = () => { const t = tx[+b.dataset.t!]; this.replay([{ who: 'sat0', text: t.text }]); });

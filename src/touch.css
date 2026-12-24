@@ -143,3 +143,32 @@ body.cutscene #chrome,body.cutscene #touch,body.cutscene #shareChip,body.cutscen
 #mcUI.fading{pointer-events:none;will-change:opacity}
 @media (max-width:600px){#mcUI .mc-lb{height:8vh;min-height:34px}#mcUI .mc-cap{bottom:calc(8vh + 12px);width:min(92vw,420px);padding:8px 12px}#mcSkip{padding:8px 12px;font-size:12px}}
 @media (orientation:portrait){ body.touch #hud{max-width:min(60vw,300px)} } /* M17: with LOG in the menu the info card stays compact */
+/* NB46: Memory Alcove lore relics + Share Clip / Copy Lore, and the shared ?memory= lore card */
+#obsList .memRelic{flex:1 1 100%;box-sizing:border-box;display:block;margin:2px 0 4px;padding:10px 12px 10px;border-radius:14px;border:1px solid rgba(159,216,255,.38);background:linear-gradient(160deg,rgba(24,36,64,.92),rgba(12,18,34,.94));box-shadow:inset 0 0 0 1px rgba(255,216,107,.08),0 4px 14px rgba(0,0,0,.28)}
+#obsList .memHead{display:flex;flex-wrap:wrap;align-items:baseline;justify-content:space-between;gap:2px 10px}
+#obsList .memName{font:700 13.5px/1.25 var(--ui,inherit);color:#fff3cf;text-shadow:0 0 10px rgba(255,204,102,.28)}
+#obsList .memLoreTitle{font:600 11.5px/1.25 var(--ui,inherit);letter-spacing:1.2px;text-transform:uppercase;color:#9fd8ff}
+#obsList .memLore{margin:6px 0 8px;font:italic 400 13px/1.45 var(--ui,inherit);color:#dbe8f2;user-select:text;-webkit-user-select:text}
+#obsList .memActs{display:flex;flex-wrap:wrap;gap:6px}
+#obsList .memActs button{flex:1 1 auto;min-width:0;padding:8px 10px;font-size:12px;white-space:nowrap;text-align:center}
+#obsList .memActs button.memPlay{border-color:#ffd86b;color:#fff3cf}
+#obsList .memActs button.memShare{border-color:#8cffd0;color:#d9fff0}
+#obsList .memActs button.memCopy{border-color:#9fd8ff}
+#obsList .memActs button.memX{border-color:#e7e9ea;color:#fff;background:#0f1419}
+#memWatch .mw-x{border-color:#e7e9ea;color:#fff;background:#0f1419}
+#obsList .memActs button:disabled{opacity:.6}
+#memWatch{position:fixed;inset:0;z-index:46;display:flex;align-items:center;justify-content:center;box-sizing:border-box;padding:calc(14px + env(safe-area-inset-top,0px)) calc(14px + env(safe-area-inset-right,0px)) calc(14px + env(safe-area-inset-bottom,0px)) calc(14px + env(safe-area-inset-left,0px));background:radial-gradient(ellipse at center,rgba(8,14,30,.82),rgba(2,4,10,.94));opacity:0;transition:opacity .45s ease;font-family:var(--ui,system-ui);pointer-events:auto}
+#memWatch.show{opacity:1}
+#memWatch .mw-card{width:min(560px,100%);max-height:100%;overflow:auto;box-sizing:border-box;padding:20px 22px 16px;border-radius:18px;text-align:center;color:#eaf3fb;border:1px solid rgba(255,216,107,.45);background:linear-gradient(165deg,rgba(22,32,58,.97),rgba(9,13,26,.98));box-shadow:0 0 40px rgba(255,204,102,.14),0 12px 40px rgba(0,0,0,.55)}
+#memWatch .mw-kicker{display:block;font-size:11px;letter-spacing:2.6px;text-transform:uppercase;color:#9fd8ff;margin-bottom:4px}
+#memWatch .mw-title{display:block;font-size:clamp(20px,4vw,28px);color:#fff3cf;text-shadow:0 0 16px rgba(255,204,102,.45);margin-bottom:4px}
+#memWatch .mw-loreTitle{display:block;font-size:12.5px;letter-spacing:1.4px;text-transform:uppercase;color:#ffd86b;margin-bottom:10px}
+#memWatch .mw-lore{margin:0 auto 14px;max-width:46ch;font:italic 400 clamp(13.5px,2.4vw,16px)/1.5 var(--ui,inherit);color:#e3eef7;user-select:text;-webkit-user-select:text}
+#memWatch .mw-acts{display:flex;flex-wrap:wrap;justify-content:center;gap:8px}
+#memWatch .mw-btn{flex:1 1 auto;min-width:120px;cursor:pointer;border-radius:11px;padding:10px 14px;font:700 13px/1.1 var(--ui,inherit);color:#fff;background:#1b2540;border:1px solid #9fd8ff}
+#memWatch .mw-share{border-color:#8cffd0;color:#d9fff0}
+#memWatch .mw-enter{border-color:#ffd86b;color:#fff3cf;background:#2a2a3e}
+#memWatch .mw-btn:disabled{opacity:.6}
+#memWatch .mw-status{margin:12px 0 0;font-size:11.5px;color:#9fb3c8;word-break:break-all}
+body.memwatch #chrome,body.memwatch #touch,body.memwatch #shareChip,body.memwatch #msg{visibility:hidden}
+@media (max-width:600px){#obsList .memRelic{padding:9px 10px}#obsList .memLore{font-size:12.5px}#obsList .memActs button{padding:8px 6px;font-size:11.5px}#memWatch .mw-card{padding:16px 14px 14px}#memWatch .mw-btn{min-width:0;padding:10px 8px;font-size:12.5px}}

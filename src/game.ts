@@ -34,7 +34,7 @@ import { craftBody } from './structart';
 import { sat0Spire, riftPiece, relayBase, sporeBasin, satobyPerch, terraceProp, mergedBody, observatoryBody, observatoryGlow, gateBase, plotBody, pondEdge, pathStones } from './hubart';
 import { plotGlow, plotStageAccent } from './plotart'; /* NB44 */
 import { Observatory, OBS_ID, obsWakeSeen, markObsWake, orreryWorlds, memoryScenes } from './observatory';
-import { CutscenePlayer, cutsceneSeen, hasJourneyProgress, type CutsceneId, type CutsceneUnlockCtx } from './cutscenes';
+import { CutscenePlayer, cutsceneSeen, hasJourneyProgress, isCutsceneId, showMemoryWatch, type CutsceneId, type CutsceneUnlockCtx } from './cutscenes';
 import { musicWorld, musicIntensity, musicState } from './music';
 import { portalArch, portalRunes, portalVortex, solidify, solidAudit, runeStones, clearMystic, mysticTick } from './mystic';
 import { Summerland, SUMMER_ID, SUMMER_MISSIONS, fifthPerch, FIFTH_DIR, setFifthState, tickFifth, sanctuaryFloor, SANCT_PORTAL_DIR, FIFTH_HINT, summerArch, relicVault, VAULT_DIR, VAULT_TEXT, LotusTrail } from './summerland';
@@ -165,7 +165,7 @@ export function startGame(canvas: HTMLCanvasElement) {
   const anchors: { p: THREE.Vector3; planet: number; g: THREE.Group }[] = [];
   const cams: { g: THREE.Group; head: THREE.Object3D; cone: THREE.Mesh; p: THREE.Vector3; n: THREE.Vector3; planet: number; ph: number }[] = [];
   let time = 0, portalCd = 0, loading = false, camInit = false, hubTotalLabel: THREE.Sprite | null = null, faceTargetHub = new V();
-  const isPaused = () => !!cut || cutscenes.active || menuIsOpen() || dlgActive() || journalOpen() || shareOpen() || creditsOn || accountOpen() || !!missions?.open || !!obs?.open || !!summer?.open || !!photo?.on;
+  const isPaused = () => !!cut || cutscenes.active || document.body.classList.contains('memwatch') || menuIsOpen() || dlgActive() || journalOpen() || shareOpen() || creditsOn || accountOpen() || !!missions?.open || !!obs?.open || !!summer?.open || !!photo?.on;
   let solidGuard: { p: THREE.Vector3; r: number; k: string }[] = []; /* M9l: points solids must keep clear */
   let photo: Photo | null = null; /* NB29 */ let pur: Purify | null = null; let shr: Shrines | null = null; let gdn: Garden | null = null; let sling: Sling | null = null; let lift: PondLift | null = null; /* NB30 */ let rush: Rush | null = null, rushGate: THREE.Group | null = null, rushGateP: THREE.Vector3 | null = null, rushCool = 0; let com: Comets | null = null, nbHits = 0, nbStun = false; let ab: Abilities | null = null, poundReq = false, pounding = false; /* NB29 #1 */
   let cutCam: { from: THREE.Vector3; to: THREE.Vector3; up: THREE.Vector3 } | null = null;
@@ -538,7 +538,7 @@ export function startGame(canvas: HTMLCanvasElement) {
     else if (isTouchUI()) say('Move: left thumb • Jump / Spin' + (save.decode ? ' / Decode' : '') + ': buttons • Camera: drag the right side • MENU: top right', 6000);
     else say('Move: WASD/Arrows or stick • Jump: Space • Spin: Shift/J' + (save.decode ? ' • Decode: F' : '') + ' • Camera: drag or Q/E • Hub: P', 6000);
       };
-    if (menuIsOpen()) pendingArrive = arrival; else arrival(); /* start menu up: the arrival beats play once the player continues */
+    if (menuIsOpen() || memLinkHold) { if (!pendingArrive) pendingArrive = arrival; } else arrival(); /* start menu up (or a shared ?memory= link showing): the arrival beats play once the player continues */
   }
 
   /** M4: portal labels have room for ~34 characters; long lock reasons get a short form there (the full text still shows when you walk in) */
@@ -2091,7 +2091,32 @@ export function startGame(canvas: HTMLCanvasElement) {
   summer = new Summerland({ wg: () => wg, planet: () => planets[0], player, up: () => up, say: (m, ms) => say(m, ms ?? 3000), sfx: k => sfx(k as any), time: () => time, spinning: () => player.spin > 0, label: (t, c, s, sub) => lbl(t, c, s, sub),
     mainStep: () => { const d = missions!.defs.find(x => x.id === 'summer:main')!; return save.missions.done[d.id] ? 5 : Math.max(0, missions!.current(d)); } });
   trail = new LotusTrail(scene);
+  /* NB46: shared memory link ?memory=<id> — play that memory clip once, then show its lore card.
+     Handled once per boot and stripped from the URL so reloads play normally. Never writes the save and never marks the memory seen. */
+  let memLinkHold = false;
+  let memLinkId: CutsceneId | null = null;
+  {
+    const q = new URLSearchParams(location.search);
+    if (q.has('memory')) {
+      const m = q.get('memory');
+      if (isCutsceneId(m)) memLinkId = m;
+      try { q.delete('memory'); const rest = q.toString(); history.replaceState(history.state, '', location.pathname + (rest ? '?' + rest : '') + location.hash); } catch { /* history unavailable */ }
+    }
+  }
+  memLinkHold = !!memLinkId;
   loadWorld(new URLSearchParams(location.search).get('world') && WORLDS[new URLSearchParams(location.search).get('world')!] && !WORLDS[new URLSearchParams(location.search).get('world')!].soon && !WORLDS[new URLSearchParams(location.search).get('world')!].dev ? new URLSearchParams(location.search).get('world')! : 'hub');
+
+  if (memLinkId) {
+    const mid = memLinkId;
+    const enter = () => {
+      memLinkHold = false;
+      if (menuIsOpen()) return; /* the start menu stays up; its own continue runs the deferred arrival beats */
+      const f = pendingArrive; pendingArrive = null; f?.();
+    };
+    const card = () => showMemoryWatch(mid, { replay: playMem, enter, toast: (m, ms) => say(m, ms ?? 3000) });
+    function playMem() { cutscenes.play(mid, card, { remember: false }); }
+    playMem();
+  }
 
   (window as any).__game = {
     player, step, loadWorld, go, closeCard, save, persist, input,

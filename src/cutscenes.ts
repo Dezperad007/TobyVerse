@@ -28,6 +28,12 @@ export interface CutsceneDef {
   kicker: string;
   title: string;
   alcoveTitle: string;
+  /** NB46: unique memory lore shown in the Memory Alcove and attached when the clip is shared */
+  loreTitle: string;
+  lore: string;
+  shareFilename: string;
+  /** NB46: concise lore line for the Post on X intent (kept well under X's limit with the link) */
+  xLore: string;
   videoSrc?: string;
   duration: number;
   captions: CutsceneCaption[];
@@ -37,6 +43,10 @@ export interface CutsceneDef {
 export const CUTSCENE_DEFS: readonly CutsceneDef[] = [
   {
     id: 'opening',
+    loreTitle: 'I · The Still-Water Garden',
+    lore: "Before any Gate had a name, the pond of the Still-Water Garden held the whole spiral in its reflection. Beneath the lotus lanterns Sensei waited in stillness, listening for the first ripple that would call a traveler home.",
+    shareFilename: 'tobyverse-memory-opening.mp4',
+    xLore: "Still water remembers every ripple. Beneath the lotus lanterns, Sensei waits for the spiral to turn.",
     order: 1,
     mode: 'video',
     kicker: 'Prologue',
@@ -52,6 +62,10 @@ export const CUTSCENE_DEFS: readonly CutsceneDef[] = [
   },
   {
     id: 'hatch',
+    loreTitle: 'II · The Jade Pod',
+    lore: "The Seed slept in its jade pod until the garden grew quiet enough to hear it breathe. When the pod parted in the lantern light, Hasu stepped out of the lotus and took a place beside Sensei, and no path after that was walked alone.",
+    shareFilename: 'tobyverse-memory-hatch.mp4',
+    xLore: "The jade pod parts in the lantern light, and Hasu, lotus-born, steps beside Sensei.",
     order: 2,
     mode: 'video',
     kicker: 'Companion Awakens',
@@ -67,6 +81,10 @@ export const CUTSCENE_DEFS: readonly CutsceneDef[] = [
   },
   {
     id: 'riftAmbush',
+    loreTitle: 'III · Fracture in the Mirror',
+    lore: "The stillness above the garden pond split like glass. Through the Mirror Rift the Shadower watched from the far side, patient and silent, and the garden learned that every reflection can hide a door.",
+    shareFilename: 'tobyverse-memory-mirror-rift.mp4',
+    xLore: "The stillness above the garden pond splits like glass. Through the Mirror Rift, the Shadower watches.",
     order: 3,
     mode: 'video',
     kicker: 'The Glass Breaks',
@@ -82,6 +100,10 @@ export const CUTSCENE_DEFS: readonly CutsceneDef[] = [
   },
   {
     id: 'act2',
+    loreTitle: 'IV · Seal of the Second Door',
+    lore: "Three Gates answered across the water, and the seal of Door II gave way. Taboshi rested in the pond as the Lily Terrace opened ahead, and the spiral turned onward into its second act.",
+    shareFilename: 'tobyverse-memory-door-ii.mp4',
+    xLore: "Three Gates answer across the water and Door II unseals. Taboshi rests in the pond.",
     order: 4,
     mode: 'video',
     kicker: 'Act II Awakens',
@@ -97,6 +119,10 @@ export const CUTSCENE_DEFS: readonly CutsceneDef[] = [
   },
   {
     id: 'tenthGate',
+    loreTitle: 'V · The Tenth Gate',
+    lore: "Across the Continent, nine Land Stones hummed in unison, each one remembering the world it had woken. Their song unsealed the Tenth Gate, and beyond it the Golden Gate Court waited in gold and shadow.",
+    shareFilename: 'tobyverse-memory-tenth-gate.mp4',
+    xLore: "Nine Land Stones hum as one across the Continent, and the Tenth Gate opens to the Golden Gate Court.",
     order: 5,
     mode: 'video',
     kicker: 'The Continent Answers',
@@ -112,6 +138,10 @@ export const CUTSCENE_DEFS: readonly CutsceneDef[] = [
   },
   {
     id: 'finalIntro',
+    loreTitle: 'VI · Before the Eclipse',
+    lore: "At the summit of the Golden Gate Court the Shadower stood unmasked at last. Four phases of shadow gathered against the stillness of the spiral, and the final trial began.",
+    shareFilename: 'tobyverse-memory-final-trial.mp4',
+    xLore: "At the summit of the Golden Gate Court the Shadower stands unmasked. The final trial begins.",
     order: 6,
     mode: 'video',
     kicker: 'Final Trial',
@@ -127,6 +157,10 @@ export const CUTSCENE_DEFS: readonly CutsceneDef[] = [
   },
   {
     id: 'finale',
+    loreTitle: 'VII · Rune IV & The Quantum Spiral',
+    lore: "Stardust ringed the Golden Gate Court as Rune IV ignited. Every Gate across the Quantum Spiral shone as one, and the long turning that began in the Still-Water Garden came to rest.",
+    shareFilename: 'tobyverse-memory-finale.mp4',
+    xLore: "Rune IV ignites, and every Gate across the Quantum Spiral shines as one.",
     order: 7,
     mode: 'video',
     kicker: 'The Spiral Complete',
@@ -142,6 +176,10 @@ export const CUTSCENE_DEFS: readonly CutsceneDef[] = [
   },
   {
     id: 'epilogue',
+    loreTitle: 'VIII · The Stone Is Warm',
+    lore: "At dusk the vermilion gates stood quiet against the fading light. The stone was warm beneath the traveler's feet, and the Still-Water Garden promised it would always be waiting.",
+    shareFilename: 'tobyverse-memory-epilogue.mp4',
+    xLore: "The vermilion gates stand quiet at dusk. The stone is warm, and the garden will always wait.",
     order: 8,
     mode: 'video',
     kicker: 'Dusk Epilogue',
@@ -155,11 +193,131 @@ export const CUTSCENE_DEFS: readonly CutsceneDef[] = [
     ],
     notes: [392.0, 440.0, 523.25, 659.25],
   },
-] as const;
+];
 
 export const CUTSCENE_BY_ID: Record<CutsceneId, CutsceneDef> = Object.fromEntries(
   CUTSCENE_DEFS.map(d => [d.id, d])
 ) as Record<CutsceneId, CutsceneDef>;
+
+/* ---------------- NB46: shareable memory clips with unique lore ---------------- */
+
+export const MEMORY_CANONICAL_ORIGIN = 'https://tobyverse.fun';
+
+export const isCutsceneId = (v: unknown): v is CutsceneId => typeof v === 'string' && Object.prototype.hasOwnProperty.call(CUTSCENE_BY_ID, v);
+
+/** Direct watch link for a memory. Uses the page origin only on tobyverse.fun itself; otherwise the canonical domain. */
+export function memoryWatchUrl(id: CutsceneId, origin?: string): string {
+  let o = origin;
+  if (!o) {
+    try { if (typeof location !== 'undefined' && /(^|\.)tobyverse\.fun$/.test(location.hostname)) o = location.origin; } catch { /* no location */ }
+  }
+  return (o || MEMORY_CANONICAL_ORIGIN).replace(/\/+$/, '') + '/?memory=' + id;
+}
+
+/** Share caption: memory title + lore subtitle, the unique lore inscription, and the direct watch link. */
+export function formatMemoryShareText(id: CutsceneId, origin?: string): string {
+  const d = CUTSCENE_BY_ID[id];
+  return 'TobyVerse Memory · ' + d.title + '\n' + d.loreTitle + '\n\n' + d.lore + '\n\nWatch this memory: ' + memoryWatchUrl(id, origin);
+}
+
+/** Punchy X post text: memory title + lore subtitle + a concise lore line. */
+export function formatMemoryXText(id: CutsceneId): string {
+  const d = CUTSCENE_BY_ID[id];
+  return 'TobyVerse Memory · ' + d.title + ' — ' + d.loreTitle + '\n' + d.xLore;
+}
+
+/** X intent URL, same shape as the existing share modal (text + link). */
+export function memoryXIntentUrl(id: CutsceneId, origin?: string): string {
+  return 'https://x.com/intent/tweet?text=' + encodeURIComponent(formatMemoryXText(id)) + '&url=' + encodeURIComponent(memoryWatchUrl(id, origin));
+}
+
+/** Post on X: opens the intent in a new tab, matching the share modal's postToX pattern. */
+export function postMemoryToX(id: CutsceneId): boolean {
+  const url = memoryXIntentUrl(id);
+  (window as unknown as { __memoryShareLast?: unknown }).__memoryShareLast = { action: 'x', id, url };
+  const w = window.open(url, '_blank');
+  if (w) { try { w.opener = null; } catch { /* cross-origin */ } }
+  return !!w;
+}
+
+export const memoryShareTitle = (id: CutsceneId) => 'TobyVerse Memory · ' + CUTSCENE_BY_ID[id].title;
+
+export type MemoryToast = (msg: string, ms?: number) => void;
+
+export async function copyTextSafe(text: string): Promise<boolean> {
+  try {
+    if (navigator.clipboard?.writeText) { await navigator.clipboard.writeText(text); return true; }
+  } catch { /* fall back below */ }
+  try {
+    const ta = document.createElement('textarea');
+    ta.value = text; ta.setAttribute('readonly', '');
+    ta.style.cssText = 'position:fixed;left:-9999px;top:0;opacity:0';
+    document.body.appendChild(ta); ta.select(); ta.setSelectionRange(0, text.length);
+    const ok = document.execCommand('copy');
+    ta.remove();
+    return ok;
+  } catch { return false; }
+}
+
+const clipCache = new Map<CutsceneId, Promise<Blob>>();
+/** Fetch a memory clip once per page (only when the player asks to share it). */
+export function fetchMemoryClip(id: CutsceneId): Promise<Blob> {
+  let p = clipCache.get(id);
+  if (!p) {
+    const src = CUTSCENE_BY_ID[id].videoSrc || '/cutscenes/' + id + '.mp4';
+    p = fetch(src).then(r => { if (!r.ok) throw new Error('clip ' + r.status); return r.blob(); })
+      .then(b => b.type === 'video/mp4' ? b : new Blob([b], { type: 'video/mp4' }));
+    p.catch(() => clipCache.delete(id));
+    clipCache.set(id, p);
+  }
+  return p;
+}
+
+function canShareFiles(file: File): boolean {
+  const nav = navigator as Navigator & { canShare?: (d?: ShareData) => boolean };
+  try { return typeof nav.share === 'function' && typeof nav.canShare === 'function' && nav.canShare({ files: [file] }); } catch { return false; }
+}
+
+function downloadBlob(blob: Blob, name: string) {
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url; a.download = name; a.rel = 'noopener'; a.style.display = 'none';
+  document.body.appendChild(a); a.click(); a.remove();
+  window.setTimeout(() => URL.revokeObjectURL(url), 8000);
+}
+
+export type MemoryShareResult = 'shared' | 'cancelled' | 'saved' | 'failed';
+
+/** Share Clip: native share sheet with the actual MP4 + lore where file sharing is supported (phones);
+ *  otherwise a 1-click MP4 download plus the lore & watch link on the clipboard (desktop / Chromebook). */
+export async function shareMemoryClip(id: CutsceneId, toast: MemoryToast): Promise<MemoryShareResult> {
+  const d = CUTSCENE_BY_ID[id];
+  const text = formatMemoryShareText(id);
+  let blob: Blob;
+  try { blob = await fetchMemoryClip(id); } catch { toast('Couldn’t load this memory clip. Try again in a moment.', 3200); return 'failed'; }
+  const file = new File([blob], d.shareFilename, { type: 'video/mp4' });
+  if (canShareFiles(file)) {
+    try {
+      await navigator.share({ files: [file], title: memoryShareTitle(id), text });
+      return 'shared';
+    } catch (e) {
+      const name = (e as { name?: string } | null)?.name;
+      if (name === 'AbortError') return 'cancelled'; // the player closed the share sheet
+      /* NotAllowedError (gesture expired) or unsupported payload: fall through to save + copy */
+    }
+  }
+  downloadBlob(blob, d.shareFilename);
+  const copied = await copyTextSafe(text);
+  toast(copied ? 'Video saved · lore copied to clipboard' : 'Video saved · copy the lore with Copy Lore', 3400);
+  return 'saved';
+}
+
+/** Copy Lore: the unique lore inscription plus the direct watch link. */
+export async function copyMemoryLore(id: CutsceneId, toast: MemoryToast): Promise<boolean> {
+  const ok = await copyTextSafe(formatMemoryShareText(id));
+  toast(ok ? 'Memory lore & link copied' : 'Couldn’t reach the clipboard. Long-press the lore to copy it.', 3000);
+  return ok;
+}
 
 const SEEN_KEY = 'tobyverse.cutscenes.v1';
 
@@ -395,6 +553,8 @@ export class CutscenePlayer {
       id: d.id,
       order: d.order,
       title: d.alcoveTitle,
+      loreTitle: d.loreTitle,
+      lore: d.lore,
       kicker: d.kicker,
       mode: d.mode,
       on: cutsceneUnlocked(d.id, ctx),
@@ -420,13 +580,13 @@ export class CutscenePlayer {
     };
   }
 
-  play(id: CutsceneId, onDone?: () => void): boolean {
+  play(id: CutsceneId, onDone?: () => void, opts?: { remember?: boolean }): boolean {
     const def = CUTSCENE_BY_ID[id];
     if (!def) { onDone?.(); return false; }
     this.wireDom();
     if (this.cur) this.cleanup(false);
 
-    markCutsceneSeen(id);
+    if (opts?.remember !== false) markCutsceneSeen(id); /* NB46: a shared ?memory= link never marks a memory as seen */
     this.cur = def;
     this.t = 0;
     this.capIdx = -1;
@@ -811,4 +971,49 @@ export class CutscenePlayer {
 
     this.host.setCam({ from: this._from, to: this._to, up: this._camUp });
   }
+}
+
+
+export interface MemoryWatchHandle { close(): void; replay(): void }
+
+/** NB46: the lore card shown after a shared ?memory= link finishes (or is skipped): lore + Share Clip / Replay / Enter TobyVerse. */
+export function showMemoryWatch(id: CutsceneId, host: { replay(): void; enter(): void; toast: MemoryToast }): MemoryWatchHandle {
+  document.getElementById('memWatch')?.remove();
+  const d = CUTSCENE_BY_ID[id];
+  const el = document.createElement('div');
+  el.id = 'memWatch'; el.dataset.memory = id;
+  el.setAttribute('role', 'dialog'); el.setAttribute('aria-modal', 'true'); el.setAttribute('aria-label', 'Memory · ' + d.title);
+  const mk = (tag: string, cls: string, text?: string) => { const n = document.createElement(tag); n.className = cls; if (text !== undefined) n.textContent = text; return n; };
+  const card = mk('div', 'mw-card');
+  card.appendChild(mk('small', 'mw-kicker', 'TobyVerse Memory · ' + d.kicker));
+  card.appendChild(mk('b', 'mw-title', d.title));
+  card.appendChild(mk('span', 'mw-loreTitle', d.loreTitle));
+  card.appendChild(mk('p', 'mw-lore', d.lore));
+  const acts = mk('div', 'mw-acts');
+  const bShare = mk('button', 'mw-btn mw-share', '↗ Share Clip') as HTMLButtonElement;
+  const bReplay = mk('button', 'mw-btn mw-replay', '↻ Replay') as HTMLButtonElement;
+  const bX = mk('button', 'mw-btn mw-x', '𝕏 Post on X') as HTMLButtonElement;
+  const bEnter = mk('button', 'mw-btn mw-enter', 'Enter TobyVerse ▸') as HTMLButtonElement;
+  bX.setAttribute('aria-label', 'Post ' + d.title + ' on X');
+  for (const b of [bShare, bX, bReplay, bEnter]) { b.type = 'button'; acts.appendChild(b); }
+  card.appendChild(acts);
+  const status = mk('p', 'mw-status', memoryWatchUrl(id));
+  card.appendChild(status);
+  el.appendChild(card);
+  document.body.appendChild(el);
+  document.body.classList.add('memwatch');
+  const stop = (e: Event) => e.stopPropagation();
+  el.addEventListener('pointerdown', stop); el.addEventListener('keydown', stop);
+  const close = () => { el.remove(); document.body.classList.remove('memwatch'); };
+  bShare.addEventListener('pointerdown', () => { fetchMemoryClip(id).catch(() => { /* retried on tap */ }); }, { passive: true });
+  bShare.onclick = () => {
+    if (bShare.disabled) return;
+    bShare.disabled = true;
+    shareMemoryClip(id, (m) => { status.textContent = m; host.toast(m, 3200); }).finally(() => { bShare.disabled = false; });
+  };
+  bX.onclick = () => { if (!postMemoryToX(id)) { status.textContent = 'Pop-up blocked. Allow pop-ups for tobyverse.fun, or use Share Clip.'; } };
+  bReplay.onclick = () => { close(); host.replay(); };
+  bEnter.onclick = () => { close(); host.enter(); };
+  requestAnimationFrame(() => el.classList.add('show'));
+  return { close, replay: () => bReplay.click() };
 }
