@@ -4,7 +4,7 @@
    trim). Plantings: save.flags "nb29:plant:<i>". The chosen style is a device preference (localStorage). */
 import * as THREE from 'three';
 import { toon, glow, GQ } from './gfx';
-import { lilyPad, lotusParts, lotusPetal, fernRosette, naturalRock, crystalClusterGeo, mossCushion, fMerge, fGrad, fPart, fLite } from './floraart';
+import { fClean, lilyPad, lotusParts, lotusPetal, fernRosette, naturalRock, crystalClusterGeo, mossCushion, fMerge, fGrad, fPart, fLite } from './floraart';
 export const PLANTS = ['Moon Lotus', 'Spiral Fern', 'Lantern Cap', 'Sun Petal', 'Jade Crystal', 'Tiny Bonsai'] as const;
 export const STYLES = [{ id: 'taboshi', name: 'Taboshi', need: 0 }, { id: 'blossom', name: 'Blossom', need: 2 }, { id: 'dew', name: 'Dew', need: 4 }, { id: 'gold', name: 'Gold Vein', need: 6 }] as const;
 export const PER = 30;
@@ -47,39 +47,72 @@ export class Garden {
   }
   state() { return { built: !!this.group, planted: this.planted(), allowance: this.allowance(), plants: this.plants.length, styles: this.unlocked().map(s => s.id), style: this.e.getStyle() }; }
 }
+/** merge that tolerates helpers which keep a uv attribute */
+const gm = (P: THREE.BufferGeometry[]) => fMerge(P.map(g => { const c = fClean(g); c.deleteAttribute('uv'); if (!c.attributes.color) { const n = c.attributes.position.count, a = new Float32Array(n * 3).fill(1); c.setAttribute('color', new THREE.BufferAttribute(a, 3)); } g.dispose(); return c; }));
 function plantMesh(i: number): THREE.Object3D {
   const g = new THREE.Group(), lo = fLite();
   const vcToon = () => toon(0xffffff, false, { vertexColors: true });
-  if (i === 0) { // Moon-Lotus: notched mini pad, curved stem & layered lavender lotus
-    const P: THREE.BufferGeometry[] = [lilyPad(0.34, 0.03, 0.28, { segs: 12, rings: 2, lip: 0.02 }), fGrad(new THREE.CylinderGeometry(0.03, 0.045, 0.5, 6).translate(0, 0.25, 0), 0x245c30, 0x54a852, 0, 0.5, 0.15)];
-    for (const lp of lotusParts(0.52, { baseCol: 0x9c82e8, midCol: 0xd0bcff, tipCol: 0xf8f4ff, coreCol: 0xffe484, withCore: true })) P.push(lp.translate(0, 0.48, 0));
-    g.add(new THREE.Mesh(fMerge(P), vcToon()));
-  } else if (i === 1) { // Spiral Fern: arching botanical fern rosette
-    g.add(new THREE.Mesh(fMerge(fernRosette(0.45, 3, lo)), vcToon()));
-  } else if (i === 2) { // Lantern Mushroom: flared stem + glowing amber parasol cap with spots
-    const st = fGrad(new THREE.CylinderGeometry(0.04, 0.07, 0.36, 7).translate(0, 0.18, 0), 0xbca88e, 0xf6ebd8, 0, 0.36, 0.2);
-    g.add(new THREE.Mesh(st, vcToon()));
-    const cap = new THREE.Mesh(new THREE.SphereGeometry(0.26, 12, 7, 0, Math.PI * 2, 0, Math.PI / 2).scale(1, 0.72, 1), new THREE.MeshBasicMaterial({ color: 0xffb44c }));
+  const dew = (P: THREE.BufferGeometry[], n: number, r: number, y: number, c0 = 0x7fd8e8, c1 = 0xe8ffff) => { for (let k = 0; k < n; k++) { const a = k * 2.399 + i; P.push(fGrad(new THREE.SphereGeometry(0.022, lo ? 5 : 6, 4).translate(Math.cos(a) * r, y + 0.02 * (k % 2), Math.sin(a) * r), c0, c1, y - 0.02, y + 0.04, 0.05)); } };
+  const soilRing = (P: THREE.BufferGeometry[], r = 0.26) => { for (const m of mossCushion(r, 0.05, i + 3, 0x2a5e30, 0x62ac4e, true)) P.push(m.translate(0, 0.0, 0));
+    const n = lo ? 4 : 7; for (let k = 0; k < n; k++) { const a = k / n * Math.PI * 2 + i; P.push(naturalRock(0.045, k + i, { detail: 0, sy: 0.5, baseCol: 0x5a6270, topCol: 0xa0aaba }).translate(Math.cos(a) * (r + 0.12), 0.015, Math.sin(a) * (r + 0.12))); } };
+  const leaf = (len: number, w: number, a: number, tilt: number, x: number, y: number, z: number, c0 = 0x2f7a3a, c1 = 0x9fe08a) => lotusPetal(len, w, 0.025, tilt, c0, c1, lo ? 2 : 3).rotateY(a).translate(x, y, z);
+  if (i === 0) { // Moon Lotus: notched veined pad, curved stem, three tiers of lavender petals, golden stamens & dew beads
+    const P: THREE.BufferGeometry[] = [lilyPad(0.36, 0.03, 0.28, { segs: lo ? 10 : 14, rings: 2, lip: 0.02, veins: lo ? 5 : 8 }), fGrad(new THREE.CylinderGeometry(0.03, 0.045, 0.5, 6).translate(0, 0.25, 0), 0x245c30, 0x54a852, 0, 0.5, 0.15)];
+    for (const lp of lotusParts(0.56, { baseCol: 0x8a6fe0, midCol: 0xd0bcff, tipCol: 0xf8f4ff, coreCol: 0xffe484, withCore: true })) P.push(lp.translate(0, 0.48, 0));
+    if (!lo) { const n = 6; for (let k = 0; k < n; k++) { const a = k / n * Math.PI * 2 + 0.5; P.push(lotusPetal(0.3, 0.14, 0.05, -0.2, 0x7a5fd0, 0xe6dcff, 3).rotateY(a).translate(0, 0.49, 0)); } }
+    for (const sx of [-1, 1]) P.push(leaf(0.22, 0.09, sx * 1.2, -0.7, sx * 0.04, 0.12, 0.03));
+    dew(P, lo ? 2 : 4, 0.24, 0.035);
+    g.add(new THREE.Mesh(gm(P), vcToon()));
+  } else if (i === 1) { // Spiral Fern: arching botanical fern rosette from a mossy pebble nest, with fiddlehead curls & dew
+    const P: THREE.BufferGeometry[] = [...fernRosette(0.45, 3, lo)]; soilRing(P, 0.2);
+    const n = lo ? 2 : 4; for (let k = 0; k < n; k++) { const a = k / n * Math.PI * 2 + 0.4; P.push(fGrad(new THREE.TorusGeometry(0.035, 0.013, 4, lo ? 6 : 8).rotateY(a).translate(Math.cos(a) * 0.08, 0.2, Math.sin(a) * 0.08), 0x3f8a3a, 0xb0ec8a, 0.16, 0.24, 0.1)); }
+    dew(P, lo ? 2 : 4, 0.3, 0.06);
+    g.add(new THREE.Mesh(gm(P), vcToon()));
+  } else if (i === 2) { // Lantern Cap: flared ringed stem, glowing amber parasol with pale spots, tiny moss & pebble bed
+    const P: THREE.BufferGeometry[] = [fGrad(new THREE.CylinderGeometry(0.04, 0.075, 0.36, 7).translate(0, 0.18, 0), 0xbca88e, 0xf6ebd8, 0, 0.36, 0.2),
+      fGrad(new THREE.TorusGeometry(0.06, 0.014, 4, lo ? 6 : 9).rotateX(Math.PI / 2).translate(0, 0.27, 0), 0xd8c8a8, 0xfff4e0, 0.25, 0.29, 0.05)];
+    soilRing(P, 0.16);
+    for (const sx of [-1, 1]) P.push(leaf(0.16, 0.07, sx * 0.9 + 0.4, -0.8, 0, 0.0, 0));
+    g.add(new THREE.Mesh(gm(P), vcToon()));
+    const capP: THREE.BufferGeometry[] = [new THREE.SphereGeometry(0.26, lo ? 10 : 14, lo ? 6 : 8, 0, Math.PI * 2, 0, Math.PI / 2).scale(1, 0.72, 1)];
+    const cap = new THREE.Mesh(gm(capP), new THREE.MeshBasicMaterial({ color: 0xffb44c }));
     cap.position.y = 0.35; glow(cap); g.add(cap);
-  } else if (i === 3) { // Sunflower: tall stem, golden petal ring & dark seed disc
+    const sp: THREE.BufferGeometry[] = []; const ns = lo ? 4 : 7;
+    for (let k = 0; k < ns; k++) { const a = k * 2.399, rr = 0.08 + 0.13 * ((k * 0.618) % 1); const yy = 0.35 + 0.72 * Math.sqrt(Math.max(0, 0.0676 - rr * rr)) + 0.006; sp.push(new THREE.SphereGeometry(0.028, 5, 3).scale(1, 0.4, 1).translate(Math.cos(a) * rr, yy, Math.sin(a) * rr)); }
+    sp.push(new THREE.TorusGeometry(0.25, 0.012, 4, lo ? 10 : 16).rotateX(Math.PI / 2).translate(0, 0.352, 0));
+    const spots = new THREE.Mesh(gm(sp), new THREE.MeshBasicMaterial({ color: 0xfff0c0 })); glow(spots, false); g.add(spots);
+  } else if (i === 3) { // Sun Petal: tall stem with leaf pair, two rings of golden petals, seed disc with spiral seeds
     const P: THREE.BufferGeometry[] = [fGrad(new THREE.CylinderGeometry(0.032, 0.05, 0.72, 6).translate(0, 0.36, 0), 0x245a2a, 0x529c46, 0, 0.72, 0.15)];
-    const disc = fPart(new THREE.CylinderGeometry(0.14, 0.15, 0.05, 12).rotateX(0.5).translate(0, 0.73, 0.02), 0x4a2e18); P.push(disc);
-    for (let k = 0; k < 10; k++) { const a = (k / 10) * Math.PI * 2;
-      P.push(lotusPetal(0.24, 0.09, 0.02, -0.1, 0xe8981a, 0xffe45a, 2).rotateY(a).rotateX(0.5).translate(0, 0.73, 0.02)); }
-    g.add(new THREE.Mesh(fMerge(P), vcToon()));
-  } else if (i === 4) { // Crystal Sprout: glowing jade crystal cluster seated on a small mineral rock
-    g.add(new THREE.Mesh(naturalRock(0.18, 2.3, { detail: 0, sy: 0.48, baseCol: 0x3e4852, topCol: 0x7a8896 }).translate(0, 0.06, 0), vcToon()));
-    const c = new THREE.Mesh(crystalClusterGeo(lo).clone().scale(1.35, 1.35, 1.35), new THREE.MeshBasicMaterial({ color: 0x7dffc0, vertexColors: true }));
+    for (const sx of [-1, 1]) P.push(leaf(0.26, 0.11, sx > 0 ? 0.3 : Math.PI + 0.3, -0.55, 0, 0.3 + sx * 0.08, 0, 0x2a6a30, 0x7cc85a));
+    soilRing(P, 0.15);
+    const disc = fGrad(new THREE.CylinderGeometry(0.14, 0.15, 0.05, 12).rotateX(0.5).translate(0, 0.73, 0.02), 0x3a2210, 0x6a4424, 0.68, 0.8, 0.1); P.push(disc);
+    const np = lo ? 10 : 14;
+    for (let k = 0; k < np; k++) { const a = (k / np) * Math.PI * 2; P.push(lotusPetal(0.25, 0.085, 0.02, -0.1, 0xe8981a, 0xffe45a, 2).rotateY(a).rotateX(0.5).translate(0, 0.73, 0.02)); }
+    if (!lo) for (let k = 0; k < 10; k++) { const a = (k / 10) * Math.PI * 2 + 0.3; P.push(lotusPetal(0.17, 0.07, 0.02, -0.35, 0xd07a10, 0xffd24a, 2).rotateY(a).rotateX(0.5).translate(0, 0.735, 0.025)); }
+    const nsd = lo ? 5 : 9; for (let k = 0; k < nsd; k++) { const a = k * 2.399, rr = 0.03 + 0.08 * Math.sqrt(k / nsd); P.push(fPart(new THREE.SphereGeometry(0.014, 4, 3).translate(Math.cos(a) * rr, 0.768, 0.045 - Math.sin(a) * rr * 0.88), 0x1e140a)); }
+    g.add(new THREE.Mesh(gm(P), vcToon()));
+  } else if (i === 4) { // Jade Crystal: glowing jade cluster seated on a mineral rock ringed with moss, pebbles & tiny shards
+    const P: THREE.BufferGeometry[] = [naturalRock(0.19, 2.3, { detail: 0, sy: 0.48, baseCol: 0x3e4852, topCol: 0x7a8896 }).translate(0, 0.06, 0)];
+    soilRing(P, 0.2);
+    g.add(new THREE.Mesh(gm(P), vcToon()));
+    const cp: THREE.BufferGeometry[] = [crystalClusterGeo(lo).clone().scale(1.35, 1.35, 1.35)];
+    if (!lo) for (let k = 0; k < 3; k++) { const a = k * 2.1 + 0.5; cp.push(new THREE.OctahedronGeometry(0.05, 0).scale(0.7, 1.8, 0.7).rotateZ(0.3 * (k - 1)).translate(Math.cos(a) * 0.2, 0.06, Math.sin(a) * 0.2)); }
+    const c = new THREE.Mesh(gm(cp), new THREE.MeshBasicMaterial({ color: 0x7dffc0, vertexColors: false }));
     c.position.y = 0.08; glow(c); g.add(c);
-  } else { // Bonsai: glazed pot, moss soil, gnarled trunk & layered sculpted foliage pads
+  } else { // Tiny Bonsai: glazed footed pot with rim, moss soil, gnarled trunk with branch, layered foliage pads & tiny blossoms
     const P: THREE.BufferGeometry[] = [
-      fGrad(new THREE.CylinderGeometry(0.2, 0.15, 0.15, 10).translate(0, 0.075, 0), 0x623a22, 0x9c6642, 0, 0.15, 0.2),
+      fGrad(new THREE.CylinderGeometry(0.2, 0.15, 0.14, lo ? 8 : 12).translate(0, 0.08, 0), 0x5a3420, 0x9c6642, 0.01, 0.15, 0.2),
+      fGrad(new THREE.TorusGeometry(0.2, 0.018, 4, lo ? 8 : 14).rotateX(Math.PI / 2).translate(0, 0.15, 0), 0x7a4a2a, 0xc08a5a, 0.13, 0.17, 0.05),
+      fPart(new THREE.CylinderGeometry(0.16, 0.17, 0.02, 8).translate(0, 0.01, 0), 0x4a2c1a),
       ...mossCushion(0.16, 0.05, 1, 0x265a2e, 0x5ca84c, true).map(m => m.translate(0, 0.14, 0)),
       fGrad(new THREE.CylinderGeometry(0.032, 0.055, 0.34, 6).rotateZ(-0.22).translate(0.03, 0.28, 0), 0x3e281a, 0x745036, 0.14, 0.46, 0.2),
-      fGrad(new THREE.IcosahedronGeometry(0.22, 1).scale(1.15, 0.55, 1).translate(0.1, 0.44, 0), 0x1e5628, 0x6ec052, 0.32, 0.56, 0.3),
-      fGrad(new THREE.IcosahedronGeometry(0.14, 1).scale(1.1, 0.52, 1).translate(-0.08, 0.38, 0.06), 0x1e5628, 0x62b44c, 0.3, 0.46, 0.3),
+      fGrad(new THREE.CylinderGeometry(0.016, 0.026, 0.18, 5).rotateZ(0.9).translate(-0.06, 0.34, 0.04), 0x3e281a, 0x6a4a30, 0.3, 0.4, 0.2),
+      fGrad(new THREE.IcosahedronGeometry(0.22, lo ? 0 : 1).scale(1.15, 0.55, 1).translate(0.1, 0.44, 0), 0x1e5628, 0x6ec052, 0.32, 0.56, 0.3),
+      fGrad(new THREE.IcosahedronGeometry(0.14, lo ? 0 : 1).scale(1.1, 0.52, 1).translate(-0.08, 0.38, 0.06), 0x1e5628, 0x62b44c, 0.3, 0.46, 0.3),
+      fGrad(new THREE.IcosahedronGeometry(0.11, lo ? 0 : 1).scale(1.1, 0.5, 1).translate(0.02, 0.52, -0.05), 0x245e2a, 0x7ccc5a, 0.46, 0.58, 0.3),
     ];
-    g.add(new THREE.Mesh(fMerge(P), vcToon()));
+    const nb = lo ? 2 : 5; for (let k = 0; k < nb; k++) { const a = k * 2.399; P.push(fPart(new THREE.SphereGeometry(0.02, 5, 3).translate(0.1 + Math.cos(a) * 0.16, 0.5, Math.sin(a) * 0.14), k % 2 ? 0xffb0d8 : 0xfff0f6)); }
+    g.add(new THREE.Mesh(gm(P), vcToon()));
   }
   return g;
 }

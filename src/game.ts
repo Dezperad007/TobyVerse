@@ -32,6 +32,7 @@ import { clearSolids, addSolidObj, addSolidBounds, addSolidStatic, protectSolids
 import { pylonBody } from './hubart';
 import { craftBody } from './structart';
 import { sat0Spire, riftPiece, relayBase, sporeBasin, satobyPerch, terraceProp, mergedBody, observatoryBody, observatoryGlow, gateBase, plotBody, pondEdge, pathStones } from './hubart';
+import { plotGlow, plotStageAccent } from './plotart'; /* NB44 */
 import { Observatory, OBS_ID, obsWakeSeen, markObsWake, orreryWorlds, memoryScenes } from './observatory';
 import { CutscenePlayer, cutsceneSeen, hasJourneyProgress, type CutsceneId, type CutsceneUnlockCtx } from './cutscenes';
 import { musicWorld, musicIntensity, musicState } from './music';
@@ -882,14 +883,16 @@ export function startGame(canvas: HTMLCanvasElement) {
   function refreshPlot(force?: number) {
     if (world.id !== 'hub' || !plotG) return; const st = force ?? seedStage(); if (st === plotStage && force === undefined) return;
     const old = plotG.getObjectByName('stage'); if (old) { plotG.remove(old); disposeGroup(old as THREE.Group); }
+    const oldA = plotG.getObjectByName('nb44stageAccent'); if (oldA) { plotG.remove(oldA); disposeGroup(oldA as THREE.Group); }
     plotStage = st; if (st > 0) { const m = buildSeedStage(st); m.name = 'stage'; m.position.y = 0.35; m.scale.setScalar(0.9 + Math.min(0.7, totalSpores() / 80)); plotG.add(m); }
+    { const acc = plotStageAccent(st); if (acc) { acc.position.y = 0.35; plotG.add(acc); } }
     if (plotLabel) { plotG.remove(plotLabel); labels.splice(labels.indexOf(plotLabel), 1); }
     plotLabel = lbl('Tend-plot', '#8fe6c0', 3.2, st === 0 ? 'empty · find a seed' : st === 5 ? `${COMPANION} hatched here` : `${STAGE_NAME[st]} · stage ${Math.min(st, 4)}/4 · fed ${totalSpores()} spores`);
     plotLabel.position.y = 3.6; plotG.add(plotLabel);
   }
   function buildPlot(faceTarget: THREE.Vector3) {
     const g = new THREE.Group(); const stone = toon(0x8892a4, true);
-    g.add(plotBody()); void stone; /* M9: soil bed with furrows, varied border stones and moss, the bound Taboshi leaves (was 12 draws, now 1) */
+    g.add(plotBody()); { const acc = plotGlow(); if (acc) g.add(acc); } void stone; /* M9: soil bed with furrows, varied border stones and moss, the bound Taboshi leaves (was 12 draws, now 1) */
     const { p, n } = plotSpot(); g.position.copy(p); orient(g, n); faceToward(g, n, faceTarget); wg.add(g); plotG = g; plotStage = -1; plotLabel = null; refreshPlot();
   }
   function spawnComp() {

@@ -12,6 +12,7 @@ import { toon, gradeOf, shared } from './gfx';
 import { SCRIPTS, TX, epilogueLines, type Line } from './story';
 import { buildSilhouette } from './models';
 import { shareButtonHtml, wireShare, shareOpen } from './sharehook';
+import { buildTelescopeWorld } from './obsart';
 
 export const OBS_ID = 'observatory';
 export const OBS_WAKE_KEY = 'tobyverse.obsWake';
@@ -90,7 +91,7 @@ export class Observatory {
   private g = new THREE.Group(); private orb!: THREE.InstancedMesh; private glows!: THREE.Points; private ow: WorldDef[] = [];
   private scope = new V(); private alcove = new V(); private armed = { scope: true, alcove: true }; private kind: 'scope' | 'alcove' = 'scope';
   private stage: THREE.Group | null = null; private stageAt = new V(0, 16, -5); private eye = new V(); private look = new V(); private eyeT = new V(); private lookT = new V(); private flying = false;
-  private dome!: THREE.ShaderMaterial; private far: THREE.Group | null = null; private farT = -1; private t = 0; private sel = '';
+  private dome!: THREE.ShaderMaterial; private far: THREE.Group | null = null; private farT = -1; private t = 0; private sel = ''; private low = false;
   private dummy = new THREE.Object3D(); private col = new THREE.Color(); private litN = 0; private allN = 0;
   constructor(private ctx: ObsCtx) {
     this.ui = document.createElement('div'); this.ui.id = 'obs';
@@ -114,7 +115,7 @@ export class Observatory {
           gl_FragColor = vec4(c, 1.0); }` });
   }
   build(wg: THREE.Group, hall: { c: THREE.Vector3; spot(s: { dir: [number, number, number] }): { p: THREE.Vector3; n: THREE.Vector3 } }, low: boolean) {
-    this.g = new THREE.Group(); wg.add(this.g); this.t = 0; this.close(true); this.armed = { scope: true, alcove: true };
+    this.low = low; this.g = new THREE.Group(); wg.add(this.g); this.t = 0; this.close(true); this.armed = { scope: true, alcove: true };
     const C = hall.c, R = 40;
     this.dome = this.domeMat(); const dm = new THREE.Mesh(new THREE.SphereGeometry(R, low ? 24 : 40, low ? 12 : 20), this.dome); dm.position.copy(C); dm.renderOrder = -2; dm.frustumCulled = false; this.g.add(dm);
     // Star Chart: one line set and one point set, lit per constellation
@@ -162,7 +163,7 @@ export class Observatory {
         const ang = j / list.length * Math.PI * 2 + T * (0.11 - a * 0.018); const p = new V(Math.cos(ang) * rr, 0, Math.sin(ang) * rr).applyMatrix4(this.orbitM(a)).add(hallC);
         const s = this.ctx.known(w.id) ? 0.7 + Math.min(0.5, w.planets.length * 0.04) : 0.55; this.dummy.position.copy(p); this.dummy.scale.setScalar(s); this.dummy.rotation.y = T * 0.5; this.dummy.updateMatrix(); this.orb.setMatrixAt(i, this.dummy.matrix); gp.setXYZ(i, p.x, p.y, p.z); i++; }
       this.orb.instanceMatrix.needsUpdate = true; gp.needsUpdate = true; }
-    if (this.stage) this.stage.rotation.y += dt * 0.25;
+    if (this.stage) { if (this.stage.userData.tick) this.stage.userData.tick(T); else this.stage.rotation.y += dt * 0.25; }
     if (this.far && this.farT >= 0) { this.farT += dt; const card = this.far.userData.body as THREE.Sprite, mat = card.material as THREE.SpriteMaterial;
       const want = this.farT > 2.4 ? this.far.userData.back : this.far.userData.front; if (mat.map !== want) { mat.map = want; mat.needsUpdate = true; }
       mat.opacity = this.farT < 2.4 ? 1 : Math.max(0.25, 1 - (this.farT - 2.4) / 6); (this.far.userData.halo.material as THREE.SpriteMaterial).opacity = 0.5 * mat.opacity; }
@@ -191,13 +192,8 @@ export class Observatory {
   /** the lens view: a living miniature of the chosen world (its real bodies, sizes and colours), turning, with an info card */
   view(id: string) {
     const w = this.ctx.worlds[id]; if (!w || !this.ctx.known(id)) return; this.sel = id; this.clearStage();
-    const st = new THREE.Group(); let rad = 1; for (const pd of w.planets) rad = Math.max(rad, new V(...pd.pos).length() + pd.size * 1.25 + (pd.tube ?? 0));
-    const sc = 3.2 / rad;
-    for (const pd of w.planets) { const s = pd.size; let geo: THREE.BufferGeometry;
-      if (pd.shape === 'cube') geo = new THREE.BoxGeometry(s * 1.6, s * 1.6, s * 1.6); else if (pd.shape === 'cylinder') geo = new THREE.CylinderGeometry(s, s, pd.height ?? s, 24);
-      else if (pd.shape === 'torus') { geo = new THREE.TorusGeometry(s, pd.tube ?? 2, 10, 40); geo.rotateX(Math.PI / 2); } else geo = new THREE.SphereGeometry(s, 24, 16);
-      const m = new THREE.Mesh(geo, toon(pd.color, false, pd.shape === 'shell' ? { transparent: true, opacity: 0.55 } : {})); m.position.set(...pd.pos); st.add(m); }
-    st.scale.setScalar(sc); st.position.copy(this.stageAt); this.g.add(st); this.stage = st;
+    /* NB44: a detailed miniature diorama of the chosen world (its real bodies dressed with its landmarks, flora and light) */
+    const st = buildTelescopeWorld(w, this.low); st.position.copy(this.stageAt); this.g.add(st); this.stage = st;
     const halo = new THREE.Sprite(new THREE.SpriteMaterial({ map: this.ctx.glowTex, color: gradeOf(id).silGlow, blending: THREE.AdditiveBlending, transparent: true, depthWrite: false, opacity: 0.5 })); halo.scale.setScalar(9); halo.position.copy(this.stageAt); halo.renderOrder = -1; this.g.add(halo); st.userData.halo = halo;
     this.flyTo(this.stageAt.clone().add(new V(0, 1.6, 7.5)), this.stageAt.clone().add(new V(0, -0.6, 0)));
     const got = (this.ctx.save.spores[id] || []).length, tot = w.orbs.filter(o => o.kind === 'spore').length;
@@ -254,7 +250,7 @@ export class Observatory {
   }
   private replay(lines: Line[]) { if (!lines?.length) return; this.mode = 'hide'; this.ui.className = ''; this.ctx.play(lines, () => this.showMem()); }
   private clearStage() {
-    if (this.stage) { this.stage.userData.halo?.removeFromParent(); this.stage.removeFromParent(); this.stage.traverse(o => { const m = o as THREE.Mesh; if (m.geometry) m.geometry.dispose(); }); this.stage = null; }
+    if (this.stage) { this.stage.userData.halo?.removeFromParent(); this.stage.removeFromParent(); this.stage.traverse(o => { const m = o as THREE.Mesh; if ((o as THREE.Sprite).isSprite) return; /* sprites share one geometry */ if (m.geometry) m.geometry.dispose(); const mt = m.material as THREE.Material | THREE.Material[] | undefined; if (mt) (Array.isArray(mt) ? mt : [mt]).forEach(x => x.dispose()); }); this.stage = null; }
     if (this.far) { this.far.removeFromParent(); this.far = null; } this.farT = -1;
   }
   close(silent = false) {

@@ -4,6 +4,7 @@ import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js
 import { part } from './propart';
 import { lite, em, fl, sp, flame, sparks } from './structart';
 import { toon } from './gfx';
+import { plotBody as plotBodyArt } from './plotart';
 import { lilyPad, lotusParts, lotusPetal, naturalRock, mossCushion, cattailReedGeo, steppingStone } from './floraart';
 const cyl = (rt: number, rb: number, h: number, s = 12, open = false) => new THREE.CylinderGeometry(rt, rb, h, s, 1, open);
 const box = (x: number, y: number, z: number) => new THREE.BoxGeometry(x, y, z);
@@ -56,20 +57,8 @@ export function gateBase(seed: number): THREE.Mesh {
   return body(P, true);
 }
 /** NB41: the tend-plot: raised soil bed with furrows, faceted mineral border stones, cushion moss & sculpted Taboshi leaves */
-export function plotBody(): THREE.Mesh {
-  const lo = lite();
-  const P: THREE.BufferGeometry[] = [part(cyl(1.12, 1.2, 0.3, 18).translate(0, 0.15, 0), 0x3a3028), part(cyl(1.02, 1.08, 0.06, 18).translate(0, 0.31, 0), 0x4a3a2c)];
-  for (const z of [-0.5, 0, 0.5]) P.push(part(box(1.6 - Math.abs(z) * 1.1, 0.06, 0.16).translate(0, 0.36, z), 0x5a4632));
-  for (let i = 0; i < 11; i++) { const a = i / 11 * Math.PI * 2;
-    P.push(naturalRock(0.26 + 0.07 * Math.sin(i * 2.3), i + 1, { detail: lo ? 0 : 1, sy: 0.54, baseCol: 0x566070, topCol: i % 3 ? 0x9ca6b8 : 0x828ea0 }).translate(Math.cos(a) * 1.3, 0.14, Math.sin(a) * 1.3)); }
-  for (let i = 0; i < 5; i++) { const a = i * 1.3 + 0.4;
-    for (const m of mossCushion(0.16, 0.08, i + 2, 0x2c6434, 0x66b252, true)) P.push(m.translate(Math.cos(a) * 1.44, 0.04, Math.sin(a) * 1.44)); }
-  for (const sx of [-1, 1]) {
-    const lf = lotusPetal(0.85, 0.48, 0.09, -0.15, 0x4fa45c, 0xbef0bc, lo ? 3 : 4).rotateY(sx > 0 ? Math.PI / 2 : -Math.PI / 2).translate(sx * 1.35, 0.1, 0.6);
-    P.push(lf, part(cyl(0.03, 0.03, 0.5, 4).rotateZ(sx * 0.9).translate(sx * 1.45, 0.12, 0.6), 0x4f7a3a));
-  }
-  return body(P, true);
-}
+/** NB44: the Tend Plot body now lives in plotart.ts (intricate carved stone, raked soil, cradle, toro, dipper) */
+export function plotBody(): THREE.Mesh { return plotBodyArt(); }
 /** NB41: the pond's edge: faceted river stones, cushion moss, curving cattail reed clumps & floating notched lilypads */
 export function pondEdge(r: number): THREE.Mesh {
   const P: THREE.BufferGeometry[] = [], lo = lite(); const n = Math.round(r * 7);
