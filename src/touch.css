@@ -140,6 +140,10 @@ body.cutscene #chrome,body.cutscene #touch,body.cutscene #shareChip,body.cutscen
 #mcUI .mc-cap{transition:none}
 #mcUI.mode-video:not(.cap-on) .mc-cap{opacity:0}
 #mcUI.mode-video.buffering .mc-cap{opacity:0}
+/* NB54: the title + lore card is baked into every memory MP4 (so shared/posted videos carry it) — hide the duplicate HTML caption while the baked clip is on screen; it stays in the DOM for aria-live, and stays visible for the silent fallback */
+#mcUI.mode-video.vid-ready:not(.vid-fallback) .mc-cap{visibility:hidden}
+/* NB54: portrait phones crop a 16:9 clip heavily with object-fit:cover, which would cut off the baked card — fit the whole frame instead */
+@media (orientation:portrait){#mcUI.mode-video #mcVid{object-fit:contain}}
 #mcUI.fading{pointer-events:none;will-change:opacity}
 @media (max-width:600px){#mcUI .mc-lb{height:8vh;min-height:34px}#mcUI .mc-cap{bottom:calc(8vh + 12px);width:min(92vw,420px);padding:8px 12px}#mcSkip{padding:8px 12px;font-size:12px}}
 @media (orientation:portrait){ body.touch #hud{max-width:min(60vw,300px)} } /* M17: with LOG in the menu the info card stays compact */
