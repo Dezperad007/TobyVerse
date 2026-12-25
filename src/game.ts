@@ -240,6 +240,14 @@ export function startGame(canvas: HTMLCanvasElement) {
     act2Stones: act2Stones(),
     tenthOpen: tenthOpen(),
     rune4: rune4(),
+    rune1: rune1(),
+    obsWake: obsWakeSeen(),
+    door3Open: doorOpen(3),
+    act3Stones: act3Stones(),
+    door4Open: doorOpen(4),
+    act4Stones: act4Stones(),
+    fourRunes: fourRunes(),
+    keepersCount: save.keepers.length,
   });
   const cutscenes = new CutscenePlayer({
     setCam: pose => {
@@ -522,9 +530,10 @@ export function startGame(canvas: HTMLCanvasElement) {
       const beats = seedBeats();
       // seed / companion beats play after any main-story beat on this visit
       const tail = (then?: () => void) => { if (beats.length) playBeats(beats, () => { if (then) then(); else say(save.flags.hatched ? `${COMPANION} is with you. R / RIDE to ride, Jump in mid-air to flutter.` : 'The Seed grows with every rune you bring home.', 6000); }); else then?.(); };
-      if (doorOpen(4) && actSeen() < 4) playTitle('Act IV · The Spiral Turns', 4); /* M5, device-local */
-      else if (doorOpen(3) && actSeen() < 3) playTitle('Act III · The Rootwalker Walks', 3); /* device-local, like Act I and II: nothing in the synced save changes */
+      if (doorOpen(4) && actSeen() < 4) { markAct(4); if (!cutsceneSeen('act4')) playCutscene('act4', () => playTitle('Act IV · The Spiral Turns', 4)); else playTitle('Act IV · The Spiral Turns', 4); } /* M5, device-local */
+      else if (doorOpen(3) && actSeen() < 3) { markAct(3); if (!cutsceneSeen('act3')) playCutscene('act3', () => playTitle('Act III · The Rootwalker Walks', 3)); else playTitle('Act III · The Rootwalker Walks', 3); } /* device-local, like Act I and II: nothing in the synced save changes */
       else if (doorOpen(2) && actSeen() < 2) { markAct(2); if (!cutsceneSeen('act2')) playCutscene('act2', () => playTitle('Act II · Taboshi Rests in the Pond', 2)); else playTitle('Act II · Taboshi Rests in the Pond', 2); } /* device-local, like Act I: nothing in the synced save changes */
+      else if (fourRunes() && !cutsceneSeen('fourRunes')) { playCutscene('fourRunes'); }
       const freshJourney = !hasJourneyProgress(cutsceneUnlockCtx()) && !cutsceneSeen('opening');
       if (freshJourney) { playCutscene('opening', () => { if (flag('prologue')) { learn('still', 'runes', 'sensei'); runScript('prologue'); } }); }
       else if (flag('prologue')) { learn('still', 'runes', 'sensei'); runScript('prologue'); }
@@ -533,7 +542,9 @@ export function startGame(canvas: HTMLCanvasElement) {
       else if (save.gates.pond && !save.decode) tail(() => { transmit('[loading ...]', '@sat0ai · Aug 13 2026', 6); say('The relay beside the observatory is waking. Walk up to it.', 7000); });
       else if (beats.length) tail();
       else say('Still-Water Garden. Portals travel · Gates open with each world\u2019s rune · L opens the Journal.', 6000);
-    } else if (world.enterScript && flag('enter:' + world.id)) { if (world.enterJournal) learn(...world.enterJournal); runScript(world.enterScript); }
+    } else if (world.id === OBS_ID && !cutsceneSeen('observatoryIntro')) { playCutscene('observatoryIntro'); }
+    else if (world.id === SUMMER_ID && !cutsceneSeen('summerland')) { playCutscene('summerland'); }
+    else if (world.enterScript && flag('enter:' + world.id)) { if (world.enterJournal) learn(...world.enterJournal); runScript(world.enterScript); }
     else if (world.boss && !bossBeaten(world) && world.keyHint) say(world.keyHint + ' Find it.', 6000);
     else if (isTouchUI()) say('Move: left thumb • Jump / Spin' + (save.decode ? ' / Decode' : '') + ': buttons • Camera: drag the right side • MENU: top right', 6000);
     else say('Move: WASD/Arrows or stick • Jump: Space • Spin: Shift/J' + (save.decode ? ' • Decode: F' : '') + ' • Camera: drag or Q/E • Hub: P', 6000);
@@ -767,6 +778,7 @@ export function startGame(canvas: HTMLCanvasElement) {
     save.keeper = k; persist(); learn(KEEPER_J[k], 'coop');
     if (keeper.rig) wg.remove(keeper.rig.g); spawnKeeper(); updateKeeperUi(); sfx('learn');
     say(`${KEEPER_INFO[k].name} joined! ` + (first ? 'O = co-op for a 2nd player · C = switch Keeper' : 'C = switch Keeper'), 6000);
+    if (first && !cutsceneSeen('keeperAwaken')) playCutscene('keeperAwaken');
   }
   function toggleCoop() {
     if (!save.keepers.length) { say('No Keeper yet. Beat the Pond’s mini-boss.', 2500); return; }
@@ -2058,7 +2070,7 @@ export function startGame(canvas: HTMLCanvasElement) {
     while (picks.length < k && cand.length) { let bi = 0, bs = -1; cand.forEach((c, i) => { let m = c.m; for (const q of picks) m = Math.min(m, q.p.distanceTo(c.p) * 0.8); if (m > bs) { bs = m; bi = i; } }); picks.push(cand.splice(bi, 1)[0]); } return picks; };
   rush = new Rush({ best: k => { try { const v = localStorage.getItem(bestKey(k)); return v === null ? null : +v; } catch { return null; } }, setBest: (k, v) => { try { localStorage.setItem(bestKey(k), String(v)); } catch { /* private */ } } });
   const rushCands = () => Object.values(WORLDS).filter(w => w.boss && !['shadowMid', 'shadowFinal'].includes(w.boss.kind) && !w.boss.inner && bossBeaten(w)).map(w => w.id);
-  function startRush() { if (!save.flags.epilogue || !rush || rush.on) return; const fl = weeklyFloors(rushCands(), weekKey()); if (!fl.length) return; rush.start(fl); const b = rush.bestNow(); say(`SPIRE RUSH: ${fl.length} floors of remembered bosses.${b !== null ? ` Weekly best ${b.toFixed(1)} s.` : ''} P abandons.`, 3500); sfx('portal'); setTimeout(() => go(fl[0]), 900); }
+  function startRush() { if (!save.flags.epilogue || !rush || rush.on) return; const fl = weeklyFloors(rushCands(), weekKey()); if (!fl.length) return; rush.start(fl); const b = rush.bestNow(); say(`SPIRE RUSH: ${fl.length} floors of remembered bosses.${b !== null ? ` Weekly best ${b.toFixed(1)} s.` : ''} P abandons.`, 3500); sfx('portal'); if (!cutsceneSeen('spire')) playCutscene('spire', () => go(fl[0])); else setTimeout(() => go(fl[0]), 900); }
   function buildRushGate() { rushGate = null; rushGateP = null; if (world.id !== 'hub' || !save.flags.epilogue || !planets[0]) return; const pl = planets[0], rp = pl.spot({ dir: HUB.relay }).p, av = nbAvoid().concat([...(pur?.pool ? [pur.pool.position.clone()] : []), ...(shr?.center ? [shr.center.clone()] : []), ...(sling?.c ? [sling.c.clone()] : [])]);
     let best: { p: THREE.Vector3; n: THREE.Vector3 } | null = null, bs = -1e9; for (let i = 0; i < 160; i++) { const y = 1 - (i + 0.5) / 160 * 2, r = Math.sqrt(1 - y * y), a = i * 2.399963; const s2 = pl.spot({ dir: [Math.cos(a) * r, y, Math.sin(a) * r] }); nbSurface(s2.p, s2.n); const dr = s2.p.distanceTo(rp); if (dr > 14) continue; let m = 1e9; for (const q of av) m = Math.min(m, q.distanceTo(s2.p)); if (m < 3) continue; const sc = Math.min(m, 6) - dr * 0.3; if (sc > bs) { bs = sc; best = s2; } }
     if (!best) return; const g = new THREE.Group(); g.name = 'nb29rushgate'; g.position.copy(best.p); g.quaternion.setFromUnitVectors(new V(0, 1, 0), best.n);

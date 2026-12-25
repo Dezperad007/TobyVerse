@@ -14,7 +14,14 @@ export type CutsceneId =
   | 'tenthGate'
   | 'finalIntro'
   | 'finale'
-  | 'epilogue';
+  | 'epilogue'
+  | 'observatoryIntro'
+  | 'act3'
+  | 'act4'
+  | 'fourRunes'
+  | 'keeperAwaken'
+  | 'summerland'
+  | 'spire';
 
 export type CutsceneMode = 'video' | '3d';
 
@@ -194,6 +201,139 @@ export const CUTSCENE_DEFS: readonly CutsceneDef[] = [
       { at: 3.4, text: 'The stone is warm beneath your feet — the garden will always wait.' },
     ],
     notes: [392.0, 440.0, 523.25, 659.25],
+  },
+  {
+    id: 'observatoryIntro',
+    loreTitle: 'IX · The Observatory',
+    lore: "High above the garden pond, the Orrery Hall keeps every world spinning in brass and starlight. Through its glass dome the Telescope traces the Quantum Spiral, and every memory walked in stillness comes to rest in its alcove.",
+    shareFilename: 'tobyverse-memory-observatory.mp4',
+    xLore: "Above the garden pond, the Orrery Hall keeps every world spinning in brass and starlight.",
+    order: 9,
+    mode: 'video',
+    kicker: 'The Orrery Hall',
+    title: 'The Observatory',
+    alcoveTitle: 'The Observatory · Orrery Hall',
+    videoSrc: '/cutscenes/observatoryIntro.mp4',
+    duration: 6.0,
+    captions: [
+      { at: 0.4, text: 'The Orrery Hall turns quietly beneath the starfield dome.' },
+      { at: 3.1, text: 'Every world and every memory waits inside the Quantum Spiral.' },
+    ],
+    notes: [587.33, 739.99, 880.0, 1174.66],
+  },
+  {
+    id: 'act3',
+    loreTitle: 'X · The Third Seal',
+    lore: "When the third seal broke, rivers of molten gold woke beneath the ash and carried the heat of the Quiet Forge into the sky. Beyond the Ember Terrace lay five deeper realms where patience is tempered like iron.",
+    shareFilename: 'tobyverse-memory-act3-forge.mp4',
+    xLore: "The third seal breaks, and molten gold wakes beneath the Quiet Forge. Act III begins.",
+    order: 10,
+    mode: 'video',
+    kicker: 'Act III Opens',
+    title: 'The Third Seal · Ember & Forge',
+    alcoveTitle: 'Act III · Ember & Forge',
+    videoSrc: '/cutscenes/act3.mp4',
+    duration: 6.0,
+    captions: [
+      { at: 0.4, text: 'Molten gold wakes beneath the ash of the Quiet Forge.' },
+      { at: 3.1, text: 'The Third Seal opens — the Rootwalker walks the deep realms.' },
+    ],
+    notes: [293.66, 349.23, 440.0, 587.33],
+  },
+  {
+    id: 'act4',
+    loreTitle: 'XI · The Still Sky',
+    lore: "Far above the lower terraces, amethyst clouds parted to reveal the high spires of the Still Sky. Jade grains drifted through the thin air like lanterns, guiding Sensei toward the last turning of the spiral.",
+    shareFilename: 'tobyverse-memory-act4-still-sky.mp4',
+    xLore: "Amethyst clouds part above the terraces, revealing the crystalline spires of the Still Sky.",
+    order: 11,
+    mode: 'video',
+    kicker: 'Act IV Opens',
+    title: 'The Still Sky · Act IV',
+    alcoveTitle: 'Act IV · The Still Sky',
+    videoSrc: '/cutscenes/act4.mp4',
+    duration: 6.0,
+    captions: [
+      { at: 0.4, text: 'Amethyst clouds part above the highest terrace.' },
+      { at: 3.1, text: 'The Still Sky opens — jade grains drift across the turning spiral.' },
+    ],
+    notes: [369.99, 466.16, 554.37, 739.99],
+  },
+  {
+    id: 'fourRunes',
+    loreTitle: 'XII · When All Four Glow',
+    lore: "TOBY, TABOSHI, PATIENCE, and SATOSWAP ignited together in four pillars of living light above the Still-Water Garden. Their beams met at the crown of the sky, lifting the pond into a continent of starlight.",
+    shareFilename: 'tobyverse-memory-four-runes.mp4',
+    xLore: "TOBY, TABOSHI, PATIENCE, and SATOSWAP ignite as four pillars of light, lifting the pond to the stars.",
+    order: 12,
+    mode: 'video',
+    kicker: 'The Pond Ascends',
+    title: 'When All Four Glow',
+    alcoveTitle: 'Four Runes · TOBY · TABOSHI · PATIENCE · SATOSWAP',
+    videoSrc: '/cutscenes/fourRunes.mp4',
+    duration: 6.0,
+    captions: [
+      { at: 0.4, text: 'TOBY, TABOSHI, PATIENCE, and SATOSWAP ignite together.' },
+      { at: 3.1, text: 'Four pillars of light rise and crown the Still-Water Garden.' },
+    ],
+    notes: [392.0, 440.0, 493.88, 587.33, 783.99],
+  },
+  {
+    id: 'keeperAwaken',
+    loreTitle: 'XIII · The Keeper Wakes',
+    lore: "A warm golden halo uncurled beside Sensei on the curved blue shore, scattering firefly sparks across the spiral tower. From that breath onward a Keeper floated at the traveler's shoulder, ready to pulse light into the dark.",
+    shareFilename: 'tobyverse-memory-keeper-wakes.mp4',
+    xLore: "A golden halo uncurls beside Sensei, and a Keeper wakes to travel the spiral at your shoulder.",
+    order: 13,
+    mode: 'video',
+    kicker: 'Spirit Companion',
+    title: 'The Keeper Wakes',
+    alcoveTitle: 'The Keeper Wakes',
+    videoSrc: '/cutscenes/keeperAwaken.mp4',
+    duration: 6.0,
+    captions: [
+      { at: 0.4, text: 'A warm golden halo uncurls beside Sensei on the blue shore.' },
+      { at: 3.1, text: 'The Keeper wakes, scattering sparks beneath the spiral sky.' },
+    ],
+    notes: [523.25, 659.25, 783.99, 987.77],
+  },
+  {
+    id: 'summerland',
+    loreTitle: 'XIV · Infinite Summerland',
+    lore: "When the Fifth Rune woke, sunlit god-rays poured through a jade pavilion onto a sanctuary where winter never falls. Golden lotus petals drifted across the fountain, welcoming every traveler who carried patience to the end.",
+    shareFilename: 'tobyverse-memory-summerland.mp4',
+    xLore: "Sunlit rays pour through the jade pavilion onto Infinite Summerland, where golden lotus petals never fade.",
+    order: 14,
+    mode: 'video',
+    kicker: 'The Fifth Rune',
+    title: 'Infinite Summerland',
+    alcoveTitle: 'Infinite Summerland · The Fifth Rune',
+    videoSrc: '/cutscenes/summerland.mp4',
+    duration: 6.0,
+    captions: [
+      { at: 0.4, text: 'Sunlit rays pour through the jade pavilion of the hidden sanctuary.' },
+      { at: 3.1, text: 'Infinite Summerland opens where the golden lotus never fades.' },
+    ],
+    notes: [329.63, 415.3, 493.88, 659.25],
+  },
+  {
+    id: 'spire',
+    loreTitle: "XV · Sat0's Weekly Spire",
+    lore: "Beyond the dusk epilogue, cyan and gold rings surged upward beneath the obsidian sphere to awaken Sat0's Weekly Spire. Each week the tower gathers remembered guardians into a fresh ascent for travelers who still crave the climb.",
+    shareFilename: 'tobyverse-memory-weekly-spire.mp4',
+    xLore: "Cyan and gold rings surge beneath the obsidian sphere — Sat0's Weekly Spire calls for the climb.",
+    order: 15,
+    mode: 'video',
+    kicker: 'The Boss Rush Gate',
+    title: "Sat0's Weekly Spire",
+    alcoveTitle: "Sat0's Weekly Spire",
+    videoSrc: '/cutscenes/spire.mp4',
+    duration: 6.0,
+    captions: [
+      { at: 0.4, text: 'Cyan and gold rings surge upward beneath the obsidian sphere.' },
+      { at: 3.1, text: "Sat0's Weekly Spire awakens for the remembered guardians." },
+    ],
+    notes: [261.63, 311.13, 392.0, 523.25],
   },
 ];
 
@@ -401,6 +541,14 @@ export interface CutsceneUnlockCtx {
   act2Stones: number;
   tenthOpen: boolean;
   rune4: boolean;
+  rune1?: boolean;
+  obsWake?: boolean;
+  door3Open?: boolean;
+  act3Stones?: number;
+  door4Open?: boolean;
+  act4Stones?: number;
+  fourRunes?: boolean;
+  keepersCount?: number;
 }
 
 export function hasJourneyProgress(ctx: CutsceneUnlockCtx): boolean {
@@ -431,6 +579,13 @@ export function cutsceneUnlocked(id: CutsceneId, ctx: CutsceneUnlockCtx): boolea
     case 'finalIntro': return !!f['bossIntro:beyond'] || ctx.rune4;
     case 'finale': return ctx.rune4 || !!f.fifthRuneFound;
     case 'epilogue': return !!f.epilogue;
+    case 'observatoryIntro': return !!ctx.obsWake || !!ctx.rune1 || !!f['enter:observatory'];
+    case 'act3': return !!ctx.door3Open || (ctx.act3Stones ?? 0) > 0;
+    case 'act4': return !!ctx.door4Open || (ctx.act4Stones ?? 0) > 0;
+    case 'fourRunes': return !!ctx.fourRunes || !!f.fifthRuneFound;
+    case 'keeperAwaken': return (ctx.keepersCount ?? 0) > 0;
+    case 'summerland': return !!f.fifthRuneFound || !!f['enter:summerland'];
+    case 'spire': return !!f.epilogue;
   }
 }
 
