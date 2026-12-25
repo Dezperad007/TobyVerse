@@ -992,10 +992,38 @@ export function startGame(canvas: HTMLCanvasElement) {
   }
 
   // ---------- transitions ----------
+  /* NB52: destination realm label under the TobyVerse wordmark on the swirl portal overlay */
+  function warpDestLabel(id: string) {
+    if (rush?.on && id !== 'hub') return 'sat0 Weekly Spire';
+    if (id === 'hub') return 'Still-Water Garden · Hub';
+    if (id === OBS_ID) return 'The Observatory';
+    if (id === SUMMER_ID) return 'Infinite Summerland';
+    const name = WORLDS[id]?.name ?? id;
+    const gate = GATES.find(g => g.world === id);
+    const act = gate ? (gate.act ?? 1) : 0;
+    return act ? `${name} · Act ${['', 'I', 'II', 'III', 'IV'][act] ?? act}` : name;
+  }
+  let warpTok = 0, warpOutT = 0;
   function go(id: string) {
     if (loading) return; loading = true; const from = world.id; sfx('portal');
-    $('fade').classList.add('on');
-    setTimeout(() => { loadWorld(id, from); setTimeout(() => { $('fade').classList.remove('on'); loading = false; }, 60); }, 320);
+    const fade = $('fade'), tok = ++warpTok; clearTimeout(warpOutT);
+    const dest = fade.querySelector('.wp-dest'); if (dest) dest.textContent = warpDestLabel(id);
+    fade.classList.remove('out'); fade.classList.add('on');
+    const dismiss = () => {
+      if (tok !== warpTok || !loading) return;
+      fade.classList.remove('on'); fade.classList.add('out'); loading = false;
+      warpOutT = window.setTimeout(() => { if (tok === warpTok) fade.classList.remove('out'); }, 400);
+    };
+    // NB52: swap once the swirl has covered the screen, then hold the emblem for a beat after the new world
+    // has actually painted (loadWorld blocks the main thread, so the hold is counted from the next frames).
+    setTimeout(() => {
+      if (tok !== warpTok) return;
+      try { loadWorld(id, from); } catch (e) { console.error(e); }
+      // hold for ~20 painted frames (about 330 ms at 60 fps) so the emblem is seen even when frames are slow
+      let held = 0; const holdFrames = () => { if (tok !== warpTok) return; if (++held >= 20) dismiss(); else requestAnimationFrame(holdFrames); };
+      requestAnimationFrame(holdFrames);
+    }, 300);
+    setTimeout(dismiss, 9000); // safety net: never leave the overlay stuck
   }
 
   // ---------- sat0's Spiral Decode ----------

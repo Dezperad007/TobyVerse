@@ -100,10 +100,36 @@ body.riding #btns #bRide{background:rgba(95,191,154,.65)}
   #btns #bRide{width:48px;height:48px}
 }
 
-/* NB37: travel fade = a soft iris into deep blue with a faint spiral ring (was flat black); out is gentler than in */
-#fade{position:fixed;inset:0;background:radial-gradient(ellipse at 50% 55%,#0f2448 0%,#070a1c 48%,#000 82%);opacity:0;pointer-events:none;transition:opacity .5s ease-out;z-index:8}#fade.on{opacity:1;transition:opacity .28s ease-in}
-#fade::after{content:'';position:absolute;left:50%;top:50%;width:44vmin;height:44vmin;margin:-22vmin 0 0 -22vmin;border-radius:50%;border:1px solid rgba(160,230,255,.35);box-shadow:0 0 48px 10px rgba(110,210,255,.22),inset 0 0 36px 6px rgba(110,210,255,.16);opacity:0;transform:scale(.55) rotate(0deg);transition:transform .7s cubic-bezier(.2,.7,.2,1),opacity .35s}
-#fade.on::after{opacity:1;transform:scale(1.12) rotate(40deg)}
+/* NB52: TobyVerse swirl portal transition. GPU-composited only (transform/opacity), no WebGL cost. */
+#fade{position:fixed;inset:0;z-index:38;opacity:0;pointer-events:none;overflow:hidden;background:radial-gradient(ellipse at 50% 50%,#0d122b 0%,#080b1d 46%,#050712 100%);transition:none;contain:strict}
+#fade.on{opacity:1;pointer-events:auto;transition:opacity .22s ease-in}
+#fade.out{opacity:0;pointer-events:none;transition:opacity .34s ease-out}
+.wp-bloom{position:absolute;left:50%;top:50%;width:120vmin;height:120vmin;margin:-60vmin 0 0 -60vmin;border-radius:50%;background:radial-gradient(circle,rgba(120,240,255,.30) 0%,rgba(150,120,255,.18) 26%,rgba(255,214,130,.08) 42%,rgba(0,0,0,0) 66%);opacity:0;transform:scale(.35);transition:opacity .3s ease-out,transform .4s ease-out}
+#fade.on .wp-bloom{opacity:1;transform:scale(1)}
+#fade.out .wp-bloom{opacity:0;transform:scale(1.6);transition:opacity .34s ease-out,transform .36s ease-out}
+.wp-stage{position:absolute;left:50%;top:50%;width:min(92vmin,560px);height:min(92vmin,560px);transform:translate(-50%,-50%)}
+.wp-vortex{position:absolute;inset:0;opacity:0;transform:scale(1.45) rotate(-30deg);transition:opacity .26s ease-out,transform .5s cubic-bezier(.2,.7,.2,1)}
+#fade.on .wp-vortex{opacity:1;transform:scale(1) rotate(0deg)}
+#fade.out .wp-vortex{opacity:0;transform:scale(1.9) rotate(40deg);transition:opacity .3s ease-in,transform .36s cubic-bezier(.4,0,.8,.4)}
+.wp-ring{position:absolute;inset:0;width:100%;height:100%;will-change:transform}
+#fade.on .wp-outer,#fade.out .wp-outer{animation:wpSpinCW 7s linear infinite}
+#fade.on .wp-mid,#fade.out .wp-mid{animation:wpSpinCCW 3.2s linear infinite}
+#fade.on .wp-motes,#fade.out .wp-motes{animation:wpSpinCW 5s linear infinite}
+#fade.on .wp-inner,#fade.out .wp-inner{animation:wpSpinCCW 9s linear infinite}
+.wp-mid{filter:drop-shadow(0 0 6px rgba(110,230,255,.55))}
+@keyframes wpSpinCW{from{transform:rotate(0deg)}to{transform:rotate(360deg)}}
+@keyframes wpSpinCCW{from{transform:rotate(0deg)}to{transform:rotate(-360deg)}}
+.wp-emblem{position:absolute;left:50%;top:50%;width:70%;display:flex;flex-direction:column;align-items:center;text-align:center;transform:translate(-50%,-50%) scale(.82);opacity:0;transition:opacity .24s ease-out .06s,transform .42s cubic-bezier(.2,.8,.2,1) .04s}
+#fade.on .wp-emblem{opacity:1;transform:translate(-50%,-50%) scale(1)}
+#fade.out .wp-emblem{opacity:0;transform:translate(-50%,-50%) scale(1.22);transition:opacity .26s ease-in,transform .34s ease-in}
+.wp-crest{width:34%;height:auto;display:block;filter:drop-shadow(0 0 10px rgba(140,255,200,.55)) drop-shadow(0 0 22px rgba(255,214,130,.28))}
+.wp-word{margin-top:1.5%;font-family:'Fredoka',system-ui,sans-serif;font-weight:700;font-size:clamp(26px,7.2vmin,46px);line-height:1;letter-spacing:.16em;padding-left:.16em;background:linear-gradient(180deg,#ffffff 0%,#e8fff4 42%,#9ff0c0 72%,#ffd98a 100%);-webkit-background-clip:text;background-clip:text;-webkit-text-fill-color:transparent;color:transparent;filter:drop-shadow(0 0 12px rgba(110,220,255,.6)) drop-shadow(0 2px 0 rgba(5,8,20,.8))}
+.wp-dest{margin-top:3.2%;min-height:1.2em;font-family:'Fredoka',system-ui,sans-serif;font-weight:600;font-size:clamp(11px,2.7vmin,17px);line-height:1.2;letter-spacing:.28em;padding-left:.28em;text-transform:uppercase;color:#bfe8ff;text-shadow:0 0 10px rgba(120,220,255,.75),0 0 2px rgba(0,0,0,.8);white-space:nowrap}
+.wp-dest:empty{visibility:hidden}
+.wp-dest::before,.wp-dest::after{content:'';display:inline-block;width:2.2em;height:1px;vertical-align:middle;margin:0 .9em;background:linear-gradient(90deg,rgba(255,217,138,0),rgba(255,217,138,.85))}
+.wp-dest::after{background:linear-gradient(90deg,rgba(255,217,138,.85),rgba(255,217,138,0))}
+@media (max-height:460px) and (orientation:landscape){.wp-stage{width:min(96vmin,420px);height:min(96vmin,420px)}.wp-crest{width:30%}}
+@media (prefers-reduced-motion:reduce){#fade.on .wp-outer,#fade.out .wp-outer,#fade.on .wp-motes,#fade.out .wp-motes{animation-duration:40s}#fade.on .wp-mid,#fade.out .wp-mid,#fade.on .wp-inner,#fade.out .wp-inner{animation-duration:48s}.wp-vortex,#fade.on .wp-vortex,#fade.out .wp-vortex,.wp-emblem,#fade.on .wp-emblem,#fade.out .wp-emblem,.wp-bloom,#fade.on .wp-bloom,#fade.out .wp-bloom{transform:none}.wp-emblem,#fade.on .wp-emblem,#fade.out .wp-emblem{transform:translate(-50%,-50%)}}
 #glitchfx{position:fixed;inset:0;pointer-events:none;opacity:0;z-index:2;background:repeating-linear-gradient(0deg,rgba(255,40,220,.10) 0 2px,transparent 2px 5px);mix-blend-mode:screen;transition:opacity .4s}
 #glitchfx.on{opacity:1;animation:gl 0.9s steps(2) infinite}
 @keyframes gl{0%{transform:translateX(0)}25%{transform:translateX(3px);filter:hue-rotate(40deg)}50%{transform:translateX(-4px)}75%{transform:translateX(2px);filter:hue-rotate(-30deg)}100%{transform:translateX(0)}}
