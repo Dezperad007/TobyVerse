@@ -3,6 +3,8 @@
    graceful final-frame fade-out. (The real-time 3D path remains as a dormant fallback mode.)
    Seen flags are stored device-locally so boot never mutates synced cloud saves. */
 import * as THREE from 'three';
+import { isMuted } from './audio';
+import { musicDuck } from './music';
 
 export type CutsceneId =
   | 'opening'
@@ -480,6 +482,7 @@ const BUFFER_FALLBACK_S = 2.5;  // safety: if the clip never starts, run the clo
 const BUFFER_HARD_CAP_S = 8.0;  // even while data is still loading/decoding, never hold longer than this
 const DECODE_GRACE_S = 1.2;     // after fallback, a late-starting clip may still take over within this window
 const FADE_OUT_S = 1.1;        // graceful fade-out over the held final frame
+const CUTSCENE_VOLUME = 0.92;  // NB49: cutscene soundtrack playback volume
 
 export class CutscenePlayer {
   private host: CutsceneHost;
@@ -507,6 +510,9 @@ export class CutscenePlayer {
   private clockStartAt = 0;
   private playSeq = 0;
   private notesArmed = false;
+  // NB49: cutscene soundtrack state — true when the browser refused unmuted autoplay and we fell back to muted playback.
+  private autoplayMuted = false;
+  private bgmDucked = false;
 
   // cached scratch vectors (allocated once, zero per-frame garbage)
   private _right = new V();
@@ -646,6 +652,7 @@ export class CutscenePlayer {
     this.lastAdvanceAt = 0;
     this.freeClock = false;
     this.notesArmed = false;
+    this.autoplayMuted = false;
 
     this.host.releaseInput();
     document.body.classList.add('cutscene');
@@ -683,6 +690,9 @@ export class CutscenePlayer {
   private armNotes(def: CutsceneDef) {
     if (this.notesArmed) return;
     this.notesArmed = true;
+    // NB49: video cutscenes carry their own cinematic soundtrack inside the MP4 — skip the synth chime bed while the
+    // clip's audio is audible so nothing clashes (the chimes still play for the 3D mode and the silent fallback).
+    if (def.mode === 'video' && this.videoReady && !this.fallback && this.vid && !this.vid.muted) return;
     // Gentle WebAudio synth bed (chime no-ops cleanly if muted or audio locked)
     def.notes.forEach((freq, i) => {
       const h = window.setTimeout(() => {
@@ -701,20 +711,45 @@ export class CutscenePlayer {
     try {
       v.pause();
       v.preload = 'auto';
-      v.muted = true;
-      v.defaultMuted = true;
+      // NB49: the MP4s carry a cinematic stereo soundtrack. Play it when the game is unmuted; stay silent when muted.
+      const wantSound = !isMuted();
+      v.defaultMuted = !wantSound;
+      v.muted = !wantSound;
       v.playsInline = true;
       v.setAttribute('playsinline', '');
-      v.setAttribute('muted', '');
+      if (wantSound) { v.removeAttribute('muted'); v.volume = CUTSCENE_VOLUME; }
+      else v.setAttribute('muted', '');
       v.loop = false;
       v.src = def.videoSrc;
       const seq = ++this.playSeq;
+      const stale = () => seq !== this.playSeq || this.cur?.id !== def.id || this.videoReady;
       const p = v.play();
       if (p && typeof p.catch === 'function') {
         p.catch((err: unknown) => {
           // Ignore stale rejections (e.g. AbortError from a previous unload) and benign aborts.
-          if (seq !== this.playSeq || this.cur?.id !== def.id || this.videoReady) return;
-          if ((err as { name?: string } | null)?.name === 'AbortError') return;
+          if (stale()) return;
+          const name = (err as { name?: string } | null)?.name;
+          if (name === 'AbortError') return;
+          // NB49 autoplay safety: unmuted playback refused (e.g. a direct ?memory= link before any gesture) —
+          // fall back to muted playback immediately so the cutscene never stalls.
+          if (!v.muted && name === 'NotAllowedError') {
+            this.autoplayMuted = true;
+            v.muted = true;
+            v.setAttribute('muted', '');
+            try {
+              const p2 = v.play();
+              if (p2 && typeof p2.catch === 'function') {
+                p2.catch((err2: unknown) => {
+                  if (stale()) return;
+                  if ((err2 as { name?: string } | null)?.name === 'AbortError') return;
+                  this.activateFallback();
+                });
+              }
+            } catch {
+              this.activateFallback();
+            }
+            return;
+          }
           this.activateFallback();
         });
       }
@@ -790,9 +825,28 @@ export class CutscenePlayer {
     this.timers.push(h as unknown as number);
   }
 
+  /** NB49: follow live mute toggles during a video cutscene and duck the in-game BGM while the clip's soundtrack is audible. */
+  private syncSoundtrack() {
+    const v = this.vid;
+    if (!v || !this.cur || this.cur.mode !== 'video' || !v.getAttribute('src')) return;
+    const gameMuted = isMuted();
+    if (gameMuted) {
+      if (!v.muted) { v.muted = true; v.setAttribute('muted', ''); }
+    } else if (this.autoplayMuted) {
+      // Autoplay was refused unmuted (no user gesture yet): keep this playback muted rather than risk the browser pausing it.
+    } else if (v.muted) {
+      v.muted = false; v.removeAttribute('muted'); v.volume = CUTSCENE_VOLUME;
+    }
+    if (!v.muted && Math.abs(v.volume - CUTSCENE_VOLUME) > 0.001) v.volume = CUTSCENE_VOLUME;
+    const audible = !v.muted && !this.fallback && !this.fadingOut && !v.ended && !this.vidEnded;
+    if (audible !== this.bgmDucked) { this.bgmDucked = audible; musicDuck(audible); }
+  }
+
+
   tick(dt: number) {
     const def = this.cur;
     if (!def) return;
+    if (def.mode === 'video') this.syncSoundtrack();
 
     if (def.mode === '3d') {
       this.t += dt;
@@ -907,6 +961,8 @@ export class CutscenePlayer {
     this.fadingOut = false;
     this.fadeStart = 0;
     this.freeClock = false;
+    this.autoplayMuted = false;
+    if (this.bgmDucked) { this.bgmDucked = false; musicDuck(false); } /* NB49: restore the in-game BGM */
     this.host.setCam(null);
 
     if (this.ui) {

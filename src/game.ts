@@ -1997,7 +1997,7 @@ export function startGame(canvas: HTMLCanvasElement) {
   $('cutSkip').addEventListener('click', e => { e.preventDefault(); if (cut) cutDone(); });
   addEventListener('keydown', e => {
     if (photo?.on) { if (!e.repeat) photo.key(e); e.preventDefault(); return; } /* NB29 */
-    if (cutscenes.active) { if (e.code === 'Escape' || e.code === 'Space' || e.code === 'Enter') { e.preventDefault(); cutscenes.skip(); } return; } /* NB43 */
+    if (cutscenes.active) { if (e.code === 'KeyM') { toggleMute(); updateHud(); return; } /* NB49: M still toggles sound during a cutscene; the clip follows the mute state */ if (e.code === 'Escape' || e.code === 'Space' || e.code === 'Enter') { e.preventDefault(); cutscenes.skip(); } return; } /* NB43 */
     if (cut) { if (e.code === 'Escape' || e.code === 'Space' || e.code === 'Enter') { e.preventDefault(); cutDone(); } return; } /* M17 */
     if (accountOpen() || menuIsOpen() || shareOpen()) return;
     if (creditsOn) { if (e.code === 'Escape' || e.code === 'Enter') closeCredits(); return; }

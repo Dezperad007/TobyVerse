@@ -75,10 +75,19 @@ function gainTo(v: number, sec: number) { const a = audioBus(); if (!a || !bus) 
 /** switch to a world's theme (crossfades); unknown ids fall back to the hub theme */
 export function musicWorld(id: string) {
   const want = THEMES[id] ? id : 'hub'; if (want === themeId && theme) return;
-  const swap = () => { theme = THEMES[want]; themeId = want; step = 0; nextT = 0; if (filt) filt.frequency.value = theme.bright; gainTo(save.muted ? 0 : LEVEL, 1.5); };
+  const swap = () => { theme = THEMES[want]; themeId = want; step = 0; nextT = 0; if (filt) filt.frequency.value = theme.bright; gainTo(save.muted || ducked ? 0 : LEVEL, 1.5); };
   if (theme && bus) { fading = true; gainTo(0, 0.6); setTimeout(() => { fading = false; swap(); }, 650); } else swap();
-  if (!timer) timer = window.setInterval(() => { ensure(); if (bus && theme && !fading) { const target = save.muted ? 0 : LEVEL; if (Math.abs(bus.gain.value - target) > 0.02) gainTo(target, save.muted ? 0.2 : 0.8); } schedule(); }, 100);
+  if (!timer) timer = window.setInterval(() => { ensure(); if (bus && theme && !fading) { const target = save.muted || ducked ? 0 : LEVEL; if (Math.abs(bus.gain.value - target) > 0.02) gainTo(target, save.muted || ducked ? 0.2 : 0.8); } schedule(); }, 100);
 }
+/* NB49: while an unmuted video cutscene plays its own soundtrack, the procedural BGM is ducked smoothly to silence
+   (and kept silent by the level keeper above) so the two scores never clash; restored when the cutscene ends or is skipped. */
+let ducked = false;
+export function musicDuck(on: boolean) {
+  if (ducked === on) return;
+  ducked = on;
+  if (bus && !fading) gainTo(save.muted || ducked ? 0 : LEVEL, on ? 0.3 : 1.0);
+}
+export const musicDucked = () => ducked;
 /** 0 = explore, 1 = boss fight */
 export function musicIntensity(v: number) { intensity = v; }
 export const musicState = () => ({ theme: themeId, step, intensity, level: bus ? +bus.gain.value.toFixed(3) : -1 });
