@@ -21,7 +21,14 @@ export type CutsceneId =
   | 'fourRunes'
   | 'keeperAwaken'
   | 'summerland'
-  | 'spire';
+  | 'spire'
+  | 'pondBoss'
+  | 'sporeBoss'
+  | 'emberBoss'
+  | 'wyrmBoss'
+  | 'eaterBoss'
+  | 'antiBoss'
+  | 'dimmerBoss';
 
 export type CutsceneMode = 'video' | '3d';
 
@@ -335,6 +342,139 @@ export const CUTSCENE_DEFS: readonly CutsceneDef[] = [
     ],
     notes: [261.63, 311.13, 392.0, 523.25],
   },
+  {
+    id: 'pondBoss',
+    loreTitle: 'XVI · The Ripple Warden',
+    lore: "Beneath the emerald surface of the Pond, the armored lily-fortress unfurls its obsidian petals to test every traveler's balance. Only those who read the cadence of its rings can cross the stillness it defends.",
+    shareFilename: 'tobyverse-memory-ripple-warden.mp4',
+    xLore: "The armored lily-fortress unfurls its obsidian petals across the Pond — the Ripple Warden awakens.",
+    order: 16,
+    mode: 'video',
+    kicker: 'Act I Guardian',
+    title: 'The Ripple Warden',
+    alcoveTitle: 'The Ripple Warden · Pond Guardian',
+    videoSrc: '/cutscenes/pondBoss.mp4',
+    duration: 6.0,
+    captions: [
+      { at: 0.4, text: 'Concentric emerald ripples surge across the Pond.' },
+      { at: 3.1, text: 'The Ripple Warden unfurls its obsidian petals.' },
+    ],
+    notes: [293.66, 349.23, 440.0, 587.33],
+  },
+  {
+    id: 'sporeBoss',
+    loreTitle: 'XVII · The Mycelium Sentinel',
+    lore: "Rooted deep in the glowing torus of Sporegrove, the Mycelium Sentinel wraps itself in a crystalline violet barrier woven from a thousand luminous spores. Step lightly beneath its canopy, for the grove remembers every footfall.",
+    shareFilename: 'tobyverse-memory-mycelium-sentinel.mp4',
+    xLore: "A violet hex-shield flares through swirling magenta spores — the Mycelium Sentinel rises in Sporegrove.",
+    order: 17,
+    mode: 'video',
+    kicker: 'Act I Guardian',
+    title: 'The Mycelium Sentinel',
+    alcoveTitle: 'The Mycelium Sentinel · Sporegrove',
+    videoSrc: '/cutscenes/sporeBoss.mp4',
+    duration: 6.0,
+    captions: [
+      { at: 0.4, text: 'Luminous spores swirl across the golden canopy.' },
+      { at: 3.1, text: 'The Mycelium Sentinel raises its crystalline barrier.' },
+    ],
+    notes: [369.99, 440.0, 554.37, 739.99],
+  },
+  {
+    id: 'emberBoss',
+    loreTitle: 'XVIII · The Forge Warden',
+    lore: "Forged inside the molten crust of Emberreach, the Forge Warden waits until impatience betrays the hurried and rewards the steady hand. When its furnace core flares white-gold, only patience survives the heat.",
+    shareFilename: 'tobyverse-memory-forge-warden.mp4',
+    xLore: "Molten embers erupt from the quiet forge — the Forge Warden roars to life on Emberreach.",
+    order: 18,
+    mode: 'video',
+    kicker: 'Act I Guardian',
+    title: 'The Forge Warden',
+    alcoveTitle: 'The Forge Warden · Emberreach',
+    videoSrc: '/cutscenes/emberBoss.mp4',
+    duration: 6.0,
+    captions: [
+      { at: 0.4, text: 'The molten crust of Emberreach trembles with furnace heat.' },
+      { at: 3.1, text: 'The Forge Warden ignites its blazing core.' },
+    ],
+    notes: [233.08, 277.18, 349.23, 466.16],
+  },
+  {
+    id: 'wyrmBoss',
+    loreTitle: 'XIX · The Rimewyrm',
+    lore: "Coiled around the high silverfog peaks, the Rimewyrm wears glacial crystal like ancient armor and breathes winter across the clouds. Crack its frost plates with clear sight before the blizzard swallows the ridge.",
+    shareFilename: 'tobyverse-memory-rimewyrm.mp4',
+    xLore: "Glacial crystal shatters in the mountain mist — the Rimewyrm uncoils along Silverfog Peaks.",
+    order: 19,
+    mode: 'video',
+    kicker: 'Act III Guardian',
+    title: 'The Rimewyrm',
+    alcoveTitle: 'The Rimewyrm · Silverfog Peaks',
+    videoSrc: '/cutscenes/wyrmBoss.mp4',
+    duration: 6.0,
+    captions: [
+      { at: 0.4, text: 'Howling frost sweeps across Silverfog Peaks.' },
+      { at: 3.1, text: 'The Rimewyrm rears its crystalline jaws.' },
+    ],
+    notes: [329.63, 392.0, 493.88, 659.25],
+  },
+  {
+    id: 'eaterBoss',
+    loreTitle: 'XX · The Epoch Eater',
+    lore: "Before the great time-rings of Epoch Stone, the Epoch Eater spins twin brass astrolabes that devour yesterday and bend tomorrow. Hold steady inside the turning clockwork, or lose the moment it steals.",
+    shareFilename: 'tobyverse-memory-epoch-eater.mp4',
+    xLore: "Twin brass astrolabes spin against the cosmic time-rings — the Epoch Eater wakes at Epoch Stone.",
+    order: 20,
+    mode: 'video',
+    kicker: 'Act IV Guardian',
+    title: 'The Epoch Eater',
+    alcoveTitle: 'The Epoch Eater · Epoch Stone',
+    videoSrc: '/cutscenes/eaterBoss.mp4',
+    duration: 6.0,
+    captions: [
+      { at: 0.4, text: 'Twin brass clockwork rings spin against the turning eras.' },
+      { at: 3.1, text: 'The Epoch Eater bends the light of Epoch Stone.' },
+    ],
+    notes: [261.63, 311.13, 392.0, 523.25],
+  },
+  {
+    id: 'antiBoss',
+    loreTitle: 'XXI · The Anti-Spiral',
+    lore: "Where the Spiral Current runs coldest, the Anti-Spiral hangs in razor-sharp plasma rings, pulling every stray orbit back toward zero. To break its gravity, Sensei must ride the current instead of fighting it.",
+    shareFilename: 'tobyverse-memory-anti-spiral.mp4',
+    xLore: "Razor-sharp plasma rings whirl across the electric nebula — the Anti-Spiral confronts Sensei.",
+    order: 21,
+    mode: 'video',
+    kicker: 'Act IV Guardian',
+    title: 'The Anti-Spiral',
+    alcoveTitle: 'The Anti-Spiral · Spiral Current',
+    videoSrc: '/cutscenes/antiBoss.mp4',
+    duration: 6.0,
+    captions: [
+      { at: 0.4, text: 'Dark-matter rings accelerate through the Spiral Current.' },
+      { at: 3.1, text: 'The Anti-Spiral pulls the nebula inward.' },
+    ],
+    notes: [220.0, 261.63, 329.63, 440.0],
+  },
+  {
+    id: 'dimmerBoss',
+    loreTitle: 'XXII · The Dimmer',
+    lore: "At the far edge of Rune Nebula, the Dimmer raises its obsidian spire and drinks the glow from every constellation in reach. Even when the sky goes dark, one steady lantern is enough to answer the eclipse.",
+    shareFilename: 'tobyverse-memory-the-dimmer.mp4',
+    xLore: "A violet eclipse sweeps across Rune Nebula as its prism eye flares — the Dimmer awakens.",
+    order: 22,
+    mode: 'video',
+    kicker: 'Act IV Guardian',
+    title: 'The Dimmer',
+    alcoveTitle: 'The Dimmer · Rune Nebula',
+    videoSrc: '/cutscenes/dimmerBoss.mp4',
+    duration: 6.0,
+    captions: [
+      { at: 0.4, text: 'Starlight fades across the deep clouds of Rune Nebula.' },
+      { at: 3.1, text: 'The Dimmer flares its prism eye and sends an eclipse wave.' },
+    ],
+    notes: [196.0, 233.08, 293.66, 392.0],
+  },
 ];
 
 export const CUTSCENE_BY_ID: Record<CutsceneId, CutsceneDef> = Object.fromEntries(
@@ -549,6 +689,7 @@ export interface CutsceneUnlockCtx {
   act4Stones?: number;
   fourRunes?: boolean;
   keepersCount?: number;
+  gates?: Record<string, boolean>;
 }
 
 export function hasJourneyProgress(ctx: CutsceneUnlockCtx): boolean {
@@ -586,6 +727,13 @@ export function cutsceneUnlocked(id: CutsceneId, ctx: CutsceneUnlockCtx): boolea
     case 'keeperAwaken': return (ctx.keepersCount ?? 0) > 0;
     case 'summerland': return !!f.fifthRuneFound || !!f['enter:summerland'];
     case 'spire': return !!f.epilogue;
+    case 'pondBoss': return !!f['bossIntro:pond'] || !!f['boss:pond'] || !!ctx.gates?.pond;
+    case 'sporeBoss': return !!f['bossIntro:sporegrove'] || !!f['boss:sporegrove'] || !!ctx.gates?.sporegrove;
+    case 'emberBoss': return !!f['bossIntro:emberreach'] || !!f['boss:emberreach'] || !!ctx.gates?.emberreach;
+    case 'wyrmBoss': return !!f['bossIntro:frostveil'] || !!f['boss:frostveil'] || !!ctx.gates?.frostveil;
+    case 'eaterBoss': return !!f['bossIntro:epoch'] || !!f['boss:epoch'] || !!ctx.gates?.epoch;
+    case 'antiBoss': return !!f['bossIntro:current'] || !!f['boss:current'] || !!ctx.gates?.current;
+    case 'dimmerBoss': return !!f['bossIntro:nebula'] || !!f['boss:nebula'] || !!ctx.gates?.nebula;
   }
 }
 

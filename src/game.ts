@@ -248,6 +248,7 @@ export function startGame(canvas: HTMLCanvasElement) {
     act4Stones: act4Stones(),
     fourRunes: fourRunes(),
     keepersCount: save.keepers.length,
+    gates: save.gates,
   });
   const cutscenes = new CutscenePlayer({
     setCam: pose => {
@@ -1345,7 +1346,7 @@ export function startGame(canvas: HTMLCanvasElement) {
       const bpl = planets[boss.def.planet]; const inside = !boss.def.inner || player.p.distanceTo(bpl.c) < bpl.def.size; /* M4: a fight inside a hollow body starts once you are inside */
       if (!boss.started && boss.st !== 'dead' && player.planet === boss.def.planet && player.grounded && player.flyTo < 0 && inside) {
         const def = boss.def; const start = () => startFight();
-        if (def.intro && flag('bossIntro:' + world.id)) { if (def.kind === 'shadowFinal') playCutscene('finalIntro', () => runScript(def.intro!, start)); else runScript(def.intro, start); } else start();
+        if (def.intro && flag('bossIntro:' + world.id)) { const bc: Partial<Record<string, CutsceneId>> = { shadowFinal: 'finalIntro', warden: 'pondBoss', sentinel: 'sporeBoss', forge: 'emberBoss', rimewyrm: 'wyrmBoss', epocheater: 'eaterBoss', antispiral: 'antiBoss', dimmer: 'dimmerBoss' }; const cid = bc[def.kind]; if (cid && (def.kind === 'shadowFinal' || !cutsceneSeen(cid))) playCutscene(cid, () => runScript(def.intro!, start)); else runScript(def.intro, start); } else start();
       }
       if (player.dashT > 0) for (const b of boss.bolts) if (!b.ret && b.life > 0 && b.p.distanceTo(t4.copy(player.p).addScaledVector(up, MID)) < 1.8) { b.life = 0; G$.fx.emit({ p: b.p, count: 10, color: 0xfff0c8, speed: 4, spread: 1, life: 0.4, size: 0.25 }); } /* a dash cuts bolts */
       boss.update(dt * (world.stillField ? slowF : 1));
