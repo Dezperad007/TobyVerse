@@ -496,17 +496,33 @@ export function memoryWatchUrl(_id?: CutsceneId, _origin?: string): string {
   return MEMORY_GAME_URL;
 }
 
-/** Copy Lore / Share Clip text: title + lore subtitle, the full unique lore inscription, and the plain game link. */
+/* NB56: one clean headline per memory. The chapter line (loreTitle, e.g. "IX · The Observatory") and the scene
+   title (e.g. "The Observatory") often name the same thing, so the scene title is only appended when it is
+   genuinely distinct — never "IX · The Observatory — The Observatory" or "VII · Rune IV & … — Rune IV · …". */
+const HEADLINE_STOP = new Set(['the', 'a', 'an', 'of', 'and', 'in', 'on', 'to', 'at']);
+const headlineWords = (s: string) => s.toLowerCase().replace(/[^a-z0-9]+/g, ' ').split(' ').filter(w => w && !HEADLINE_STOP.has(w));
+function titleAddsSomething(loreTitle: string, title: string): boolean {
+  const chapter = new Set(headlineWords(loreTitle.replace(/^[IVXLCDM]+\s*·\s*/, '')));
+  const words = headlineWords(title);
+  return words.length > 0 && !words.some(w => chapter.has(w));
+}
+/** NB56 headline: "TobyVerse · <chapter>" (+ " · <scene title>" only when the scene title is genuinely distinct). */
+export function memoryHeadline(id: CutsceneId): string {
+  const d = CUTSCENE_BY_ID[id];
+  return 'TobyVerse · ' + d.loreTitle + (titleAddsSomething(d.loreTitle, d.title) ? ' · ' + d.title : '');
+}
+
+/** Copy Lore / Share Clip text: one headline, the full unique lore inscription, and the plain game link. */
 export function formatMemoryShareText(id: CutsceneId, _origin?: string): string {
   const d = CUTSCENE_BY_ID[id];
-  return 'TobyVerse Memory · ' + d.title + '\n' + d.loreTitle + '\n\n' + d.lore + '\n\nPlay TobyVerse: ' + MEMORY_GAME_URL;
+  return memoryHeadline(id) + '\n\n' + d.lore + '\n\nPlay TobyVerse: ' + MEMORY_GAME_URL;
 }
 export const getMemoryShareText = formatMemoryShareText;
 
-/** X post text: chapter / title, the concise lore line, and the plain game link (a plain clickable link beside an attached video). */
+/** X post text: one clean TobyVerse headline, the concise lore line, and the plain game link (a plain clickable link beside an attached video). */
 export function formatMemoryXText(id: CutsceneId): string {
   const d = CUTSCENE_BY_ID[id];
-  return d.loreTitle + ' — ' + d.title + '\n\n' + d.xLore + '\n\n' + MEMORY_GAME_URL;
+  return memoryHeadline(id) + '\n\n' + d.xLore + '\n\n' + MEMORY_GAME_URL;
 }
 export const getMemoryXText = formatMemoryXText;
 
@@ -565,7 +581,8 @@ export async function postMemoryToX(id: CutsceneId, toast: MemoryToast = () => {
   return 'composer';
 }
 
-export const memoryShareTitle = (id: CutsceneId) => 'TobyVerse Memory · ' + CUTSCENE_BY_ID[id].title;
+/** NB56: native share sheet title = the same single headline as the text (no second, repeated name). */
+export const memoryShareTitle = (id: CutsceneId) => 'TobyVerse Memory · ' + memoryHeadline(id).replace(/^TobyVerse · /, '');
 
 export type MemoryToast = (msg: string, ms?: number) => void;
 

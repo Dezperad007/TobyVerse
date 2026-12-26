@@ -19,6 +19,20 @@ import { shareEnv, type ShareRef } from '../sharehook';
 export interface ShareItem { ref: ShareRef; spec: CardSpec; text: string; file: string; on: boolean }
 export const SITE = 'https://tobyverse.fun';
 const ROMAN = ['', 'I', 'II', 'III', 'IV'];
+/** NB56: "Archipelago of Deeds · Archipelago Gate Stone" → "Archipelago of Deeds · Gate Stone" (a key name that
+    starts by repeating the world's own name drops that repeated word). */
+export function dedupeShareTitle(title: string): string {
+  const parts = title.split(' · ');
+  if (parts.length !== 2) return title;
+  const left = new Set(parts[0].toLowerCase().replace(/[^a-z0-9 ]+/g, ' ').split(/\s+/).filter(w => w.length > 3 && w !== 'the'));
+  const right = parts[1].split(/\s+/);
+  if (right.length >= 3 && left.has(right[0].toLowerCase()) && /^gate$/i.test(right[1])) return parts[0] + ' · ' + right.slice(1).join(' ');
+  return title;
+}
+const ECHO_STOP = new Set(['the', 'a', 'an', 'of', 'and', 'in', 'on', 'to', 'at', 'one']);
+const echoWords = (x: string) => x.toLowerCase().replace(/[^a-z0-9 ]+/g, ' ').split(/\s+/).filter(w => w.length > 2 && !ECHO_STOP.has(w));
+/** NB56: a world subtitle that just echoes the world's name ("Seven Reeds" / "seven reeds, one pond") is left off the share text. */
+const subtitleEchoes = (name: string, sub: string) => { const n = new Set(echoWords(name)); return echoWords(sub).some(w => n.has(w)); };
 const slug = (s: string) => s.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
 /** game text → share text: no key hints, no emoji-only noise, one line */
 export const clean = (s: string) => s.replace(/\s*\((?:[A-Z]|Esc|Space|Shift|Tab)\)/g, '').replace(/\s*\n\s*/g, ' ').replace(/\s{2,}/g, ' ').trim();
@@ -75,7 +89,7 @@ export function memoryItems(): ShareItem[] {
   const info = memInfo(); const out: ShareItem[] = [];
   for (const s of memoryScenes(ctx())) {
     const inf = info[s.key]; let quote = ''; try { quote = bestLine(s.lines() || []); } catch { quote = ''; }
-    const title = s.title; const act = inf?.act;
+    const title = dedupeShareTitle(s.title); const act = inf?.act;
     const spec: CardSpec = { key: 'memory:' + s.key, kind: 'memory', kicker: `Memory${act ? ' · Act ' + ROMAN[act] : ''}`, title, quote, recipe: memRecipe(s.key, inf), mood: inf?.mood === 'guardian' || inf?.mood === 'victory' ? inf.mood : undefined,
       witness: !/\b(sensei|hasu|duo)\b/.test(memRecipe(s.key, inf)), meta: inf?.world ? WORLDS[inf.world]?.subtitle?.replace(/^World \d · |^Act [IV]+ · /, '') : 'the Memory Alcove' };
     const text = fitTweet(`A memory from TobyVerse: ${plain(title)} 🌀\n\n#TobyWorld`);   // the scene's words are on the card itself
@@ -111,8 +125,9 @@ export function worldItems(generic = false): ShareItem[] {
     const lore = JOURNAL.find(j => j.id === w.id);
     const spec: CardSpec = { key: `world:${w.id}:${open ? 1 : 0}:${got}`, kind: 'world', kicker: generic ? `World · Act ${ROMAN[act]}` : open ? 'Gate opened' : 'World discovered', title: w.name, quote: lore ? clean(lore.body) : clean(w.subtitle),
       meta: generic ? `${tot} Lotus Spores to find${w.keyName ? ' · ' + w.keyName : ''}` : `Act ${ROMAN[act]} · ${got} / ${tot} Lotus Spores${open && w.keyName ? ' · ' + w.keyName + ' found' : ''}`, recipe: `${L.pal} ${L.fg === 'interior' ? 'void' : L.fg} | planet:${L.planet} ${L.land.replace(/@[\d.]+/, '')}@0.45 | ${L.ov ?? ''}` };
-    const text = fitTweet(open ? `${gate?.name ?? w.name} is open ✦ ${w.name} in TobyVerse, ${got}/${tot} Lotus Spores gathered.\n\nSensei and Hasu keep walking. #TobyWorld`
-      : `Found a new world in TobyVerse: ${w.name} 🪐 ${clean(w.subtitle.replace(/^World \d · |^Act [IV]+ · /, ''))}.\n\n#TobyWorld`);
+    const sub = clean(w.subtitle.replace(/^World \d · |^Act [IV]+ · /, ''));
+    const text = fitTweet(open ? `${gate?.name ?? w.name} is open ✦ ${got}/${tot} Lotus Spores gathered in TobyVerse.\n\nSensei and Hasu keep walking. #TobyWorld`
+      : `Found a new world in TobyVerse: ${w.name}${sub && !subtitleEchoes(w.name, sub) ? ' 🪐 ' + sub : ''}.\n\n#TobyWorld`);
     return { ref: { kind: 'world', id: w.id }, spec, text, file: `tobyverse-world-${slug(w.id)}.png`, on: !!c.known(w.id) } as ShareItem;
   });
 }
