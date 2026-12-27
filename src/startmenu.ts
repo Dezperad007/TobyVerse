@@ -45,10 +45,10 @@ function actOf(s: Save): number {
   if (actGates(s, 1) && n >= 20) return 2;
   return 1;
 }
-const playable = Object.values(WORLDS).filter(w => w.id !== 'hub' && !w.soon && !w.dev);
+const playable = Object.values(WORLDS).filter(w => w.id !== 'hub' && w.id !== 'observatory' && !w.soon && !w.dev);
 export function slotSummary(s: Save) {
-  const gates = GATES.filter(g => s.gates[g.world]);
-  const visited = playable.filter(w => s.flags['enter:' + w.id] || s.spores[w.id]?.length || s.gates[w.id]).length;
+  const gates = GATES.filter(g => g.world === 'beyond' ? !!s.flags.rune4 : !!s.gates[g.world]);
+  const visited = playable.filter(w => s.flags['enter:' + w.id] || s.spores[w.id]?.length || (w.id === 'beyond' ? !!s.flags.rune4 : !!s.gates[w.id]) || (w.id === 'summerland' && !!s.flags.fifthRuneFound) || (w.id === 'rift' && !!s.flags.riftDone)).length;
   const act = actOf(s);
   const last = gates[gates.length - 1];
   return {

@@ -544,7 +544,7 @@ export function startGame(canvas: HTMLCanvasElement) {
       else if (beats.length) tail();
       else say('Still-Water Garden. Portals travel · Gates open with each world\u2019s rune · L opens the Journal.', 6000);
     } else if (world.id === OBS_ID && !cutsceneSeen('observatoryIntro')) { playCutscene('observatoryIntro'); }
-    else if (world.id === SUMMER_ID && !cutsceneSeen('summerland')) { playCutscene('summerland'); }
+    else if (world.id === SUMMER_ID) { flag('enter:' + SUMMER_ID); if (!cutsceneSeen('summerland')) playCutscene('summerland'); }
     else if (world.enterScript && flag('enter:' + world.id)) { if (world.enterJournal) learn(...world.enterJournal); runScript(world.enterScript); }
     else if (world.boss && !bossBeaten(world) && world.keyHint) say(world.keyHint + ' Find it.', 6000);
     else if (isTouchUI()) say('Move: left thumb • Jump / Spin' + (save.decode ? ' / Decode' : '') + ': buttons • Camera: drag the right side • MENU: top right', 6000);
@@ -568,7 +568,6 @@ export function startGame(canvas: HTMLCanvasElement) {
     if (target.id === OBS_ID && !rune1()) return 'Sealed · wakes with Rune I';
     if (target.tenth && !tenthOpen()) locked = tenthMsg();
     else if (target.door && !doorOpen(target.door)) locked = doorMsg(target.door);
-    else if (target.id === 'act4') locked = doorOpen(4) ? 'Door IV · Act IV is still being built' : doorMsg(4);
     else if (target.soon) locked = target.sealedMsg ?? 'Sealed';
     else if (target.stones && (target.act === 4 ? act4Stones() : target.act === 3 ? act3Stones() : act2Stones()) < target.stones) { const n = target.act === 4 ? act4Stones() : target.act === 3 ? act3Stones() : act2Stones(); locked = `Sealed — bring ${target.stones} Act ${target.act === 4 ? 'IV' : target.act === 3 ? 'III' : 'II'} Gate Stones (${n}/${target.stones})`; }
     else if (target.requires && !save.gates[target.requires]) locked = `Sealed — unlock ${GATES.find(g => g.world === target.requires)!.name}`;
@@ -1290,8 +1289,8 @@ export function startGame(canvas: HTMLCanvasElement) {
         if (world.act === 2) { const n = act2Stones(); learn(world.id);
           if (n >= ACT2_IDS.length) { learn('runeII'); setTimeout(() => say('Rune II wakes. All five Act II Gates glow on the Lily Terrace.', 7000), 3500); }
           else if (n === 2 && !save.gates.drift && ACT2_STD.some(id => id === world.id)) setTimeout(() => say('Two Gate Stones! Drift Lake opens on the Lily Terrace.', 6000), 3500); }
-        if (world.act === 4) { const n = act4Stones(); learn(world.id);
-          if (n >= ACT4_IDS.length) { learn('act4four'); setTimeout(() => say('Four Act IV Gates glow. Beyond the Sky Terrace, the mist over the cloud sea is stirring.', 7000), 3500); } }
+        if (world.act === 4 && world.id !== 'beyond' && world.id !== SUMMER_ID) { const n = act4Stones(); learn(world.id);
+          if (ACT4_IDS.includes(world.id as any) && n >= ACT4_IDS.length) { learn('act4four'); setTimeout(() => say('Four Act IV Gates glow. Beyond the Sky Terrace, the mist over the cloud sea is stirring.', 7000), 3500); } }
         if (world.act === 3) { const n = act3Stones(); learn(world.id);
           if (n >= ACT3_IDS.length) { learn('runeIII'); setTimeout(() => say('Rune III wakes. The Pond in the garden ascends.', 7000), 3500); }
           else if (n === 2 && !save.gates.root && ACT3_STD.some(id => id === world.id)) setTimeout(() => say('Two Act III Gate Stones! The Rootwalker opens on the Ember Terrace.', 6000), 3500); }

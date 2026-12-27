@@ -317,7 +317,7 @@ export const WORLDS: Record<string, WorldDef> = {
     enterJournal: ['shadowface'],
   },
   beyond: {
-    id: 'beyond', name: 'Past the Gates', subtitle: 'the Gate Court and the Shadow Veil', sky: 0x05030c, keyName: 'Fourth Rune', requires: 'emberreach', needsDecode: true, tenth: true,
+    id: 'beyond', act: 4, name: 'Past the Gates', subtitle: 'the Gate Court and the Shadow Veil', sky: 0x05030c, keyName: 'Fourth Rune', requires: 'emberreach', needsDecode: true, tenth: true,
     needsFlag: { flag: 'riftDone', msg: 'Sealed — answer the Mirror Rift first' },
     planets: [
       { id: 'threshold', name: 'Gate Court', shape: 'sphere', pos: [0, 0, 0], size: 14, theme: 'hub', color: 0xb9b08a, decor: { pads: 8, flowers: 8 } },

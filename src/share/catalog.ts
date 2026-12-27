@@ -148,9 +148,9 @@ export function raceItems(generic = false): ShareItem[] {
 
 // ---------- the journey ----------
 export function journeyItem(generic = false): ShareItem {
-  const ws = Object.values(WORLDS).filter(w => w.id !== 'hub' && !w.soon && !w.dev);
-  const visited = ws.filter(w => save.flags['enter:' + w.id] || save.spores[w.id]?.length || save.gates[w.id]).length;
-  const gates = GATES.filter(g => save.gates[g.world]).length, sp = totalSpores(), keepers = save.keepers.length, logs = save.journal.length;
+  const ws = Object.values(WORLDS).filter(w => w.id !== 'hub' && w.id !== 'observatory' && !w.soon && !w.dev);
+  const visited = ws.filter(w => save.flags['enter:' + w.id] || save.spores[w.id]?.length || (w.id === 'beyond' ? !!save.flags.rune4 : !!save.gates[w.id]) || (w.id === 'summerland' && !!save.flags.fifthRuneFound) || (w.id === 'rift' && !!save.flags.riftDone)).length;
+  const gates = GATES.filter(g => g.world === 'beyond' ? !!save.flags.rune4 : !!save.gates[g.world]).length, sp = totalSpores(), keepers = save.keepers.length, logs = save.journal.length;
   const spec: CardSpec = { key: `journey:${sp}:${gates}:${visited}:${keepers}:${logs}`, kind: 'journey', kicker: 'My journey', title: 'Sensei & Hasu', recipe: 'jade curve | duo | fireflies sporesFloat',
     stats: [['spore', String(sp), sp === 1 ? 'Lotus Spore' : 'Lotus Spores'], ['gate', `${gates} / ${GATES.length}`, 'Gates open'], ['world', `${visited} / ${ws.length}`, 'worlds explored'], ['keeper', String(keepers), keepers === 1 ? 'Keeper met' : 'Keepers met'], ['log', `${logs} / ${JOURNAL.length}`, 'journal entries']] };
   if (generic) spec.stats = undefined, spec.kicker = 'TobyVerse · The Quantum Spiral', spec.quote = 'A bushido toad and a lotus-born companion, hopping planet to planet across the Quantum Spiral. Gather Lotus Spores, open the Gates and remember what the pond forgot.';

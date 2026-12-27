@@ -55,7 +55,7 @@ export function memoryScenes(ctx: ObsCtx): { key: string; title: string; on: boo
     if (w.id === 'rift') add('riftAmbush', 'The Mirror Rift · Ambush', !!f.riftAmbush);
     if (w.boss?.intro) add(w.boss.intro, `${w.name} · The Guardian`, !!f['bossIntro:' + w.id]);
     if (w.boss?.win) add(w.boss.win, `${w.name} · Victory`, ctx.bossBeaten(w.id));
-    if (w.keyScript) add(w.keyScript, `${w.name} · ${w.keyName ?? 'Gate Stone'}`, !!f['key:' + w.id]);
+    if (w.keyScript) add(w.keyScript, `${w.name} · ${w.keyName ?? 'Gate Stone'}`, w.id === 'beyond' ? !!(f['key:beyond'] || f['key:rune4'] || f.rune4) : !!f['key:' + w.id]);
   }
   add('origin', 'Hasu, Elder · the Still Sky', ctx.elder());
   add('tenthOpen', 'The Tenth Gate opens', !!f.tenthSeen);

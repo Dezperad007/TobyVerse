@@ -28,7 +28,7 @@ export interface Ctx {
 }
 interface Bolt { m: THREE.Mesh; p: THREE.Vector3; v: THREE.Vector3; life: number; ret?: boolean /* M4: parried, flying home */ }
 interface Ring { m: THREE.Mesh; c: THREE.Vector3; nc: THREE.Vector3; ang: number; sp: number; hit: boolean }
-interface Mark { m: THREE.Mesh; p: THREE.Vector3; n: THREE.Vector3; t: number }
+interface Mark { m: THREE.Mesh; p: THREE.Vector3; n: THREE.Vector3; t: number; msg: string }
 interface Minion { g: THREE.Group; p: THREE.Vector3; alive: boolean }
 interface Copy { rig: Rig; p: THREE.Vector3; real: boolean; fire: number }
 interface Pylon { g: THREE.Group; cage: THREE.Mesh; p: THREE.Vector3; fw: number; down: boolean; high?: boolean }
@@ -103,10 +103,10 @@ export abstract class Boss {
     const nc = center.clone().sub(this.pl.c).normalize(); const m = new THREE.Mesh(new THREE.TorusGeometry(1, 0.16, 4, 48), B(0xff2bd6, { transparent: true, opacity: 0.85 }));
     m.quaternion.setFromUnitVectors(new V(0, 0, 1), nc); this.ctx.wg.add(m); this.rings.push({ m, c: center.clone(), nc, ang: 0.5, sp, hit: false });
   }
-  mark(at: THREE.Vector3) {
+  mark(at: THREE.Vector3, msg = 'Energy blast!') {
     const p = at.clone(); const n = this.surf(p, 0.08, new V()).clone();
     const m = new THREE.Mesh(new THREE.RingGeometry(1.2, 1.6, 20), B(0xff3048, { side: THREE.DoubleSide, forceSinglePass: true, transparent: true })); m.position.copy(p); m.quaternion.setFromUnitVectors(new V(0, 0, 1), n); this.ctx.wg.add(m);
-    this.marks.push({ m, p, n, t: 0 });
+    this.marks.push({ m, p, n, t: 0, msg });
   }
   updateFx(dt: number) {
     const pc = this.pp.clone().addScaledVector(this.ctx.player.upv ?? this.n, 1.0);
@@ -133,7 +133,7 @@ export abstract class Boss {
     }
     for (let i = this.marks.length - 1; i >= 0; i--) {
       const m = this.marks[i]; m.t += dt; (m.m.material as THREE.MeshBasicMaterial).opacity = 0.4 + 0.6 * Math.abs(Math.sin(m.t * 12)); m.m.scale.setScalar(1 - Math.min(0.5, m.t * 0.4));
-      if (m.t > 1.15) { if (this.pp.distanceTo(m.p) < 1.8 && this.height() < 1.6) this.ctx.hurt(m.p, 'Spore bomb!'); this.ctx.sfx('burn'); this.ctx.wg.remove(m.m); this.marks.splice(i, 1); }
+      if (m.t > 1.15) { if (this.pp.distanceTo(m.p) < 1.8 && this.height() < 1.6) this.ctx.hurt(m.p, m.msg); this.ctx.sfx('burn'); this.ctx.wg.remove(m.m); this.marks.splice(i, 1); }
     }
   }
   /** a parried bolt reached its owner (most bosses only flinch; the Tollkeeper and the Ronin Echo take damage) */
@@ -159,11 +159,11 @@ export class Warden extends Boss {
       if (this.t > 3.2) { this.st = 'tele'; this.t = 0; }
     } else if (this.st === 'tele') {
       this.tip = 'It rises — get ready to JUMP the ripple!'; lift = Math.min(1.2, this.t * 2); this.flash = Math.sin(this.t * 30) > 0 ? 0.05 : 0;
-      if (this.t > 0.85) { this.ring(this.p.clone(), 7 + (this.max - this.hp) * 1.6); this.ctx.sfx('purge'); this.st = 'dizzy'; this.t = 0; }
+      if (this.t > 0.95) { this.ring(this.p.clone(), 7 + (this.max - this.hp) * 1.6); this.ctx.sfx('purge'); this.st = 'dizzy'; this.t = 0; }
     } else if (this.st === 'dizzy') {
       this.tip = 'DIZZY — spin it now!'; this.vuln = true;
-      if (this.spinHit(this.p)) { this.damage(); this.vuln = false; if (this.hp <= 0) return this.defeat(); this.ctx.say(`Direct hit! ${this.hp} left.`, 2000); this.st = 'recover'; this.t = 0; }
-      else if (this.t > 2.6) { this.vuln = false; this.st = 'chase'; this.t = 0; }
+      if (this.spinHit(this.p) || this.dashHit(this.p)) { this.damage(); this.vuln = false; if (this.hp <= 0) return this.defeat(); this.ctx.say(`Direct hit! ${this.hp} left.`, 2000); this.st = 'recover'; this.t = 0; }
+      else if (this.t > 3.2) { this.vuln = false; this.st = 'chase'; this.t = 0; }
     } else if (this.st === 'recover') { this.tip = ''; if (this.t > 0.8) { this.st = 'chase'; this.t = 0; } }
     if (!this.vuln) this.deflect(this.p, 'It shrugs off the spin. Hit it while it is dizzy after the slam.');
     this.place(lift);
@@ -192,9 +192,9 @@ export class Sentinel extends Boss {
     const s = this.pl.spot({ a: this.a, b: Math.PI / 2 }); this.p.copy(s.p); this.n.copy(s.n); this.rig.g.position.copy(this.p); this.faceTo(this.rig.g, this.n, this.pp);
     this.tip = this.vuln ? `SHIELD DOWN ${this.shieldT.toFixed(1)}s — spin it!` : 'Shielded. Pulse Decode (F) within 10 m to drop it. Watch for red spore marks.';
     if (this.volleyT > 4.4 - (this.max - this.hp) * 0.7) { this.volleyT = 0; const tg = new V().crossVectors(this.ctx.player.upv ?? Y, Y); if (tg.lengthSq() < 0.01) tg.set(1, 0, 0); tg.normalize();
-      this.mark(this.pp); this.mark(this.pp.clone().addScaledVector(tg, 2.6)); this.mark(this.pp.clone().addScaledVector(tg, -2.6)); }
+      this.mark(this.pp, 'Spore bomb!'); this.mark(this.pp.clone().addScaledVector(tg, 2.6), 'Spore bomb!'); this.mark(this.pp.clone().addScaledVector(tg, -2.6), 'Spore bomb!'); }
     if (this.p.distanceTo(this.pp) < 2.2 && !this.vuln) this.ctx.hurt(this.p, 'The Sentinel shoves you off!');
-    if (this.vuln && this.spinHit(this.p)) {
+    if (this.vuln && (this.spinHit(this.p) || this.dashHit(this.p))) {
       this.damage(); this.shieldT = 0; if (this.hp <= 0) { this.minions.forEach(m => this.ctx.wg.remove(m.g)); this.minions = []; return this.defeat(); }
       this.ctx.say(`Hit! ${this.hp} left — it spat out a spore minion.`, 2400); this.spawnMinion();
     } else if (!this.vuln) this.deflect(this.p, 'The hex shield bounces your spin. Decode first.');
@@ -232,12 +232,12 @@ export class Forge extends Boss {
       case 'idle': this.st = 'rest'; this.t = 0; break;
       case 'rest': this.tip = 'Its eye is about to open…'; this.setPlates(-1); this.caged = true; if (this.t > 1.4 / sp) { this.st = 'eyeOpen'; this.t = 0; } break;
       case 'eyeOpen': this.tip = 'THE EYE OPENS — stand still. Do not move.'; if (this.t > 0.9) { this.st = 'gaze'; this.t = 0; this.seen = false; this.ctx.sfx('tx'); } break;
-      case 'gaze': this.tip = 'Be still…'; if (!this.seen && this.moving()) { this.seen = true; this.ctx.hurt(this.p, 'It saw you move. Patience.'); } if (this.t > 2.2) { this.st = 'warn'; this.t = 0; } break;
+      case 'gaze': this.tip = 'Be still…'; if (this.t > 0.15 && !this.seen && this.moving()) { this.seen = true; this.ctx.hurt(this.p, 'It saw you move. Patience.'); } if (this.t > 2.2) { this.st = 'warn'; this.t = 0; } break;
       case 'warn': this.tip = 'The plates are about to burn — step onto dark crust!'; this.setPlates(2); if (this.t > 1.0) { this.st = 'slam'; this.t = 0; this.ctx.sfx('burn'); } break;
       case 'slam': this.tip = 'Plates burning!'; this.setPlates(1); if (this.t > 2.0 / Math.sqrt(sp)) { this.st = 'vent'; this.t = 0; } break;
       case 'vent': this.tip = this.caged ? 'VENTING — pulse Decode (F) to drop its cage, then spin!' : 'Cage down — SPIN IT!'; this.setPlates(-1); this.vuln = !this.caged;
-        if (this.vuln && this.spinHit(this.p)) { this.damage(); this.vuln = false; this.caged = true; this.grace = 1.6; if (this.hp <= 0) { this.setPlates(0); return this.defeat(); } this.ctx.say(`Hit! ${this.hp} left. It gets faster.`, 2200); this.st = 'rest'; this.t = 0; }
-        else if (this.t > 4.2) { this.vuln = false; this.caged = true; this.st = 'rest'; this.t = 0; } break;
+        if (this.vuln && (this.spinHit(this.p) || this.dashHit(this.p))) { this.damage(); this.vuln = false; this.caged = true; this.grace = 1.6; if (this.hp <= 0) { this.setPlates(0); return this.defeat(); } this.ctx.say(`Hit! ${this.hp} left. It gets faster.`, 2200); this.st = 'rest'; this.t = 0; }
+        else if (this.t > 4.6) { this.vuln = false; this.caged = true; this.st = 'rest'; this.t = 0; } break;
     }
     if (!this.vuln) this.deflect(this.p, this.st === 'vent' ? 'Caged. Decode first.' : 'Wait for it to vent.');
     this.grace = Math.max(0, this.grace - dt);
@@ -313,7 +313,7 @@ export class Shadower extends Boss {
       }
       case 'observed': {
         this.tip = `OBSERVED ${Math.max(0, 4 - this.t).toFixed(1)}s — spin him!`; this.vuln = true; this.surf(this.p, 0.4); this.rig.g.position.copy(this.p); this.faceTo(this.rig.g, this.n.copy(this.surf(this.p.clone(), 0, new V())), this.pp); this.glitchFx(this.rig, 0.3);
-        if (this.spinHit(this.p)) { this.damage(); this.vuln = false; this.hitsP1++;
+        if (this.spinHit(this.p) || this.dashHit(this.p)) { this.damage(); this.vuln = false; this.hitsP1++;
           if (!this.final && this.hitsP1 >= 2) { this.st = 'escape'; this.t = 0; this.clear(); return; }
           if (this.final && this.hitsP1 >= 2) { this.toPhase2(); return; }
           this.ctx.say('Hit! He scatters again…', 2000); this.st = 'recover'; this.t = 0; }
@@ -346,7 +346,7 @@ export class Shadower extends Boss {
       case 'crash': {
         const top = this.pl.spot({ dir: [0, 1, 0] }); const k = Math.min(1, this.t * 2.5); this.p.copy(top.p).addScaledVector(top.n, 7 * (1 - k) + 0.2); this.rig.g.position.copy(this.p);
         this.vuln = k >= 1; this.tip = this.vuln ? `HE FELL — spin him! ${Math.max(0, 5.5 - this.t).toFixed(1)}s` : ''; this.glitchFx(this.rig, 2);
-        if (this.vuln && this.spinHit(this.p)) { this.damage(); this.toPhase3(); }
+        if (this.vuln && (this.spinHit(this.p) || this.dashHit(this.p))) { this.damage(); this.toPhase3(); }
         else if (this.t > 5.5) { this.st = 'crown'; this.t = 0; const p = this.pylons[0]; p.down = false; p.g.visible = true; p.fw = 0; this.ctx.say('He recovered and rebuilt a pylon!', 2500); }
         break;
       }
@@ -379,7 +379,7 @@ export class Shadower extends Boss {
         this.rig.g.position.copy(this.p); this.faceTo(this.rig.g, this.surf(this.p.clone(), 0, new V()).clone(), this.pp); if (this.signs) this.signs.rotation.y += dt * 2;
         this.vuln = this.shieldT > 0; this.tip = this.vuln ? 'Noise stripped — SPIN HIM!' : 'Pinned by the four signs. Pulse Decode (F) to strip his noise.';
         this.rig.parts.ghostA.visible = this.rig.parts.ghostB.visible = !this.vuln;
-        if (this.vuln && this.spinHit(this.p)) { this.damage(); if (this.signs) this.rig.g.remove(this.signs); return this.defeat(); }
+        if (this.vuln && (this.spinHit(this.p) || this.dashHit(this.p))) { this.damage(); if (this.signs) this.rig.g.remove(this.signs); return this.defeat(); }
         if (!this.vuln) this.deflect(this.p, 'Still wrapped in noise. Decode first.');
         if (this.t > 12) { if (this.signs) this.rig.g.remove(this.signs); this.st = 'noise'; this.t = 0; this.ctx.say('He shook off the signs. Again — survive, then be still.', 3000); }
         break;
@@ -657,7 +657,7 @@ export class Tollkeeper extends Boss {
     this.tip = 'Its armor is toll-proof. Spin just as a gold toll bolt reaches you to Parry it back!';
     this.moveToward(this.p, this.pp, 1.6, dt, 0);
     if (this.volleyT > 2.6 - (this.max - this.hp) * 0.3) { this.volleyT = 0; this.bolt(this.p, 5.5 + (this.max - this.hp) * 0.6); this.shots++; }
-    if (this.markT > 4.5) { this.markT = 0; this.mark(this.pp); }
+    if (this.markT > 4.5) { this.markT = 0; this.mark(this.pp, 'Toll blast!'); }
     if (this.p.distanceTo(this.pp) < 1.7) this.ctx.hurt(this.p, 'The toll arm swats you!');
     this.deflect(this.p, 'CLANK. Toll-proof armor — parry a gold bolt back instead.');
     this.vuln = this.bolts.some(b => b.ret); this.place(0);
@@ -690,7 +690,7 @@ export class Rootkit extends Boss {
       if (this.rootT <= 0) this.paintNerves();
     } else { this.tip = 'Spin the glowing nerve to take it back (tether across the Heart if you are far).';
       this.moveToward(this.p, this.pp, 2.4 + (this.max - this.hp) * 0.5, dt, 0);
-      if (this.markT > 2.6) { this.markT = 0; this.mark(this.pp); }
+      if (this.markT > 2.6) { this.markT = 0; this.mark(this.pp, 'Root snare!'); }
       if (this.hp < this.max && this.boltT > 3.5) { this.boltT = 0; this.bolt(this.p, 7); }
       if (this.p.distanceTo(this.pp) < 1.5) this.ctx.hurt(this.p, 'Root tendrils lash you!');
       this.deflect(this.p, 'The tendrils shield it. Take back the glowing nerve first.'); }
@@ -769,7 +769,7 @@ export class ScarabQueen extends Boss {
     if (this.riseT > 0) { this.riseT -= dt; this.tip = 'The sand trembles…'; if (this.riseT <= 0) { this.p.copy(this.pits[this.want].p); this.outT = 3.6; this.ctx.sfx('purge'); } this.place(-0.6 + (0.8 - this.riseT)); return; }
     this.tip = `She waits under the ${PHASE_NAMES[this.want]} pit. Spin the little sundial until it is ${PHASE_NAMES[this.want]}.`;
     if (sun === this.want) { this.riseT = 0.8; return; }
-    this.markT += dt; if (this.markT > 2.4) { this.markT = 0; this.mark(this.pp); }
+    this.markT += dt; if (this.markT > 2.4) { this.markT = 0; this.mark(this.pp, 'Sunburst trap!'); }
     this.moveToward(this.p, this.pp, 2.6, dt, 0); if (this.p.distanceTo(this.pp) < 1.5) this.ctx.hurt(this.p, 'Sand bursts under you!');
     this.place(-1.3);
   }
@@ -870,7 +870,7 @@ export class EpochEater extends Boss {
       if (this.spinHit(this.p) || this.dashHit(this.p)) { this.damage(); this.vuln = false; if (this.hp <= 0) return this.defeat(); this.ctx.say(`The Epoch Eater spits the era back out! ${this.hp} left — now it eats the ${E[this.eaten]} era.`, 3200); } }
     else { this.tip = `It ate the ${E[this.eaten]} era. Spin the era stone on the dais until it is ${E[this.eaten]}.`;
       this.moveToward(this.p, this.pp, 2.4, dt, 0); if (this.boltT > 2.6) { this.boltT = 0; this.bolt(this.p, 6); }
-      if (this.markT > 3.4) { this.markT = 0; this.mark(this.pp); }
+      if (this.markT > 3.4) { this.markT = 0; this.mark(this.pp, 'Temporal blast!'); }
       if (this.p.distanceTo(this.pp) < 1.6) this.ctx.hurt(this.p, 'It bites a year off you!');
       this.deflect(this.p, 'Your spin passes through — it is in another era. Match the era it ate.'); }
     this.place(0.2 * Math.sin(this.t * 3));
@@ -980,13 +980,13 @@ export class Counterfeiter extends Boss {
       if (this.spinHit(m.p, 2.9)) {
         if (m.real && this.trueT > 0) { this.damage(); this.trueT = 0; if (this.hp <= 0) return this.defeat(); this.ctx.say(`The true face cracks! ${this.hp} left — the masks trade places.`, 2600); this.shuffle(); }
         else if (m.real) { this.ctx.sfx('shield'); this.ctx.say('Which face is real? Pulse Decode (F) to see it.', 2200); }
-        else { m.out = 3; m.rig.g.visible = false; this.ctx.sfx('hit'); this.mark(this.pp); this.ctx.say('A forgery! It shatters and forges a false floor under you — move!', 2400); }
+        else { m.out = 3; m.rig.g.visible = false; this.ctx.sfx('hit'); this.mark(this.pp, 'False floor!'); this.ctx.say('A forgery! It shatters and forges a false floor under you — move!', 2400); }
       } });
     if (this.done || this.st === 'dead') return;
     this.p.copy(this.masks.find(m => m.real)!.p);
     this.vuln = this.trueT > 0; this.paintAll();
     this.tip = this.vuln ? `TRUE FACE ${this.trueT.toFixed(1)}s — spin the gold mask!` : 'Three masks, one real. Pulse Decode (F) near them to see the true face.';
-    if (this.markT > 3.2 && this.ctx.player.grounded) { this.markT = 0; this.mark(this.pp); } /* never forge a floor under someone still landing */
+    if (this.markT > 3.2 && this.ctx.player.grounded) { this.markT = 0; this.mark(this.pp, 'False floor!'); } /* never forge a floor under someone still landing */
     if (this.hp < this.max && this.boltT > 2.8) { this.boltT = 0; const f = this.masks.find(m => !m.real && m.out <= 0); if (f) this.bolt(f.p, 7); }
   }
   decode(pos: THREE.Vector3, r: number) { if (!this.masks.some(m => m.p.distanceTo(pos) < r + 3)) return null; this.trueT = 4.5; this.paintAll(); return 'true face shown'; }
@@ -1047,7 +1047,7 @@ export class LastToll extends Boss {
         if (nv && this.rootT <= 0 && pl.spin > 0 && pl.spinId !== nv.hit && nv.p.distanceTo(pl.p) < 2.6) { nv.hit = pl.spinId; this.rootT = 3.8; this.ctx.sfx('restore'); this.ctx.say('The nerve is yours. The echo is rooted — spin it!', 2200); this.paintNerves(); }
         this.vuln = this.rootT > 0;
         if (this.vuln) { this.tip = `ROOTED ${this.rootT.toFixed(1)}s — spin the echo!`; if (this.spinHit(this.p) || this.dashHit(this.p)) { this.lit = (this.lit + 1) % 3; return this.next('The Rootkit echo lets go.'); } if (this.rootT <= 0) this.paintNerves(); }
-        else { this.tip = 'Spin the glowing nerve to take it back.'; this.moveToward(this.p, this.pp, 2.4, dt, 0); if (this.markT > 2.8) { this.markT = 0; this.mark(this.pp); } if (this.p.distanceTo(this.pp) < 1.5) this.ctx.hurt(this.p, 'Root tendrils lash you!'); this.deflect(this.p, 'Take back the glowing nerve first.'); }
+        else { this.tip = 'Spin the glowing nerve to take it back.'; this.moveToward(this.p, this.pp, 2.4, dt, 0); if (this.markT > 2.8) { this.markT = 0; this.mark(this.pp, 'Root snare!'); } if (this.p.distanceTo(this.pp) < 1.5) this.ctx.hurt(this.p, 'Root tendrils lash you!'); this.deflect(this.p, 'Take back the glowing nerve first.'); }
         this.place(0); break; }
       case 3: { // the Counterfeiter's echo: three faces, one real
         this.trueT = Math.max(0, this.trueT - dt); this.spinA += dt * 0.5;
@@ -1059,9 +1059,9 @@ export class LastToll extends Boss {
         paint(this.rig.parts.face, this.trueT > 0 ? 0xffd86b : 0xf0e6cc); this.vuln = this.trueT > 0;
         this.tip = this.vuln ? `TRUE FACE ${this.trueT.toFixed(1)}s — spin the gold mask!` : 'Three faces. Pulse Decode (F) to see the real one.';
         if (this.vuln && this.spinHit(this.p, 2.9)) return this.next('The last echo falls.');
-        for (const m of this.masks) if (m.out <= 0 && this.spinHit(m.p, 2.9)) { m.out = 3; m.rig.g.visible = false; this.ctx.sfx('hit'); this.mark(this.pp); }
+        for (const m of this.masks) if (m.out <= 0 && this.spinHit(m.p, 2.9)) { m.out = 3; m.rig.g.visible = false; this.ctx.sfx('hit'); this.mark(this.pp, 'False floor!'); }
         if (!this.vuln) this.deflect(this.p, 'Which face is real? Decode first.');
-        if (this.markT > 3.4) { this.markT = 0; this.mark(this.pp); }
+        if (this.markT > 3.4) { this.markT = 0; this.mark(this.pp, 'Toll blast!'); }
         break; }
     }
   }

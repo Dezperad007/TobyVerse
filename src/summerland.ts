@@ -40,7 +40,7 @@ const DASH_START = around(SL.lagoon, 0.05, 0, 1, Math.PI), RELAY_START = around(
 const MOTES: D3[] = Array.from({ length: 12 }, (_, k) => around(SL.plaza, 0.22 + (k % 3) * 0.12, k, 12, 0.3));
 
 export const SUMMER_WORLD: WorldDef = {
-  id: SUMMER_ID, name: 'Infinite Summerland', subtitle: 'the open sunlit lands past the fifth rune', sky: 0x3a5a7a, open: true,
+  id: SUMMER_ID, act: 4, name: 'Infinite Summerland', subtitle: 'the open sunlit lands past the fifth rune', sky: 0x3a5a7a, open: true,
   planets: [{ id: 'summer', name: 'Infinite Summerland', shape: 'macro', pos: [0, 0, 0], size: SUMMER_R, amp: 2.4, theme: 'hub', color: 0x7fb85a, decor: { flowers: 46 },
     flats: [{ dir: SL.plaza, r: 0.26 }, { dir: SL.meadow, r: 0.1 }, { dir: SL.lagoon, r: 0.2 }, { dir: SL.terrace, r: 0.18 }, { dir: SL.grove, r: 0.16 }, { dir: SL.lookout, r: 0.07 }] }],
   spawn: { planet: 0, spot: { dir: SL.spawn }, look: { dir: SL.board } },
