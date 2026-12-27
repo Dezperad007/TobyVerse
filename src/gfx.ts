@@ -744,12 +744,12 @@ export class Gfx {
           float sd = max(dot(d, uSun), 0.0); col += uHi > 0.5 ? uSunC * (pow(sd, 900.0) * 1.4 + pow(sd, 60.0) * 0.22 + pow(sd, 8.0) * 0.05) : uSunC * pow(sd, 60.0) * 0.3;
           if (uHi > 0.5) galaxy(col, d, uGal); /* Low: off (keeps the sky pass as cheap as before) */
           if (uRich > 0.5) { /* NB58: sweeping cosmic aurora ribbons & deep-space star shimmer (High desktop only) */
-            float ah = smoothstep(-0.08, 0.35, h) * (1.0 - smoothstep(0.55, 0.92, h));
+            float an = (gn(d * 1.5 + vec3(0.0, uTime * 0.02, 0.0)) - 0.5) * 0.36; float ah = smoothstep(-0.08, 0.35, h + an) * (1.0 - smoothstep(0.55, 0.92, h + an * 0.8)); /* NB60: noise-warped envelope so the ribbon band never has a straight horizontal edge */
             float aw = sin(d.x * 5.2 + d.z * 3.8 + uTime * 0.18 + gn(d * 2.4 + vec3(0.0, uTime * 0.05, 0.0)) * 3.2);
             float rib = pow(max(0.0, 1.0 - abs(aw) * 1.65), 3.0) * ah;
             col += mix(uA, uB, 0.5 + 0.5 * sin(d.z * 3.0 - uTime * 0.12)) * rib * 0.36;
           }
-          if (uHi > 0.5) { float hu = dot(d, normalize(uUp)); col += uAtm * (exp(-abs(hu + 0.04) * 7.0) * 0.8 + exp(-abs(hu + 0.04) * 18.0) * 0.25) * uHz * smoothstep(-0.95, -0.35, hu); } /* NB27b: soft local horizon glow in the planet's atmosphere colour; NB38: smoothstep, not step: the hard cut at hu -0.35 left a visible curved seam across the sky */
+          if (uHi > 0.5) { float hu = dot(d, normalize(uUp)); float dh = hu + 0.18; col += uAtm * (exp(-dh * dh * 1.6) * 0.22) * uHz * smoothstep(-0.95, -0.25, hu); } /* NB27b: soft local horizon glow in the planet's atmosphere colour; NB38: smoothstep, not step: the hard cut at hu -0.35 left a visible curved seam across the sky; NB60: broad C-infinity Gaussian wash instead of the exp(-abs(hu + 0.04)) cusp, whose sharp peak drew a faint straight line across the sky that followed the camera */
           planet(col, d, uP1, uP1a, uP1b, uRing, 1.0);
           planet(col, d, uP2, uP2c, uP2c * 0.55, 0.0, 0.0);
           col += (fract(sin(dot(gl_FragCoord.xy, vec2(12.9898, 78.233))) * 43758.5453) - 0.5) * 0.0045; /* NB37: dither the gradients */
