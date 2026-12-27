@@ -105,8 +105,8 @@ export function setMenu(on: boolean) {
   }
 }
 
-const HINT_NORMAL = '<b>WASD</b> Move · <b>Space</b> Jump · <b>Shift/X</b> Spin · <b>F</b> Interact · <b>Drag / Q·E</b> Orbit · <b>Wheel</b> Zoom · <b>Z / Mid-Click</b> Recenter · <b>Esc</b> Menu';
-const HINT_PLOCK = '<b>Free-Look Active</b> · <b>Mouse</b> Aim · <b>L-Click</b> Spin/Dash · <b>R-Click</b> Interact · <b>Mid-Click</b> Recenter · <b>Esc</b> Release Cursor';
+const HINT_NORMAL = '<b>WASD / R-Hold</b> Move · <b>L-Click / Shift</b> Spin · <b>Space</b> Jump · <b>F</b> Interact · <b>Drag / Q·E</b> Orbit · <b>Wheel</b> Zoom · <b>Z</b> Recenter · <b>Esc</b> Menu';
+const HINT_PLOCK = '<b>Free-Look Active</b> · <b>Mouse</b> Aim · <b>L-Click</b> Spin/Dash · <b>R-Tap</b> Interact · <b>R-Hold</b> Move · <b>Mid-Click</b> Recenter · <b>Esc</b> Release';
 
 function initControlPanel() {
   const sens = document.getElementById('ctrlSens') as HTMLInputElement | null;

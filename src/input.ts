@@ -53,6 +53,10 @@ const keys = new Set<string>();
 let bJumpHeld = false;
 let plockExitAt = -9999;
 let dragCid = -1;
+let dragBtn = -1;
+let rmbHeld = false;
+let plockRmbHeld = false;
+let plockRmbDownAt = 0;
 
 const canvasEl = () => document.getElementById('c') as HTMLCanvasElement | null;
 
@@ -88,6 +92,9 @@ export function clearHeldInputs() {
   keys.clear();
   bJumpHeld = false;
   dragCid = -1;
+  dragBtn = -1;
+  rmbHeld = false;
+  plockRmbHeld = false;
 }
 
 /** M3: jump held down (Space or the touch Jump button): the Fledgling glides while it is held */
@@ -144,6 +151,9 @@ export function initInput() {
     if (!locked) {
       plockExitAt = performance.now();
       dragCid = -1;
+      dragBtn = -1;
+      rmbHeld = false;
+      plockRmbHeld = false;
     }
     document.body.classList.toggle('plock', locked);
   });
@@ -177,7 +187,7 @@ export function initInput() {
   zone.addEventListener('pointerup', end); zone.addEventListener('pointercancel', end); zone.addEventListener('lostpointercapture', end);
   addEventListener('blur', release); document.addEventListener('visibilitychange', () => { if (document.hidden) release(); });
   (input as any)._touch = () => [tx, ty];
-  (input as any)._release = () => { release(); bJumpHeld = false; dragCid = -1; };
+  (input as any)._release = () => { release(); bJumpHeld = false; dragCid = -1; dragBtn = -1; rmbHeld = false; plockRmbHeld = false; };
 
   const press = (id: string, k: 'jump' | 'spin' | 'decode' | 'ride') => { const el = document.getElementById(id)!; el.addEventListener('pointerdown', e => { e.preventDefault(); input[k] = true; el.classList.add('down'); try { navigator.vibrate?.(8); } catch { /* no haptics */ } }); for (const ev of ['pointerup', 'pointercancel', 'pointerleave', 'lostpointercapture']) el.addEventListener(ev, () => el.classList.remove('down')); };
   { const bj = document.getElementById('bJump')!; bj.addEventListener('pointerdown', () => { bJumpHeld = true; }); for (const ev of ['pointerup', 'pointercancel', 'pointerleave', 'lostpointercapture']) bj.addEventListener(ev, () => { bJumpHeld = false; }); addEventListener('blur', () => { bJumpHeld = false; });
@@ -195,7 +205,7 @@ export function initInput() {
     if (isPointerLocked()) {
       if (blocked()) return;
       if (e.button === 0) input.spin = true;
-      else if (e.button === 2) input.decode = true;
+      else if (e.button === 2) { plockRmbHeld = true; plockRmbDownAt = performance.now(); }
       else if (e.button === 1) { e.preventDefault(); input.camRecenter = true; }
       return;
     }
@@ -209,7 +219,10 @@ export function initInput() {
       enterPointerLock();
       return;
     }
+    // NB62: Right-click hold (2-finger click & hold on trackpad) moves forward and steers camera
+    if (e.pointerType === 'mouse' && e.button === 2 && !blocked()) rmbHeld = true;
     dragCid = e.pointerId;
+    dragBtn = e.pointerType === 'mouse' ? e.button : -1;
     lx = sx = e.clientX;
     ly = sy = e.clientY;
     st = performance.now();
@@ -227,10 +240,12 @@ export function initInput() {
       input.camPitch += my * 0.0036 * p.sensitivity * ySign;
       return;
     }
+    if (rmbHeld && e.pointerType === 'mouse' && (e.buttons & 2) === 0) rmbHeld = false;
     if (e.pointerId !== dragCid) return;
     const dx = e.clientX - lx, dy = e.clientY - ly;
     moved = Math.max(moved, Math.hypot(e.clientX - sx, e.clientY - sy));
-    if (moved > (coop() ? 10 : 3) && !blocked()) {
+    const dragThresh = coop() ? 10 : dragBtn === 0 ? 6 : 3;
+    if (moved >= dragThresh && !blocked()) {
       const p = getControlPrefs();
       const ySign = p.invertY ? -1 : 1;
       input.camYaw += dx * 0.006 * p.sensitivity;
@@ -241,14 +256,30 @@ export function initInput() {
   });
 
   const up = (e: PointerEvent) => {
+    if (isPointerLocked() && e.button === 2) {
+      if (e.type === 'pointerup' && plockRmbHeld && !blocked() && performance.now() - plockRmbDownAt < 180) {
+        input.decode = true;
+      }
+      plockRmbHeld = false;
+      return;
+    }
+    if (e.button === 2 || (e.pointerType === 'mouse' && (e.buttons & 2) === 0)) rmbHeld = false;
     if (e.pointerId !== dragCid) return;
+    const btn = dragBtn;
     dragCid = -1;
-    if (e.type === 'pointerup' && coop() && !blocked() && moved < 10 && performance.now() - st < 350) {
-      p2.tap = { x: e.clientX, y: e.clientY };
+    dragBtn = -1;
+    if (e.type === 'pointerup' && !blocked()) {
+      if (coop() && moved < 10 && performance.now() - st < 350) {
+        p2.tap = { x: e.clientX, y: e.clientY };
+      } else if (!coop() && btn === 0 && e.pointerType === 'mouse' && moved < 6 && performance.now() - st < 400) {
+        // NB62: Quick Left-Click tap triggers Spin Attack / Air Bushido Dash (dragging >=6px orbits without spinning)
+        input.spin = true;
+      }
     }
   };
   addEventListener('pointerup', up);
   addEventListener('pointercancel', up);
+  addEventListener('mouseup', e => { if (e.button === 2) { rmbHeld = false; plockRmbHeld = false; } });
 
   // Mouse wheel / trackpad zoom over the 3D canvas (normalized across pixel / line / page modes)
   addEventListener('wheel', e => {
@@ -278,6 +309,7 @@ export function pollAxes() {
   if (keys.has('KeyD') || (!c && keys.has('ArrowRight'))) x += 1;
   if (keys.has('KeyW') || (!c && keys.has('ArrowUp'))) y += 1;
   if (keys.has('KeyS') || (!c && keys.has('ArrowDown'))) y -= 1;
+  if (rmbHeld || (isPointerLocked() && plockRmbHeld && performance.now() - plockRmbDownAt >= 180)) y += 1;
   const [tx, ty] = blocked() ? [0, 0] : (input as any)._touch();
   if (blocked()) { input.x = 0; input.y = 0; return; }
   x += tx; y += ty;
