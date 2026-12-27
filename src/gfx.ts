@@ -164,7 +164,7 @@ export function planetMaterial(theme: Theme): THREE.MeshToonMaterial {
       ${hi ? `{ /* M15 High: procedural bump from world-space noise (tactile ground, no textures) */
         vec3 w = vWP * 2.2; float e = 0.15; float h0 = gn(w), hx = gn(w + vec3(e, 0.0, 0.0)), hy = gn(w + vec3(0.0, e, 0.0)), hz = gn(w + vec3(0.0, 0.0, e));
         vec3 gW = vec3(hx - h0, hy - h0, hz - h0) / e; vec3 gV = (viewMatrix * vec4(gW, 0.0)).xyz; gV -= normal * dot(gV, normal);
-        normal = normalize(normal - gV * 0.22);
+        normal = normalize(normal - gV * 0.30);
       }` : ''}`)
       .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
       {
@@ -177,14 +177,17 @@ export function planetMaterial(theme: Theme): THREE.MeshToonMaterial {
             vec3 q = w * 0.55 + vec3(uTime * 0.12, -uTime * 0.08, uTime * 0.1);
             float ca = gn(q) * gn(q * 1.9 + 3.1); float cs = smoothstep(0.18, 0.32, ca) - smoothstep(0.32, 0.5, ca);
             float rg = pow(0.5 + 0.5 * sin(length(w.xz - vec2(3.0, -2.0)) * 1.6 - uTime * 1.8), 12.0) * gn(w * 0.3 + uTime * 0.05);
-            float spk = pow(max(cs, 0.0), 1.6) * 0.42; totalEmissiveRadiance += (vec3(0.35, 0.85, 0.92) * (cs * 0.34 + rg * 0.26) + vec3(0.65, 0.95, 1.0) * spk) * wet * (TH == 0 ? 0.58 : 0.92); /* NB57: luminous water caustics */
+            float foam = smoothstep(0.02, 0.10, vColor.b - vColor.r) * (1.0 - smoothstep(0.11, 0.26, vColor.b - vColor.r));
+            float fWave = smoothstep(0.35, 0.72, gn(w * 2.1 + vec3(uTime * 0.35, 0.0, -uTime * 0.28)));
+            float spk = pow(max(cs, 0.0), 1.5) * 0.48;
+            totalEmissiveRadiance += (vec3(0.32, 0.86, 0.96) * (cs * 0.38 + rg * 0.28) + vec3(0.72, 0.97, 1.0) * spk) * wet * (TH == 0 ? 0.62 : 0.95) + vec3(0.75, 0.96, 1.0) * foam * fWave * (TH == 0 ? 0.32 : 0.46); /* NB58: shoreline foam + layered caustics */
           }` : ''}
         }
         if (TH == 2) { // mycelium bioluminescence: thin veins with slow travelling pulses
           float n = gn(w * 0.7) ${hi ? '+ 0.5 * gn(w * 1.9)' : ''};
           float vein = 1.0 - smoothstep(0.0, ${hi ? '0.03' : '0.04'}, abs(n - ${hi ? '0.75' : '0.5'}));
           float pulse = 0.35 + 0.65 * pow(0.5 + 0.5 * sin(uTime * 1.6 - length(w) * 0.35 + n * 6.0), 3.0);
-          totalEmissiveRadiance += mix(vec3(0.2, 0.95, 0.85), vec3(0.75, 0.45, 1.0), gn(w * 0.07)) * vein * pulse * 0.55;
+          totalEmissiveRadiance += mix(vec3(0.18, 0.98, 0.88), vec3(0.82, 0.42, 1.0), gn(w * 0.09)) * vein * pulse * 0.72;
         }
         if (TH == 3) { // ember: lava cracks that breathe
           vec3 fl = vec3(sin(uTime * 0.11) * 0.6, uTime * 0.09, cos(uTime * 0.07) * 0.6); // slow lava drift
@@ -197,8 +200,8 @@ export function planetMaterial(theme: Theme): THREE.MeshToonMaterial {
             vec3 fq = w * 0.22 + vec3(0.0, -uTime * 0.05, uTime * 0.035); float rv = gn(fq) + 0.35 * gn(fq * 2.7 + vec3(uTime * 0.08, 0.0, 0.0));
             float river = 1.0 - smoothstep(0.0, 0.075, abs(rv - 0.68));
             float flow = 0.6 + 0.4 * sin(dot(w, vec3(0.5, 0.3, 0.4)) * 1.3 - uTime * 2.2 + rv * 9.0);
-            totalEmissiveRadiance += mix(vec3(1.0, 0.32, 0.04), vec3(1.0, 0.85, 0.35), pow(river, 4.0)) * river * flow * 1.35;
-            diffuseColor.rgb *= 1.0 - river * 0.6; }` : ''} /* Low: off */
+            totalEmissiveRadiance += mix(vec3(1.0, 0.34, 0.04), vec3(1.0, 0.92, 0.48), pow(river, 3.2)) * river * flow * 1.5;
+            diffuseColor.rgb *= 0.88 * (1.0 - river * 0.65); }` : ''} /* Low: off */
         }
       }`)
       .replace('#include <opaque_fragment>', `{
@@ -210,7 +213,7 @@ export function planetMaterial(theme: Theme): THREE.MeshToonMaterial {
         vec3 Ld = vec3(0.0, 1.0, 0.0);
         #endif
         // crisp cartoon rim: a band at the silhouette, brighter on the sun side
-        outgoingLight += uRim * smoothstep(0.55, 0.95, fr) * (0.16 + 0.30 * lit);
+        outgoingLight += uRim * smoothstep(0.48, 0.94, fr) * (0.20 + 0.38 * lit);
         #if TH <= 1
         { // water: noise-broken sun glints + a broad sheen on the bluer low-lying colours
           float wet = smoothstep(0.05, 0.25, vColor.b - vColor.r);
@@ -477,7 +480,7 @@ export function bossShade(root: THREE.Object3D) {
             vec3 hv = normalize(L1 + v);
             float spec = smoothstep(0.84, 0.94, max(dot(n, hv), 0.0)) * ${hiQ ? '0.36' : '0.24'};
             float fr = pow(1.0 - clamp(abs(dot(n, v)), 0.0, 1.0), ${hiQ ? '2.2' : '2.5'});
-            outgoingLight = mix(outgoingLight * vec3(0.36, 0.34, 0.56), outgoingLight * 1.18, band) + vec3(spec) * mix(vec3(1.0), uHeroRim, 0.35);
+            outgoingLight = mix(outgoingLight * vec3(0.28, 0.27, 0.48), outgoingLight * 1.22, band) + vec3(spec * 1.22) * mix(vec3(1.0), uHeroRim, 0.38);
             ${hiQ ? 'vec3 iri = 0.5 + 0.5 * cos(6.2831 * (vec3(0.0, 0.33, 0.67) + fr * 0.65 + n.y * 0.25)); outgoingLight += mix(uHeroRim, iri, 0.32) * fr * 0.68;' : 'outgoingLight += uHeroRim * fr * 0.50;'} }
 #include <opaque_fragment>`); };
       mt.customProgramCacheKey = () => 'bossShade57_' + (hiQ ? 'h' : 'l'); mt.needsUpdate = true; } });
@@ -740,6 +743,12 @@ export class Gfx {
           // sun corona
           float sd = max(dot(d, uSun), 0.0); col += uHi > 0.5 ? uSunC * (pow(sd, 900.0) * 1.4 + pow(sd, 60.0) * 0.22 + pow(sd, 8.0) * 0.05) : uSunC * pow(sd, 60.0) * 0.3;
           if (uHi > 0.5) galaxy(col, d, uGal); /* Low: off (keeps the sky pass as cheap as before) */
+          if (uRich > 0.5) { /* NB58: sweeping cosmic aurora ribbons & deep-space star shimmer (High desktop only) */
+            float ah = smoothstep(-0.08, 0.35, h) * (1.0 - smoothstep(0.55, 0.92, h));
+            float aw = sin(d.x * 5.2 + d.z * 3.8 + uTime * 0.18 + gn(d * 2.4 + vec3(0.0, uTime * 0.05, 0.0)) * 3.2);
+            float rib = pow(max(0.0, 1.0 - abs(aw) * 1.65), 3.0) * ah;
+            col += mix(uA, uB, 0.5 + 0.5 * sin(d.z * 3.0 - uTime * 0.12)) * rib * 0.36;
+          }
           if (uHi > 0.5) { float hu = dot(d, normalize(uUp)); col += uAtm * (exp(-abs(hu + 0.04) * 7.0) * 0.8 + exp(-abs(hu + 0.04) * 18.0) * 0.25) * uHz * smoothstep(-0.95, -0.35, hu); } /* NB27b: soft local horizon glow in the planet's atmosphere colour; NB38: smoothstep, not step: the hard cut at hu -0.35 left a visible curved seam across the sky */
           planet(col, d, uP1, uP1a, uP1b, uRing, 1.0);
           planet(col, d, uP2, uP2c, uP2c * 0.55, 0.0, 0.0);
@@ -771,7 +780,7 @@ export class Gfx {
     }
     const qvs = `varying vec2 vUv; void main(){ vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }`;
     // soft glow from the brightest parts of the frame (on top of the selective bloom layer)
-    this.brightM = new THREE.ShaderMaterial({ uniforms: { tMap: { value: null }, uPx: { value: new THREE.Vector2() }, uTh: { value: 0.74 }, uK: { value: 0.62 } }, depthTest: false, depthWrite: false, transparent: true, blending: THREE.AdditiveBlending, toneMapped: false,
+    this.brightM = new THREE.ShaderMaterial({ uniforms: { tMap: { value: null }, uPx: { value: new THREE.Vector2() }, uTh: { value: 0.78 }, uK: { value: 0.56 } }, depthTest: false, depthWrite: false, transparent: true, blending: THREE.AdditiveBlending, toneMapped: false,
       vertexShader: qvs, fragmentShader: `uniform sampler2D tMap; uniform vec2 uPx; uniform float uTh, uK; varying vec2 vUv;
         vec3 bp(vec2 o){ vec3 c = texture2D(tMap, vUv + o * uPx).rgb; float l = max(c.r, max(c.g, c.b)); return c * smoothstep(uTh, 1.0, l); }
         void main(){ vec3 s = (bp(vec2(-1.0, -1.0)) + bp(vec2(1.0, -1.0)) + bp(vec2(-1.0, 1.0)) + bp(vec2(1.0, 1.0))) * 0.25; gl_FragColor = vec4(s * uK, 1.0); }` });
@@ -803,7 +812,7 @@ export class Gfx {
             s *= 1.0 - uCor * 0.06 * (0.5 + 0.5 * sin(gl_FragCoord.y * 1.7 + uTime * 30.0)); }
           vec3 b = pow(max(texture2D(tA, vUv).rgb, 0.0), vec3(2.2)) * 0.6 + pow(max(texture2D(tB, vUv).rgb, 0.0), vec3(2.2)) * 0.9; b = b / (1.0 + b * 0.5);
           b = pow(b, vec3(1.0 / 2.2));
-          float sl = dot(s, vec3(0.2126, 0.7152, 0.0722)); b *= 1.0 - 0.45 * smoothstep(0.62, 1.0, sl); /* NB37: bloom eases off over already-bright areas, so lit glass and sunlit sand keep their detail */
+          float sl = dot(s, vec3(0.2126, 0.7152, 0.0722)); b *= 1.0 - 0.55 * smoothstep(0.56, 0.98, sl); /* NB37: bloom eases off over already-bright areas, so lit glass and sunlit sand keep their detail */
           vec3 o = s + b * (1.0 - s * 0.6); // between add and screen: glows bloom without blowing out
           float l = dot(o, vec3(0.2126, 0.7152, 0.0722)); o = mix(vec3(l), o, uSat);
           o = clamp(o, 0.0, 1.0); o = mix(o, o * o * (3.0 - 2.0 * o), uCon);

@@ -119,6 +119,11 @@ export function buildKeeper(kind: KeeperKind): Rig {
     for (let i = 0; i < 9; i++) { const a = i / 9 * Math.PI * 2; const st = mesh(new THREE.OctahedronGeometry(0.045 + (i % 3) * 0.012), hi, Math.cos(a) * 0.95, Math.sin(i * 1.7) * 0.35, Math.sin(a) * 0.95); sp.add(st); } }
   if (kind === 'og') { const shine = mesh(new THREE.CircleGeometry(0.2, 16), B(0xe6f6ff, { transparent: true, opacity: 0.75, toneMapped: false }), -0.34, 0.36, 0.54); shine.rotation.y = -0.5; shine.scale.y = 0.7; rig.add(shine);
     const tuft = mesh(new THREE.ConeGeometry(0.06, 0.22, 8), B(tn.light, { toneMapped: false }), 0, 0.68, 0.05); rig.add(tuft); extra.push(tuft); }
+  if (GQ.level === 'high') {
+    const runeCol = kind === 'satoby' ? 0xffe47a : kind === 'hush' ? 0x7ef4ff : 0x58f89a;
+    const runeRing = mesh(new THREE.TorusGeometry(0.62, 0.022, 4, 24), B(runeCol, { transparent: true, opacity: 0.78, depthWrite: false }), 0, 0.05, 0);
+    runeRing.rotation.x = Math.PI / 2 + 0.22; runeRing.userData.noOutline = true; (extra[0] ?? rig).add(runeRing);
+  }
   return { g, parts: { body, mouth, rig, earL: ears[0], earR: ears[1], eyeL: eyes[0], eyeR: eyes[1], tail, extra: extra[0] ?? rig } };
 }
 /** idle: a soft bob and breath, ear twitches, tail sway, a blink every few seconds, and the kind's accent in motion */
@@ -184,10 +189,10 @@ const HASU_FS = `uniform vec3 uC; uniform vec3 uRim; uniform float uGloss, uShee
       vec3 env = mix(vec3(0.10, 0.20, 0.16), vec3(0.62, 0.86, 0.78), smoothstep(-0.3, 0.9, R.y));
       col += env * (0.04 + 0.30 * pow(1.0 - nv, 4.0)) * uGloss;
       col += vec3(0.9, 1.0, 0.95) * smoothstep(0.80, 0.93, dot(R, normalize(vec3(0.45, 0.55, 0.70)))) * 0.14 * uGloss;
-      col += base * base * smoothstep(-0.25, 0.1, d) * (1.0 - smoothstep(0.1, 0.55, d)) * 0.55 * uSheen; // glowing leaf edge on the terminator
+      col += mix(base * base, vec3(0.45, 1.0, 0.65), 0.28) * smoothstep(-0.28, 0.12, d) * (1.0 - smoothstep(0.12, 0.58, d)) * 0.72 * uSheen; // NB58: richer jade subsurface terminator glow
     }
     col += mix(base, vec3(1.0), 0.6) * pow(1.0 - nv, 2.0) * 0.22 * uSheen;
-    col += uRim * fr * (0.26 + 0.05 * sin(uTime * 2.1)) * (0.5 + 0.5 * lit);
+    col += uRim * fr * (0.36 + 0.08 * sin(uTime * 2.4)) * (0.55 + 0.45 * lit);
     float a = uOp; if (uSoft > 0.5) a *= smoothstep(0.5, 0.18, length(vU - 0.5));
     gl_FragColor = vec4(col, a);
     #include <colorspace_fragment>

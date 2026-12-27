@@ -139,7 +139,7 @@ export function wardenDeco() {
     [cyl(1.16, 1.56, 0.36, lo ? 8 : 14).translate(0, 0.46, 0), 0x161a24],
     [tor(1.22, 0.09, 5, lo ? 12 : 24).rotateX(Math.PI / 2).translate(0, 0.66, 0), 0xd4a43a],
     // Sculpted obsidian sentinel chest & pauldrons rising above the core
-    [cyl(0.64, 0.92, 0.95, lo ? 6 : 10).translate(0, 1.25, 0), 0x141822],
+    [cyl(0.64, 0.92, 0.95, lo ? 6 : 10).translate(0, 1.25, 0), 0x0d121c],
     [cone(0.54, 0.85, lo ? 6 : 8).rotateY(Math.PI / 4).translate(0, 2.28, 0), 0x111520],
     // Brow visor & golden forehead diadem
     [box(1.14, 0.15, 0.3).translate(0, 1.62, 0.58), 0x1d2432],
@@ -202,53 +202,54 @@ export function wardenDeco() {
   return attachAnim(root, { petals, ringA, aura, ringASpeed: 0.75 });
 }
 
-/** NB57 Mycelium Sentinel: bioluminescent crimson-magenta multi-tier fungal crown, glowing gill rings & violet crystal prism */
+/** NB58 Mycelium Sentinel: sculpted obsidian-plum fungal dome, crisp bioluminescent cyan/magenta gills, glowing eye sigil & orbiting spore tendrils */
 export function sentinelDeco() {
   const lo = bLite();
   const root = new THREE.Group();
   root.userData.deco = true;
 
   const p: P[] = [
-    // Sculpted bioluminescent upper crimson-magenta mushroom cap overlay
-    [new THREE.SphereGeometry(1.68, lo ? 10 : 18, lo ? 6 : 10, 0, Math.PI * 2, 0, Math.PI * 0.52).scale(1.06, 0.88, 1.06).translate(0, 1.38, 0), 0x8a1044],
-    // Radiant glowing magenta cap rim & cyan/jade under-cap gill rings
-    [tor(1.68, 0.1, 5, lo ? 14 : 28).rotateX(Math.PI / 2).translate(0, 1.4, 0), 0xff44a8],
-    [tor(1.24, 0.09, 4, lo ? 12 : 24).rotateX(Math.PI / 2).translate(0, 1.28, 0), 0x36f4c8],
-    // Trunk chitin armor rings & visor brow
-    [tor(0.68, 0.1, 4, lo ? 10 : 18).rotateX(Math.PI / 2).translate(0, 1.18, 0), 0x3a2458],
-    [tor(0.84, 0.11, 4, lo ? 10 : 18).rotateX(Math.PI / 2).translate(0, 0.18, 0), 0x221634],
-    [box(1.04, 0.15, 0.28).translate(0, 1.22, 0.58), 0x181026],
-    // Spire finial crystal on cap apex
-    [oct(0.28, 0).scale(0.8, 1.6, 0.8).translate(0, 2.98, 0), 0xff5ce6],
+    // Deep sculpted obsidian-plum outer mushroom dome (high contrast, never washes out in bloom!)
+    [new THREE.SphereGeometry(1.72, lo ? 10 : 18, lo ? 6 : 10, 0, Math.PI * 2, 0, Math.PI * 0.52).scale(1.06, 0.90, 1.06).translate(0, 1.38, 0), 0x220c28],
+    // Secondary dark-obsidian armored crown tier
+    [new THREE.SphereGeometry(1.18, lo ? 8 : 14, lo ? 5 : 8, 0, Math.PI * 2, 0, Math.PI * 0.45).translate(0, 2.02, 0), 0x16081c],
+    // Crisp glowing magenta cap edge trim & glowing jade-cyan under-cap gill ring
+    [tor(1.72, 0.075, 5, lo ? 14 : 28).rotateX(Math.PI / 2).translate(0, 1.40, 0), 0xff36b0],
+    [tor(1.26, 0.08, 4, lo ? 12 : 24).rotateX(Math.PI / 2).translate(0, 1.28, 0), 0x32f4c8],
+    // Dark obsidian trunk collar & root armor
+    [tor(0.70, 0.11, 4, lo ? 10 : 18).rotateX(Math.PI / 2).translate(0, 1.18, 0), 0x28183e],
+    [tor(0.88, 0.12, 4, lo ? 10 : 18).rotateX(Math.PI / 2).translate(0, 0.18, 0), 0x181026],
+    // Recessed obsidian brow visor + piercing glowing cyan forehead sigil
+    [box(1.10, 0.18, 0.30).translate(0, 1.24, 0.58), 0x10081a],
+    [oct(0.20, 0).scale(0.85, 1.35, 0.65).translate(0, 1.62, 1.45), 0x36f4ff],
+    // Obsidian-magenta apex spire crystal
+    [cone(0.22, 0.72, 5).translate(0, 3.04, 0), 0x180a22],
+    [oct(0.20, 0).scale(0.8, 1.4, 0.8).translate(0, 3.42, 0), 0xff48d8],
   ];
   const rn = lo ? 5 : 8;
   for (let i = 0; i < rn; i++) {
     const a = (i / rn) * Math.PI * 2;
-    // Sculpted gnarled dark-violet root tendrils
-    p.push([cone(0.24, 0.98, 5).rotateZ(0.58).rotateY(a).translate(Math.cos(a) * 0.78, 0.36, Math.sin(a) * 0.78), 0x241838]);
-    // Glowing gill ribs under cap
-    p.push([box(0.08, 0.14, 0.92).rotateY(-a + Math.PI / 2).translate(Math.cos(a) * 1.12, 1.34, Math.sin(a) * 1.12), i % 2 === 0 ? 0xff4ce0 : 0x36f4c8]);
+    // Sculpted gnarled dark-obsidian root buttresses
+    p.push([cone(0.26, 1.05, 5).rotateZ(0.58).rotateY(a).translate(Math.cos(a) * 0.80, 0.38, Math.sin(a) * 0.80), 0x1a1028]);
+    // Raised pleated obsidian ribs across the cap + crisp bioluminescent spots
+    p.push([box(0.11, 0.14, 0.96).rotateX(-0.52).rotateY(-a + Math.PI / 2).translate(Math.cos(a) * 1.18, 2.02, Math.sin(a) * 1.18), 0x14081c]);
+    p.push([oct(0.14, 0).translate(Math.cos(a + 0.35) * 1.42, 1.88, Math.sin(a + 0.35) * 1.42), i % 2 === 0 ? 0xff44c8 : 0x36f4c8]);
   }
   root.add(deco(p));
 
-  // Animated orbiting glowing pink-violet & jade spore ring + motes
+  // Animated orbiting spore ring + floating glowing jade & magenta spore motes
   const ringParts: P[] = [
-    [tor(2.15, 0.05, 4, lo ? 14 : 28).rotateX(Math.PI / 2 + 0.28).translate(0, 1.65, 0), 0xff5ce6],
+    [tor(2.18, 0.045, 4, lo ? 14 : 28).rotateX(Math.PI / 2 + 0.28).translate(0, 1.62, 0), 0xff44cc],
   ];
   const mn = lo ? 4 : 8;
   for (let i = 0; i < mn; i++) {
     const a = (i / mn) * Math.PI * 2;
-    ringParts.push([oct(0.14, 0).translate(Math.cos(a) * 2.15, 1.65 + Math.sin(a) * 0.55, Math.sin(a) * 2.15), i % 2 === 0 ? 0x36f4c8 : 0xff70f0]);
+    ringParts.push([oct(0.13, 0).translate(Math.cos(a) * 2.18, 1.62 + Math.sin(a * 2) * 0.42, Math.sin(a) * 2.18), i % 2 === 0 ? 0x36f4c8 : 0xff5ce6]);
   }
   const ringA = deco(ringParts);
   root.add(ringA);
 
-  let aura: THREE.Object3D | undefined;
-  if (!lo) {
-    aura = auraMesh(new THREE.IcosahedronGeometry(2.35, 0).translate(0, 1.48, 0), 0x9830e8, 0.07);
-    root.add(aura);
-  }
-  return attachAnim(root, { ringA, aura, ringASpeed: 1.05 });
+  return attachAnim(root, { ringA, ringASpeed: 1.05 });
 }
 
 /** NB57 Forge Warden: volcanic obsidian furnace colossus, molten-amber ribs, counter-rotating ember-rune rings & twin flame jets */
@@ -588,70 +589,85 @@ export function rootDeco() {
 }
 
 /** Rimewyrm head: sculpted glacial dragon jaws with ice fangs, swept crystal horns & layered frost-mane */
-/** NB57 Rimewyrm head: sculpted crystalline glacial dragon snout, jagged ice crown horns, luminous cyan eyes & frost plume */
+/** NB58 Rimewyrm head: commanding glacial-obsidian armored dragon head & jaw, glowing cyan eyes, swept ice horns & frost aura */
 export function rimeHeadDeco() {
   const lo = bLite();
   const root = new THREE.Group();
   root.userData.deco = true;
 
   const p: P[] = [
-    // Sculpted upper & lower crystalline dragon snout
-    [cone(0.72, 2.15, 6).rotateX(Math.PI / 2).translate(0, 0.92, 0.85), 0xb8e4ff],
-    [cone(0.52, 1.65, 5).rotateX(Math.PI / 2).translate(0, 0.56, 0.72), 0x7cbce8],
-    // Crystalline brow armor & luminous glacial eyes
-    [box(0.96, 0.16, 0.52).translate(0, 1.54, 0.96), 0xe8f8ff],
-    // Nasal ice horn
-    [cone(0.11, 0.52, 4).rotateX(0.35).translate(0, 1.38, 1.52), 0xffffff],
+    // Sculpted dark glacial-obsidian upper skull & armored dragon snout (elevated for commanding silhouette!)
+    [cone(0.86, 2.55, 6).rotateX(Math.PI / 2).translate(0, 1.42, 0.92), 0x132238],
+    [box(1.12, 0.48, 1.35).translate(0, 1.56, 0.15), 0x101c2e],
+    // Articulated dark-obsidian lower jaw (angled slightly open in a roar)
+    [cone(0.56, 1.85, 5).rotateX(Math.PI / 2 + 0.16).translate(0, 0.88, 0.86), 0x1a2e4a],
+    // Translucent frost-cyan snout ridge & nasal horn
+    [box(0.24, 0.24, 1.55).translate(0, 1.82, 0.98), 0x7ef4ff],
+    [cone(0.14, 0.68, 4).rotateX(0.32).translate(0, 1.86, 1.78), 0xdcf8ff],
+    // Obsidian neck armor collar
+    [cyl(0.78, 0.98, 0.85, lo ? 6 : 8).rotateX(Math.PI / 2).translate(0, 1.32, -0.72), 0x122036],
   ];
   for (const sx of [-1, 1]) {
-    // Swept jagged crystalline crown horns (double tier)
-    p.push([cone(0.18, 1.65, 5).rotateX(-0.92).rotateZ(-sx * 0.28).translate(sx * 0.48, 2.04, -0.26), 0xf4fcff]);
-    p.push([cone(0.12, 1.15, 4).rotateX(-1.18).rotateZ(-sx * 0.58).translate(sx * 0.76, 1.72, -0.34), 0x7fe8ff]);
+    // Swept double-tier crystalline frost-cyan & obsidian dragon crown horns
+    p.push([cone(0.20, 1.95, 5).rotateX(-0.88).rotateZ(-sx * 0.26).translate(sx * 0.56, 2.56, -0.32), 0x7ef4ff]);
+    p.push([cone(0.15, 1.45, 4).rotateX(-1.12).rotateZ(-sx * 0.58).translate(sx * 0.86, 2.16, -0.38), 0x1a2f4d]);
+    // Recessed dark brow ridges + piercing glowing frost-cyan dragon eyes
+    p.push([box(0.38, 0.16, 0.46).rotateZ(-sx * 0.22).translate(sx * 0.48, 1.84, 1.05), 0x0c1524]);
+    p.push([oct(0.20, 0).scale(1.15, 0.72, 1.3).translate(sx * 0.48, 1.66, 1.18), 0x00f6ff]);
     // Razor glacial fangs
-    p.push([cone(0.085, 0.44, 4).rotateX(Math.PI).translate(sx * 0.34, 0.76, 1.36), 0xffffff]);
-    p.push([cone(0.065, 0.32, 4).rotateX(Math.PI).translate(sx * 0.26, 0.74, 1.02), 0xd8f4ff]);
-    // Glowing ice-blue eyes
-    p.push([oct(0.18, 0).scale(1.1, 0.75, 1.2).translate(sx * 0.42, 1.36, 1.18), 0x36f4ff]);
+    p.push([cone(0.095, 0.48, 4).rotateX(Math.PI).translate(sx * 0.36, 1.18, 1.56), 0xf4fcff]);
+    p.push([cone(0.075, 0.36, 4).rotateX(Math.PI).translate(sx * 0.28, 1.16, 1.18), 0xb8f0ff]);
   }
   const frill = lo ? 6 : 10;
   for (let k = 0; k < frill; k++) {
     const a = (k / frill) * Math.PI * 2;
-    p.push([cone(0.15, 0.86, 4).rotateZ(-a).translate(Math.sin(a) * 1.05, 1.05 + Math.cos(a) * 1.05, -0.46), k % 2 ? 0x7fe8ff : 0xeaf8ff]);
+    p.push([cone(0.17, 1.05, 4).rotateZ(-a).translate(Math.sin(a) * 1.12, 1.38 + Math.cos(a) * 1.12, -0.58), k % 2 ? 0x182b46 : 0x7ef4ff]);
   }
-  for (const z of [0.68, 0.15, -0.38]) p.push([cone(0.15, 0.78, 4).rotateX(-0.22).translate(0, 1.78, z), 0xf0fbff]);
   root.add(deco(p));
 
-  // Animated frost-breath crystal plume & frosty mist halo
+  // Animated swirling crystalline frost aura ring around the dragon's neck
+  const ringA = deco([
+    [tor(1.65, 0.055, 4, lo ? 12 : 24).rotateX(0.22).translate(0, 1.38, -0.45), 0x7ef4ff],
+  ]);
+  root.add(ringA);
+
+  // Animated icy frost-breath crystal plume
   const breath = deco([
-    [cone(0.32, 1.35, lo ? 5 : 7).rotateX(Math.PI / 2).translate(0, 0.78, 2.35), 0x8ef4ff],
+    [cone(0.28, 1.45, lo ? 5 : 7).rotateX(Math.PI / 2).translate(0, 1.16, 2.55), 0x8ef4ff],
   ]);
   root.add(breath);
 
   let aura: THREE.Object3D | undefined;
   if (!lo) {
-    aura = auraMesh(new THREE.ConeGeometry(0.62, 2.1, 10, 1, true).rotateX(Math.PI / 2).translate(0, 0.78, 2.55), 0x8ef4ff, 0.24);
+    aura = auraMesh(new THREE.ConeGeometry(0.58, 2.2, 10, 1, true).rotateX(Math.PI / 2).translate(0, 1.16, 2.75), 0x5ceeff, 0.20);
     root.add(aura);
   }
-  return attachAnim(root, { breath, aura });
+  return attachAnim(root, { ringA, breath, aura, ringASpeed: 1.35 });
 }
 
-/** NB57: Jagged translucent cyan-white dorsal ice spines & glacial scale plates for every Rimewyrm body segment */
-let segG: THREE.BufferGeometry | null = null;
-const segM = new THREE.MeshBasicMaterial({ color: 0xe6f8ff });
+/** NB58: Dark glacial-obsidian carapace plates topped with jagged glowing frost-cyan dorsal ice spines for every Rimewyrm segment */
+let segObsG: THREE.BufferGeometry | null = null;
+let segIceG: THREE.BufferGeometry | null = null;
+const segObsM = new THREE.MeshBasicMaterial({ color: 0x162842 });
+const segIceM = new THREE.MeshBasicMaterial({ color: 0x8cf4ff });
 export function rimeSegDeco(r: number) {
-  if (!segG) {
-    segG = mergeGeometries([
-      clean(cone(0.24, 1.28, 4).rotateX(-0.18).translate(0, 1.18, 0)),
-      clean(cone(0.15, 0.74, 4).rotateX(-0.48).translate(0, 0.96, -0.42)),
-      clean(cone(0.12, 0.65, 4).rotateZ(-0.55).translate(0.76, 0.62, 0)),
-      clean(cone(0.12, 0.65, 4).rotateZ(0.55).translate(-0.76, 0.62, 0)),
-      clean(box(0.12, 0.46, 0.78).rotateZ(0.62).translate(0.74, 0.32, 0)),
-      clean(box(0.12, 0.46, 0.78).rotateZ(-0.62).translate(-0.74, 0.32, 0)),
+  if (!segObsG || !segIceG) {
+    segObsG = mergeGeometries([
+      clean(box(0.18, 0.54, 0.88).rotateZ(0.62).translate(0.76, 0.34, 0)),
+      clean(box(0.18, 0.54, 0.88).rotateZ(-0.62).translate(-0.76, 0.34, 0)),
+      clean(cyl(0.68, 0.78, 0.62, 6).rotateX(Math.PI / 2).translate(0, 0.16, 0)),
+    ]);
+    segIceG = mergeGeometries([
+      clean(cone(0.26, 1.42, 4).rotateX(-0.18).translate(0, 1.24, 0)),
+      clean(cone(0.16, 0.82, 4).rotateX(-0.48).translate(0, 1.0, -0.44)),
+      clean(cone(0.13, 0.72, 4).rotateZ(-0.55).translate(0.82, 0.68, 0)),
+      clean(cone(0.13, 0.72, 4).rotateZ(0.55).translate(-0.82, 0.68, 0)),
     ]);
   }
-  const m = new THREE.Mesh(segG, segM);
-  m.scale.setScalar(r / 0.85);
-  return m;
+  const g = new THREE.Group();
+  g.add(new THREE.Mesh(segObsG, segObsM), new THREE.Mesh(segIceG, segIceM));
+  g.scale.setScalar(r / 0.85);
+  return g;
 }
 
 /** Echo Smith: master-blacksmith construct with riveted leather apron, layered pauldrons, rune-hammer & horned helm */
@@ -686,7 +702,7 @@ export function eaterDeco() {
 
   // Faceted black-obsidian polyhedral torso, jagged shoulder monoliths & horned crown
   const p: P[] = [
-    [oct(1.18, 0).scale(1.12, 1.05, 0.92).translate(0, 1.32, 0), 0x121420],
+    [oct(1.18, 0).scale(1.12, 1.05, 0.92).translate(0, 1.32, 0), 0x0c0e18],
     [cone(0.32, 0.92, 4).rotateY(Math.PI / 4).translate(0, 2.38, 0), 0x181c2c],
   ];
   for (const sx of [-1, 1]) {
@@ -787,7 +803,7 @@ export function antiDeco() {
 
   let aura: THREE.Object3D | undefined;
   if (!lo) {
-    aura = auraMesh(new THREE.SphereGeometry(1.95, 16, 12), 0x5ce8ff, 0.13);
+    aura = auraMesh(new THREE.SphereGeometry(1.95, 16, 12), 0x5ce8ff, 0.06);
     root.add(aura);
   }
   return attachAnim(root, { ringA, ringB, aura, ringASpeed: 1.85, ringBSpeed: 2.35 });
@@ -801,7 +817,7 @@ export function dimmerDeco() {
 
   // Commanding obsidian pyramidal obelisk body & sharp angled cloak fins
   const p: P[] = [
-    [cone(0.76, 1.38, 4).rotateY(Math.PI / 4).translate(0, 2.75, 0), 0x100618],
+    [cone(0.76, 1.38, 4).rotateY(Math.PI / 4).translate(0, 2.75, 0), 0x0a0412],
     [tor(0.86, 0.1, 5, lo ? 12 : 24).rotateX(Math.PI / 2).translate(0, 2.02, 0), 0x5c2498],
     [tor(1.18, 0.07, 4, lo ? 12 : 24).rotateX(Math.PI / 2).translate(0, 1.15, 0), 0x9838e8],
   ];

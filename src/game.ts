@@ -1950,7 +1950,7 @@ export function startGame(canvas: HTMLCanvasElement) {
   }
   function poseRun(speed: number) {
     suitTick(speed);
-    if (player.grounded && !senseiWasGrounded) senseiSquash = 1;
+    if (player.grounded && !senseiWasGrounded) { senseiSquash = 1; G$.fx.emit({ p: player.p, n: up, count: GQ.level === 'high' ? 8 : 3, color: 0x8ef8c8, speed: 2.2, spread: 0.9, life: 0.32, size: 0.22, ring: true }); }
     senseiWasGrounded = player.grounded;
     senseiSquash = Math.max(0, senseiSquash - 0.12);
     const swing = player.grounded ? Math.min(1, speed / RUN) : 0.0;
@@ -2008,7 +2008,7 @@ export function startGame(canvas: HTMLCanvasElement) {
   }
   function buildAmbience() {
     const hi = GQ.level === 'high'; const pl = planets[0]; if (!pl) return;
-    const A: Record<string, [number, number]> = { hub: [0xd8ffb0, 110], pond: [0x9ff0e0, 60], sporegrove: [0xc8a0ff, 90], emberreach: [0xffa040, 80], rift: [0xff5be0, 60], beyond: [0xffe09a, 80] };
+    const A: Record<string, [number, number]> = { hub: [0xd8ffb0, 120], pond: [0x9ff0e0, 75], sporegrove: [0xd498ff, 95], emberreach: [0xff9830, 90], frostveil: [0xb8f4ff, 95], epoch: [0xffe28a, 80], current: [0x70f0ff, 90], nebula: [0xd888ff, 85], rift: [0xff5be0, 70], beyond: [0xffe09a, 85] };
     const a = A[world.id]; const R0 = pl.def.size + (pl.def.tube ?? 0);
     if (a) wg.add(fireflies(pl.c, R0 + 0.8, R0 + 5.5, hi ? a[1] : a[1] >> 1, a[0]));
     if (world.id === 'hub') for (let i = 0; i < (hi ? 16 : 8); i++) { // low garden mist

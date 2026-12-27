@@ -158,9 +158,9 @@ export function suitMaterial(): THREE.ShaderMaterial {
         float band = mix(0.5, 0.78, smoothstep(-0.12, -0.02, d)); band = mix(band, 1.0, smoothstep(0.42, 0.52, d)); // three bands
         vec3 shadow = mix(vec3(0.42, 0.45, 0.66), vec3(1.0), band); // tinted (cool violet) shadows
         vec3 col = vC * shadow * ao;
-        if (kind > 0.5) { vec3 H = normalize(L + V); float sp = pow(max(dot(N, H), 0.0), 36.0); col += vec3(1.0, 0.98, 0.94) * (smoothstep(0.45, 0.6, sp) * 0.26 + sp * 0.12) + vec3(0.55, 0.85, 0.85) * pow(max(dot(N, H), 0.0), 6.0) * 0.07; }
+        if (kind > 0.5) { vec3 H = normalize(L + V); float sp = pow(max(dot(N, H), 0.0), 42.0); vec3 R = reflect(-V, N); vec3 skyEnv = mix(vec3(0.08, 0.14, 0.20), vec3(0.58, 0.88, 0.86), smoothstep(-0.3, 0.9, R.y)); col += vec3(1.0, 0.99, 0.95) * (smoothstep(0.42, 0.62, sp) * 0.34 + sp * 0.18) + vec3(0.55, 0.92, 0.88) * pow(max(dot(N, H), 0.0), 6.0) * 0.10 + skyEnv * (0.04 + 0.16 * pow(1.0 - clamp(dot(N, V), 0.0, 1.0), 3.0)); }
         else col *= 0.92; // matte under-suit
-        float fr = pow(1.0 - clamp(dot(N, V), 0.0, 1.0), 3.0); col += uRim * fr * (kind > 0.5 ? 0.32 : 0.18) * (0.85 + 0.3 * uBoost);
+        float fr = pow(1.0 - clamp(dot(N, V), 0.0, 1.0), 2.6); col += uRim * fr * (kind > 0.5 ? 0.44 : 0.24) * (0.9 + 0.35 * uBoost);
         gl_FragColor = vec4(col, 1.0);
         #include <colorspace_fragment>
       }` });
