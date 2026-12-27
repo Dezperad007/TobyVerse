@@ -202,3 +202,32 @@ body.obsui #hud,body.obsui #hudbtns{visibility:hidden}
   #obsList h4{margin:6px 0 3px}
   #jList article{margin:6px 0;padding:8px 10px}
 }
+
+/* ==== NB61: PC Controls & Mouse settings panel (inside #menuSheet) + subtle desktop-only hint bar ==== */
+body.touch #ctrlPanel,body.touch #pcHint{display:none!important}
+#ctrlPanel{margin-top:10px;padding-top:10px;border-top:1px solid rgba(130,240,165,.22);font:500 12px/1.35 var(--ui,system-ui);color:#daf6e2}
+#ctrlPanel .cp-head{display:flex;align-items:center;justify-content:space-between;margin-bottom:8px}
+#ctrlPanel .cp-head b{font:700 11.5px/1 var(--ui,system-ui);letter-spacing:1.6px;text-transform:uppercase;color:var(--mint,#9ef5b7)}
+body #hudbtns #ctrlReset{min-height:26px!important;padding:0 9px!important;font-size:11px!important;border-radius:8px!important;width:auto!important;opacity:.85}
+body #hudbtns #ctrlReset::before{content:none!important}
+#ctrlPanel .cp-row{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:8px}
+#ctrlPanel .cp-row label{font-size:12px;color:#e6fff0;white-space:nowrap}
+#ctrlPanel .cp-slider{display:flex;align-items:center;gap:8px;flex:1;justify-content:flex-end}
+#ctrlPanel input[type=range]{width:130px;max-width:100%;accent-color:#4ae26f;cursor:pointer}
+#ctrlSensVal{min-width:34px;text-align:right;font:700 11.5px/1 var(--ui,system-ui);color:#b7ffd0;font-variant-numeric:tabular-nums}
+#ctrlPanel .cp-toggles{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-bottom:10px}
+body #hudbtns #ctrlPanel .cp-toggles button{min-height:32px!important;padding:0 8px!important;font-size:11.5px!important;border-radius:9px!important;justify-content:center;width:100%;box-sizing:border-box}
+body #hudbtns #ctrlPanel .cp-toggles button::before{content:none!important}
+body #hudbtns #ctrlPanel .cp-toggles button[aria-pressed="true"]{background:linear-gradient(180deg,rgba(78,236,118,.34),rgba(30,130,58,.46));border-color:rgba(126,255,164,.75);color:#ebfff0}
+#ctrlKeys{display:grid;grid-template-columns:1fr 1fr;gap:5px 12px;padding:8px 10px;border-radius:11px;background:rgba(4,16,12,.58);border:1px solid rgba(110,230,150,.18)}
+#ctrlKeys .ck{display:flex;align-items:center;gap:3px;flex-wrap:nowrap;font-size:10.5px;line-height:1.25;color:rgba(222,248,230,.86);min-width:0}
+#ctrlKeys .ck span{margin-left:auto;color:rgba(182,226,198,.82);font-size:10.5px;text-align:right;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#ctrlKeys kbd{display:inline-block;padding:1px 5px;border-radius:5px;background:rgba(255,255,255,.11);border:1px solid rgba(170,255,198,.32);font:700 10px/1.35 ui-monospace,SFMono-Regular,Menlo,monospace;color:#f0fff5;box-shadow:0 1px 0 rgba(0,0,0,.45)}
+
+#pcHint{position:fixed;left:50%;bottom:10px;transform:translateX(-50%);z-index:1;display:inline-flex;align-items:center;gap:8px;max-width:calc(100vw - 24px);padding:5px 10px 5px 13px;border-radius:999px;background:rgba(6,18,14,.52);border:1px solid rgba(120,238,158,.24);backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px);font:500 11px/1.2 var(--ui,system-ui);color:rgba(225,248,232,.86);letter-spacing:.15px;pointer-events:auto;transition:opacity .35s ease;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#pcHint b{color:#a8ffc4;font-weight:700}
+#pcHintClose{appearance:none;border:0;background:transparent;color:rgba(200,240,214,.7);cursor:pointer;font:700 11px/1 var(--ui,system-ui);padding:2px 4px;border-radius:6px;line-height:1}
+#pcHintClose:hover{color:#fff;background:rgba(255,255,255,.14)}
+body.moving #pcHint{opacity:.28}
+body.plock #pcHint{opacity:.85;border-color:rgba(130,245,255,.55);background:rgba(6,24,28,.68)}
+body.no-pchint #pcHint,body.dlg #pcHint,body.journal #pcHint,body.menuopen #pcHint,body.photo #pcHint,body.startmenu #pcHint,body.acct #pcHint,body.sharing #pcHint,body.compact #pcHint,body.short #pcHint,body.narrow #pcHint{display:none!important}

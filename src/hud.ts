@@ -2,7 +2,8 @@
 // Source tracking and story stay elsewhere; this file only places and queues the chrome.
 
 import { touchify } from './hints';
-import { input } from './input';
+import { input, exitPointerLock, isPointerLocked } from './input';
+import { getControlPrefs, setControlPref, resetControlPrefs, onControlPrefs } from './controls';
 const $ = (id: string) => document.getElementById(id)!;
 const blocked = () => document.body.classList.contains('dlg') || document.body.classList.contains('journal');
 
@@ -95,16 +96,64 @@ export function tickHud(dt: number) {
 }
 
 let menuOpen = false;
+export const isMenuOpen = () => menuOpen;
 export function setMenu(on: boolean) {
   menuOpen = on; document.body.classList.toggle('menuopen', on); $('bMenu').setAttribute('aria-expanded', String(on));
-  if (on) (input as any)._release?.(); // a thumb still on the stick or JUMP lets go when the sheet opens
+  if (on) {
+    (input as any)._release?.(); // a thumb still on the stick or JUMP lets go when the sheet opens
+    exitPointerLock();
+  }
 }
+
+const HINT_NORMAL = '<b>WASD</b> Move · <b>Space</b> Jump · <b>Shift/X</b> Spin · <b>F</b> Interact · <b>Drag / Q·E</b> Orbit · <b>Wheel</b> Zoom · <b>Z / Mid-Click</b> Recenter · <b>Esc</b> Menu';
+const HINT_PLOCK = '<b>Free-Look Active</b> · <b>Mouse</b> Aim · <b>L-Click</b> Spin/Dash · <b>R-Click</b> Interact · <b>Mid-Click</b> Recenter · <b>Esc</b> Release Cursor';
+
+function initControlPanel() {
+  const sens = document.getElementById('ctrlSens') as HTMLInputElement | null;
+  const sensVal = document.getElementById('ctrlSensVal');
+  const bInvY = document.getElementById('ctrlInvY') as HTMLButtonElement | null;
+  const bAuto = document.getElementById('ctrlAutoFollow') as HTMLButtonElement | null;
+  const bPLock = document.getElementById('ctrlPLock') as HTMLButtonElement | null;
+  const bHints = document.getElementById('ctrlHints') as HTMLButtonElement | null;
+  const bReset = document.getElementById('ctrlReset') as HTMLButtonElement | null;
+  const hintText = document.getElementById('pcHintText');
+  const hintClose = document.getElementById('pcHintClose');
+
+  const syncUi = () => {
+    const p = getControlPrefs();
+    if (sens) sens.value = String(p.sensitivity);
+    if (sensVal) sensVal.textContent = (Math.round(p.sensitivity * 100) % 10 === 0 ? p.sensitivity.toFixed(1) : p.sensitivity.toFixed(2)) + '×';
+    if (bInvY) { bInvY.textContent = `Invert Y: ${p.invertY ? 'ON' : 'OFF'}`; bInvY.setAttribute('aria-pressed', String(p.invertY)); }
+    if (bAuto) { bAuto.textContent = `Auto-Follow: ${p.autoFollow ? 'ON' : 'OFF'}`; bAuto.setAttribute('aria-pressed', String(p.autoFollow)); }
+    if (bPLock) { bPLock.textContent = `Free-Look: ${p.pointerLock ? 'ON' : 'OFF'}`; bPLock.setAttribute('aria-pressed', String(p.pointerLock)); }
+    if (bHints) { bHints.textContent = `Hint Bar: ${p.showHints ? 'ON' : 'OFF'}`; bHints.setAttribute('aria-pressed', String(p.showHints)); }
+    document.body.classList.toggle('no-pchint', !p.showHints);
+    if (hintText) hintText.innerHTML = isPointerLocked() ? HINT_PLOCK : HINT_NORMAL;
+  };
+
+  sens?.addEventListener('input', () => setControlPref('sensitivity', Number(sens.value)));
+  bInvY?.addEventListener('click', () => setControlPref('invertY', !getControlPrefs().invertY));
+  bAuto?.addEventListener('click', () => setControlPref('autoFollow', !getControlPrefs().autoFollow));
+  bPLock?.addEventListener('click', () => {
+    const next = !getControlPrefs().pointerLock;
+    setControlPref('pointerLock', next);
+    if (!next) exitPointerLock();
+  });
+  bHints?.addEventListener('click', () => setControlPref('showHints', !getControlPrefs().showHints));
+  bReset?.addEventListener('click', () => { resetControlPrefs(); exitPointerLock(); });
+  hintClose?.addEventListener('click', () => setControlPref('showHints', false));
+  document.addEventListener('pointerlockchange', syncUi);
+  onControlPrefs(syncUi);
+  syncUi();
+}
+
 function initMenu() {
   $('bMenu').addEventListener('click', () => setMenu(!menuOpen));
   $('menuClose').addEventListener('click', () => setMenu(false));
   $('menuScrim').addEventListener('click', () => setMenu(false));
   for (const id of ['bHub', 'b2P', 'bKeeper', 'bAcct', 'bTitle', 'bLog', 'bBoard', 'bPhoto']) $(id).addEventListener('click', () => setMenu(false)); // the button's own action still runs; SFX and GFX stay open so you see them change
-  addEventListener('keydown', e => { if (e.code === 'Escape' && menuOpen) setMenu(false); });
+  addEventListener('keydown', e => { if (e.code === 'Escape' && menuOpen) { e.stopImmediatePropagation(); setMenu(false); } });
+  initControlPanel();
 }
 
 export function initHud() {

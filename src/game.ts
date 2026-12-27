@@ -3,7 +3,8 @@ import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js
 import { buildRichProp, buildRichProp2, buildRichProp3, cameraPole, cameraHeadDeco, dailyBloomParts } from './propart';
 import { sporeGeo, keyGeo, keyRingGeo, grainGeo, grainRingGeo, seedGeo, loreGeo, buildSeedVessel, padGeo, buildPadRim, buildNodeBody, buildLotusCrownMesh } from './itemart';
 import { buildSensei, SENSEI_HEIGHT, SENSEI_TOTAL, SUIT } from './sensei';
-import { input, initInput, pollAxes, p2, jumpHeld } from './input';
+import { input, initInput, pollAxes, p2, jumpHeld, syncPointerLock, wasPointerLockJustExited, isPointerLocked } from './input';
+import { getControlPrefs, setControlPref, resetControlPrefs } from './controls';
 import { ACT2_IDS, ACT2_STD } from './act2';
 import { ACT3_IDS, ACT3_STD } from './act3';
 import { ACT4_ALL, LANDS, TENTH_SPORES, CHEST_SPORES, SILHOUETTE, AD_FAKES } from './act6';
@@ -19,7 +20,7 @@ import { menuIsOpen, setMenuOpen, holdPersist } from './save';
 import { save, persist, totalSpores, unlock, bestKey } from './save';
 import { initShare, shareOpen, shareChip, openShare } from './sharehook';
 import { play, tickDialogue, advance, skipAll, dlgActive, dlgState, openJournal, closeJournal, journalOpen, journalBadge } from './dialogue';
-import { say, transmit, tickHud, layoutHud, clearMessages, initHud, num, iconText } from './hud';
+import { say, transmit, tickHud, layoutHud, clearMessages, initHud, num, iconText, setMenu, isMenuOpen } from './hud';
 import { SCRIPTS, TX, TX_SRC, sat0Hint, COMPANION, JOURNAL, epilogueLines } from './story';
 import { sfx, toggleMute, isMuted, initAudioLifecycle, audioState, audioError } from './audio';
 import { IS_IOS, IS_STANDALONE, guardContextLoss, onViewportChange } from './platform';
@@ -169,7 +170,7 @@ export function startGame(canvas: HTMLCanvasElement) {
   let solidGuard: { p: THREE.Vector3; r: number; k: string }[] = []; /* M9l: points solids must keep clear */
   let photo: Photo | null = null; /* NB29 */ let pur: Purify | null = null; let shr: Shrines | null = null; let gdn: Garden | null = null; let sling: Sling | null = null; let lift: PondLift | null = null; /* NB30 */ let rush: Rush | null = null, rushGate: THREE.Group | null = null, rushGateP: THREE.Vector3 | null = null, rushCool = 0; let com: Comets | null = null, nbHits = 0, nbStun = false; let ab: Abilities | null = null, poundReq = false, pounding = false; /* NB29 #1 */
   let cutCam: { from: THREE.Vector3; to: THREE.Vector3; up: THREE.Vector3 } | null = null;
-  let summer: Summerland | null = null; let trail: LotusTrail | null = null; let cut: { t: number; alt: THREE.Vector3; an: THREE.Vector3; pp: THREE.Vector3; pn: THREE.Vector3; side: THREE.Vector3; portal: THREE.Group | null; beam: THREE.Mesh; banner: boolean } | null = null; let camPitch = 0, camZoom = 1; let fifthHintT = -99; /* M17 */ let fifth: THREE.Group | null = null, vault: THREE.Group | null = null, vaultRead = false, fifthNear = false; /* M16 */
+  let summer: Summerland | null = null; let trail: LotusTrail | null = null; let cut: { t: number; alt: THREE.Vector3; an: THREE.Vector3; pp: THREE.Vector3; pn: THREE.Vector3; side: THREE.Vector3; portal: THREE.Group | null; beam: THREE.Mesh; banner: boolean } | null = null; let camPitch = 0, camZoom = 1, camPitchTgt = 0, camZoomTgt = 1, camYawRem = 0, camManualT = 9, camRecentering = false; let fifthHintT = -99; /* M17 */ let fifth: THREE.Group | null = null, vault: THREE.Group | null = null, vaultRead = false, fifthNear = false; /* M16 */
   let obs: Observatory | null = null; let obsHubT = 0; /* M8: the Observatory (built on first visit; derived state only) */
   let missions: Missions | null = null; let cpT = 0; // mission engine + open-world checkpoint timer
   const lbl = (text: string, color?: string, scale?: number, sub?: string) => { const s = makeLabel(text, color, scale, sub); labels.push(s); return s; };
@@ -1135,7 +1136,28 @@ export function startGame(canvas: HTMLCanvasElement) {
     if (player.flyTo >= 0) { player.flyT += dt; if (player.flyT > 5 || !planets[player.flyTo]) player.flyTo = -1; else planets[player.flyTo].sdf(player.p, up); }
     const inZone = fields.any && player.flyTo < 0 && fields.zoneUp(player.p, up); // gravity zones override "down"
     camFwd.addScaledVector(up, -camFwd.dot(up)); if (camFwd.lengthSq() < 1e-4) camFwd.copy(t1.set(1, 0, 0).cross(up)).cross(up).negate(); camFwd.normalize();
-    if (input.camYaw !== 0) { camFwd.applyAxisAngle(up, -input.camYaw); input.camYaw = 0; }
+    camManualT = Math.min(9, camManualT + dt);
+    if (input.camYaw !== 0) { camYawRem += input.camYaw; input.camYaw = 0; camManualT = 0; camRecentering = false; }
+    if (Math.abs(camYawRem) > 1e-5) { const yStep = camYawRem * (1 - Math.exp(-24 * dt)); camFwd.applyAxisAngle(up, -yStep); camYawRem -= yStep; if (Math.abs(camYawRem) < 1e-5) camYawRem = 0; }
+    if (input.camRecenter) { input.camRecenter = false; camRecentering = true; camPitchTgt = 0; camYawRem = 0; }
+    if (camRecentering) {
+      const f = t2.copy(player.face).addScaledVector(up, -player.face.dot(up));
+      if (f.lengthSq() > 1e-4) {
+        f.normalize();
+        const crossY = t3.crossVectors(camFwd, f).dot(up);
+        const ang = Math.atan2(crossY, THREE.MathUtils.clamp(camFwd.dot(f), -1, 1));
+        if (Math.abs(ang) < 0.015) { camFwd.copy(f); camRecentering = false; }
+        else camFwd.applyAxisAngle(up, ang * (1 - Math.exp(-11 * dt)));
+      } else camRecentering = false;
+    } else if (getControlPrefs().autoFollow && camManualT > 1.1 && player.flyTo < 0 && Math.abs(input.x) > 0.2 && Math.hypot(input.x, input.y) > 0.25) {
+      const f = t2.copy(player.face).addScaledVector(up, -player.face.dot(up));
+      if (f.lengthSq() > 1e-4) {
+        f.normalize();
+        const crossY = t3.crossVectors(camFwd, f).dot(up);
+        const ang = Math.atan2(crossY, THREE.MathUtils.clamp(camFwd.dot(f), -1, 1));
+        if (Math.abs(ang) < 2.2) camFwd.applyAxisAngle(up, ang * Math.min(0.25, 0.85 * dt * Math.abs(input.x)));
+      }
+    }
     const right = t1.copy(camFwd).cross(up).normalize();
 
     player.spinCd = Math.max(0, player.spinCd - dt); player.stun = Math.max(0, player.stun - dt); player.padCd = Math.max(0, player.padCd - dt); portalCd = Math.max(0, portalCd - dt);
@@ -1145,6 +1167,7 @@ export function startGame(canvas: HTMLCanvasElement) {
     if (input.jump) { player.jumpBuf = 0.15; input.jump = false; } else player.jumpBuf = Math.max(0, player.jumpBuf - dt);
     if (input.ride) { input.ride = false; toggleRide(); }
     if (input.spin && world.id === 'hub' && player.grounded && gdn?.near()) gdn.spin(); /* NB29 #6: Spin on the tend-plot plants / changes leaf feet */
+    if (input.pound) { input.pound = false; if (grown() && comp.mounted && !player.grounded && player.flyTo < 0 && player.stun <= 0 && !pounding && !(boss && boss.started && !boss.done)) poundReq = true; }
     if (input.spin && grown() && comp.mounted && !player.grounded && player.flyTo < 0 && player.stun <= 0 && !pounding && Math.hypot(input.x, input.y) < 0.3 && !(boss && boss.started && !boss.done)) poundReq = true; /* NB29 #1: never during a boss fight; the spin still happens too */ /* NB29 #1: Bloom Pound */
     if (input.spin) { if (player.spin <= 0 && player.spinCd <= 0) { player.spin = SPIN_T; player.spinAngle = 0; player.spinId++; sfx('spin');
         /* M4 Bushido Dash: a spin in mid-air while moving lunges forward (once per jump; still counts as a spin) */
@@ -2034,7 +2057,10 @@ export function startGame(canvas: HTMLCanvasElement) {
       camera.position.copy(c).add(new V(0.55, 0.62, 0.9).normalize().multiplyScalar(ovDist ?? R * 2.1)); (scene.fog as THREE.Fog).near = 2000; (scene.fog as THREE.Fog).far = 4000; camera.far = 4000; camera.updateProjectionMatrix(); camera.up.set(0, 1, 0); camera.lookAt(c); return;
     }
     /* M17: pitch + zoom. Elevation clamps above the horizon; pitching further 'up' tilts the view skyward from a low camera */
-    camPitch = THREE.MathUtils.clamp(camPitch + input.camPitch, -0.85, 0.7); camZoom = THREE.MathUtils.clamp(camZoom * Math.exp(input.camZoom), 0.6, 1.8); input.camPitch = 0; input.camZoom = 0;
+    if (input.camPitch !== 0) { camPitchTgt = THREE.MathUtils.clamp(camPitchTgt + input.camPitch, -0.85, 0.7); input.camPitch = 0; camManualT = 0; camRecentering = false; }
+    if (input.camZoom !== 0) { camZoomTgt = THREE.MathUtils.clamp(camZoomTgt * Math.exp(input.camZoom), 0.55, 1.9); input.camZoom = 0; }
+    camPitch += (camPitchTgt - camPitch) * (1 - Math.exp(-22 * dt));
+    camZoom += (camZoomTgt - camZoom) * (1 - Math.exp(-15 * dt));
     const el = THREE.MathUtils.clamp(CAM_EL + camPitch, 0.12, 1.2), cd = CAM_D * camZoom, skyTilt = Math.max(0, 0.12 - (CAM_EL + camPitch));
     const wantPos = t3.copy(focus).addScaledVector(camUp, Math.sin(el) * cd).addScaledVector(cf, -Math.cos(el) * cd);
     if (!camInit) { camPos.copy(wantPos); camFocus.copy(focus); camInit = true; } else { camPos.lerp(wantPos, 1 - Math.exp(-9 * dt)); camFocus.lerp(focus, 1 - Math.exp(-16 * dt)); }
@@ -2075,6 +2101,7 @@ export function startGame(canvas: HTMLCanvasElement) {
     if (e.code === 'KeyM') { toggleMute(); updateHud(); }
     if (e.code === 'KeyG') $('bGfx').click();
     if (e.code === 'KeyP' && world.id !== 'hub') go('hub'); // P = back to the Pond-side hub garden (M8: the H alias is gone; it was too easy to hit by accident)
+    if (e.code === 'Escape' && !obs?.open && !isPointerLocked() && !wasPointerLockJustExited() && !isMenuOpen()) { e.preventDefault(); e.stopImmediatePropagation(); setMenu(true); }
   });
   $('bMute').addEventListener('click', () => { toggleMute(); updateHud(); });
   const lvName = () => GQ.level === 'low' ? 'Low' : GQ.mid ? 'Medium' : 'High';
@@ -2191,7 +2218,7 @@ export function startGame(canvas: HTMLCanvasElement) {
     get m4() { return { anchors, cams, sunPhase, slowF, alarmT, camBlind, motionT, bubble: !!bubble?.visible }; }, /* M4 test hook */
     get m5() { return { era, echoes: echoes.length, strings: strings.length, grains: grainCount(), rhythmN, segs: fields.segs.length }; }, setEra: (k: number) => setEra(k, false), /* M5 test hook */
     get missions() { return missions; }, get props() { return props; }, get heat() { return G$.heatLevel; }, get obs() { return obs?.state ?? null; }, obsScope: () => getObs().openScope(), obsAlcove: () => getObs().openAlcove(), obsView: (id: string) => getObs().view(id), obsFar: () => getObs().farStar(), obsList: () => getObs().showList(), obsClose: () => obs?.close(), doorMsg: (n: number) => doorMsg(n), jumpHeld: () => jumpHeld(), obsBossKeys: () => [...orreryWorlds(WORLDS).filter(w => w.boss).map(w => w.id === 'rift' ? 'riftDone' : bossKey(w.id)), ...GRAIN_WORLDS.map(w => 'grain:' + w), ...SIGNS.map((_, k) => 'sign' + k), ...PLATES.map((_, k) => PLATE_FLAG(k))], worldKnown, worldLock: (id: string) => WORLDS[id] ? worldLock(WORLDS[id]) : null, rune1, get lod() { return { n: lodSet.length, off: lodSet.filter(e => e.off).length, open: !!world.open }; }, currentPts: (i: number) => world.currents?.[i]?.pts ?? null, get m7() { return { daily: dailyG ? { isle: dailyG.userData.isle, claimed: dailyClaimed(), info: dailyInfo, pos: dailyG.position.toArray() } : null, crown: !!crown, crownParent: crown?.parent === rig.root, signs: signCount(save.flags), plates: PLATES.filter((_, j) => save.flags[PLATE_FLAG(j)]).length, spores: totalSpores() }; }, get m6() { return { tenthOpen: tenthOpen(), placed: placed(), act4All: act4All(), elder: elder(), rune4: rune4(), epi, chestBusy, sil: sil ? { yaw: silYaw, walk: silWalk, visible: sil.visible, pos: sil.position.toArray() } : null }; }, musicState, playTitle, get titleOn() { return titleOn; }, say, transmit, layoutHud, clearMessages, play, gfx: G$, rig, renderer, audioState, audioError, setQuality: (q: Quality) => setQuality(q), ride,
-    get summer() { return summer?.state ?? null; }, summerBoard: () => summer?.openBoard(), summerClose: () => summer?.close(), summerPlace: (k: string) => (summer as any)?.sandbox(k), fourRunes: () => fourRunes(), fifthState: () => fifth?.userData.state ?? null, cut: () => cut ? { t: cut.t, banner: cut.banner, portalH: cut.portal ? cut.portal.position.clone().sub(cut.pp).dot(cut.pn) : null } : null, skipCut: () => { if (cut) cutDone(); if (cutscenes.active) cutscenes.skip(); }, playCutscene, skipCutscene: () => cutscenes.skip(), cutsceneState: () => cutscenes.state(), cutsceneList: () => cutscenes.list(cutsceneUnlockCtx()), cam: () => ({ pitch: camPitch, zoom: camZoom, pos: camera.position.toArray(), dir: camera.getWorldDirection(new V()).toArray() }), fifth: () => fifth ? { p: (fifth.userData.rune as THREE.Object3D).getWorldPosition(new V()).toArray(), found: !!save.flags.fifthRuneFound, visible: (fifth.userData.rune as THREE.Object3D).visible && fifth.parent === wg, state: fifth.userData.state } : null, vault: () => vault ? { open: !!vault.userData.relic, p: vault.position.toArray() } : null, trail: () => !!trail?.pts.visible, setTrail, runeTablets: () => { const o: string[] = []; wg.traverse(x => { if (x.name.startsWith('scrollRune:')) o.push(x.name.slice(11)); }); return o; },
+    get summer() { return summer?.state ?? null; }, summerBoard: () => summer?.openBoard(), summerClose: () => summer?.close(), summerPlace: (k: string) => (summer as any)?.sandbox(k), fourRunes: () => fourRunes(), fifthState: () => fifth?.userData.state ?? null, cut: () => cut ? { t: cut.t, banner: cut.banner, portalH: cut.portal ? cut.portal.position.clone().sub(cut.pp).dot(cut.pn) : null } : null, skipCut: () => { if (cut) cutDone(); if (cutscenes.active) cutscenes.skip(); }, playCutscene, skipCutscene: () => cutscenes.skip(), cutsceneState: () => cutscenes.state(), cutsceneList: () => cutscenes.list(cutsceneUnlockCtx()), cam: () => ({ pitch: camPitch, pitchTgt: camPitchTgt, zoom: camZoom, zoomTgt: camZoomTgt, pos: camera.position.toArray(), dir: camera.getWorldDirection(new V()).toArray(), fwd: camFwd.toArray(), face: player.face.toArray(), recentering: camRecentering }), camRecenter: () => { input.camRecenter = true; }, controls: () => getControlPrefs(), setControlPref, resetControlPrefs, fifth: () => fifth ? { p: (fifth.userData.rune as THREE.Object3D).getWorldPosition(new V()).toArray(), found: !!save.flags.fifthRuneFound, visible: (fifth.userData.rune as THREE.Object3D).visible && fifth.parent === wg, state: fifth.userData.state } : null, vault: () => vault ? { open: !!vault.userData.relic, p: vault.position.toArray() } : null, trail: () => !!trail?.pts.visible, setTrail, runeTablets: () => { const o: string[] = []; wg.traverse(x => { if (x.name.startsWith('scrollRune:')) o.push(x.name.slice(11)); }); return o; },
     groundCheck: (eps?: number) => groundCheck(eps), solidAudit: () => solidAudit(wg), /* M15 */ solids: () => solidList(), solidGuard: () => solidGuard.map(q => ({ p: q.p.toArray(), r: q.r, k: q.k })), worldIds: () => Object.keys(WORLDS), /* M9 test hooks */
     lookAt: (x: number, y: number, z: number) => { camFwd.set(x, y, z).sub(player.p); camFwd.addScaledVector(up, -camFwd.dot(up)).normalize(); player.face.copy(camFwd); camInit = false; },
   };
@@ -2251,7 +2278,7 @@ export function startGame(canvas: HTMLCanvasElement) {
   }
   /** M16: fifth rune pickup, vault inscription, Summerland, Blue-Lotus trail */
   function m16Tick(dt: number) {
-    const paused = isPaused() || loading; cutTick(dt); cutscenes.tick(dt); menuExtras();
+    const paused = isPaused() || loading; syncPointerLock(paused || isMenuOpen()); cutTick(dt); cutscenes.tick(dt); menuExtras();
     if (fifth) { tickFifth(fifth, time, dt); const st = fifth.userData.state; if (st !== 'awake') { const want = fifthState(); if (want !== st) setFifthState(fifth, want); }
       if (fifth.userData.state !== 'awake') { const r = fifth.userData.rune as THREE.Object3D; const d = r.getWorldPosition(t4).distanceTo(player.p);
         if (fifth.userData.state === 'ready') (fifth.userData.halo.material as THREE.MeshBasicMaterial).color.setHex(d < 7 ? 0x9fd8ff : 0x6fb8ff);
