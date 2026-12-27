@@ -124,14 +124,16 @@ export function buildKeeper(kind: KeeperKind): Rig {
 /** idle: a soft bob and breath, ear twitches, tail sway, a blink every few seconds, and the kind's accent in motion */
 export function animateKeeper(r: Rig, t: number, kind: KeeperKind) {
   const P = r.parts as Record<string, THREE.Object3D>; if (!P.rig) return; const ph = kind === 'hush' ? 1.3 : kind === 'og' ? 2.6 : 0;
-  P.rig.position.y = Math.sin(t * 2.2 + ph) * 0.06; P.rig.rotation.z = Math.sin(t * 1.1 + ph) * 0.05;
-  P.body.scale.set(1.1 + Math.sin(t * 3.2 + ph) * 0.015, 0.88 + Math.sin(t * 3.2 + ph + 1.6) * 0.02, 1);
-  const tw = Math.max(0, Math.sin(t * 0.9 + ph * 2)) ** 12; P.earL.rotation.x = -tw * 0.35; P.earR.rotation.x = -(Math.max(0, Math.sin(t * 0.9 + ph * 2 + 0.4)) ** 12) * 0.35;
-  P.tail.rotation.z = Math.sin(t * 2.6 + ph) * 0.35;
-  const bl = (t + ph) % 3.7, blink = bl < 0.14 ? 0.12 + Math.abs(bl - 0.07) / 0.07 * 0.88 : 1; P.eyeL.scale.y = P.eyeR.scale.y = blink;
-  if (kind === 'satoby') { P.extra.rotation.y = t * 1.6; P.extra.position.y = 0.44 + Math.sin(t * 3) * 0.03; }
-  else if (kind === 'hush') P.extra.rotation.y = t * 0.6;
-  else P.extra.rotation.z = Math.sin(t * 4) * 0.25;
+  // NB57: livelier figure-8 hover, expressive pitch/roll tilt, breathing squash-stretch & aura pulse
+  P.rig.position.set(Math.sin(t * 1.35 + ph) * 0.07, Math.sin(t * 2.7 + ph) * 0.085, Math.cos(t * 1.35 + ph) * 0.04);
+  P.rig.rotation.set(Math.sin(t * 1.7 + ph) * 0.06, Math.sin(t * 0.9 + ph) * 0.08, Math.sin(t * 1.35 + ph) * 0.085);
+  P.body.scale.set(1.1 + Math.sin(t * 3.4 + ph) * 0.028, 0.88 + Math.sin(t * 3.4 + ph + 1.6) * 0.032, 1);
+  const tw = Math.max(0, Math.sin(t * 0.95 + ph * 2)) ** 10; P.earL.rotation.x = -tw * 0.42; P.earR.rotation.x = -(Math.max(0, Math.sin(t * 0.95 + ph * 2 + 0.35)) ** 10) * 0.42;
+  P.tail.rotation.z = Math.sin(t * 3.1 + ph) * 0.44;
+  const bl = (t + ph) % 3.5, blink = bl < 0.14 ? 0.12 + Math.abs(bl - 0.07) / 0.07 * 0.88 : 1; P.eyeL.scale.y = P.eyeR.scale.y = blink;
+  if (kind === 'satoby') { P.extra.rotation.y = t * 2.1; P.extra.position.y = 0.44 + Math.sin(t * 3.6) * 0.045; const sc = 1 + Math.sin(t * 4.2) * 0.08; P.extra.scale.setScalar(sc); }
+  else if (kind === 'hush') { P.extra.rotation.y = t * 0.9; P.extra.scale.setScalar(1 + Math.sin(t * 3.4) * 0.06); }
+  else { P.extra.rotation.z = Math.sin(t * 4.4) * 0.32; P.extra.scale.setScalar(1 + Math.sin(t * 3.8) * 0.06); }
 }
 
 // ---------- Phase 5: the seed companion (original design; name is a placeholder — see COMPANION in story.ts) ----------

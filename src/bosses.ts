@@ -5,6 +5,7 @@ import { buildShadower, buildWarden, buildSentinel, buildForge, type Rig, type K
 import { buildSensei } from './sensei';
 import { dressRig, toon, PHONE } from './gfx';
 import { maskDeco, tollDeco, rootDeco, rimeHeadDeco, rimeSegDeco, smithDeco, eaterDeco, antiDeco, dimmerDeco, cairnDeco, mimicDeco, mimicLidDeco, windDeco, roninDeco, tollkeeperDeco, rootkitDeco, scarabDeco, cubeDeco, bossBoltGeo, buildSporeMinion } from './bossart';
+import { animateBossDeco } from './bossart';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 /** M8: in-fight copies get the same dressing as the boss itself (so the real one is never given away) */
 const dressed = (r: Rig) => { dressRig(r.g); return r; };
@@ -37,7 +38,7 @@ const tmp = new V(), tn = new V();
 const PARRY_AFTER = 0.5 - 0.28, PARRY_R = 2.4; // spin timer starts at 0.5 s: a spin begun in the last 0.28 s, with the bolt within 2.4 m
 
 export abstract class Boss {
-  hp: number; max: number; st = 'idle'; t = 0; rig!: Rig; p = new V(); n = new V(); pl: Planet;
+  hp: number; max: number; st = 'idle'; t = 0; idleT = 0; rig!: Rig; p = new V(); n = new V(); pl: Planet;
   vuln = false; lastHit = -1; flash = 0; done = false; escaped = false; phase = 1; tip = ''; started = false; active = false; tag = 'MINI-BOSS'; lastDash = -1; parries = 0;
   bolts: Bolt[] = []; rings: Ring[] = []; marks: Mark[] = []; keeperCd = 0; deflectId = -1;
   abstract readonly title: string;
@@ -71,10 +72,23 @@ export abstract class Boss {
     if (this.done) return;
     this.keeperCd = Math.max(0, this.keeperCd - dt); this.flash = Math.max(0, this.flash - dt);
     if (this.st === 'dead') { this.t += dt; const k = this.t / 1.4; this.rig.g.scale.setScalar(Math.max(0.01, 1 - k)); this.rig.g.rotation.y += dt * 12; if (k >= 1) { this.rig.g.visible = false; this.done = true; this.ctx.onDefeat(); } return; }
+    this.idleT += dt;
     const on = this.onPlanet() && this.started;
-    if (!on) { if (this.active) { this.active = false; this.clear(); } return; }
-    this.active = true; this.t += dt; this.tick(dt); this.updateFx(dt);
+    if (!on) { if (this.active) { this.active = false; this.clear(); } this.idleAnim(dt); return; }
+    this.active = true; this.t += dt; this.tick(dt); this.idleAnim(dt); this.updateFx(dt);
     this.rig.g.traverse(o => { const m = (o as THREE.Mesh).material as THREE.MeshBasicMaterial | undefined; if (m && m.color && !m.wireframe) { if (this.flash > 0 && Math.sin(this.flash * 60) > 0) { if (m.userData.c === undefined) m.userData.c = m.color.getHex(); m.color.setHex(0xffffff); } else if (m.userData.c !== undefined) { m.color.setHex(m.userData.c); delete m.userData.c; } } });
+  }
+  /** NB57: continuous bespoke boss breathing, petal unfurl, plasma/astrolabe ring spin & telegraph flair */
+  idleAnim(dt: number) {
+    if (!this.rig) return;
+    const tele = this.st === 'charge' || this.st === 'eyeOpen' || this.st === 'telegraph' || this.st === 'gaze' || this.vuln;
+    animateBossDeco(this.rig.g, this.idleT, this.active, tele);
+    if (!this.active) {
+      const P = this.rig.parts;
+      if (P.shards) P.shards.rotation.y += dt * 1.4;
+      if (P.cubes) P.cubes.rotation.y -= dt * 1.6;
+      if (P.body && P.body !== this.rig.g) P.body.position.y = (P.body.userData.baseY ?? (P.body.userData.baseY = P.body.position.y)) + Math.sin(this.idleT * 2.2) * 0.08;
+    }
   }
   decode(_pos: THREE.Vector3, _r: number): string | null { return null; }
   keeperPulse(_pos: THREE.Vector3, _r: number, _k: KeeperKind): string | null { return null; }
@@ -708,6 +722,7 @@ export class Rimewyrm extends Boss {
   ringAngle(p: THREE.Vector3) { return Math.atan2(p.z - this.pl.c.z, p.x - this.pl.c.x); }
   at(a: number, lift: number, out: THREE.Vector3) { const s = this.pl.spot({ a, b: Math.PI / 2 }); out.copy(s.p).addScaledVector(s.n, lift); return s.n; }
   layBody() { const nn = new V(); this.segs.forEach((m, k) => { const n = this.at(this.a - (k + 1) * 0.16, 0.7, m.position); nn.copy(n); m.quaternion.setFromUnitVectors(Y, nn); /* M8c5: fins stand up off the ground */ (m.material as THREE.MeshBasicMaterial).color.setHex(this.exposeT > 0 ? (k % 2 ? 0x3a6a8a : 0x2a4a6a) : (k % 2 ? 0xa8d0f0 : 0x7fe3ff)); }); }
+  idleAnim(dt: number) { super.idleAnim(dt); if (this.segs.length) this.layBody(); if (this.rig?.parts?.head) this.rig.parts.head.rotation.z = Math.sin(this.idleT * 2.6) * 0.08; }
   home() { const s = this.pl.spot({ a: this.a, b: Math.PI / 2 }); this.p.copy(s.p); this.n.copy(s.n); if (this.rig) { this.rig.g.position.copy(this.p); } }
   reset() { super.reset(); this.a = Math.PI; this.exposeT = 0; this.boltT = 0; this.layBody(); }
   defeat() { super.defeat(); for (const m of this.segs) this.ctx.wg.remove(m); this.segs = []; }

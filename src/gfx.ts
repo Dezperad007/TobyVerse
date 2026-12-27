@@ -177,7 +177,7 @@ export function planetMaterial(theme: Theme): THREE.MeshToonMaterial {
             vec3 q = w * 0.55 + vec3(uTime * 0.12, -uTime * 0.08, uTime * 0.1);
             float ca = gn(q) * gn(q * 1.9 + 3.1); float cs = smoothstep(0.18, 0.32, ca) - smoothstep(0.32, 0.5, ca);
             float rg = pow(0.5 + 0.5 * sin(length(w.xz - vec2(3.0, -2.0)) * 1.6 - uTime * 1.8), 12.0) * gn(w * 0.3 + uTime * 0.05);
-            totalEmissiveRadiance += vec3(0.35, 0.85, 0.9) * (cs * 0.3 + rg * 0.22) * wet * (TH == 0 ? 0.5 : 0.85); /* NB27b: brighter caustics */
+            float spk = pow(max(cs, 0.0), 1.6) * 0.42; totalEmissiveRadiance += (vec3(0.35, 0.85, 0.92) * (cs * 0.34 + rg * 0.26) + vec3(0.65, 0.95, 1.0) * spk) * wet * (TH == 0 ? 0.58 : 0.92); /* NB57: luminous water caustics */
           }` : ''}
         }
         if (TH == 2) { // mycelium bioluminescence: thin veins with slow travelling pulses
@@ -460,29 +460,33 @@ export function rememberedShader(m: THREE.Material): THREE.Material {
 }
 export function bossShade(root: THREE.Object3D) {
   const done = new Set<THREE.Material>();
+  const hiQ = GQ.level === 'high';
   root.traverse(o => { const m = o as THREE.Mesh; if (!m.isMesh || m.userData.hull) return;
     for (const mt of (Array.isArray(m.material) ? m.material : [m.material]) as THREE.MeshBasicMaterial[]) {
       if (done.has(mt) || !(mt as any).isMeshBasicMaterial || mt.wireframe || (mt.transparent && mt.opacity < 0.9) || mt.vertexColors) continue;
       if (mt.onBeforeCompile !== THREE.Material.prototype.onBeforeCompile) continue; const c = mt.color, hi = Math.max(c.r, c.g, c.b), lo = Math.min(c.r, c.g, c.b);
-      if (hi >= 0.78 && hi - lo >= 0.4) continue; done.add(mt);
+      if (hi >= 0.72 && hi - lo >= 0.36) continue; done.add(mt);
       mt.onBeforeCompile = sh => { sh.uniforms.uHeroRim = heroRim;
         sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vBN; varying vec3 vBV;')
           .replace('#include <project_vertex>', '#include <project_vertex>\nvBN = normalize(normalMatrix * normal); vBV = -mvPosition.xyz;');
         sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nuniform vec3 uHeroRim; varying vec3 vBN; varying vec3 vBV;')
-          .replace('#include <opaque_fragment>', `{ vec3 n = normalize(vBN); float l = dot(n, normalize(vec3(0.35, 0.78, 0.52)));
-            float band = smoothstep(-0.06, 0.08, l) * 0.72 + smoothstep(0.52, 0.64, l) * 0.28;
-            vec3 hv = normalize(normalize(vec3(0.35, 0.78, 0.52)) + normalize(vBV));
-            float spec = smoothstep(0.86, 0.94, max(dot(n, hv), 0.0)) * 0.22;
-            outgoingLight = mix(outgoingLight * vec3(0.48, 0.46, 0.66), outgoingLight * 1.12, band) + vec3(spec);
-            float fr = pow(1.0 - clamp(abs(dot(n, normalize(vBV))), 0.0, 1.0), 2.5); outgoingLight += uHeroRim * fr * 0.46; }
+          .replace('#include <opaque_fragment>', `{ vec3 n = normalize(vBN), v = normalize(vBV);
+            vec3 L1 = normalize(vec3(0.36, 0.80, 0.48));
+            float l = dot(n, L1);
+            float band = smoothstep(-0.08, 0.10, l) * 0.68 + smoothstep(0.48, 0.64, l) * 0.32;
+            vec3 hv = normalize(L1 + v);
+            float spec = smoothstep(0.84, 0.94, max(dot(n, hv), 0.0)) * ${hiQ ? '0.36' : '0.24'};
+            float fr = pow(1.0 - clamp(abs(dot(n, v)), 0.0, 1.0), ${hiQ ? '2.2' : '2.5'});
+            outgoingLight = mix(outgoingLight * vec3(0.36, 0.34, 0.56), outgoingLight * 1.18, band) + vec3(spec) * mix(vec3(1.0), uHeroRim, 0.35);
+            ${hiQ ? 'vec3 iri = 0.5 + 0.5 * cos(6.2831 * (vec3(0.0, 0.33, 0.67) + fr * 0.65 + n.y * 0.25)); outgoingLight += mix(uHeroRim, iri, 0.32) * fr * 0.68;' : 'outgoingLight += uHeroRim * fr * 0.50;'} }
 #include <opaque_fragment>`); };
-      mt.customProgramCacheKey = () => 'bossShade'; mt.needsUpdate = true; } });
+      mt.customProgramCacheKey = () => 'bossShade57_' + (hiQ ? 'h' : 'l'); mt.needsUpdate = true; } });
 }
 
-/** M8: the full boss dressing, once per rig: soft-toon shading, ink outline (High), bloom on glow parts, rim light */
+/** M8+NB57: the full boss dressing, once per rig: sculpted obsidian-iridescent toon shading, ink outline (High), bloom on glow parts, crisp Fresnel rim */
 export function dressRig(g: THREE.Object3D) { if (g.userData.dressed) return g; g.userData.dressed = true; bossShade(g);
   if (GQ.level === 'high') outline(g, 0.03, 0x0b0d18, o => ((o as THREE.Mesh).material as THREE.Material)?.transparent === true);
-  glowBright(g, 0.6); rimLight(g, 0.45, 2.4); return g; }
+  glowBright(g, 0.52); rimLight(g, GQ.level === 'high' ? 0.56 : 0.42, 2.3); return g; }
 
 // ---------------- glitch enemy skin: crawling scanlines, dead-pixel sparkle and a white hit flash ----------------
 export function glitchSkin(mat: THREE.Material, flash: { value: number }) {
@@ -716,7 +720,7 @@ export class Gfx {
           col += uA * smoothstep(0.40, 0.85, n) * (0.35 + 0.65 * band) * 0.92 + uB * smoothstep(0.48, 0.92, n2) * 0.62;
           { /* NB27b: a third, domain-warped layer of filaments (High), a cheap broad glow on Low */
             if (uRich > 0.5) { float w3 = fbm(d * 1.5 + vec3(n, n2, n * n2) * 2.2 + 4.7); float fil = smoothstep(0.52, 0.62, w3) * (1.0 - smoothstep(0.62, 0.8, w3));
-              col += mix(uB, uA, n) * fil * 0.55 + mix(uA, uB, 0.5) * smoothstep(0.45, 0.8, w3) * 0.18;
+              col += mix(uB, uA, n) * fil * 0.68 + mix(uA, uB, 0.5) * smoothstep(0.45, 0.8, w3) * 0.22;
               col *= 1.0 - smoothstep(0.55, 0.75, gn(d * 5.0 + 9.0)) * smoothstep(0.35, 0.6, n) * 0.35; }
           }
           // galactic band: a luminous core with dark dust lanes (dust lanes on High)
@@ -767,7 +771,7 @@ export class Gfx {
     }
     const qvs = `varying vec2 vUv; void main(){ vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }`;
     // soft glow from the brightest parts of the frame (on top of the selective bloom layer)
-    this.brightM = new THREE.ShaderMaterial({ uniforms: { tMap: { value: null }, uPx: { value: new THREE.Vector2() }, uTh: { value: 0.8 }, uK: { value: 0.5 } }, depthTest: false, depthWrite: false, transparent: true, blending: THREE.AdditiveBlending, toneMapped: false,
+    this.brightM = new THREE.ShaderMaterial({ uniforms: { tMap: { value: null }, uPx: { value: new THREE.Vector2() }, uTh: { value: 0.74 }, uK: { value: 0.62 } }, depthTest: false, depthWrite: false, transparent: true, blending: THREE.AdditiveBlending, toneMapped: false,
       vertexShader: qvs, fragmentShader: `uniform sampler2D tMap; uniform vec2 uPx; uniform float uTh, uK; varying vec2 vUv;
         vec3 bp(vec2 o){ vec3 c = texture2D(tMap, vUv + o * uPx).rgb; float l = max(c.r, max(c.g, c.b)); return c * smoothstep(uTh, 1.0, l); }
         void main(){ vec3 s = (bp(vec2(-1.0, -1.0)) + bp(vec2(1.0, -1.0)) + bp(vec2(-1.0, 1.0)) + bp(vec2(1.0, 1.0))) * 0.25; gl_FragColor = vec4(s * uK, 1.0); }` });

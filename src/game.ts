@@ -1942,24 +1942,46 @@ export function startGame(canvas: HTMLCanvasElement) {
   }
   /** on foot: the run cycle */
   /** M9: the suit's jade lines breathe, a touch brighter while moving, dashing / spinning, or decoding */
-  function suitTick(speed: number) { const tg = Math.min(1, speed / RUN) * 0.4 + (player.dashT > 0 || player.spin > 0 ? 0.9 : 0) + (save.decode ? 0.2 : 0); SUIT.uBoost.value += (tg - SUIT.uBoost.value) * 0.12; SUIT.uTime.value = time; }
+  let senseiWasGrounded = true, senseiSquash = 0;
+  function suitTick(speed: number) {
+    const pulse = 0.08 * (0.5 + 0.5 * Math.sin(time * 3.2));
+    const tg = Math.min(1, speed / RUN) * 0.45 + (player.dashT > 0 || player.spin > 0 ? 0.95 : 0) + (save.decode ? 0.24 : 0) + pulse;
+    SUIT.uBoost.value += (tg - SUIT.uBoost.value) * 0.14; SUIT.uTime.value = time;
+  }
   function poseRun(speed: number) {
     suitTick(speed);
-    const swing = player.grounded ? Math.min(1, speed / RUN) : 0.0; const bob = Math.sin(time * 2.6) * 0.07;
-    rig.body.rotation.set(0, 0, 0); rig.head.rotation.z = 0; rig.legL.rotation.z = rig.legR.rotation.z = 0;
-    rig.body.position.y = -0.05 + (swing > 0.05 ? Math.abs(Math.sin(player.anim)) * 0.18 * swing : bob);
-    rig.legL.rotation.x = Math.sin(player.anim) * 0.8 * swing + (player.grounded ? 0 : 0.5);
-    rig.legR.rotation.x = -Math.sin(player.anim) * 0.8 * swing - (player.grounded ? 0 : 0.3);
-    rig.armL.rotation.x = -Math.sin(player.anim) * 0.8 * swing + (player.grounded ? 0 : -1.2 + (player.spin > 0 ? 0.6 : 0));
-    rig.armR.rotation.x = Math.sin(player.anim) * 0.8 * swing + (player.grounded ? 0 : -1.2);
-    if (player.spin > 0) { rig.armL.rotation.z = 1.1; rig.armR.rotation.z = -1.1; } else { rig.armL.rotation.z = 0; rig.armR.rotation.z = 0; }
+    if (player.grounded && !senseiWasGrounded) senseiSquash = 1;
+    senseiWasGrounded = player.grounded;
+    senseiSquash = Math.max(0, senseiSquash - 0.12);
+    const swing = player.grounded ? Math.min(1, speed / RUN) : 0.0;
+    const bob = Math.sin(time * 2.6) * 0.075;
+    // NB57: dynamic run lean, stride counter-twist, responsive jump/land/spin squash-stretch (on body, leaving head geometry/local transforms untouched!)
+    const leanX = player.grounded ? swing * 0.16 : -0.08;
+    const twistY = swing > 0.05 ? Math.sin(player.anim) * 0.09 * swing : Math.sin(time * 1.4) * 0.025;
+    rig.body.rotation.set(leanX, twistY, 0); rig.head.rotation.z = 0; rig.legL.rotation.z = rig.legR.rotation.z = 0;
+    if (senseiSquash > 0.01) {
+      const sq = Math.sin(senseiSquash * Math.PI) * 0.14;
+      rig.body.scale.set(1 + sq * 0.65, 1 - sq, 1 + sq * 0.65);
+    } else if (!player.grounded) {
+      const st = player.spin > 0 ? 0.08 : 0.11;
+      rig.body.scale.set(1 - st * 0.45, 1 + st, 1 - st * 0.45);
+    } else {
+      rig.body.scale.set(1, 1, 1);
+    }
+    rig.body.position.y = -0.05 + (swing > 0.05 ? Math.abs(Math.sin(player.anim)) * 0.2 * swing : bob);
+    rig.legL.rotation.x = Math.sin(player.anim) * 0.88 * swing + (player.grounded ? 0 : 0.52);
+    rig.legR.rotation.x = -Math.sin(player.anim) * 0.88 * swing - (player.grounded ? 0 : 0.34);
+    rig.armL.rotation.x = -Math.sin(player.anim) * 0.88 * swing + (player.grounded ? 0 : -1.25 + (player.spin > 0 ? 0.6 : 0));
+    rig.armR.rotation.x = Math.sin(player.anim) * 0.88 * swing + (player.grounded ? 0 : -1.25);
+    if (player.spin > 0) { rig.armL.rotation.z = 1.15; rig.armR.rotation.z = -1.15; }
+    else { const idleArm = swing < 0.05 ? 0.05 + Math.sin(time * 2.2) * 0.03 : 0.08 * swing; rig.armL.rotation.z = idleArm; rig.armR.rotation.z = -idleArm; }
     rig.head.position.y = player.grounded && swing < 0.05 ? Math.sin(time * 2.6 + 0.6) * 0.04 : 0;
   }
   /** riding Hasu: seated astride, hands forward on its back, sway + bob synced to Hasu's hop, lean into turns,
    *  arms up during a Lotus Flutter, a small brace on landing. */
   function compHop(speed: number) { const moving = player.grounded && speed > 1; return { moving, hop: moving ? Math.abs(Math.sin(time * 11)) * 0.28 : comp.hopT > 0 ? comp.hopT : 0 }; }
   function poseRide(speed: number, turn: number, dt: number) {
-    suitTick(speed);
+    suitTick(speed); rig.body.scale.set(1, 1, 1);
     const k = Math.min(1, speed / (RUN * RIDE_RUN)); const { moving, hop } = compHop(speed); const br = ride.brace;
     senseiRoot.position.addScaledVector(up, RIDE_H + hop * 0.9 - br * 0.1);
     ride.lean += (THREE.MathUtils.clamp(-turn * 0.09, -0.32, 0.32) * Math.max(0.35, k) - ride.lean) * (1 - Math.exp(-6 * dt));

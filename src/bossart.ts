@@ -41,118 +41,314 @@ const oct = (r: number, d = 0) => new THREE.OctahedronGeometry(r, d);
 const tor = (r: number, t: number, rs = 5, ts = 18) => new THREE.TorusGeometry(r, t, rs, ts);
 const lathe = (pts: [number, number][], s = 12) => new THREE.LatheGeometry(pts.map(([r, y]) => new THREE.Vector2(Math.max(0.002, r), y)), s);
 
-// ---------------- Act I Mini-Bosses & Shadower ----------------
-
-/** Ripple Warden: armored lily-fortress base with radial ribs, bronze rim clasps, samurai-horned obsidian crown */
-export function wardenDeco() {
-  const lo = bLite();
-  const p: P[] = [
-    // stepped armor collar around core base
-    [cyl(1.15, 1.48, 0.34, lo ? 8 : 12).translate(0, 0.45, 0), 0x252c34],
-    [tor(1.18, 0.08, 4, lo ? 12 : 20).rotateX(Math.PI / 2).translate(0, 0.62, 0), 0x8a6a28],
-    // brow visor guard over eye
-    [box(1.12, 0.14, 0.24).translate(0, 1.54, 0.58), 0x2a323e],
-    [box(0.32, 0.22, 0.16).translate(0, 1.72, 0.55), 0x8a6a28],
-    // central crown crest
-    [cone(0.24, 0.72, 4).rotateY(Math.PI / 4).translate(0, 2.38, 0), 0x1e252e],
-  ];
-  // radial armored ribs & bronze clasps around lily pad
-  const n = lo ? 6 : 10;
-  for (let i = 0; i < n; i++) {
-    const a = (i / n) * Math.PI * 2;
-    p.push([box(0.16, 0.24, 0.85).rotateY(-a).translate(Math.cos(a) * 1.45, 0.34, Math.sin(a) * 1.45), 0x2e3844]);
-    if (!lo || i % 2 === 0) {
-      p.push([box(0.22, 0.28, 0.22).rotateY(-a).translate(Math.cos(a) * 1.84, 0.28, Math.sin(a) * 1.84), 0x8a6a28]);
-    }
-  }
-  // swept samurai horns
-  for (const sx of [-1, 1]) {
-    p.push([cone(0.12, 0.85, 5).rotateZ(-sx * 0.68).rotateX(-0.18).translate(sx * 0.68, 2.08, 0.1), 0x92742c]);
-    p.push([box(0.26, 0.62, 0.42).rotateZ(sx * 0.25).translate(sx * 0.78, 1.12, 0), 0x252c34]);
-  }
-  return deco(p);
+/** Translucent additive energy mesh for High/Medium plasma rings, halos, and lotus mist (skipped on Low) */
+function auraMesh(g: THREE.BufferGeometry, color: number, opacity = 0.28): THREE.Mesh {
+  const m = new THREE.Mesh(g, new THREE.MeshBasicMaterial({
+    color, transparent: true, opacity, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide
+  }));
+  m.userData.noOutline = true;
+  return m;
 }
 
-/** Mycelium Sentinel: gnarled root buttresses, fluted trunk armor, pleated cap ribs & bioluminescent gill ring */
+/** Build a sculpted tapered petal/blade geometry for lotus petals, wings & dorsal fins */
+function petalGeo(len: number, wid: number, thick = 0.08, curve = 0.35): THREE.BufferGeometry {
+  const g = new THREE.ConeGeometry(wid * 0.5, len, 4);
+  g.scale(1, 1, thick / Math.max(0.01, wid * 0.5));
+  g.translate(0, len * 0.5, 0);
+  const pos = g.attributes.position;
+  for (let i = 0; i < pos.count; i++) {
+    const y = pos.getY(i) / Math.max(1e-4, len);
+    pos.setZ(i, pos.getZ(i) + Math.sin(y * Math.PI) * curve * len * 0.35);
+  }
+  g.computeVertexNormals();
+  return g;
+}
+
+export interface BossAnimParts {
+  petals?: THREE.Object3D;
+  ringA?: THREE.Object3D;
+  ringB?: THREE.Object3D;
+  core?: THREE.Object3D;
+  flames?: THREE.Object3D;
+  crown?: THREE.Object3D;
+  aura?: THREE.Object3D;
+  breath?: THREE.Object3D;
+  ringASpeed?: number;
+  ringBSpeed?: number;
+}
+
+function attachAnim(host: THREE.Group, anim: BossAnimParts): THREE.Group {
+  host.userData.bossAnim = anim;
+  return host;
+}
+
+/** NB57: continuous bespoke idle + combat animation for upgraded Wave-2-inspired boss rigs */
+export function animateBossDeco(root: THREE.Object3D, t: number, active = false, telegraph = false) {
+  const boost = telegraph ? 2.4 : active ? 1.45 : 1.0;
+  root.traverse(o => {
+    const a = o.userData?.bossAnim as BossAnimParts | undefined;
+    if (!a) return;
+    if (a.petals) {
+      const pulse = 1 + Math.sin(t * (active ? 3.2 : 1.9)) * (telegraph ? 0.11 : 0.055);
+      a.petals.scale.set(pulse, 1 + Math.sin(t * 1.9 + 0.7) * 0.06, pulse);
+      a.petals.rotation.y = Math.sin(t * 0.65) * 0.16;
+    }
+    if (a.ringA) {
+      a.ringA.rotation.y = t * (a.ringASpeed ?? 1.15) * boost;
+      a.ringA.rotation.z = Math.sin(t * 1.3) * 0.12;
+    }
+    if (a.ringB) {
+      a.ringB.rotation.y = -t * (a.ringBSpeed ?? 1.55) * boost;
+      a.ringB.rotation.x = Math.cos(t * 1.1) * 0.16;
+    }
+    if (a.core) {
+      const s = 1 + Math.sin(t * (telegraph ? 9 : 3.6)) * (telegraph ? 0.18 : 0.1);
+      a.core.scale.setScalar(s);
+      a.core.rotation.y = t * 1.6 * boost;
+    }
+    if (a.flames) {
+      const f = 1 + Math.sin(t * 14) * 0.14 + Math.cos(t * 23) * 0.08;
+      a.flames.scale.set(1, f * (telegraph ? 1.35 : 1), 1);
+    }
+    if (a.crown) {
+      a.crown.position.y = Math.sin(t * 2.4) * 0.14;
+      a.crown.rotation.y = t * 0.65 * boost;
+    }
+    if (a.aura) {
+      const s = 1 + Math.sin(t * 2.8) * 0.07;
+      a.aura.scale.setScalar(s);
+    }
+    if (a.breath) {
+      const b = 1 + Math.sin(t * 4.2) * 0.14;
+      a.breath.scale.set(1, 1, b);
+    }
+  });
+}
+
+// ---------------- Act I Mini-Bosses & Shadower ----------------
+
+/** NB57 Ripple Warden: Wave-2-inspired obsidian armored sentinel rising from layered iridescent unfurling lotus petals */
+export function wardenDeco() {
+  const lo = bLite();
+  const root = new THREE.Group();
+  root.userData.deco = true;
+
+  // Sculpted obsidian sentinel torso, horned crescent samurai crown, luminous cyan-emerald core & gilded trim
+  const p: P[] = [
+    // Stepped obsidian & gold plinth collar
+    [cyl(1.16, 1.56, 0.36, lo ? 8 : 14).translate(0, 0.46, 0), 0x161a24],
+    [tor(1.22, 0.09, 5, lo ? 12 : 24).rotateX(Math.PI / 2).translate(0, 0.66, 0), 0xd4a43a],
+    // Sculpted obsidian sentinel chest & pauldrons rising above the core
+    [cyl(0.64, 0.92, 0.95, lo ? 6 : 10).translate(0, 1.25, 0), 0x141822],
+    [cone(0.54, 0.85, lo ? 6 : 8).rotateY(Math.PI / 4).translate(0, 2.28, 0), 0x111520],
+    // Brow visor & golden forehead diadem
+    [box(1.14, 0.15, 0.3).translate(0, 1.62, 0.58), 0x1d2432],
+    [oct(0.18, 0).scale(0.8, 1.35, 0.6).translate(0, 1.88, 0.64), 0x2bf0ff],
+    [box(0.38, 0.24, 0.18).translate(0, 1.76, 0.56), 0xd4a43a],
+    // Luminous emerald-cyan chest core jewel
+    [oct(0.32, 0).scale(0.95, 1.25, 0.55).translate(0, 1.18, 0.68), 0x36f4c8],
+    // Tall central obsidian spire crest
+    [cone(0.22, 0.96, 4).rotateY(Math.PI / 4).translate(0, 2.86, -0.04), 0x141824],
+  ];
+  for (const sx of [-1, 1]) {
+    // Swept dramatic Wave-2 crescent horns (obsidian + gold edge)
+    p.push([cone(0.14, 1.45, 5).rotateZ(-sx * 0.52).rotateX(-0.14).translate(sx * 0.66, 2.52, 0.06), 0xd8aa3e]);
+    p.push([cone(0.1, 1.15, 4).rotateZ(-sx * 0.82).rotateX(-0.18).translate(sx * 0.96, 2.24, 0.02), 0x1a202e]);
+    // Sculpted layered obsidian shoulder pauldrons with cyan rim trim
+    p.push([box(0.42, 0.68, 0.58).rotateZ(sx * 0.32).translate(sx * 0.92, 1.36, 0), 0x181e2c]);
+    p.push([box(0.46, 0.1, 0.62).rotateZ(sx * 0.32).translate(sx * 0.96, 1.66, 0), 0x2bf0ff]);
+  }
+  root.add(deco(p));
+
+  // Animated unfurling iridescent lotus-petal bloom (cyan / magenta / violet / gold)
+  const petalParts: P[] = [];
+  const pn = lo ? 6 : 12;
+  for (let i = 0; i < pn; i++) {
+    const a = (i / pn) * Math.PI * 2;
+    // Outer sweeping obsidian-violet lotus blade fanned radially outward
+    const outer = petalGeo(lo ? 1.85 : 2.45, 0.78, 0.12, 0.45);
+    outer.rotateZ(-1.24).rotateY(-a).translate(Math.cos(a) * 1.12, 0.44, Math.sin(a) * 1.12);
+    petalParts.push([outer, i % 2 === 0 ? 0x1a1632 : 0x241c44]);
+    // Glowing iridescent cyan/magenta inner petal rib fanned radially outward
+    const inner = petalGeo(lo ? 1.48 : 2.0, 0.34, 0.08, 0.38);
+    inner.rotateZ(-1.12).rotateY(-a).translate(Math.cos(a) * 1.16, 0.54, Math.sin(a) * 1.16);
+    petalParts.push([inner, i % 2 === 0 ? 0x2bf0ff : 0xff38c8]);
+    if (!lo) {
+      // Upper gilded/emerald inner lotus crown petals
+      const a2 = a + Math.PI / pn;
+      const up = petalGeo(1.22, 0.38, 0.07, 0.3);
+      up.rotateZ(-0.74).rotateY(-a2).translate(Math.cos(a2) * 0.98, 0.64, Math.sin(a2) * 0.98);
+      petalParts.push([up, i % 3 === 0 ? 0xf5c84a : 0x36f4c8]);
+    }
+  }
+  const petals = deco(petalParts);
+  root.add(petals);
+
+  // Animated concentric emerald-cyan water-light ripple rings around the base
+  const ringParts: P[] = [
+    [tor(2.15, 0.065, 4, lo ? 16 : 32).rotateX(Math.PI / 2).translate(0, 0.18, 0), 0x36f4c8],
+  ];
+  if (!lo) {
+    ringParts.push([tor(2.72, 0.05, 4, 32).rotateX(Math.PI / 2).translate(0, 0.1, 0), 0x2bf0ff]);
+  }
+  const ringA = deco(ringParts);
+  root.add(ringA);
+
+  let aura: THREE.Object3D | undefined;
+  if (!lo) {
+    aura = auraMesh(new THREE.RingGeometry(1.4, 3.1, 28).rotateX(-Math.PI / 2).translate(0, 0.08, 0), 0x36f4c8, 0.22);
+    root.add(aura);
+  }
+  return attachAnim(root, { petals, ringA, aura, ringASpeed: 0.75 });
+}
+
+/** NB57 Mycelium Sentinel: bioluminescent crimson-magenta multi-tier fungal crown, glowing gill rings & violet crystal prism */
 export function sentinelDeco() {
   const lo = bLite();
+  const root = new THREE.Group();
+  root.userData.deco = true;
+
   const p: P[] = [
-    // trunk bronze-chitin collar & lower root skirt
-    [tor(0.62, 0.09, 4, lo ? 10 : 18).rotateX(Math.PI / 2).translate(0, 1.28, 0), 0x4a3860],
-    [tor(0.76, 0.11, 4, lo ? 10 : 18).rotateX(Math.PI / 2).translate(0, 0.18, 0), 0x221b2c],
-    // glowing under-cap gill ring
-    [tor(1.16, 0.09, 4, lo ? 12 : 20).rotateX(Math.PI / 2).translate(0, 1.32, 0), 0x3ad8e8],
-    // visor brow cowl
-    [box(1.02, 0.14, 0.26).translate(0, 1.22, 0.56), 0x1c1428],
-    // spire finial on mushroom cap
-    [cone(0.22, 0.68, 5).translate(0, 2.88, 0), 0x2c1e42],
+    // Sculpted bioluminescent upper crimson-magenta mushroom cap overlay
+    [new THREE.SphereGeometry(1.68, lo ? 10 : 18, lo ? 6 : 10, 0, Math.PI * 2, 0, Math.PI * 0.52).scale(1.06, 0.88, 1.06).translate(0, 1.38, 0), 0x8a1044],
+    // Radiant glowing magenta cap rim & cyan/jade under-cap gill rings
+    [tor(1.68, 0.1, 5, lo ? 14 : 28).rotateX(Math.PI / 2).translate(0, 1.4, 0), 0xff44a8],
+    [tor(1.24, 0.09, 4, lo ? 12 : 24).rotateX(Math.PI / 2).translate(0, 1.28, 0), 0x36f4c8],
+    // Trunk chitin armor rings & visor brow
+    [tor(0.68, 0.1, 4, lo ? 10 : 18).rotateX(Math.PI / 2).translate(0, 1.18, 0), 0x3a2458],
+    [tor(0.84, 0.11, 4, lo ? 10 : 18).rotateX(Math.PI / 2).translate(0, 0.18, 0), 0x221634],
+    [box(1.04, 0.15, 0.28).translate(0, 1.22, 0.58), 0x181026],
+    // Spire finial crystal on cap apex
+    [oct(0.28, 0).scale(0.8, 1.6, 0.8).translate(0, 2.98, 0), 0xff5ce6],
   ];
-  // root buttresses & pleated cap ribs
   const rn = lo ? 5 : 8;
   for (let i = 0; i < rn; i++) {
     const a = (i / rn) * Math.PI * 2;
-    p.push([cone(0.22, 0.85, 5).rotateZ(0.55).rotateY(a).translate(Math.cos(a) * 0.72, 0.34, Math.sin(a) * 0.72), 0x241d30]);
-    p.push([box(0.1, 0.14, 0.82).rotateX(-0.55).rotateY(-a + Math.PI / 2).translate(Math.cos(a) * 1.05, 1.98, Math.sin(a) * 1.05), 0x2d2040]);
+    // Sculpted gnarled dark-violet root tendrils
+    p.push([cone(0.24, 0.98, 5).rotateZ(0.58).rotateY(a).translate(Math.cos(a) * 0.78, 0.36, Math.sin(a) * 0.78), 0x241838]);
+    // Glowing gill ribs under cap
+    p.push([box(0.08, 0.14, 0.92).rotateY(-a + Math.PI / 2).translate(Math.cos(a) * 1.12, 1.34, Math.sin(a) * 1.12), i % 2 === 0 ? 0xff4ce0 : 0x36f4c8]);
   }
-  for (const sx of [-1, 1]) {
-    p.push([cone(0.1, 0.55, 4).rotateZ(-sx * 0.55).translate(sx * 0.78, 2.38, 0.45), 0xd848b8]);
+  root.add(deco(p));
+
+  // Animated orbiting glowing pink-violet & jade spore ring + motes
+  const ringParts: P[] = [
+    [tor(2.15, 0.05, 4, lo ? 14 : 28).rotateX(Math.PI / 2 + 0.28).translate(0, 1.65, 0), 0xff5ce6],
+  ];
+  const mn = lo ? 4 : 8;
+  for (let i = 0; i < mn; i++) {
+    const a = (i / mn) * Math.PI * 2;
+    ringParts.push([oct(0.14, 0).translate(Math.cos(a) * 2.15, 1.65 + Math.sin(a) * 0.55, Math.sin(a) * 2.15), i % 2 === 0 ? 0x36f4c8 : 0xff70f0]);
   }
-  return deco(p);
+  const ringA = deco(ringParts);
+  root.add(ringA);
+
+  let aura: THREE.Object3D | undefined;
+  if (!lo) {
+    aura = auraMesh(new THREE.IcosahedronGeometry(2.35, 0).translate(0, 1.48, 0), 0x9830e8, 0.07);
+    root.add(aura);
+  }
+  return attachAnim(root, { ringA, aura, ringASpeed: 1.05 });
 }
 
-/** Forge Warden: riveted anvil flanges, boiler bands, heavy pauldrons, horned furnace-hood & exhaust stacks */
+/** NB57 Forge Warden: volcanic obsidian furnace colossus, molten-amber ribs, counter-rotating ember-rune rings & twin flame jets */
 export function forgeDeco() {
   const lo = bLite();
+  const root = new THREE.Group();
+  root.userData.deco = true;
+
   const p: P[] = [
-    // heavy anvil plinth horn & heel flanges
-    [cone(0.52, 1.0, 4).rotateZ(Math.PI / 2).translate(1.38, 0.48, 0), 0x2c201c],
-    [box(0.55, 0.48, 1.1).translate(-1.26, 0.46, 0), 0x2c201c],
-    // glowing molten slag seam around base
-    [box(2.3, 0.08, 1.7).translate(0, 0.82, 0), 0xff6a1a],
-    // iron boiler bands & chest grate
-    [box(1.52, 0.14, 1.32).translate(0, 1.12, 0), 0x4c3a32],
-    [box(1.52, 0.14, 1.32).translate(0, 2.08, 0), 0x4c3a32],
-    // visor grille brow
-    [box(1.1, 0.14, 0.24).translate(0, 2.02, 0.64), 0x4c3a32],
-    // peaked hood crest
-    [box(0.14, 0.45, 0.95).translate(0, 3.25, 0), 0x4c3a32],
+    // Heavy volcanic obsidian anvil plinth & molten lava seam
+    [cone(0.56, 1.12, 4).rotateZ(Math.PI / 2).translate(1.42, 0.48, 0), 0x1c1414],
+    [box(0.62, 0.52, 1.18).translate(-1.3, 0.46, 0), 0x1c1414],
+    [box(2.42, 0.12, 1.82).translate(0, 0.84, 0), 0xff7a18],
+    // Molten-amber furnace ribs across the torso
+    [box(1.58, 0.12, 1.36).translate(0, 1.1, 0), 0xff8c24],
+    [box(1.58, 0.12, 1.36).translate(0, 1.48, 0), 0xff5a14],
+    [box(1.58, 0.14, 1.36).translate(0, 2.12, 0), 0x3a2a24],
+    // Visor brow & gilded furnace crest
+    [box(1.18, 0.16, 0.28).translate(0, 2.06, 0.66), 0x2a1e1c],
+    [cone(0.26, 0.72, 4).rotateY(Math.PI / 4).translate(0, 3.45, 0), 0xf5b83a],
   ];
   for (const sx of [-1, 1]) {
-    // heavy iron pauldrons
-    p.push([box(0.55, 0.55, 1.15).rotateZ(-sx * 0.22).translate(sx * 0.96, 2.02, 0), 0x3b2a24]);
-    p.push([box(0.18, 0.18, 1.2).translate(sx * 1.15, 2.18, 0), 0x8a6a28]);
-    // horned hood & twin exhaust chimneys
-    p.push([cone(0.12, 0.68, 5).rotateZ(-sx * 0.85).translate(sx * 0.72, 2.86, 0.12), 0xd8c8a8]);
-    p.push([cyl(0.16, 0.22, 0.9, lo ? 6 : 8).translate(sx * 0.45, 2.58, -0.72), 0x241a18]);
-    p.push([cyl(0.14, 0.14, 0.08, 6).translate(sx * 0.45, 3.05, -0.72), 0xff7824]);
+    // Horned obsidian anvil pauldrons with gilded edges
+    p.push([box(0.64, 0.66, 1.24).rotateZ(-sx * 0.24).translate(sx * 1.02, 2.06, 0), 0x221818]);
+    p.push([box(0.22, 0.2, 1.3).translate(sx * 1.22, 2.26, 0), 0xe8a832]);
+    // Swept obsidian-gold furnace horns
+    p.push([cone(0.14, 0.92, 5).rotateZ(-sx * 0.72).translate(sx * 0.78, 2.98, 0.1), 0xf0c050]);
+    // Angled twin furnace exhaust stacks
+    p.push([cyl(0.18, 0.26, 1.0, lo ? 6 : 8).rotateZ(-sx * 0.42).translate(sx * 0.78, 2.66, -0.45), 0x1a1212]);
   }
-  return deco(p);
+  root.add(deco(p));
+
+  // Animated twin blazing molten flame jets rising from the shoulder vents
+  const flameParts: P[] = [];
+  for (const sx of [-1, 1]) {
+    flameParts.push([cone(0.24, 1.25, lo ? 5 : 7).rotateZ(-sx * 0.44).translate(sx * 1.18, 3.38, -0.45), 0xffa822]);
+    flameParts.push([cone(0.13, 0.85, 5).rotateZ(-sx * 0.44).translate(sx * 1.16, 3.32, -0.45), 0xfff2a8]);
+  }
+  const flames = deco(flameParts);
+  root.add(flames);
+
+  // Counter-rotating amber-gold ember-rune rings
+  const ringA = deco([
+    [tor(1.98, 0.06, 4, lo ? 14 : 28).rotateX(Math.PI / 2 + 0.22).translate(0, 1.65, 0), 0xffa428],
+  ]);
+  root.add(ringA);
+
+  let ringB: THREE.Object3D | undefined;
+  if (!lo) {
+    ringB = deco([
+      [tor(2.32, 0.045, 4, 28).rotateX(Math.PI / 2 - 0.32).translate(0, 1.7, 0), 0xff4818],
+    ]);
+    root.add(ringB);
+  }
+  return attachAnim(root, { flames, ringA, ringB, ringASpeed: 1.2, ringBSpeed: 1.65 });
 }
 
-/** Shadower (and Spoof): oni-mask crown horns, armored gorget, tattered 8-panel obsidian shard-cloak blades */
+/** NB57 Shadower (and Spoof): obsidian eclipse-lord with oni horns, winged pauldrons, magenta-cyan energy collar & halo */
 export function shadowerDeco() {
   const lo = bLite();
+  const root = new THREE.Group();
+  root.userData.deco = true;
+
   const p: P[] = [
-    // horned crown & brow ridge
-    [box(0.86, 0.1, 0.22).translate(0, 2.78, 0.4), 0x2e2e3c],
-    [cone(0.16, 0.62, 4).rotateY(Math.PI / 4).translate(0, 3.45, 0), 0x1a1a24],
-    // stepped gorget collar plates
-    [cyl(0.58, 0.86, 0.28, lo ? 6 : 8).translate(0, 1.98, 0), 0x222230],
-    [tor(0.86, 0.06, 4, lo ? 10 : 18).rotateX(Math.PI / 2).translate(0, 1.88, 0), 0xff2bd6],
+    // Horned obsidian oni crown & brow ridge
+    [box(0.92, 0.12, 0.24).translate(0, 2.8, 0.42), 0x222234],
+    [cone(0.18, 0.78, 4).rotateY(Math.PI / 4).translate(0, 3.56, 0), 0x12121e],
+    // Stepped obsidian gorget & blazing magenta-cyan collar
+    [cyl(0.62, 0.92, 0.32, lo ? 6 : 10).translate(0, 1.98, 0), 0x181826],
+    [tor(0.92, 0.075, 4, lo ? 12 : 22).rotateX(Math.PI / 2).translate(0, 1.88, 0), 0xff2bd6],
+    [oct(0.24, 0).scale(0.9, 1.4, 0.6).translate(0, 1.72, 0.56), 0x2bf0ff],
   ];
   for (const sx of [-1, 1]) {
-    // swept oni horns
-    p.push([cone(0.11, 0.82, 4).rotateZ(-sx * 0.58).rotateX(-0.25).translate(sx * 0.56, 3.16, 0.08), 0x3c3c4e]);
-    // faceted shoulder spikes
-    p.push([cone(0.24, 0.68, 4).rotateZ(-sx * 0.95).translate(sx * 0.92, 1.98, 0), 0x181822]);
+    // Swept dramatic oni horns
+    p.push([cone(0.13, 1.05, 4).rotateZ(-sx * 0.52).rotateX(-0.22).translate(sx * 0.62, 3.24, 0.06), 0x2c2c44]);
+    p.push([cone(0.08, 0.72, 4).rotateZ(-sx * 0.88).translate(sx * 0.82, 2.98, 0.04), 0xff2bd6]);
+    // Sculpted winged obsidian shoulder blades
+    p.push([petalGeo(1.15, 0.48, 0.12, 0.25).rotateZ(-sx * 1.05).translate(sx * 0.72, 2.02, -0.06), 0x141420]);
+    p.push([petalGeo(0.85, 0.2, 0.07, 0.2).rotateZ(-sx * 1.05).translate(sx * 0.78, 2.06, -0.02), 0x2bf0ff]);
   }
-  // tattered obsidian cloak blades
   const n = lo ? 4 : 8;
   for (let i = 0; i < n; i++) {
     const a = (i / n) * Math.PI * 2;
-    p.push([cone(0.18, 0.95, 4).rotateX(Math.PI).rotateZ(0.22).rotateY(a).translate(Math.cos(a) * 0.72, 0.58, Math.sin(a) * 0.72), i % 2 ? 0x14141e : 0x2b2b3a]);
+    p.push([cone(0.2, 1.05, 4).rotateX(Math.PI).rotateZ(0.22).rotateY(a).translate(Math.cos(a) * 0.78, 0.58, Math.sin(a) * 0.78), i % 2 ? 0x10101a : 0x242438]);
   }
-  return deco(p);
+  root.add(deco(p));
+
+  // Animated counter-rotating magenta & cyan glitch-rune halo
+  const ringA = deco([
+    [tor(1.62, 0.055, 4, lo ? 12 : 24).rotateX(Math.PI / 2 + 0.35).translate(0, 1.65, 0), 0xff2bd6],
+  ]);
+  root.add(ringA);
+  let ringB: THREE.Object3D | undefined;
+  if (!lo) {
+    ringB = deco([
+      [tor(1.88, 0.045, 4, 24).rotateX(Math.PI / 2 - 0.35).translate(0, 2.35, 0), 0x2bf0ff],
+    ]);
+    root.add(ringB);
+  }
+  return attachAnim(root, { ringA, ringB, ringASpeed: 1.4, ringBSpeed: 1.9 });
 }
 
 // ---------------- Act II & III Bosses (brand new intricate models!) ----------------
@@ -392,37 +588,65 @@ export function rootDeco() {
 }
 
 /** Rimewyrm head: sculpted glacial dragon jaws with ice fangs, swept crystal horns & layered frost-mane */
+/** NB57 Rimewyrm head: sculpted crystalline glacial dragon snout, jagged ice crown horns, luminous cyan eyes & frost plume */
 export function rimeHeadDeco() {
   const lo = bLite();
+  const root = new THREE.Group();
+  root.userData.deco = true;
+
   const p: P[] = [
-    [cone(0.64, 1.75, 6).rotateX(Math.PI / 2).translate(0, 0.6, 0.56), 0x9ec4e8],
-    [box(0.84, 0.14, 0.42).translate(0, 1.48, 0.96), 0xd8f0ff],
+    // Sculpted upper & lower crystalline dragon snout
+    [cone(0.72, 2.15, 6).rotateX(Math.PI / 2).translate(0, 0.92, 0.85), 0xb8e4ff],
+    [cone(0.52, 1.65, 5).rotateX(Math.PI / 2).translate(0, 0.56, 0.72), 0x7cbce8],
+    // Crystalline brow armor & luminous glacial eyes
+    [box(0.96, 0.16, 0.52).translate(0, 1.54, 0.96), 0xe8f8ff],
+    // Nasal ice horn
+    [cone(0.11, 0.52, 4).rotateX(0.35).translate(0, 1.38, 1.52), 0xffffff],
   ];
   for (const sx of [-1, 1]) {
-    // swept crystalline dragon horns
-    p.push([cone(0.15, 1.22, 5).rotateX(-1.05).rotateZ(-sx * 0.22).translate(sx * 0.44, 1.82, -0.22), 0xf4fbff]);
-    // glacial fangs
-    p.push([cone(0.08, 0.36, 4).rotateX(Math.PI).translate(sx * 0.32, 0.88, 1.15), 0xffffff]);
+    // Swept jagged crystalline crown horns (double tier)
+    p.push([cone(0.18, 1.65, 5).rotateX(-0.92).rotateZ(-sx * 0.28).translate(sx * 0.48, 2.04, -0.26), 0xf4fcff]);
+    p.push([cone(0.12, 1.15, 4).rotateX(-1.18).rotateZ(-sx * 0.58).translate(sx * 0.76, 1.72, -0.34), 0x7fe8ff]);
+    // Razor glacial fangs
+    p.push([cone(0.085, 0.44, 4).rotateX(Math.PI).translate(sx * 0.34, 0.76, 1.36), 0xffffff]);
+    p.push([cone(0.065, 0.32, 4).rotateX(Math.PI).translate(sx * 0.26, 0.74, 1.02), 0xd8f4ff]);
+    // Glowing ice-blue eyes
+    p.push([oct(0.18, 0).scale(1.1, 0.75, 1.2).translate(sx * 0.42, 1.36, 1.18), 0x36f4ff]);
   }
-  const frill = lo ? 6 : 9;
+  const frill = lo ? 6 : 10;
   for (let k = 0; k < frill; k++) {
     const a = (k / frill) * Math.PI * 2;
-    p.push([cone(0.12, 0.58, 4).rotateZ(-a).translate(Math.sin(a) * 0.98, 1.0 + Math.cos(a) * 0.98, -0.44), k % 2 ? 0x9ec8f0 : 0xdaf2ff]);
+    p.push([cone(0.15, 0.86, 4).rotateZ(-a).translate(Math.sin(a) * 1.05, 1.05 + Math.cos(a) * 1.05, -0.46), k % 2 ? 0x7fe8ff : 0xeaf8ff]);
   }
-  for (const z of [0.55, 0.08, -0.35]) p.push([cone(0.13, 0.6, 4).translate(0, 1.66, z), 0xe6f6ff]);
-  return deco(p);
+  for (const z of [0.68, 0.15, -0.38]) p.push([cone(0.15, 0.78, 4).rotateX(-0.22).translate(0, 1.78, z), 0xf0fbff]);
+  root.add(deco(p));
+
+  // Animated frost-breath crystal plume & frosty mist halo
+  const breath = deco([
+    [cone(0.32, 1.35, lo ? 5 : 7).rotateX(Math.PI / 2).translate(0, 0.78, 2.35), 0x8ef4ff],
+  ]);
+  root.add(breath);
+
+  let aura: THREE.Object3D | undefined;
+  if (!lo) {
+    aura = auraMesh(new THREE.ConeGeometry(0.62, 2.1, 10, 1, true).rotateX(Math.PI / 2).translate(0, 0.78, 2.55), 0x8ef4ff, 0.24);
+    root.add(aura);
+  }
+  return attachAnim(root, { breath, aura });
 }
 
-/** Shared dorsal ice-crest & overlapping frost-scale plates for every Rimewyrm body segment */
+/** NB57: Jagged translucent cyan-white dorsal ice spines & glacial scale plates for every Rimewyrm body segment */
 let segG: THREE.BufferGeometry | null = null;
-const segM = new THREE.MeshBasicMaterial({ color: 0xe8f6ff });
+const segM = new THREE.MeshBasicMaterial({ color: 0xe6f8ff });
 export function rimeSegDeco(r: number) {
   if (!segG) {
     segG = mergeGeometries([
-      clean(cone(0.2, 0.85, 4).translate(0, 0.98, 0)),
-      clean(cone(0.12, 0.45, 4).rotateX(-0.4).translate(0, 0.86, -0.38)),
-      clean(box(0.1, 0.42, 0.68).rotateZ(0.6).translate(0.72, 0.38, 0)),
-      clean(box(0.1, 0.42, 0.68).rotateZ(-0.6).translate(-0.72, 0.38, 0)),
+      clean(cone(0.24, 1.28, 4).rotateX(-0.18).translate(0, 1.18, 0)),
+      clean(cone(0.15, 0.74, 4).rotateX(-0.48).translate(0, 0.96, -0.42)),
+      clean(cone(0.12, 0.65, 4).rotateZ(-0.55).translate(0.76, 0.62, 0)),
+      clean(cone(0.12, 0.65, 4).rotateZ(0.55).translate(-0.76, 0.62, 0)),
+      clean(box(0.12, 0.46, 0.78).rotateZ(0.62).translate(0.74, 0.32, 0)),
+      clean(box(0.12, 0.46, 0.78).rotateZ(-0.62).translate(-0.74, 0.32, 0)),
     ]);
   }
   const m = new THREE.Mesh(segG, segM);
@@ -454,70 +678,170 @@ export function smithDeco() {
   return deco(p);
 }
 
-/** Epoch Eater: eldritch chronos-beast with serrated bone jaws, twin brass astrolabe clockwork rings & clawed legs */
+/** NB57 Epoch Eater: Wave-2-inspired faceted obsidian cosmic-clockwork sentinel with gilded astrolabe & radiant diamond crest */
 export function eaterDeco() {
   const lo = bLite();
-  const p: P[] = [];
-  for (let k = 0; k < 9; k++) {
-    const a = (k / 9) * Math.PI * 2;
-    p.push([cone(0.1, 0.4, 4).rotateZ(Math.PI / 2 - a + Math.PI).translate(Math.cos(a) * 0.74, 1.3 + Math.sin(a) * 0.74, 0.74), 0xf4ead0]);
+  const root = new THREE.Group();
+  root.userData.deco = true;
+
+  // Faceted black-obsidian polyhedral torso, jagged shoulder monoliths & horned crown
+  const p: P[] = [
+    [oct(1.18, 0).scale(1.12, 1.05, 0.92).translate(0, 1.32, 0), 0x121420],
+    [cone(0.32, 0.92, 4).rotateY(Math.PI / 4).translate(0, 2.38, 0), 0x181c2c],
+  ];
+  for (const sx of [-1, 1]) {
+    // Faceted obsidian monolith shoulders
+    p.push([oct(0.78, 0).scale(0.88, 1.18, 0.78).rotateZ(-sx * 0.28).translate(sx * 1.08, 1.56, 0), 0x161928]);
+    p.push([cone(0.14, 0.96, 4).rotateZ(-sx * 0.42).translate(sx * 0.48, 2.52, 0), 0x262c44]);
   }
-  p.push(
-    [tor(1.56, 0.06, 4, lo ? 24 : 40).rotateX(Math.PI / 2 + 0.35).translate(0, 1.3, 0), 0x8e84a8],
-    [tor(1.74, 0.048, 4, lo ? 24 : 40).rotateX(Math.PI / 2 - 0.5).rotateY(0.8).translate(0, 1.3, 0), 0x8e6e28]
-  );
+  // Base lower obsidian spike
+  p.push([cone(0.55, 0.95, 5).rotateX(Math.PI).translate(0, 0.22, 0), 0x141624]);
+  root.add(deco(p));
+
+  // Animated gleaming engraved golden astrolabe/clock-dial ring with hour ticks
+  const ringAParts: P[] = [
+    [tor(1.88, 0.14, 5, lo ? 16 : 36).rotateX(Math.PI / 2).translate(0, 1.12, 0), 0xe8bc42],
+    [tor(1.66, 0.045, 4, lo ? 14 : 32).rotateX(Math.PI / 2).translate(0, 1.16, 0), 0xfff0a8],
+  ];
   const ticks = lo ? 8 : 12;
   for (let k = 0; k < ticks; k++) {
     const a = (k / ticks) * Math.PI * 2;
-    const v = new THREE.Vector3(Math.cos(a) * 1.56, 0, Math.sin(a) * 1.56).applyAxisAngle(new THREE.Vector3(1, 0, 0), 0.35);
-    p.push([box(0.09, 0.24, 0.09).translate(v.x, 1.3 + v.y, v.z), 0xd8d0e8]);
+    ringAParts.push([box(0.08, 0.18, 0.24).rotateY(-a).translate(Math.cos(a) * 1.88, 1.2, Math.sin(a) * 1.88), 0x241c12]);
   }
-  for (let k = 0; k < 3; k++) {
-    const a = (k / 3) * Math.PI * 2 + 0.5;
-    p.push([cone(0.32, 0.65, 5).rotateX(Math.PI).translate(Math.cos(a) * 0.72, 0.32, Math.sin(a) * 0.72), 0x1a1a2a]);
-    p.push([cone(0.14, 0.68, 4).rotateX(Math.sin(a) * 0.4).rotateZ(-Math.cos(a) * 0.4).translate(Math.cos(a) * 0.36, 2.34, Math.sin(a) * 0.36), 0x484860]);
+  const ringA = deco(ringAParts);
+  root.add(ringA);
+
+  // Counter-rotating temporal orbital rings (cyan & iridescent violet-gold) + fractured monolith shards
+  const ringBParts: P[] = [
+    [tor(2.35, 0.055, 4, lo ? 16 : 32).rotateX(Math.PI / 2 + 0.48).translate(0, 1.45, 0), 0x5ce8ff],
+  ];
+  if (!lo) {
+    ringBParts.push([tor(2.65, 0.045, 4, 32).rotateX(Math.PI / 2 - 0.55).rotateY(0.7).translate(0, 1.5, 0), 0xd870ff]);
   }
-  return deco(p);
+  const ringB = deco(ringBParts);
+  root.add(ringB);
+
+  // Radiant levitating crystal diamond crest above the crown
+  const core = deco([
+    [oct(0.42, 0).scale(0.85, 1.35, 0.85).translate(0, 3.15, 0), 0xb8f4ff],
+  ]);
+  root.add(core);
+
+  // Hovering fractured obsidian monolith shards
+  const shardParts: P[] = [];
+  const sn = lo ? 3 : 6;
+  for (let k = 0; k < sn; k++) {
+    const a = (k / sn) * Math.PI * 2;
+    shardParts.push([oct(0.22, 0).scale(0.65, 1.8, 0.65).translate(Math.cos(a) * 2.25, 1.65 + Math.sin(k * 2.1) * 0.45, Math.sin(a) * 2.25), k % 2 ? 0x222638 : 0x5ce8ff]);
+  }
+  const crown = deco(shardParts);
+  root.add(crown);
+
+  return attachAnim(root, { ringA, ringB, core, crown, ringASpeed: 0.9, ringBSpeed: 1.35 });
 }
 
-/** Anti-Spiral: layered spiked polyhedral dark-matter star & tethered void-crystal satellites */
+/** NB57 Anti-Spiral: Wave-2-inspired obsidian armored humanoid/mech sentinel encircled by razor-sharp magenta & cyan plasma rings */
 export function antiDeco() {
-  const p: P[] = [];
-  const dirs = new THREE.IcosahedronGeometry(1, 0).getAttribute('position');
-  const seen: string[] = [];
-  for (let i = 0; i < dirs.count; i++) {
-    const v = new THREE.Vector3().fromBufferAttribute(dirs, i).normalize();
-    const key = v.toArray().map(x => x.toFixed(2)).join();
-    if (seen.includes(key)) continue;
-    seen.push(key);
-    const c = cone(0.1, 0.52, 4);
-    c.translate(0, 0.58, 0);
-    c.applyQuaternion(new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), v));
-    p.push([c, 0x2e2e66]);
+  const lo = bLite();
+  const root = new THREE.Group();
+  root.userData.deco = true;
+
+  // Sleek dark-obsidian armored humanoid/mech torso, angular winged pauldrons, horned crest & magenta chevron core
+  const p: P[] = [
+    // Tapered dark-obsidian torso & waist
+    [cyl(0.56, 0.32, 1.15, 6).translate(0, 0.25, 0), 0x10101e],
+    [cyl(0.32, 0.52, 0.72, 6).translate(0, -0.58, 0), 0x16162a],
+    // Horned obsidian helm
+    [oct(0.42, 0).scale(0.88, 1.18, 0.92).translate(0, 1.12, 0), 0x121222],
+    // Glowing magenta chevron chest ribs
+    [box(0.58, 0.08, 0.14).rotateZ(0.28).translate(-0.18, 0.48, 0.46), 0xff2bd6],
+    [box(0.58, 0.08, 0.14).rotateZ(-0.28).translate(0.18, 0.48, 0.46), 0xff2bd6],
+    [box(0.48, 0.07, 0.14).rotateZ(0.28).translate(-0.15, 0.22, 0.44), 0x36f4ff],
+    [box(0.48, 0.07, 0.14).rotateZ(-0.28).translate(0.15, 0.22, 0.44), 0x36f4ff],
+    [oct(0.18, 0).translate(0, 1.12, 0.38), 0xff2bd6],
+  ];
+  for (const sx of [-1, 1]) {
+    // Sharp angular winged obsidian pauldrons (like Wave 2 reveal!)
+    p.push([petalGeo(1.48, 0.52, 0.16, 0.15).rotateZ(-sx * 0.62).translate(sx * 0.56, 0.62, -0.06), 0x141426]);
+    p.push([petalGeo(1.18, 0.22, 0.08, 0.12).rotateZ(-sx * 0.62).translate(sx * 0.62, 0.66, 0.02), 0xff2bd6]);
+    // Horned crest spikes
+    p.push([cone(0.1, 0.85, 4).rotateZ(-sx * 0.42).translate(sx * 0.36, 1.56, 0), 0x262646]);
+    // Armored lower leg/blade fins
+    p.push([cone(0.22, 1.05, 4).rotateX(Math.PI).rotateZ(sx * 0.16).translate(sx * 0.34, -0.92, 0), 0x141424]);
   }
-  p.push([oct(0.16, 0).translate(1.32, 0, 0), 0xd0d0ff], [oct(0.14, 0).translate(-0.98, 0.32, 0.62), 0xd0d0ff], [oct(0.12, 0).translate(0.2, -0.9, -0.85), 0x7fe3ff]);
-  return deco(p);
+  root.add(deco(p));
+
+  // Blazing razor-sharp counter-rotating magenta & cyan plasma rings
+  const ringA = deco([
+    [tor(2.15, 0.085, 4, lo ? 16 : 36).rotateX(Math.PI / 2 + 0.32).translate(0, 0.15, 0), 0xff2bd6],
+    [tor(1.62, 0.065, 4, lo ? 14 : 32).rotateX(Math.PI / 2 - 0.18).translate(0, 0.35, 0), 0x36f4ff],
+  ]);
+  root.add(ringA);
+
+  const ringB = deco([
+    [tor(2.58, 0.06, 4, lo ? 16 : 36).rotateX(Math.PI / 2 - 0.45).rotateY(0.5).translate(0, 0.25, 0), 0x36f4ff],
+    [oct(0.22, 0).translate(2.15, 0.45, 0), 0xff70f0],
+    [oct(0.2, 0).translate(-2.15, -0.25, 0), 0x36f4ff],
+  ]);
+  root.add(ringB);
+
+  let aura: THREE.Object3D | undefined;
+  if (!lo) {
+    aura = auraMesh(new THREE.SphereGeometry(1.95, 16, 12), 0x5ce8ff, 0.13);
+    root.add(aura);
+  }
+  return attachAnim(root, { ringA, ringB, aura, ringASpeed: 1.85, ringBSpeed: 2.35 });
 }
 
-/** Dimmer: deep pointed cowl, tattered shadow-cloak hem, ornate shoulder mantle & caged dead-ember lantern */
+/** NB57 Dimmer: Wave-2-inspired obsidian pyramidal eclipse sentinel with blazing magenta-violet diamond star core & corona */
 export function dimmerDeco() {
   const lo = bLite();
+  const root = new THREE.Group();
+  root.userData.deco = true;
+
+  // Commanding obsidian pyramidal obelisk body & sharp angled cloak fins
   const p: P[] = [
-    [cone(0.58, 1.08, lo ? 7 : 10).translate(0, 2.78, -0.12), 0x120618],
-    [tor(0.64, 0.11, 5, lo ? 12 : 18).rotateX(Math.PI / 2).translate(0, 2.06, 0), 0x36204a],
+    [cone(0.76, 1.38, 4).rotateY(Math.PI / 4).translate(0, 2.75, 0), 0x100618],
+    [tor(0.86, 0.1, 5, lo ? 12 : 24).rotateX(Math.PI / 2).translate(0, 2.02, 0), 0x5c2498],
+    [tor(1.18, 0.07, 4, lo ? 12 : 24).rotateX(Math.PI / 2).translate(0, 1.15, 0), 0x9838e8],
   ];
-  const hem = lo ? 6 : 9;
-  for (let k = 0; k < hem; k++) {
-    const a = (k / hem) * Math.PI * 2;
-    p.push([cone(0.19, 0.48, 4).rotateX(Math.PI).translate(Math.cos(a) * 0.96, 0.12, Math.sin(a) * 0.96), 0x1c0a2e]);
+  const fins = lo ? 5 : 8;
+  for (let k = 0; k < fins; k++) {
+    const a = (k / fins) * Math.PI * 2;
+    p.push([petalGeo(1.42, 0.42, 0.1, 0.22).rotateX(Math.PI - 0.34).rotateY(a).translate(Math.cos(a) * 0.92, 1.48, Math.sin(a) * 0.92), k % 2 ? 0x140822 : 0x240e3c]);
   }
-  for (const sx of [-1, 1]) p.push([cone(0.25, 1.05, 7).translate(sx * 0.74, 1.56, 0.2), 0x281236]);
-  p.push(
-    [cyl(0.02, 0.02, 0.42, 4).translate(-0.75, 0.86, 0.3), 0x4a385c],
-    [box(0.28, 0.36, 0.28).translate(-0.75, 0.5, 0.3), 0x4a385c],
-    [oct(0.14, 0).translate(-0.75, 0.5, 0.3), 0x7a5a42]
-  );
-  return deco(p);
+  root.add(deco(p));
+
+  // Blazing magenta-violet diamond star core at the apex/eye
+  const core = deco([
+    [oct(0.46, 0).scale(0.95, 1.25, 0.95).translate(0, 2.55, 0.38), 0xff48f0],
+    [oct(0.28, 0).translate(0, 2.55, 0.46), 0xfff0ff],
+  ]);
+  root.add(core);
+
+  // Floating fractured obsidian crown shards orbiting the apex
+  const crownParts: P[] = [];
+  const cn = lo ? 4 : 7;
+  for (let k = 0; k < cn; k++) {
+    const a = (k / cn) * Math.PI * 2;
+    crownParts.push([cone(0.14, 0.72, 4).rotateZ(0.22).rotateY(a).translate(Math.cos(a) * 1.22, 2.48 + (k % 2) * 0.22, Math.sin(a) * 1.22), k % 2 ? 0x1a0a2e : 0xb848ff]);
+  }
+  const crown = deco(crownParts);
+  root.add(crown);
+
+  // Dramatic concentric eclipse-corona pulse rings
+  const ringA = deco([
+    [tor(2.05, 0.08, 4, lo ? 16 : 32).rotateX(Math.PI / 2).translate(0, 0.28, 0), 0xa838ff],
+    [tor(1.48, 0.06, 4, lo ? 14 : 28).rotateX(Math.PI / 2).translate(0, 0.55, 0), 0xff48f0],
+  ]);
+  root.add(ringA);
+
+  let aura: THREE.Object3D | undefined;
+  if (!lo) {
+    aura = auraMesh(new THREE.RingGeometry(1.1, 2.85, 32).rotateX(-Math.PI / 2).translate(0, 0.16, 0), 0x9828f0, 0.24);
+    root.add(aura);
+  }
+  return attachAnim(root, { core, crown, ringA, aura, ringASpeed: 0.95 });
 }
 
 // ---------------- Shared Minions & Boss Projectiles ----------------
