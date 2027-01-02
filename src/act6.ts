@@ -20,7 +20,7 @@ const dirTo = (from: V3, to: V3, y = 0.35): Spot => { const x = to[0] - from[0],
 /** the six Act IV Gate Stones (the Tenth Gate needs all six) */
 export const ACT4_ALL = ['echoes', 'epoch', 'current', 'nebula', 'deeds', 'continent'] as const;
 /** the nine Lands, in ring order (Land Stones on the Continent's pylons; Gate arches in the Gate Court) */
-export const LANDS = ['Pond', 'Sporegrove', 'Emberreach', 'Waystones', 'Mossmere', 'Meadow', 'Stillwater', 'Frostveil', 'Sunfield'];
+export const LANDS = ['Pond', 'Sporegrove', 'Emberreach', 'Waystone', 'Mossmere', 'Windsong', 'Stillwater', 'Silverfog', 'Dawnwalk'];
 const LAND_COL = [0x4fb4fe, 0x9a7aff, 0xff7a3a, 0xc8b88a, 0x5fae78, 0xb8e06a, 0x7fd8e6, 0xd8ecff, 0xffd060];
 /** what the Tenth Gate asks for */
 export const TENTH_SPORES = 165;
@@ -35,7 +35,7 @@ const fakePos = (j: number): V3 => [Math.cos(fakeA(j)) * 56, [5, -5, 6, -4, 3][j
 /** which landmark isle (planet index) hands you to each counterfeit isle */
 const FAKE_FROM = [1, 3, 5, 7, 9];
 export const AD_FAKES = [10, 11, 12, 13, 14];
-const ISLE_NAMES = ['Pond Isle', 'Grove Isle', 'Ember Isle', 'Waystone Isle', 'Moss Isle', 'Meadow Isle', 'Drift Isle', 'Frost Isle', 'Sun Isle'];
+const ISLE_NAMES = ['Pond Isle', 'Grove Isle', 'Ember Isle', 'Waystone Isle', 'Moss Isle', 'Windsong Isle', 'Drift Isle', 'Silverfog Isle', 'Dawnwalk Isle'];
 const ORD = ['first', 'second', 'third', 'fourth', 'fifth'];
 const AD_RELIC = d(0.45, 0.9, -0.2);
 

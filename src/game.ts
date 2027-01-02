@@ -39,7 +39,7 @@ import { CutscenePlayer, cutsceneSeen, hasJourneyProgress, isCutsceneId, showMem
 import { musicWorld, musicIntensity, musicState } from './music';
 import { portalArch, portalRunes, portalVortex, solidify, solidAudit, runeStones, clearMystic, mysticTick } from './mystic';
 import { Summerland, SUMMER_ID, SUMMER_MISSIONS, fifthPerch, FIFTH_DIR, setFifthState, tickFifth, sanctuaryFloor, SANCT_PORTAL_DIR, FIFTH_HINT, summerArch, relicVault, VAULT_DIR, VAULT_TEXT, LotusTrail } from './summerland';
-import { runeSvg, runeTablet, SCROLL_RUNES, type RuneId } from './scrollrunes';
+import { runeSvg, runeTablet, runePiece, worldRuneId, RUNE_GLYPH_HEX, SCROLL_RUNES, type RuneId } from './scrollrunes';
 import { chime } from './audio';
 import { Photo } from './photo'; /* NB29 */
 import { Abilities } from './abilities'; /* NB29 #1 */
@@ -355,16 +355,38 @@ export function startGame(canvas: HTMLCanvasElement) {
       const got = od.kind === 'key' ? (world.id === 'beyond' ? rune4() : !!save.gates[world.id]) : od.kind === 'grain' ? !!save.flags['grain:' + world.id] : od.kind === 'seed' ? !!save.flags.seedFound : od.kind === 'lore' ? !!save.flags['lore:' + od.journal] : (save.spores[world.id] || []).includes(idx);
       const { p, n } = planets[od.planet].spot(od.spot); const key = od.kind === 'key';
       const grp = new THREE.Group(); const hidden = !!od.hidden; const bloom = !!od.bloom;
-      const col = key ? 0xffd86b : od.kind === 'grain' ? 0x3fbf86 : hidden ? 0x7fe3ff : od.kind === 'lore' ? 0xd9f5e8 : bloom || od.kind === 'seed' ? 0x5fd6a0 : 0xa8ffe0;
-      const bm = new THREE.MeshBasicMaterial({ color: col, transparent: true });
-      let geo: THREE.BufferGeometry = key ? keyGeo() : sporeGeo();
-      if (od.kind === 'seed') geo = seedGeo();
-      if (od.kind === 'lore') geo = loreGeo();
-      if (od.kind === 'grain') geo = grainGeo(); /* NB42: carved jade grain */
-      grp.add(glow(new THREE.Mesh(geo, bm)));
-      const gm = new THREE.SpriteMaterial({ map: glowTex, color: col, blending: THREE.AdditiveBlending, depthWrite: false, transparent: true });
-      const sp = new THREE.Sprite(gm); sp.scale.setScalar(key ? 3.4 : od.kind === 'lore' ? 2.6 : 1.8); grp.add(sp);
-      if (key || od.kind === 'grain') { const r = new THREE.Mesh(key ? keyRingGeo() : grainRingGeo(), new THREE.MeshBasicMaterial({ color: key ? col : 0xffd86b })); r.name = 'keyring'; grp.add(glow(r)); }
+      const rid = key ? worldRuneId(world.id, world.act) : null;
+      const col = rid ? RUNE_GLYPH_HEX[rid] : od.kind === 'grain' ? 0x3fbf86 : hidden ? 0x7fe3ff : od.kind === 'lore' ? 0xd9f5e8 : bloom || od.kind === 'seed' ? 0x5fd6a0 : 0xa8ffe0;
+      const mats: THREE.Material[] = [];
+      if (rid) { /* NB63: floating world rune renders as its exact carved 3D Scroll Rune piece */
+        const piece = runePiece(rid, { lit: true, lite: GQ.level === 'low', animate: false });
+        piece.scale.setScalar(1.15);
+        grp.add(piece);
+        grp.userData.rune = rid;
+        grp.userData.pivot = piece;
+        orient(grp, n);
+        if (GQ.level === 'high') {
+          const gm = new THREE.SpriteMaterial({ map: glowTex, color: col, blending: THREE.AdditiveBlending, depthWrite: false, transparent: true, opacity: 0.48 });
+          const sp = new THREE.Sprite(gm); sp.scale.setScalar(2.9); grp.add(sp);
+          mats.push(gm);
+        }
+      } else {
+        const bm: THREE.Material = od.kind === 'grain'
+          ? toon(0x28a46e, false)
+          : od.kind === 'lore'
+            ? toon(0x264844, true)
+            : new THREE.MeshBasicMaterial({ color: col, transparent: true });
+        let geo: THREE.BufferGeometry = sporeGeo();
+        if (od.kind === 'seed') geo = seedGeo();
+        if (od.kind === 'lore') geo = loreGeo();
+        if (od.kind === 'grain') geo = grainGeo(); /* NB42: carved jade grain */
+        const mesh = new THREE.Mesh(geo, bm);
+        grp.add(od.kind === 'grain' || od.kind === 'lore' ? mesh : glow(mesh));
+        const gm = new THREE.SpriteMaterial({ map: glowTex, color: col, blending: THREE.AdditiveBlending, depthWrite: false, transparent: true, opacity: od.kind === 'grain' || od.kind === 'lore' ? 0.55 : 1 });
+        const sp = new THREE.Sprite(gm); sp.scale.setScalar(od.kind === 'lore' ? 2.4 : od.kind === 'grain' ? 2.2 : 1.8); grp.add(sp);
+        mats.push(bm, gm);
+        if (od.kind === 'grain') { const r = new THREE.Mesh(grainRingGeo(), new THREE.MeshBasicMaterial({ color: 0xffd86b })); r.name = 'keyring'; grp.add(glow(r)); }
+      }
       const locked = (key && !!world.boss && !bossBeaten(world)) || (!!od.needs && !save.flags[od.needs]); /* the boss guards the key; reward spores wait for their mission step */
       const alt = od.alt ?? (key ? 2.1 : 1.8);
       const pos = p.clone().addScaledVector(n, alt); grp.position.copy(pos); grp.visible = !got && !locked; wg.add(grp);
@@ -377,7 +399,7 @@ export function startGame(canvas: HTMLCanvasElement) {
         const th = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.03, alt - 0.4, 4), new THREE.MeshBasicMaterial({ color: 0x5fd6a0, transparent: true, opacity: 0.35 }));
         th.position.copy(p).addScaledVector(n, (alt - 0.4) / 2); orient(th, n); wg.add(th); grp.userData.thread = th; // separate: the orb spins on its own
       }
-      orbs.push({ m: grp, p: pos, kind: od.kind, bloom, journal: od.journal, idx, planet: od.planet, got, hidden, revealed: !hidden, mats: [bm, gm], locked, needs: od.needs });
+      orbs.push({ m: grp, p: pos, kind: od.kind, bloom, journal: od.journal, idx, planet: od.planet, got, hidden, revealed: !hidden, mats, locked, needs: od.needs });
     });
 
     // launch / bounce pads
@@ -1296,7 +1318,7 @@ export function startGame(canvas: HTMLCanvasElement) {
       if (comp.rig) { const keep = comp.mounted, pp = comp.p.clone(); wg.remove(comp.rig.g); disposeGroup(comp.rig.g); compWantMount = keep; spawnComp(); comp.p.copy(pp); } }
     for (const o of orbs) if (!o.got && o.hidden && !o.revealed) { const f = Math.sin(time * 7 + o.idx) > 0.7 ? 0.22 : 0.05; o.mats.forEach(m => (m as THREE.MeshBasicMaterial).opacity = f); }
     for (const o of orbs) if (!o.got && o.revealed && !o.locked && (o.p.distanceTo(player.p) < 2.0 || (o.kind === 'spore' && !o.bloom && keeper.rig && o.p.distanceTo(keeper.p) < 1.9))) {
-      o.got = true; o.m.visible = false; G$.fx.emit({ p: o.p, count: o.kind === 'key' ? 60 : 22, color: o.kind === 'key' ? 0xffd86b : o.kind === 'seed' ? TABOSHI_L : o.bloom ? 0x5fd6a0 : 0xa8ffe0, speed: o.kind === 'key' ? 7 : 4.5, spread: 1, life: o.kind === 'key' ? 1.1 : 0.7, size: 0.3, drag: 2.5 }); if (o.m.userData.thread) o.m.userData.thread.visible = false; if (o.p.distanceTo(player.p) >= 2.0) { keeper.collected++; say(`${KEEPER_INFO[keeper.kind!].name} grabbed a Lotus Spore!`, 1500); }
+      const rCol = o.m.userData.rune ? RUNE_GLYPH_HEX[o.m.userData.rune as RuneId] : 0xffd86b; o.got = true; o.m.visible = false; G$.fx.emit({ p: o.p, count: o.kind === 'key' ? 60 : 22, color: o.kind === 'key' ? rCol : o.kind === 'seed' ? TABOSHI_L : o.bloom ? 0x5fd6a0 : 0xa8ffe0, speed: o.kind === 'key' ? 7 : 4.5, spread: 1, life: o.kind === 'key' ? 1.1 : 0.7, size: 0.3, drag: 2.5 }); if (o.m.userData.thread) o.m.userData.thread.visible = false; if (o.p.distanceTo(player.p) >= 2.0) { keeper.collected++; say(`${KEEPER_INFO[keeper.kind!].name} grabbed a Lotus Spore!`, 1500); }
       if (o.kind === 'seed') { save.flags.seedFound = true; persist(); sfx('key'); const v = o.m.userData.vessel as THREE.Object3D | undefined; if (v) v.visible = false; learn('seed'); runScript('seedFound', () => say('Bring the Seed home to the Still-Water Garden.', 5000)); continue; }
       if (o.kind === 'grain') { save.flags['grain:' + world.id] = true; persist(); sfx('key'); learn('jadegrain'); const n = grainCount(); say(n >= GRAIN_WORLDS.length ? 'The ninth Jade Grain! Bring them to the Jade Chest in the Patience Vault.' : `A Jade Grain · ${n} of ${GRAIN_WORLDS.length}. The Jade Chest in the Patience Vault has a slot for it.`, 5000); continue; }
       if (o.kind === 'lore') { save.flags['lore:' + o.journal] = true; persist(); sfx('learn'); learn(o.journal!); const e = JOURNAL.find(j => j.id === o.journal); say(`Lore tablet: ${e ? e.title : ''} — read it in the Journal (L).`, 5000); continue; }
@@ -1418,7 +1440,7 @@ export function startGame(canvas: HTMLCanvasElement) {
         sat0.near = true;
         if (!save.gates.pond) { say('The relay is dark. A faint line repeats: [loading ...]', 3500); }
         else if (!save.decode) runScript('sat0Wake', () => { save.decode = true; persist(); sfx('learn'); learn('sat0', 'signs', 'decode'); document.body.classList.add('decode'); refreshPortals(); say('Spiral Decode learned! Press F (or 🌀) to pulse.', 6000); });
-        else play(sat0Hint({ ...save.gates, hatched: !!save.flags.hatched }));
+        else play(sat0Hint({ ...save.gates, hatched: !!save.flags.hatched, runeII: act2Stones() >= ACT2_IDS.length, runeIII: rune3(), tenthOpen: tenthOpen(), rune4: rune4() }));
       } else if (d0 > 5.5) sat0.near = false;
     }
     if (save.decode) abil = abil || (player.decodeCd > 0 ? `🌀 Decode recharging ${player.decodeCd.toFixed(1)}s` : (isTouchUI() ? '🌀 Decode ready' : '🌀 Decode ready (F)'));
@@ -1445,7 +1467,7 @@ export function startGame(canvas: HTMLCanvasElement) {
       const sy = 1 + sq.x, sxz = 1 / Math.sqrt(Math.max(0.5, sy)); senseiRoot.scale.set(sxz, sy, sxz);
       if (comp.rig) { const g = comp.rig.g; if (comp.mounted) g.scale.set(sxz, sy, sxz); else if (g.scale.y !== 1) g.scale.set(1, 1, 1); } }
 
-    orbs.forEach((o, i) => { if (!o.got) { o.m.rotation.y = time * 2 + i; o.m.scale.setScalar(1 + Math.sin(time * 3 + i) * 0.1); } });
+    orbs.forEach((o, i) => { if (!o.got) { const pv = o.m.userData.pivot as THREE.Object3D | undefined; if (pv) { pv.rotation.y = time * 1.15 + i; pv.position.y = Math.sin(time * 2.1 + i) * 0.14; const sp = pv.userData.spinners as THREE.Object3D[] | undefined; if (sp) sp.forEach((s, k) => { s.rotation.z = time * (k % 2 ? -1.4 : 1.1); }); } else { o.m.rotation.y = time * 2 + i; o.m.scale.setScalar(1 + Math.sin(time * 3 + i) * 0.1); } } });
     pads.forEach((pd, i) => { pd.m.scale.y = 1 + Math.sin(time * 4 + i) * 0.15; });
     portals.forEach((pt, i) => { pt.disc.rotation.z += dt * 0.8; pt.disc.scale.setScalar(1 + Math.sin(time * 3 + i) * 0.05); });
     if (sat0) { const aw = !!save.gates.pond; sat0.spin.rotation.y -= dt * (aw ? 1.6 : 0.12); sat0.core.rotation.y += dt * (aw ? 2.2 : 0.1); sat0.rings.forEach((r, k) => { r.rotation.z += dt * (aw ? (k % 2 ? -1 : 1) * (0.9 + k * 0.25) : 0.02); }); sat0.sats.rotation.y += dt * (aw ? 0.9 : 0); sat0.core.position.y = sat0.face.position.y = sat0.tipY + Math.sin(time * 1.7) * (aw ? 0.14 : 0.03); } /* NB26: the spire coil turns continuously */

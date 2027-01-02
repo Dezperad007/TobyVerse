@@ -69,7 +69,7 @@ export class Purify {
   heal(c: Patch) {
     c.healed = true; this.heals++; this.e.mark(c.key); this.ring(this.e.player(), this.e.up()); this.e.burst(c.p, c.n, 0x9dffb0, GQ.level === 'low' ? 8 : 18, true); this.e.sfx('restore');
     const left = this.patches.filter(q => q.pk === c.pk && !q.healed).length;
-    if (left === 0) { this.e.mark(c.pk); this.e.say('Planet purified! Its light now shines in the hub\u2019s Purity Pool.', 4200); this.e.sfx('key'); }
+    if (left === 0) { this.e.mark(c.pk); this.e.say('Planet purified! Its light now shines in the garden\u2019s Purity Pool.', 4200); this.e.sfx('key'); }
     else this.e.say(`Corruption healed · ${PATCHES - left} / ${PATCHES}`, 2000);
   }
   state() { return { patches: this.patches.map(c => ({ key: c.key, p: c.p.toArray(), n: c.n.toArray(), healed: c.healed })), pool: this.pool ? { p: this.pool.position.toArray(), lit: this.lamps.filter(m => (m.material as THREE.MeshBasicMaterial).color.getHex() === 0x9dffb0).length } : null, heals: this.heals, pure: this.e.allPure() }; }

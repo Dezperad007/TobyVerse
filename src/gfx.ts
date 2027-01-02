@@ -214,6 +214,10 @@ export function planetMaterial(theme: Theme): THREE.MeshToonMaterial {
         #endif
         // crisp cartoon rim: a band at the silhouette, brighter on the sun side
         outgoingLight += uRim * smoothstep(0.48, 0.94, fr) * (0.20 + 0.38 * lit);
+        ${hi ? `/* NB63 High: richer obsidian-cool shadow depth + subtle sunlit micro-specular pop */
+        outgoingLight = mix(outgoingLight, outgoingLight * vec3(0.84, 0.88, 1.08), (1.0 - lit) * 0.28);
+        float spH = pow(max(dot(normal, normalize(Ld + vv)), 0.0), 42.0);
+        outgoingLight += uRim * spH * 0.11 * lit;` : ''}
         #if TH <= 1
         { // water: noise-broken sun glints + a broad sheen on the bluer low-lying colours
           float wet = smoothstep(0.05, 0.25, vColor.b - vColor.r);

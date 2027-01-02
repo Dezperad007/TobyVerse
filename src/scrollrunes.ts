@@ -14,6 +14,17 @@ export const LILY_RUNE: RuneInfo = { id: 'lily', name: 'BLUE LILY-PAD RUNE', vir
 export const GOLD = '#D8B982';
 export const runeInfo = (id: RuneId) => id === 'lily' ? LILY_RUNE : SCROLL_RUNES.find(r => r.id === id)!;
 export const runeByRoman = (r: string) => SCROLL_RUNES.find(x => x.roman === r)!;
+/** Map any world's floating rune/key pickup to its corresponding Scroll Rune piece */
+export function worldRuneId(worldId: string, act?: number): RuneId {
+  if (worldId === 'pond') return 'toby';
+  if (worldId === 'sporegrove') return 'taboshi';
+  if (worldId === 'emberreach') return 'patience';
+  if (worldId === 'beyond') return 'satoswap';
+  if (act === 2) return 'taboshi';
+  if (act === 3) return 'patience';
+  if (act === 4) return 'satoswap';
+  return 'toby';
+}
 
 /** draw one symbol centred at (x, y) inside a box of size s (ink-stamp look: solid fill, slightly rough edge) */
 export function paintRune(c: CanvasRenderingContext2D, id: RuneId, x: number, y: number, s: number) {
@@ -128,18 +139,35 @@ let haloTex: THREE.Texture | null = null;
 function halo(): THREE.Texture { if (haloTex) return haloTex; const c = document.createElement('canvas'); c.width = c.height = 64; const x = c.getContext('2d')!; const g = x.createRadialGradient(32, 32, 0, 32, 32, 32);
   g.addColorStop(0, 'rgba(255,255,255,1)'); g.addColorStop(0.35, 'rgba(255,255,255,.35)'); g.addColorStop(1, 'rgba(255,255,255,0)'); x.fillStyle = g; x.fillRect(0, 0, 64, 64);
   haloTex = new THREE.CanvasTexture(c); haloTex.userData.keep = true; return haloTex; }
+export const RUNE_GLYPH_HEX: Record<RuneId, number> = { toby: STYLES.toby.glyph, taboshi: STYLES.taboshi.glyph, patience: STYLES.patience.glyph, satoswap: STYLES.satoswap.glyph, lily: STYLES.lily.glyph };
+const PIECE_GEO = new Map<string, { bodyG: THREE.BufferGeometry; frameG: THREE.BufferGeometry; glyphG: THREE.BufferGeometry }>();
+function pieceGeos(id: RuneId, lite: boolean) {
+  const k = id + ':' + (lite ? 'L' : 'H');
+  let hit = PIECE_GEO.get(k);
+  if (hit) return hit;
+  const S = STYLES[id], shape = S.shape(), cs = lite ? 8 : 18, bt = 0.045;
+  const bodyG = new THREE.ExtrudeGeometry(shape, { depth: S.depth, bevelEnabled: true, bevelThickness: bt, bevelSize: bt, bevelSegments: lite ? 1 : 3, curveSegments: cs });
+  bodyG.translate(0, 0, -S.depth / 2); bodyG.userData.keep = true;
+  const frameG = new THREE.ExtrudeGeometry(frameOf(shape, 0.9, 0.8, id === 'patience' ? -0.05 : 0), { depth: 0.025, bevelEnabled: false, curveSegments: cs });
+  frameG.userData.keep = true;
+  const glyphG = new THREE.ExtrudeGeometry(S.glyphs(), { depth: 0.03, bevelEnabled: !lite, bevelThickness: 0.008, bevelSize: 0.006, bevelSegments: 1, curveSegments: cs });
+  glyphG.userData.keep = true;
+  hit = { bodyG, frameG, glyphG }; PIECE_GEO.set(k, hit); return hit;
+}
 const BLOOM_LAYER = 1; // gfx.BLOOM (kept local so this module stays import-light)
 const anims: { o: THREE.Object3D; y: number; sp: number; ph: number; bob: number; spinners: THREE.Object3D[] }[] = [];
 /** one rune piece, centred at the origin (about 1.25 m tall), spinning and bobbing via runeTick */
 export function runePiece(id: RuneId, opt: { lit?: boolean; lite?: boolean; animate?: boolean } = {}): THREE.Group {
   const lit = opt.lit ?? true, lite = !!opt.lite, S = STYLES[id]; const g = new THREE.Group(); g.name = 'runePiece:' + id; g.userData.rune = id;
-  const shape = S.shape(); const cs = lite ? 8 : 18, bt = 0.045;
-  const bodyG = new THREE.ExtrudeGeometry(shape, { depth: S.depth, bevelEnabled: true, bevelThickness: bt, bevelSize: bt, bevelSegments: lite ? 1 : 3, curveSegments: cs }); bodyG.translate(0, 0, -S.depth / 2);
-  const bodyM = new THREE.MeshToonMaterial({ color: lit ? S.body : 0x3a3f4a }); const body = new THREE.Mesh(bodyG, bodyM); body.name = 'runeBody'; g.add(body);
+  const bt = 0.045, { bodyG, frameG, glyphG } = pieceGeos(id, lite);
+  const bodyM = !lite && lit
+    ? new THREE.MeshStandardMaterial({ color: S.body, roughness: 0.34, metalness: 0.22, emissive: S.body, emissiveIntensity: 0.24 })
+    : new THREE.MeshToonMaterial({ color: lit ? S.body : 0x3a3f4a });
+  const body = new THREE.Mesh(bodyG, bodyM); body.name = 'runeBody'; g.add(body);
   const zf = S.depth / 2 + bt; // face plane
-  const frameG = new THREE.ExtrudeGeometry(frameOf(shape, 0.9, 0.8, id === 'patience' ? -0.05 : 0), { depth: 0.025, bevelEnabled: false, curveSegments: cs });
-  const frameM = new THREE.MeshToonMaterial({ color: lit ? S.frame : 0x6a6a60 });
-  const glyphG = new THREE.ExtrudeGeometry(S.glyphs(), { depth: 0.03, bevelEnabled: !lite, bevelThickness: 0.008, bevelSize: 0.006, bevelSegments: 1, curveSegments: cs });
+  const frameM = !lite && lit
+    ? new THREE.MeshStandardMaterial({ color: S.frame, roughness: 0.26, metalness: 0.68, emissive: S.frame, emissiveIntensity: 0.14 })
+    : new THREE.MeshToonMaterial({ color: lit ? S.frame : 0x6a6a60 });
   const glyphM = new THREE.MeshBasicMaterial({ color: lit ? S.glyph : 0x4a5262, toneMapped: false });
   for (const sd of [1, -1]) {
     const f = new THREE.Mesh(frameG, frameM); f.position.z = sd * zf - (sd < 0 ? 0.025 : 0); if (sd < 0) { f.rotation.y = Math.PI; f.position.z = -zf; } g.add(f);
@@ -155,6 +183,7 @@ export function runePiece(id: RuneId, opt: { lit?: boolean; lite?: boolean; anim
     const motes = new THREE.Points(new THREE.BufferGeometry().setAttribute('position', new THREE.BufferAttribute(pos, 3)), new THREE.PointsMaterial({ color: S.glyph, size: 0.07, transparent: true, opacity: 0.85, depthWrite: false, blending: THREE.AdditiveBlending, map: halo() }));
     motes.name = 'runeMotes'; motes.layers.enable(BLOOM_LAYER); g.add(motes); spinners.push(motes);
   }
+  g.userData.spinners = spinners;
   if (opt.animate !== false) anims.push({ o: g, y: NaN, sp: 0.55 + (id.length % 3) * 0.12, ph: id.length * 1.7, bob: 0.07, spinners });
   return g;
 }
