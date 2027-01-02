@@ -124,7 +124,7 @@ body.cutscene #chrome,body.cutscene #touch,body.cutscene #shareChip,body.cutscen
 #mcUI .mc-vid-wrap{position:absolute;inset:0;display:none;background:#000;overflow:hidden}
 #mcUI.mode-video .mc-vid-wrap{display:block}
 /* NB45: no opacity transition on the video — a pending CSS transition can stay stuck at 0 while frames are starved, hiding the clip */
-#mcVid{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;opacity:0;transition:none;pointer-events:none}
+#mcVid{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;opacity:0;transition:none;pointer-events:none}
 #mcUI.vid-ready #mcVid{opacity:1}
 #mcUI .mc-fallback{position:absolute;inset:0;opacity:0;transition:opacity .5s ease;pointer-events:none;background:radial-gradient(ellipse at 50% 42%,rgba(92,168,210,.26) 0%,rgba(22,42,64,.72) 48%,rgba(5,9,18,.98) 100%)}
 #mcUI.mode-video:not(.vid-ready) .mc-fallback,#mcUI.vid-fallback .mc-fallback{opacity:1}
@@ -142,8 +142,14 @@ body.cutscene #chrome,body.cutscene #touch,body.cutscene #shareChip,body.cutscen
 #mcUI.mode-video.buffering .mc-cap{opacity:0}
 /* NB54: the title + lore card is baked into every memory MP4 (so shared/posted videos carry it) — hide the duplicate HTML caption while the baked clip is on screen; it stays in the DOM for aria-live, and stays visible for the silent fallback */
 #mcUI.mode-video.vid-ready:not(.vid-fallback) .mc-cap{visibility:hidden}
-/* NB54: portrait phones crop a 16:9 clip heavily with object-fit:cover, which would cut off the baked card — fit the whole frame instead */
-@media (orientation:portrait){#mcUI.mode-video #mcVid{object-fit:contain}}
+/* NB66: every memory clip carries a baked title/description card — always show the full 16:9 frame inside the safe area.
+   A static deep-space backdrop fills the letterbox/pillarbox bars (no second video or live blur on phones). */
+#mcUI.mode-video{background:radial-gradient(ellipse at 50% 45%,#0c1530 0%,#060a18 58%,#020308 100%)}
+#mcUI.mode-video .mc-vid-wrap{top:env(safe-area-inset-top,0px);right:env(safe-area-inset-right,0px);bottom:env(safe-area-inset-bottom,0px);left:env(safe-area-inset-left,0px);background:transparent}
+#mcUI.mode-video #mcVid{object-fit:contain;object-position:center center}
+/* The legacy cinematic bars sat on top of the video and hid the bottom of the baked card even at 16:9. */
+#mcUI.mode-video .mc-lb{display:none}
+body.cutscene #pcHint,body.cutscene #toast,body.cutscene #toasts{visibility:hidden!important}
 #mcUI.fading{pointer-events:none;will-change:opacity}
 @media (max-width:600px){#mcUI .mc-lb{height:8vh;min-height:34px}#mcUI .mc-cap{bottom:calc(8vh + 12px);width:min(92vw,420px);padding:8px 12px}#mcSkip{padding:8px 12px;font-size:12px}}
 @media (orientation:portrait){ body.touch #hud{max-width:min(60vw,300px)} } /* M17: with LOG in the menu the info card stays compact */
