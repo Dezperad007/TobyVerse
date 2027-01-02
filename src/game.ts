@@ -232,6 +232,7 @@ export function startGame(canvas: HTMLCanvasElement) {
   /* M6 per-session state (never saved) */
   let relockAt = -1;
   let boostT = 0, boostSpin = -1, boostTold = false; /* M7 current boost (session only) */
+  let hollowArmed = false; /* NB64: session-only */
   let m6Spin = -1, tenthT = 0, chestSpin = -1, chestBusy = false, epi = false;
   const cutsceneUnlockCtx = (): CutsceneUnlockCtx => ({
     flags: save.flags,
@@ -250,6 +251,9 @@ export function startGame(canvas: HTMLCanvasElement) {
     fourRunes: fourRunes(),
     keepersCount: save.keepers.length,
     gates: save.gates,
+    grainCount: grainCount(),
+    loreCount: Object.keys(save.flags).filter(k => k.startsWith('lore:') && save.flags[k]).length,
+    rippleCount: rippleCount(),
   });
   const cutscenes = new CutscenePlayer({
     setCam: pose => {
@@ -350,6 +354,7 @@ export function startGame(canvas: HTMLCanvasElement) {
     const preGround = new Set(wg.children); /* M9: planets, atmospheres, fields and ambience are not grounded */
     const faceTarget = planets.length ? planets[world.spawn.planet].spot(world.spawn.spot).p : new V();
 
+    hollowArmed = false;
     // collectibles
     world.orbs.forEach((od, idx) => {
       const got = od.kind === 'key' ? (world.id === 'beyond' ? rune4() : !!save.gates[world.id]) : od.kind === 'grain' ? !!save.flags['grain:' + world.id] : od.kind === 'seed' ? !!save.flags.seedFound : od.kind === 'lore' ? !!save.flags['lore:' + od.journal] : (save.spores[world.id] || []).includes(idx);
@@ -1309,6 +1314,19 @@ export function startGame(canvas: HTMLCanvasElement) {
     if (player.spin > 0) { const a = player.spinAngle * 2; const t = t4.copy(player.face).applyAxisAngle(up, a).multiplyScalar(1.25); G$.fx.emit({ p: t.add(player.p).addScaledVector(up, MID), n: up, count: 2, color: 0xccffee, speed: 0.6, life: 0.35, size: 0.22, jitter: 0.05 }); }
     if (player.flyTo >= 0 && Math.random() < 0.7) G$.fx.emit({ p: player.p.clone().addScaledVector(up, 0.8), n: up, count: 1, color: 0xff9be0, speed: 0.3, life: 0.5, size: 0.35, jitter: 0.3 });
 
+    // NB64: secret Hollow Lily chamber first-time discovery cutscene (never on boot/resume inside it)
+    {
+      const hpl = planets[player.planet];
+      const inHollow = world.id === 'pond' && !!hpl && hpl.def.id === 'hollowLily' && player.p.distanceTo(hpl.c) < hpl.def.size;
+      if (!inHollow) hollowArmed = true;
+      else if (hollowArmed && player.grounded && player.flyTo < 0 && !cutscenes.active && !dlgActive()) {
+        hollowArmed = false;
+        if (!cutsceneSeen('hollowRoom')) {
+          if (!save.flags.hollowRoom) { save.flags.hollowRoom = true; persist(); }
+          playCutscene('hollowRoom', () => say('The Hollow Lily Chamber — untouched Lotus Spores drift inside.', 4500));
+        }
+      }
+    }
     // collect
     for (const o of orbs) if (o.locked && o.needs && save.flags[o.needs] && !(o.kind === 'key' && world.boss && !bossBeaten(world))) { /* M5: a step-gated Gate Stone still waits for its world boss */ o.locked = false; o.m.visible = !o.got; sfx('key'); G$.fx.emit({ p: o.p.clone(), count: 26, color: 0xa8ffe0, speed: 4, spread: 1, life: 0.9, size: 0.3 }); }
     for (const pr of props) if (!pr.on && pr.lit && save.flags[pr.lit]) lightProp(pr, true);
@@ -1320,8 +1338,8 @@ export function startGame(canvas: HTMLCanvasElement) {
     for (const o of orbs) if (!o.got && o.revealed && !o.locked && (o.p.distanceTo(player.p) < 2.0 || (o.kind === 'spore' && !o.bloom && keeper.rig && o.p.distanceTo(keeper.p) < 1.9))) {
       const rCol = o.m.userData.rune ? RUNE_GLYPH_HEX[o.m.userData.rune as RuneId] : 0xffd86b; o.got = true; o.m.visible = false; G$.fx.emit({ p: o.p, count: o.kind === 'key' ? 60 : 22, color: o.kind === 'key' ? rCol : o.kind === 'seed' ? TABOSHI_L : o.bloom ? 0x5fd6a0 : 0xa8ffe0, speed: o.kind === 'key' ? 7 : 4.5, spread: 1, life: o.kind === 'key' ? 1.1 : 0.7, size: 0.3, drag: 2.5 }); if (o.m.userData.thread) o.m.userData.thread.visible = false; if (o.p.distanceTo(player.p) >= 2.0) { keeper.collected++; say(`${KEEPER_INFO[keeper.kind!].name} grabbed a Lotus Spore!`, 1500); }
       if (o.kind === 'seed') { save.flags.seedFound = true; persist(); sfx('key'); const v = o.m.userData.vessel as THREE.Object3D | undefined; if (v) v.visible = false; learn('seed'); runScript('seedFound', () => say('Bring the Seed home to the Still-Water Garden.', 5000)); continue; }
-      if (o.kind === 'grain') { save.flags['grain:' + world.id] = true; persist(); sfx('key'); learn('jadegrain'); const n = grainCount(); say(n >= GRAIN_WORLDS.length ? 'The ninth Jade Grain! Bring them to the Jade Chest in the Patience Vault.' : `A Jade Grain · ${n} of ${GRAIN_WORLDS.length}. The Jade Chest in the Patience Vault has a slot for it.`, 5000); continue; }
-      if (o.kind === 'lore') { save.flags['lore:' + o.journal] = true; persist(); sfx('learn'); learn(o.journal!); const e = JOURNAL.find(j => j.id === o.journal); say(`Lore tablet: ${e ? e.title : ''} — read it in the Journal (L).`, 5000); continue; }
+      if (o.kind === 'grain') { save.flags['grain:' + world.id] = true; persist(); sfx('key'); learn('jadegrain'); const n = grainCount(); const msg = n >= GRAIN_WORLDS.length ? 'The ninth Jade Grain! Bring them to the Jade Chest in the Patience Vault.' : `A Jade Grain · ${n} of ${GRAIN_WORLDS.length}. The Jade Chest in the Patience Vault has a slot for it.`; if (!cutsceneSeen('jadeGrain')) playCutscene('jadeGrain', () => say(msg, 5000)); else say(msg, 5000); continue; }
+      if (o.kind === 'lore') { save.flags['lore:' + o.journal] = true; persist(); sfx('learn'); learn(o.journal!); const e = JOURNAL.find(j => j.id === o.journal); const msg = `Lore tablet: ${e ? e.title : ''} — read it in the Journal (L).`; if (!cutsceneSeen('loreTablet')) playCutscene('loreTablet', () => say(msg, 5000)); else say(msg, 5000); continue; }
       if (o.kind === 'spore') { (save.spores[world.id] ||= []).push(o.idx); if (o.bloom) say('Bloom spore! Only a flutter reaches those.', 1600); sfx('collect'); persist(); updateHud(); const left = orbs.filter(x => x.kind === 'spore' && !x.got).length; if (!left) say('All Lotus Spores gathered here!', 4000); }
       else {
         save.gates[world.id] = true; if (world.id === 'beyond') save.flags.rune4 = true; persist(); updateHud(); sfx('key');
@@ -1330,7 +1348,10 @@ export function startGame(canvas: HTMLCanvasElement) {
         if (world.keyJournal) learn(world.keyJournal);
         if (world.id === 'pond') learn('keepers');
         if (world.id === 'sporegrove') transmit(TX.sporeRune, TX_SRC.sporeRune, 7);
-        if (world.id !== 'beyond' && world.keyScript && flag('key:' + world.id)) runScript(world.keyScript);
+        const runeCut: CutsceneId | null = world.id === 'pond' ? 'runeToby' : world.id === 'sporegrove' ? 'runeTaboshi' : world.id === 'emberreach' ? 'runePatience' : (world.act === 4 && world.id !== 'beyond' && world.id !== SUMMER_ID) ? 'runeSatoswap' : null;
+        const afterKey = () => { if (world.id !== 'beyond' && world.keyScript && flag('key:' + world.id)) runScript(world.keyScript); };
+        if (runeCut && !cutsceneSeen(runeCut)) playCutscene(runeCut, afterKey);
+        else afterKey();
         if (world.act === 2) { const n = act2Stones(); learn(world.id);
           if (n >= ACT2_IDS.length) { learn('runeII'); setTimeout(() => say('Rune II wakes. All five Act II Gates glow on the Lily Terrace.', 7000), 3500); }
           else if (n === 2 && !save.gates.drift && ACT2_STD.some(id => id === world.id)) setTimeout(() => say('Two Gate Stones! Drift Lake opens on the Lily Terrace.', 6000), 3500); }
@@ -1797,7 +1818,11 @@ export function startGame(canvas: HTMLCanvasElement) {
           if (!done) {
             flag(onStone.lit!); lightProp(onStone, false);
             const n = rippleCount();
-            ripplePend = { k, replay: false, t: 0.65, n };
+            if (!cutsceneSeen('rippleMemory')) {
+              playCutscene('rippleMemory', () => { rippleShow(k, false); say('Ripple Stones ' + n + '/4', 3200); });
+            } else {
+              ripplePend = { k, replay: false, t: 0.65, n };
+            }
             if (PLATES.every((_, j) => save.flags[PLATE_FLAG(j)]) && flag('platesAll')) { learn('plates'); setTimeout(() => say('All four Ripple Stones glow · something waits in the garden', 4200), 3800); }
           } else { rippleReplay = onStone; ripplePend = { k, replay: true, t: 0.65, n: 0 }; }
           rippleT = 0; rippleChimed = 0; if (R) R.prog = 0;

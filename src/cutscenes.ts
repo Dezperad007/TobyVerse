@@ -28,7 +28,15 @@ export type CutsceneId =
   | 'wyrmBoss'
   | 'eaterBoss'
   | 'antiBoss'
-  | 'dimmerBoss';
+  | 'dimmerBoss'
+  | 'runeToby'
+  | 'runeTaboshi'
+  | 'runePatience'
+  | 'runeSatoswap'
+  | 'hollowRoom'
+  | 'jadeGrain'
+  | 'loreTablet'
+  | 'rippleMemory';
 
 export type CutsceneMode = 'video' | '3d';
 
@@ -475,6 +483,158 @@ export const CUTSCENE_DEFS: readonly CutsceneDef[] = [
     ],
     notes: [196.0, 233.08, 293.66, 392.0],
   },
+  {
+    id: 'runeToby',
+    loreTitle: 'XXIII · Rune I · TOBY',
+    lore: "Above the Still-Water Pond, the carved cobalt stele of TOBY rose in a ring of lotus starlight. Family is the first seal of the Scroll, opening the Pond Gate and calling the first Keeper awake.",
+    shareFilename: 'tobyverse-memory-rune-toby.mp4',
+    xLore: "The carved cobalt stele of TOBY rises above the Pond — Family, the first seal of the Scroll.",
+    order: 23,
+    mode: 'video',
+    kicker: 'Scroll Rune I · Family',
+    title: 'Rune I · TOBY',
+    alcoveTitle: 'Rune I · TOBY (Family)',
+    videoSrc: '/cutscenes/runeToby.mp4',
+    duration: 6.0,
+    captions: [
+      { at: 0.4, text: 'Above the Still-Water Pond, the cobalt toad stele rises in starlight.' },
+      { at: 3.1, text: 'Family is the first seal — the Gate of the Pond opens wide.' },
+    ],
+    notes: [440.0, 523.25, 659.25, 880.0],
+  },
+  {
+    id: 'runeTaboshi',
+    loreTitle: 'XXIV · Rune II · TABOSHI',
+    lore: "Beneath the glowing canopy of Sporegrove, the carved jade leaf stele of TABOSHI unfurled in drifting emerald spores. Growth answers stillness, awakening the second seal of the Scroll.",
+    shareFilename: 'tobyverse-memory-rune-taboshi.mp4',
+    xLore: "Beneath Sporegrove's glowing caps, the carved jade stele of TABOSHI unfurls — Growth, the second seal.",
+    order: 24,
+    mode: 'video',
+    kicker: 'Scroll Rune II · Growth',
+    title: 'Rune II · TABOSHI',
+    alcoveTitle: 'Rune II · TABOSHI (Growth)',
+    videoSrc: '/cutscenes/runeTaboshi.mp4',
+    duration: 6.0,
+    captions: [
+      { at: 0.4, text: 'Deep beneath the glowing caps of Sporegrove, the jade leaf stele unfurls.' },
+      { at: 3.1, text: 'Growth answers patience — emerald spores rise with the second seal.' },
+    ],
+    notes: [392.0, 493.88, 587.33, 783.99],
+  },
+  {
+    id: 'runePatience',
+    loreTitle: 'XXV · Rune III · PATIENCE',
+    lore: "Above the molten stones of Emberreach, the carved crimson triangle of PATIENCE blazed in rising sparks. Tempered like iron in the quiet forge, Loyalty claimed the third seal of the Scroll.",
+    shareFilename: 'tobyverse-memory-rune-patience.mp4',
+    xLore: "Above Emberreach's molten stones, the carved crimson stele of PATIENCE blazes — Loyalty, the third seal.",
+    order: 25,
+    mode: 'video',
+    kicker: 'Scroll Rune III · Loyalty',
+    title: 'Rune III · PATIENCE',
+    alcoveTitle: 'Rune III · PATIENCE (Loyalty)',
+    videoSrc: '/cutscenes/runePatience.mp4',
+    duration: 6.0,
+    captions: [
+      { at: 0.4, text: 'Over the ember-lit stones of Emberreach, the crimson triangle stele blazes.' },
+      { at: 3.1, text: 'Loyalty holds through the fire — the third seal of the Scroll is claimed.' },
+    ],
+    notes: [329.63, 440.0, 493.88, 659.25],
+  },
+  {
+    id: 'runeSatoswap',
+    loreTitle: 'XXVI · Rune IV · SATOSWAP',
+    lore: "High in the still sky of Act IV, the carved teal orbital stele of SATOSWAP spun into luminous alignment. Liquidity flows without friction, turning the fourth seal alongside the Quantum Spiral.",
+    shareFilename: 'tobyverse-memory-rune-satoswap.mp4',
+    xLore: "High in the still sky of Act IV, the carved teal stele of SATOSWAP aligns — Liquidity, the fourth seal.",
+    order: 26,
+    mode: 'video',
+    kicker: 'Scroll Rune IV · Liquidity',
+    title: 'Rune IV · SATOSWAP',
+    alcoveTitle: 'Rune IV · SATOSWAP (Liquidity)',
+    videoSrc: '/cutscenes/runeSatoswap.mp4',
+    duration: 6.0,
+    captions: [
+      { at: 0.4, text: 'Beyond the high clouds of Act IV, the teal orbital stele aligns.' },
+      { at: 3.1, text: 'Liquidity flows without friction — the fourth seal turns with the Spiral.' },
+    ],
+    notes: [493.88, 587.33, 739.99, 987.77],
+  },
+  {
+    id: 'hollowRoom',
+    loreTitle: 'XXVII · The Hollow Lily Chamber',
+    lore: "Following the silver current past the Pond's outer rim leads straight through the mouth of the Hollow Lily. Inside its vaulted emerald walls, untouched Lotus Spores drift in warm bioluminescent hush.",
+    shareFilename: 'tobyverse-memory-hollow-lily.mp4',
+    xLore: "Riding the silver current into the Hollow Lily reveals a vaulted emerald chamber of untouched Lotus Spores.",
+    order: 27,
+    mode: 'video',
+    kicker: 'Hidden Sanctum',
+    title: 'The Hollow Lily Chamber',
+    alcoveTitle: 'Hidden Sanctum · Hollow Lily Chamber',
+    videoSrc: '/cutscenes/hollowRoom.mp4',
+    duration: 6.0,
+    captions: [
+      { at: 0.4, text: 'Riding the silver current past the Pond rim reveals a vaulted emerald sanctuary.' },
+      { at: 3.1, text: 'Inside the Hollow Lily, untouched Lotus Spores drift in warm hush.' },
+    ],
+    notes: [349.23, 440.0, 523.25, 659.25],
+  },
+  {
+    id: 'jadeGrain',
+    loreTitle: 'XXVIII · The First Jade Grain',
+    lore: "A faceted jade medallion lifted into the air inside its notched golden halo, warm as sunlit stone. Nine weathered Grains answer the Jade Chest waiting in the quiet heart of the Patience Vault.",
+    shareFilename: 'tobyverse-memory-jade-grain.mp4',
+    xLore: "A faceted Jade Grain rises in its golden halo — one of nine meant for the Jade Chest in the Patience Vault.",
+    order: 28,
+    mode: 'video',
+    kicker: 'Relic of the Vault',
+    title: 'The First Jade Grain',
+    alcoveTitle: 'Vault Relic · The First Jade Grain',
+    videoSrc: '/cutscenes/jadeGrain.mp4',
+    duration: 6.0,
+    captions: [
+      { at: 0.4, text: 'A weathered jade medallion rises inside a notched golden halo.' },
+      { at: 3.1, text: 'Nine Grains belong to the Jade Chest deep inside the Patience Vault.' },
+    ],
+    notes: [523.25, 659.25, 783.99, 1046.5],
+  },
+  {
+    id: 'loreTablet',
+    loreTitle: 'XXIX · Ancient Lore Tablet',
+    lore: "Between rolled bronze scroll ends, a chamfered jade tablet unsealed in cyan-gold light. Each carved verse recovered along the spiral adds another lasting page to Sensei's Journal.",
+    shareFilename: 'tobyverse-memory-lore-tablet.mp4',
+    xLore: "A chamfered jade Lore Tablet unseals in cyan-gold light, adding an ancient verse to Sensei's Journal.",
+    order: 29,
+    mode: 'video',
+    kicker: 'Scroll Inscription',
+    title: 'Ancient Lore Tablet',
+    alcoveTitle: 'Scroll Inscription · Ancient Lore Tablet',
+    videoSrc: '/cutscenes/loreTablet.mp4',
+    duration: 6.0,
+    captions: [
+      { at: 0.4, text: 'Rolled bronze ends unseal a chamfered jade tablet etched with older verses.' },
+      { at: 3.1, text: 'Every tablet found along the spiral adds a new page to Sensei’s Journal.' },
+    ],
+    notes: [466.16, 587.33, 698.46, 932.33],
+  },
+  {
+    id: 'rippleMemory',
+    loreTitle: 'XXX · The Ripple Stone',
+    lore: "Only when Sensei stood completely still upon the carved stone did the water wake. Concentric rings of cyan light bloomed outward, answering patience with a memory kept beneath the Pond.",
+    shareFilename: 'tobyverse-memory-ripple-stone.mp4',
+    xLore: "Stand completely still on a Ripple Stone and the water wakes in concentric rings of cyan light.",
+    order: 30,
+    mode: 'video',
+    kicker: 'Still-Water Echo',
+    title: 'The Ripple Stone',
+    alcoveTitle: 'Still-Water Echo · The Ripple Stone',
+    videoSrc: '/cutscenes/rippleMemory.mp4',
+    duration: 6.0,
+    captions: [
+      { at: 0.4, text: 'When Sensei stands completely still on the carved stone, the water remembers.' },
+      { at: 3.1, text: 'Concentric rings of cyan light bloom outward across the stillness.' },
+    ],
+    notes: [369.99, 440.0, 554.37, 739.99],
+  },
 ];
 
 export const CUTSCENE_BY_ID: Record<CutsceneId, CutsceneDef> = Object.fromEntries(
@@ -707,6 +867,9 @@ export interface CutsceneUnlockCtx {
   fourRunes?: boolean;
   keepersCount?: number;
   gates?: Record<string, boolean>;
+  grainCount?: number;
+  loreCount?: number;
+  rippleCount?: number;
 }
 
 export function hasJourneyProgress(ctx: CutsceneUnlockCtx): boolean {
@@ -751,6 +914,14 @@ export function cutsceneUnlocked(id: CutsceneId, ctx: CutsceneUnlockCtx): boolea
     case 'eaterBoss': return !!f['bossIntro:epoch'] || !!f['boss:epoch'] || !!ctx.gates?.epoch;
     case 'antiBoss': return !!f['bossIntro:current'] || !!f['boss:current'] || !!ctx.gates?.current;
     case 'dimmerBoss': return !!f['bossIntro:nebula'] || !!f['boss:nebula'] || !!ctx.gates?.nebula;
+    case 'runeToby': return !!ctx.gates?.pond || !!f['key:pond'];
+    case 'runeTaboshi': return !!ctx.gates?.sporegrove || !!f['key:sporegrove'];
+    case 'runePatience': return !!ctx.gates?.emberreach || !!f['key:emberreach'];
+    case 'runeSatoswap': return (ctx.act4Stones ?? 0) > 0 || ctx.rune4 || !!ctx.gates?.beyond;
+    case 'hollowRoom': return !!f.hollowRoom || !!f.epilogue || (!!ctx.gates?.pond && ctx.totalSpores >= 200);
+    case 'jadeGrain': return (ctx.grainCount ?? 0) > 0 || Object.keys(f).some(k => k.startsWith('grain:') && !!f[k]);
+    case 'loreTablet': return (ctx.loreCount ?? 0) > 0 || Object.keys(f).some(k => k.startsWith('lore:') && !!f[k]) || !!f.epilogue;
+    case 'rippleMemory': return (ctx.rippleCount ?? 0) > 0 || !!f.plate0 || !!f.plate1 || !!f.plate2 || !!f.plate3 || !!f.platesAll;
   }
 }
 
